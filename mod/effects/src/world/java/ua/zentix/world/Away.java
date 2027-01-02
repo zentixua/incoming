@@ -28,10 +28,10 @@ import ua.zentix.base.Base;
  */
 final class Away {
     /**
-     * @param ground null: the game has not made this land yet, or it cannot be read; then it is not known
+     * @param land null: the game has not made this land yet, or it cannot be read; then it is not known
      * @param stamp  which save it is ({@link Stamp})
      */
-    record Read(ChunkPos at, @Nullable Ground ground, long stamp) {}
+    record Read(ChunkPos at, @Nullable Land land, long stamp) {}
 
     private final Names names;
     private final ChunkMap storage;
@@ -88,6 +88,6 @@ final class Away {
         CompoundTag now = saved;
         if (ChunkStorage.getVersion(saved) != SharedConstants.getCurrentVersion().getDataVersion().getVersion()) now = storage.upgradeChunkTag(dimension, () -> null, saved, generator);
         now = forward.apply(now);
-        return new Read(at, Ground.of(names, low, count, now), Stamp.of(now));
+        return new Read(at, Land.of(names, low, count, now), Stamp.of(now));
     }
 }

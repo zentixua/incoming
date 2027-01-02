@@ -1,0 +1,100 @@
+package ua.zentix.laws.core;
+
+import java.io.*;
+import java.util.*;
+
+/**
+ * What was done to chunks that concern us since they were last saved, so that an older copy of one can be brought forward. Each save begins a new span; which span the copy on the disk belongs to is told by its own time of saving.
+ * A time nobody here knows means that somebody changed it without us. The game saves a chunk's blocks and what lies about there apart, each in its own time, so each has spans of its own. Any thread: the game reads chunks beside its own.
+ */
+public final class Unsaved {
+    /** A block that stands there since, or one that broke there and dropped what it drops. */
+    public record Op(long at, Held value) {}
+    /** How to bring a chunk forward: from this, or if null from what is on the disk. */
+    public record Forward(Line.Whole whole, List<Op> ops) {}
+    private record Span(long time, Line.Whole whole, List<Op> ops) {}
+
+    private static final class Spans {
+        final Map<Long, List<Span>> of = new HashMap<>();
+
+        void from(long chunk, Span s) { of.put(chunk, new ArrayList<>(List.of(s))); }
+        void next(long chunk, long time) { List<Span> l = of.computeIfAbsent(chunk, x -> new ArrayList<>()); if (l.isEmpty() || l.getLast().time != time) l.add(new Span(time, null, new ArrayList<>())); }
+        void op(long saved, Op o) { of.computeIfAbsent(At.chunk(o.at), c -> new ArrayList<>(List.of(new Span(saved, null, new ArrayList<>())))).getLast().ops.add(o); }
+        void saved(long chunk, long time) { List<Span> l = of.get(chunk); if (l != null && l.stream().anyMatch(s -> s.time == time)) while (l.getFirst().time != time) l.removeFirst(); }
+        void tidy() { of.values().removeIf(l -> l.size() == 1 && l.getFirst().whole == null && l.getFirst().ops.isEmpty()); }
+
+        Forward forward(long chunk, long time) {
+            List<Span> l = of.get(chunk);
+            if (l == null) return null;
+            for (int k = l.size() - 1; k >= 0; k--) if (l.get(k).time == time) { List<Op> ops = new ArrayList<>(); for (Span s : l.subList(k, l.size())) ops.addAll(s.ops); return new Forward(l.get(k).whole, ops); }
+            return null;
+        }
+
+        void write(DataOutput o) throws IOException {
+            o.writeInt(of.size());
+            for (var e : of.entrySet()) {
+                o.writeLong(e.getKey());
+                o.writeInt(e.getValue().size());
+                for (Span s : e.getValue()) {
+                    o.writeLong(s.time);
+                    byte[] b = s.whole == null ? null : s.whole.bytes();
+                    o.writeInt(b == null ? -1 : b.length);
+                    if (b != null) o.write(b);
+                    o.writeInt(s.ops.size());
+                    for (Op p : s.ops) { o.writeLong(p.at); p.value.write(o); }
+                }
+            }
+        }
+
+        void read(DataInput i) throws IOException {
+            for (int n = i.readInt(); n > 0; n--) {
+                List<Span> l = new ArrayList<>();
+                of.put(i.readLong(), l);
+                for (int k = i.readInt(); k > 0; k--) {
+                    long t = i.readLong();
+                    int w = i.readInt();
+                    byte[] whole = w < 0 ? null : new byte[w];
+                    if (w > 0) i.readFully(whole);
+                    List<Op> ops = new ArrayList<>();
+                    for (int m = i.readInt(); m > 0; m--) ops.add(new Op(i.readLong(), Held.read(i)));
+                    l.add(new Span(t, whole == null ? null : () -> whole, ops));
+                }
+            }
+        }
+    }
+    private final Spans blocks = new Spans(), things = new Spans();
+
+    synchronized void hear(Line line) {
+        switch (line) {
+            case Line.Land(long c, long saved, Line.Whole whole, Ground g) -> { if (g != null) blocks.from(c, new Span(saved, whole, new ArrayList<>())); }
+            case Line.Set(long at, int was, Held now, long saved) -> blocks.op(saved, new Op(at, now));
+            case Line.Wrote(Write.Key k, Write.How how, Held v) -> {
+                boolean lays = k.what() == Write.What.LAY || k.what() == Write.What.DROP;
+                if (how == Write.How.DONE && k.what() != Write.What.DROP) blocks.op(0, new Op(k.at(), lays ? v : Held.NOTHING));
+                else if (how != Write.How.EMPTY && lays) things.op(0, new Op(k.at(), v));
+            }
+            case Line.Saving(long c, long time, boolean t) -> (t ? things : blocks).next(c, time);
+            default -> {}
+        }
+    }
+
+    /** The game has that save on the disk: what was before it is not needed any more. */
+    public synchronized void saved(long chunk, long time, boolean things) { (things ? this.things : blocks).saved(chunk, time); }
+
+    /** With nothing under way: lets go of what is saved and has not been touched since. */
+    synchronized void tidy() { blocks.tidy(); things.tidy(); }
+
+    public synchronized boolean concerns(long chunk) { return blocks.of.containsKey(chunk); }
+    /** Whether anything of ours may lie about there that the save does not know of. */
+    public synchronized boolean lies(long chunk) { return things.of.containsKey(chunk); }
+
+    /** Null: nothing is known of a copy saved at that time. */
+    public synchronized Forward forward(long chunk, long time) { return blocks.forward(chunk, time); }
+    /** What has dropped there since that copy of what lies about was saved; null: nothing is known of it. */
+    public synchronized List<Op> dropped(long chunk, long time) { Forward f = things.forward(chunk, time); return f == null ? null : f.ops; }
+
+    public synchronized Set<Long> chunks() { Set<Long> s = new HashSet<>(blocks.of.keySet()); s.addAll(things.of.keySet()); return s; }
+
+    synchronized void write(DataOutput o) throws IOException { blocks.write(o); things.write(o); }
+    synchronized void read(DataInput i) throws IOException { blocks.read(i); things.read(i); }
+}

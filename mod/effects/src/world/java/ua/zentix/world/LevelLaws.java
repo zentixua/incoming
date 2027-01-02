@@ -1,8 +1,8 @@
 package ua.zentix.world;
 
-import it.unimi.dsi.fastutil.longs.Long2LongMap;
-import it.unimi.dsi.fastutil.longs.Long2LongMaps;
-import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -11,18 +11,23 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
+import java.util.function.LongFunction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.storage.EntityStorage;
+import net.minecraft.world.level.chunk.storage.SimpleRegionStorage;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.storage.LevelResource;
 import ua.zentix.base.Base;
@@ -41,27 +46,35 @@ import ua.zentix.laws.core.Writer;
  * The engine in one world. It tells it what the game and the players change, hands it land, asks claims for it and does what it has worked out; the engine itself works on threads of its own and never
  * sees the world. With nothing under way it does nothing at all. Server thread, but where a method says otherwise.
  */
-final class LevelLaws implements Keeper, AutoCloseable {
+final class LevelLaws implements Keeper {
     /** Threads for the laws of all worlds: as many as today's laws of blasts and falls have. */
     private static final ThreadPoolExecutor WORKERS = Cores.pool("Zentix laws", Cores.laws(), Cores.Order.NOW);
 
     final ServerLevel level;
-    private final Names names;
+    final Names names;
     private final Deeds deeds;
     private final Shelf shelf;
     final Journal journal;
-    private final Engine engine;
-    private final Hand hand;
+    final Engine engine;
+    final Hand hand;
     private final Away away;
-    /** Which save each chunk in memory was last written as or read from ({@link Stamp}). */
-    private final Long2LongMap stamps = Long2LongMaps.synchronize(new Long2LongOpenHashMap());
+    /** Which copy of a chunk is on the disk ({@link Stamp}), and of those whose newer copy is still on its way there, which that is. Of chunks in memory. */
+    private final Map<Long, Long> onDisk = new ConcurrentHashMap<>(), onWay = new ConcurrentHashMap<>();
+    /** What lies about in the chunks. */
+    final Things things = new Things(this);
     /** What stood at each place before this tick first changed it. Told to the engine when the tick closes, or before anything is asked that must have it. */
     private final Map<BlockPos, BlockState> changes = new LinkedHashMap<>();
+    /** Chunks in memory, by the game's number; and those the engine was told of, by its own. */
+    private final LongOpenHashSet loaded = new LongOpenHashSet();
+    private final Set<Long> present = new HashSet<>();
     private final Set<Long> reading = new HashSet<>();
+    /** Chunks in memory the laws wait for, whose save is still on its way to the disk. */
+    private final Set<Long> waits = ConcurrentHashMap.newKeySet();
     private final ConcurrentLinkedQueue<Away.Read> read = new ConcurrentLinkedQueue<>();
     private final AtomicInteger working = new AtomicInteger();
-    private final AtomicBoolean asked = new AtomicBoolean();
-    private boolean writing;
+    private final AtomicBoolean called = new AtomicBoolean();
+    /** Something is under way: else no change is worth a look. */
+    private boolean goes;
     private volatile boolean closed;
 
     static Path folder(ServerLevel level) {
@@ -77,25 +90,38 @@ final class LevelLaws implements Keeper, AutoCloseable {
         Laws of = laws.apply(names);
         engine = new Engine(of);
         journal = new Journal(shelf, of, engine);
-        hand = new Hand(level, names, deeds);
+        hand = new Hand(level, names, deeds, things);
         away = new Away(level, names, WORKERS, this::read);
-        kick();
+        goes = !engine.idle();
+        if (goes) Base.LOG.info("The laws go on in {}: {} chunks were being worked on when the world closed", level.dimension().location(), journal.unsaved.chunks().size());
     }
 
-    /** Something is given, or said to come: nothing follows within this call. */
-    void give(Cause cause, long in, Function<Long, Laws.Mail> gift) {
+    /** Something is given, to come in so many ticks; nothing follows within this call. */
+    void give(Cause cause, long in, LongFunction<Laws.Mail> gift) {
+        if (!goes) begins();
         tell();
         journal.hear(new Line.Give(in, gift.apply(deeds.of(cause))));
-        kick();
+    }
+
+    /** Which chunks are in memory has to be known for the tick in which something comes to them: while nothing went on nobody told. */
+    private void begins() {
+        hand.forget();
+        things.forget();
+        goes = true;
+        Set<Long> now = new HashSet<>();
+        for (long n : loaded) now.add(At.chunk(ChunkPos.getX(n), ChunkPos.getZ(n)));
+        for (long n : present) if (!now.contains(n)) journal.hear(new Line.Present(n, false));
+        for (long n : now) if (!present.contains(n)) journal.hear(new Line.Present(n, true));
+        present.clear();
+        present.addAll(now);
     }
 
     // ---- what the world tells ----
 
     /** Every change of a block of this world comes here, thousands in a tick. */
-    void became(BlockPos at, BlockState was, BlockState is) {
+    void became(BlockPos at, BlockState was) {
         // a hand's own write is told by the writer; what follows from it beside that place is the game's
-        if (hand.own(at) || engine.idle()) return;
-        changes.putIfAbsent(at.immutable(), was);
+        if (goes && !hand.own(at)) changes.putIfAbsent(at.immutable(), was);
     }
 
     /** All changes up to now, each place once: what stood there before the tick, and what stands there now with all it keeps. */
@@ -104,122 +130,169 @@ final class LevelLaws implements Keeper, AutoCloseable {
         Map<BlockPos, BlockState> all = new LinkedHashMap<>(changes);
         changes.clear();
         all.forEach((p, was) -> {
+            if (level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) return;
             long at = At.of(p.getX(), p.getY(), p.getZ());
-            LevelChunk c = level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4);
-            if (c == null) return;
             int before = names.of(was);
             Held now = hand.at(at);
             // put back within the tick: nobody could have met it
             if (before == now.code() && now.holds() == null) return;
-            journal.hear(new Line.Set(at, before, now, stamp(c.getPos())));
+            journal.hear(new Line.Set(at, before, now, onDisk.getOrDefault(At.chunk(at), 0L)));
         });
     }
 
-    private long stamp(ChunkPos c) {
-        return stamps.getOrDefault(c.toLong(), 0);
+    static long chunk(ChunkPos p) {
+        return At.chunk(p.x, p.z);
     }
 
     void loaded(LevelChunk c) {
-        if (engine.idle() && !journal.unsaved.concerns(At.chunk(c.getPos().x, c.getPos().z))) return;
-        journal.hear(new Line.Present(At.chunk(c.getPos().x, c.getPos().z), true));
-        kick();
+        long n = chunk(c.getPos());
+        // what was brought forward is newer than its save
+        if (journal.unsaved.concerns(n)) c.setUnsaved(true);
+        loaded.add(c.getPos().toLong());
+        if (goes && present.add(n)) journal.hear(new Line.Present(n, true));
     }
 
     void unloaded(LevelChunk c) {
-        if (!engine.idle()) {
+        long n = chunk(c.getPos());
+        loaded.remove(c.getPos().toLong());
+        if (goes) {
             tell();
-            journal.hear(new Line.Present(At.chunk(c.getPos().x, c.getPos().z), false));
+            if (present.remove(n)) journal.hear(new Line.Present(n, false));
         }
-        stamps.remove(c.getPos().toLong());
+        onDisk.remove(n);
+        things.unloaded(n);
     }
 
-    /** Which save a chunk that comes into memory is. Any thread. */
+    /** A chunk was read to come into memory. Any thread. */
     void comes(ChunkPos at, CompoundTag saved) {
-        stamps.put(at.toLong(), Stamp.of(saved));
+        onDisk.put(chunk(at), Stamp.of(saved));
     }
 
     /** The game has made this copy of the chunk and will write it: all that is in it has to be told first. */
     void saving(ChunkPos at, CompoundTag copy) {
+        if (closed) return;
         away.saved(at);
-        long c = At.chunk(at.x, at.z);
+        long n = chunk(at);
         tell();
-        if (!engine.idle() || journal.unsaved.concerns(c)) {
-            long stamp = Stamp.mark(copy);
-            stamps.put(at.toLong(), stamp);
-            journal.saving(c, stamp);
-        } else {
-            stamps.put(at.toLong(), Stamp.of(copy));
-        }
+        long stamp;
+        if (goes || journal.unsaved.concerns(n)) {
+            stamp = Stamp.mark(copy);
+            journal.saving(n, stamp, false);
+        } else stamp = Stamp.of(copy);
+        onWay.put(n, stamp);
     }
 
     @Override
     public void writing(ChunkPos at, CompoundTag chunk) {
-        if (Stamp.of(chunk) > 0) journal.sure();
+        if (!closed && Stamp.of(chunk) > 0) journal.sure();
+    }
+
+    @Override
+    public void written(ChunkPos at, CompoundTag chunk) {
+        long n = chunk(at), stamp = Stamp.of(chunk);
+        onDisk.put(n, stamp);
+        // somebody may wait for this very one
+        if (onWay.remove(n, stamp) && waits.contains(n)) call();
     }
 
     @Override
     public CompoundTag read(CompoundTag saved) {
-        long c = At.chunk(saved.getInt("xPos"), saved.getInt("zPos"));
-        if (!journal.unsaved.concerns(c)) return saved;
-        Unsaved.Forward f = journal.unsaved.forward(c, Stamp.of(saved));
-        if (f == null) return saved;
+        long n = At.chunk(saved.getInt("xPos"), saved.getInt("zPos"));
+        if (!journal.unsaved.concerns(n)) return saved;
+        Unsaved.Forward f = journal.unsaved.forward(n, Stamp.of(saved));
+        if (f == null) {
+            Base.LOG.warn("Chunk {} {} was changed while the engine was away: it stays as it is", At.cx(n), At.cz(n));
+            return saved;
+        }
         List<Put> puts = new ArrayList<>();
-        for (Unsaved.Op o : f.ops()) if (!o.item()) puts.add(new Put(At.x(o.at()), At.y(o.at()), At.z(o.at()), o.now().code(), Hand.tag(o.now().holds())));
-        return Forward.of(saved, names, puts);
+        for (Unsaved.Op o : f.ops()) puts.add(new Put(At.x(o.at()), At.y(o.at()), At.z(o.at()), o.value().code(), Hand.tag(o.value().holds())));
+        return Forward.of(saved, names, f.whole() == null ? null : Whole.read(f.whole().bytes()), puts);
     }
 
     // ---- a tick ----
 
+    boolean goes() {
+        return goes;
+    }
+
+    boolean closed() {
+        return closed;
+    }
+
+    /** Where the game keeps what lies about. */
+    SimpleRegionStorage storage() {
+        return ((EntityStorage) level.entityManager.permanentStorage).simpleRegionStorage;
+    }
+
     /** What is due, for as long as there is time. */
-    void work(BooleanSupplier time) {
-        if (engine.idle()) return;
-        tell();
-        serve();
+    void write(BooleanSupplier time) {
         Writer.write(journal, hand, time);
         hand.wake();
     }
 
     /** The tick is over. */
-    void close(boolean record) {
-        if (engine.idle() && !engine.holds()) return;
+    void tick() {
+        things.again();
+        if (!goes) return;
         tell();
         journal.tick();
-        if (record) journal.record();
         kick();
+        goes = !engine.idle();
+    }
+
+    /** With the game's own saving: the record takes the place of the log. */
+    void saved() {
+        if (closed) return;
+        Map<Long, Long> there = new HashMap<>(onDisk);
+        // what is written is sure only when the disk says so
+        things.saved();
+        level.getChunkSource().chunkMap.worker.synchronize(true).thenRun(() -> there.forEach((n, stamp) -> journal.unsaved.saved(n, stamp, false)));
+        if (goes || !journal.unsaved.chunks().isEmpty()) journal.record();
     }
 
     /** Land and answers the laws wait for. In a tick and, as what they wait for is what makes an event late, between two ticks as well. */
-    private void serve() {
-        asked.set(false);
-        if (closed) return;
-        boolean any = false;
-        for (Away.Read r; (r = read.poll()) != null; any = true) {
-            long c = At.chunk(r.at().x, r.at().z);
-            reading.remove(c);
+    void serve() {
+        called.set(false);
+        if (closed || !goes) return;
+        for (Away.Read r; (r = read.poll()) != null; ) {
+            long n = chunk(r.at());
+            reading.remove(n);
             // it has come into memory meanwhile, and may have changed there
-            if (level.getChunkSource().getChunkNow(r.at().x, r.at().z) == null) journal.hear(new Line.Land(c, r.stamp(), null, r.ground()));
+            if (level.getChunkSource().getChunkNow(r.at().x, r.at().z) == null) journal.hear(new Line.Land(n, r.stamp(), null, r.land()));
         }
         List<Long> wanted = engine.wanted();
-        if (!wanted.isEmpty()) {
-            tell();
-            for (long c : wanted) {
-                ChunkPos at = new ChunkPos(At.cx(c), At.cz(c));
-                LevelChunk now = level.getChunkSource().getChunkNow(at.x, at.z);
-                if (now != null) {
-                    journal.hear(new Line.Land(c, stamp(at), null, Ground.of(names, now)));
-                    any = true;
-                } else if (reading.add(c)) away.read(at).thenAccept(r -> {
-                    read.add(r);
-                    call();
-                });
-            }
-        }
+        if (!wanted.isEmpty()) tell();
+        for (long n : wanted) hand(n);
         List<Laws.Ask> asks = engine.asked();
-        if (!asks.isEmpty()) {
-            answer(asks);
-            any = true;
+        if (!asks.isEmpty()) answer(asks);
+        kick();
+    }
+
+    private void hand(long n) {
+        ChunkPos at = new ChunkPos(At.cx(n), At.cz(n));
+        LevelChunk now = level.getChunkSource().getChunkNow(at.x, at.z);
+        if (now == null) {
+            if (reading.add(n)) away.read(at).thenAccept(r -> {
+                read.add(r);
+                call();
+            });
+            return;
         }
-        if (any) kick();
+        // two copies of it could be found after a cut, and only one can be told of: some milliseconds later there is one
+        waits.add(n);
+        if (onWay.containsKey(n)) return;
+        waits.remove(n);
+        Land land = Land.of(names, now);
+        Whole whole = null;
+        if (now.isUnsaved()) {
+            List<CompoundTag> holds = new ArrayList<>();
+            for (BlockPos p : now.getBlockEntitiesPos()) {
+                CompoundTag one = now.getBlockEntityNbtForSaving(p, level.registryAccess());
+                if (one != null) holds.add(one);
+            }
+            whole = new Whole(land, holds);
+        }
+        journal.hear(new Line.Land(n, onDisk.getOrDefault(n, 0L), whole, land));
     }
 
     private void answer(List<Laws.Ask> asks) {
@@ -234,8 +307,8 @@ final class LevelLaws implements Keeper, AutoCloseable {
     // ---- workers ----
 
     /** The world's thread is to look in when it has time. Any thread. */
-    private void call() {
-        if (!closed && asked.compareAndSet(false, true)) level.getServer().execute(this::serve);
+    void call() {
+        if (!closed && called.compareAndSet(false, true)) level.getServer().execute(this::serve);
     }
 
     /** Any thread. */
@@ -250,21 +323,22 @@ final class LevelLaws implements Keeper, AutoCloseable {
                     kick();
                 }
             } catch (RuntimeException | Error e) {
-                Base.LOG.error("A law failed in {}; what was given goes no further", level.dimension().location(), e);
+                Base.LOG.error("A law failed in {}: what it was asked about goes no further", level.dimension().location(), e);
             } finally {
                 working.decrementAndGet();
             }
         });
     }
 
-    /** The world closes after its last save: all that runs is kept whole and goes on at the next start. */
-    @Override
-    public void close() {
+    /** The server has saved and closed its worlds: all that runs is kept whole and goes on at the next start. */
+    void close() {
         closed = true;
         journal.record();
         journal.close();
-        shelf.close();
-        deeds.close();
-        names.close();
+        try (names; deeds; shelf) {
+            shelf.sure();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 }

@@ -28,6 +28,7 @@ import net.minecraft.world.level.chunk.storage.ChunkSerializer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.base.Base;
+import ua.zentix.laws.core.Ground;
 
 /** What the engine is handed of the world: numbers of blocks, copies of land, a saved chunk brought forward. */
 @GameTestHolder(Base.ID)
@@ -77,7 +78,7 @@ public final class LandGameTests {
     }
 
     private static Ground saved(Names n, LevelChunk c, CompoundTag tag) {
-        return Ground.of(n, c.getMinSection(), c.getSectionsCount(), tag);
+        return Land.of(n, c.getMinSection(), c.getSectionsCount(), tag);
     }
 
     /** Land from memory, from its save and out of the log is one and the same, and the world's own blocks. */
@@ -90,7 +91,7 @@ public final class LandGameTests {
         for (Block b : List.of(Blocks.OAK_STAIRS, Blocks.OAK_TRAPDOOR, Blocks.STONE_BRICK_WALL)) for (var s : b.getStateDefinition().getPossibleStates()) if (k < 400)
             c.getSection(c.getSectionsCount() - 2).setBlockState(k & 15, k >> 8, k++ >> 4 & 15, s);
         try (Names n = names(level, file(t))) {
-            Ground memory = Ground.of(n, c);
+            Ground memory = Land.of(n, c);
             BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
             for (int y = c.getMinBuildHeight(); y < c.getMaxBuildHeight(); y++) for (int i = 0; i < 256; i++) {
                 int x = c.getPos().getMinBlockX() + (i & 15), z = c.getPos().getMinBlockZ() + (i >> 4);
@@ -100,8 +101,8 @@ public final class LandGameTests {
             String save = differ(memory, saved(n, c, ChunkSerializer.write(level, c)), c);
             t.assertTrue(save == null, "the save differs at " + save);
             var out = new ByteArrayOutputStream();
-            memory.write(new DataOutputStream(out));
-            String log = differ(memory, Ground.read(n, new DataInputStream(new ByteArrayInputStream(out.toByteArray()))), c);
+            Ground.write(new DataOutputStream(out), memory);
+            String log = differ(memory, Ground.read(new DataInputStream(new ByteArrayInputStream(out.toByteArray()))), c);
             t.assertTrue(log == null, "the log differs at " + log);
         } finally {
             for (int i = 0; i < 400; i++) c.getSection(c.getSectionsCount() - 2).setBlockState(i & 15, i >> 8, i >> 4 & 15, Blocks.AIR.defaultBlockState());
@@ -137,12 +138,19 @@ public final class LandGameTests {
                 puts.add(new Put(p.getX(), p.getY(), p.getZ(), 0, null));
                 puts.add(new Put(p.getX(), p.getY(), p.getZ(), n.of(level.getBlockState(p)), holds == null ? null : holds.saveWithFullMetadata(level.registryAccess())));
             }
-            CompoundTag forward = Forward.of(old, n, puts), now = ChunkSerializer.write(level, c);
+            CompoundTag forward = Forward.of(old, n, null, puts), now = ChunkSerializer.write(level, c);
             t.assertTrue(old.equals(before), "the copy that was read has changed: it may still wait to be written");
             String d = differ(saved(n, c, forward), saved(n, c, now), c);
             t.assertTrue(d == null, "blocks differ at " + d);
             t.assertTrue(holds(forward).equals(holds(now)), "chests: " + holds(forward) + " and " + holds(now));
             t.assertTrue(!forward.contains("Heightmaps") && !forward.getBoolean("isLightOn"), "old heights or light would be kept");
+            // as it stood when no save knew it
+            List<CompoundTag> kept = new ArrayList<>();
+            for (BlockPos p : c.getBlockEntitiesPos()) kept.add(c.getBlockEntityNbtForSaving(p, level.registryAccess()));
+            CompoundTag whole = Forward.of(old, n, Whole.read(new Whole(Land.of(n, c), kept).bytes()), List.of());
+            String w = differ(saved(n, c, whole), saved(n, c, now), c);
+            t.assertTrue(w == null, "the whole differs at " + w);
+            t.assertTrue(holds(whole).equals(holds(now)), "chests of the whole: " + holds(whole) + " and " + holds(now));
             // and the game takes it
             var read = ChunkSerializer.read(level, level.getPoiManager(), level.getChunkSource().chunkMap.worker.storageInfo(), c.getPos(), forward);
             t.assertTrue(read.getBlockState(high).is(Blocks.BRICKS), "the game reads another block");

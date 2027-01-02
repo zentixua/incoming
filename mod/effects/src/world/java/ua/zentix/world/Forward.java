@@ -15,6 +15,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.PalettedContainer;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Brings a saved chunk to a later state before the game reads it: no block is placed, so nothing beside it reacts, and no other chunk is asked. Heights and light are worked out again by the game, as for any
@@ -25,11 +26,15 @@ final class Forward {
 
     private Forward() {}
 
-    /** @param puts in the order they were done
-     *  @return the same if there is nothing to do, else another: the one given is left as it is */
-    static CompoundTag of(CompoundTag saved, Names names, List<Put> puts) {
-        if (puts.isEmpty()) return saved;
+    /**
+     * @param whole all its blocks as they once stood, later than this save; null: the save is the beginning
+     * @param puts  what was done since, in order
+     * @return the same if there is nothing to do, else another: the one given is left as it is
+     */
+    static CompoundTag of(CompoundTag saved, Names names, Whole.@Nullable Read whole, List<Put> puts) {
+        if (whole == null && puts.isEmpty()) return saved;
         CompoundTag chunk = saved.copy();
+        if (whole != null) all(chunk, names, whole);
         Map<BlockPos, Put> last = new HashMap<>();
         for (Put p : puts) last.put(new BlockPos(p.x(), p.y(), p.z()), p);
         blocks(chunk, names, last);
@@ -37,6 +42,19 @@ final class Forward {
         chunk.remove("Heightmaps");
         chunk.putBoolean("isLightOn", false);
         return chunk;
+    }
+
+    private static void all(CompoundTag chunk, Names names, Whole.Read whole) {
+        ListTag list = chunk.getList("sections", Tag.TAG_COMPOUND);
+        for (int i = 0; i < list.size(); i++) {
+            CompoundTag s = list.getCompound(i);
+            int y = s.getByte("Y");
+            if (y < whole.blocks().low() || y >= whole.blocks().high()) continue;
+            var states = new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, Blocks.AIR.defaultBlockState(), PalettedContainer.Strategy.SECTION_STATES);
+            if (!whole.blocks().empty(y)) for (int k = 0; k < 4096; k++) states.getAndSetUnchecked(k & 15, k >> 8, k >> 4 & 15, names.state(whole.blocks().at(k & 15, (y << 4) + (k >> 8), k >> 4 & 15)));
+            s.put("block_states", STATES.encodeStart(NbtOps.INSTANCE, states).getOrThrow());
+        }
+        chunk.put("block_entities", whole.holds().copy());
     }
 
     private static void blocks(CompoundTag chunk, Names names, Map<BlockPos, Put> puts) {

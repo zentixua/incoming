@@ -264,22 +264,22 @@ public final class BlockWriter {
      * Lets a block that is nowhere in the world break at a place by its own rule and the game's: what it drops and what it kept fall out there. What stands at the place stays as it is, and no client sees
      * the block there. It has to be in the world for that moment: a lectern, a furnace or a mod's machine gives up what it holds only as it leaves its place.
      */
-    public void breaks(BlockPos at, BlockState block, @Nullable CompoundTag holds) {
-        if (block.isAir() || level.isOutsideBuildHeight(at) || !ready(at)) return;
+    public static void breaks(ServerLevel level, BlockPos at, BlockState block, @Nullable CompoundTag holds) {
+        if (block.isAir() || level.isOutsideBuildHeight(at) || !Claims.ready(level, at)) return;
         LevelChunk chunk = level.getChunkAt(at);
         BlockState stands = level.getBlockState(at);
         CompoundTag keeps = whole(level, at);
         Grains.during(level, () -> {
-            swap(chunk, at, block, holds);
+            swap(level, chunk, at, block, holds);
             if (level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)) Block.dropResources(block, level, at, level.getBlockEntity(at));
             chunk.setBlockState(at, Blocks.AIR.defaultBlockState(), false);
-            if (!stands.isAir()) swap(chunk, at, stands, keeps);
+            if (!stands.isAir()) swap(level, chunk, at, stands, keeps);
         });
         Shots.changed(level, at);
     }
 
     /** One for another without either of them noticing. */
-    private void swap(LevelChunk chunk, BlockPos at, BlockState to, @Nullable CompoundTag holds) {
+    private static void swap(ServerLevel level, LevelChunk chunk, BlockPos at, BlockState to, @Nullable CompoundTag holds) {
         chunk.removeBlockEntity(at);
         // the loader's own way to hold back what a block does when it is placed
         boolean before = level.captureBlockSnapshots;

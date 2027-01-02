@@ -1,0 +1,118 @@
+package ua.zentix.laws.run;
+
+import ua.zentix.destruction.law.Stuff;
+import ua.zentix.laws.core.*;
+import ua.zentix.laws.run.Mails.*;
+import ua.zentix.laws.seam.*;
+
+import java.io.*;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+
+/** The solvers behind the account's door: what comes to some land in a tick goes to the one whose matter it is, and what he says is given and taken on the account. */
+public final class Run implements Laws {
+    /** Blocks a tick, squared: 9.81 m/s². */
+    static final double G = 9.81 / 400;
+    /** No piece flies quicker than this, 60 m/s, as {@code Break} has it. */
+    static final double FASTEST = 3;
+    /** Blocks above the ground a piece is thought to fall at most, when it is asked how far it can come. */
+    private static final double HIGH = 40;
+
+    final Solvers solvers;
+    final Facts facts;
+    /** The world's lowest block and the one over its highest. */
+    final int bottom, top;
+    public Run(Solvers solvers, int bottom, int top) { this.solvers = solvers; this.facts = solvers.facts(); this.bottom = bottom; this.top = top; }
+
+    public static Mail burst(long deed, long at, String substance, double kg) { return new Burst(deed, at, substance, kg, true); }
+    public static Mail light(long deed, long at) { return new Light(deed, at); }
+
+    @Override public void step(Step s) {
+        // whoever does anything to a block has the whole building it is in for himself, or another step of this tick could answer for the same block
+        Set<Long> touched = new TreeSet<>(Hangs.ORDER);
+        for (Mail m : s.mail) switch (m) { case Rest r -> touched.add(r.at()); case Light l -> touched.add(l.at()); case Bell b -> touched.add(b.at()); default -> { } }
+        Buildings.own(s, touched, this);
+        Fires fires = new Fires(s, this);
+        Hits hits = new Hits();
+        Bursts bursts = new Bursts(s, this);
+        Pieces down = new Pieces(s, hits, this);
+        List<Rest> rests = new ArrayList<>();
+        List<Lies> lies = new ArrayList<>();
+        for (Mail m : s.mail) switch (m) {
+            case Burst b -> bursts.goesOff(b);
+            case Blow b -> hits.blow(b);
+            case Fly f -> down.flies(f);
+            case Lies l -> lies.add(l);
+            case Rest r -> rests.add(r);
+            case Light l -> fires.light(l);
+            case Bell b -> fires.bell(b, hits);
+            default -> throw new IllegalStateException(m.toString());
+        }
+        // who comes first to one place: by the piece, never by where in the world it is
+        lies.sort(Comparator.<Lies>comparingLong(l -> l.f().piece().tick()).thenComparing(l -> l.f().piece().at(), Hangs.ORDER));
+        for (Lies l : lies) down.meets(l);
+        Set<Long> gone = new Buildings(s, fires, this).ask(hits);
+        for (Lies l : lies) down.lies(l, gone);
+        for (Rest r : rests) down.rests(r, gone, fires);
+        fires.keep();
+    }
+    static Set<Long> toSet(long[] l) { Set<Long> s = new TreeSet<>(); for (long v : l) s.add(v); return s; }
+
+    Stuff stuff(int c) { return c == 0 ? Stuff.AIR : facts.stuff(c); }
+    /** What stands there; under the world's lowest block nothing gives. */
+    Stuff stands(Step s, long at) { return At.y(at) < bottom ? Stuff.UNKNOWN : stuff(s.at(at)); }
+    boolean built(int c) { return c != 0 && Hangs.built(facts.stuff(c)); }
+    List<Long> together(Step s, Collection<Long> from) { return Hangs.together(a -> stuff(s.at(a)), from); }
+    boolean burns(int c) { return facts.turned(c, "burnt") != c; }
+    /** What so many mg of that block give as they burn. */
+    double joules(int c, long mg) {
+        double j = 0, kg = 0;
+        for (var e : new TreeMap<>(facts.holds(c)).entrySet()) { double b = facts.substance(e.getKey()) == null ? 0 : facts.substance(e.getKey()).get("burns"); kg += e.getValue(); if (b > 0) j += b * e.getValue(); }
+        return kg == 0 ? 0 : mg / 1e6 * j / kg;
+    }
+    double joules(Burst b) { return b.kg() * facts.substance(b.substance()).get("bursts"); }
+
+    // ---- answers that hang on a weight alone are kept: the waiting asks for them at every look ----
+
+    private record Charge(String substance, double kg) { Charge(Burst b) { this(b.substance(), b.kg()); } }
+    private final Map<Charge, Integer> reaches = new ConcurrentHashMap<>();
+    private final Map<Charge, Double> heads = new ConcurrentHashMap<>();
+    Front.Curve curve(Burst b) { return curve(new Charge(b)); }
+    private Front.Curve curve(Charge c) { return facts.substance(c.substance).curve(c.kg); }
+    int reach(Burst b) { return reach(new Charge(b)); }
+    private int reach(Charge b) { return reaches.computeIfAbsent(b, c -> solvers.front().reach(curve(c))); }
+
+    /** A gift's front comes by its own curve. What the laws set off themselves comes no quicker than anything else of theirs. */
+    long ticks(Burst b, double r) { return Math.max(b.given() ? 1 : (long) Math.ceil(r / 20), Math.max(1, (long) Math.ceil(solvers.front().arrives(curve(b), r) * 20))); }
+
+    @Override public long mg(int c) { return c == 0 ? 0 : Math.round(stuff(c).mass() * 1e6); }
+    /** Land carries nothing from one end to the other: only what is built does. */
+    @Override public boolean bare(int c) { return !built(c); }
+    @Override public double store(int c) { Facts.Store e = c == 0 ? null : facts.store(c); return e == null ? 0 : reach(new Charge(e.substance(), e.kg())) + thrown(FASTEST); }
+
+    @Override public double range(Mail m) {
+        return switch (m) {
+            case Burst b -> reach(b) + thrown(FASTEST);
+            case Blow b -> thrown(b.throwsAt());
+            case Fly f -> 2 + Math.hypot(f.vx(), f.vz()) * (Math.max(0, f.vy()) + Math.sqrt(f.vy() * f.vy() + 2 * G * (HIGH + Math.max(0, f.y())))) / G;
+            case Bell b -> 0;
+            default -> 1;
+        };
+    }
+    /** How far a piece of that speed can come. */
+    private static double thrown(double v) { return 2 + v / G * Math.sqrt(v * v + 2 * G * HIGH); }
+
+    @Override public double head(Mail m) {
+        return !(m instanceof Burst b) || !b.given() ? 0 : heads.computeIfAbsent(new Charge(b), c -> {
+            double h = 0;
+            for (double r = 1; r <= reach(c); r++) h = Math.max(h, r - ticks(b, r) * 20);
+            return h;
+        });
+    }
+
+    @Override public Mail mail(DataInput i) throws IOException { return Mails.mail(i); }
+    @Override public Kept kept(DataInput i) throws IOException { return Mails.kept(i); }
+
+    @Override public long has(Mail m, int kind) { Fly f = m instanceof Fly g ? g : m instanceof Lies l ? l.f() : null; return f == null ? 0 : kind == Holder.KG ? f.mg() : Pieces.has(f.mg(), f.vx(), f.vy(), f.vz(), kind); }
+    @Override public long lacks(Kept k) { return k instanceof Fire f ? f.burnt() : 0; }
+}

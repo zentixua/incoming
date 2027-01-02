@@ -27,4 +27,10 @@ abstract class RegionFileStorageMixin implements Keeper.Holder {
         Keeper k = zentix$keeper;
         if (k != null && chunk != null) k.writing(at, chunk);
     }
+
+    @Inject(method = "write", at = @At("TAIL"))
+    private void zentix$written(ChunkPos at, @Nullable CompoundTag chunk, CallbackInfo c) {
+        Keeper k = zentix$keeper;
+        if (k != null && chunk != null) k.written(at, chunk);
+    }
 }

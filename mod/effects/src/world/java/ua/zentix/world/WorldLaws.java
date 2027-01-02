@@ -1,0 +1,156 @@
+package ua.zentix.world;
+
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.ChunkDataEvent;
+import net.neoforged.neoforge.event.level.ChunkEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
+import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.Base;
+import ua.zentix.base.api.Became;
+import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.WorkBudget;
+import ua.zentix.base.api.WorkClock;
+import ua.zentix.laws.core.At;
+import ua.zentix.laws.core.Laws;
+import ua.zentix.laws.plain.Plain;
+import ua.zentix.laws.run.Run;
+
+/** The engine of consequences in the worlds of a server: where it is given something, and where the game's events reach it. */
+@Mod(Base.ID)
+public final class WorldLaws {
+    /** The one switch between today's way and the engine, for whoever develops it: {@code -Dzentix.laws=true}. */
+    public static final boolean ON = Boolean.getBoolean("zentix.laws");
+
+    private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, Base.ID);
+    private static final Supplier<AttachmentType<Of>> LAWS = ATTACHMENTS.register("laws", () -> AttachmentType.builder(() -> new Of()).build());
+
+    private static final class Of {
+        @Nullable LevelLaws laws;
+    }
+
+    public WorldLaws(IEventBus bus) {
+        ATTACHMENTS.register(bus);
+        if (!ON) return;
+        Became.listen((level, at, was, is) -> {
+            LevelLaws l = of(level);
+            if (l != null) l.became(at, was);
+        });
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, WorldLaws::opens);
+        NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> {
+            for (ServerLevel level : e.getServer().getAllLevels()) {
+                LevelLaws l = of(level);
+                if (l != null) l.close();
+            }
+        });
+        NeoForge.EVENT_BUS.addListener((LevelEvent.Save e) -> {
+            if (e.getLevel() instanceof ServerLevel level && of(level) != null) of(level).saved();
+        });
+        NeoForge.EVENT_BUS.addListener((ChunkDataEvent.Load e) -> {
+            if (e.getChunk() instanceof LevelChunk c && c.getLevel() instanceof ServerLevel level && of(level) != null) of(level).comes(c.getPos(), e.getData());
+        });
+        // last, so that the mark is on what is written
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ChunkDataEvent.Save e) -> {
+            if (e.getLevel() instanceof ServerLevel level && of(level) != null) of(level).saving(e.getChunk().getPos(), e.getData());
+        });
+        NeoForge.EVENT_BUS.addListener((ChunkEvent.Load e) -> {
+            if (e.getChunk() instanceof LevelChunk c && e.getLevel() instanceof ServerLevel level && of(level) != null) of(level).loaded(c);
+        });
+        NeoForge.EVENT_BUS.addListener((ChunkEvent.Unload e) -> {
+            if (e.getChunk() instanceof LevelChunk c && e.getLevel() instanceof ServerLevel level && of(level) != null) of(level).unloaded(c);
+        });
+        WorkBudget.lane(Base.id("laws"), 0, new WorkBudget.Share(1, 0, false), new Lane());
+    }
+
+    static @Nullable LevelLaws of(ServerLevel level) {
+        return level.hasData(LAWS) ? level.getData(LAWS).laws : null;
+    }
+
+    private static void opens(LevelEvent.Load e) {
+        if (!(e.getLevel() instanceof ServerLevel level)) return;
+        LevelLaws l = new LevelLaws(level, names -> new Run(Plain.with(new GameFacts(names)), level.getMinBuildHeight(), level.getMaxBuildHeight()));
+        level.getData(LAWS).laws = l;
+        keep(level, l);
+    }
+
+    private static void keep(ServerLevel level, LevelLaws by) {
+        var map = level.getChunkSource().chunkMap;
+        ((Keeper.Holder) map).zentix$keep(by);
+        ((Keeper.Holder) (Object) map.worker.storage).zentix$keep(by);
+        // what lies about is saved by a worker of its own: its mark says no more than the log does by then
+        ((Keeper.Holder) (Object) by.storage().worker.storage).zentix$keep(by.things);
+        ((Lies.Holder) (Object) level.entityManager.permanentStorage).zentix$lies(by.things);
+    }
+
+    /**
+     * A charge goes off there in so many ticks. What follows comes later, never within this call; said ahead, it is worked out ahead.
+     *
+     * @param substance what it is made of
+     */
+    public static void burst(ServerLevel level, BlockPos at, String substance, double kg, Cause cause, int in) {
+        LevelLaws l = of(level);
+        if (l == null) throw new IllegalStateException("the engine is off");
+        l.give(cause, in, deed -> Run.burst(deed, At.of(at.getX(), at.getY(), at.getZ()), substance, kg));
+    }
+
+    /** What is due in all worlds, within the one budget of a tick. */
+    private static final class Lane implements WorkBudget.Lane {
+        /** One server runs in a game at a time; what it holds are measurements, not the world's state. */
+        private final WorkClock clock = WorkClock.decaying(.5);
+        private static final int WRITE = 0, SERVE = 1;
+
+        @Override
+        public boolean pending(MinecraftServer server) {
+            for (ServerLevel level : server.getAllLevels()) if (of(level) != null && of(level).goes()) return true;
+            return false;
+        }
+
+        @Override
+        public WorkClock clock(MinecraftServer server) {
+            return clock;
+        }
+
+        @Override
+        public void work(MinecraftServer server, List<ServerLevel> levels, WorkClock clock) {
+            for (ServerLevel level : levels) {
+                LevelLaws l = of(level);
+                if (l == null || !l.goes()) continue;
+                long began = clock.begin();
+                l.serve();
+                clock.end(began, SERVE);
+                l.write(new BooleanSupplier() {
+                    private boolean writes;
+                    private long began;
+
+                    /** Asked before each write, so the one before it is over. */
+                    @Override
+                    public boolean getAsBoolean() {
+                        if (writes) clock.end(began, WRITE);
+                        writes = clock.canStart(WRITE);
+                        began = clock.begin();
+                        return writes;
+                    }
+                });
+            }
+        }
+
+        /** After the last world: all that was told since the last tick is of one moment. */
+        @Override
+        public void after(MinecraftServer server, List<ServerLevel> levels) {
+            for (ServerLevel level : levels) if (of(level) != null) of(level).tick();
+        }
+    }
+}

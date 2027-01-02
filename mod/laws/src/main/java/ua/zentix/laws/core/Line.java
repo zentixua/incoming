@@ -1,0 +1,66 @@
+package ua.zentix.laws.core;
+
+import java.io.*;
+import java.util.*;
+
+/** All that the engine hears of the world, each with its place in one order. What is heard is what is logged, and to play the log again is to hear it again: there is no other way in. */
+public sealed interface Line {
+    /** Something given, to come so many ticks from now. */
+    record Give(long in, Laws.Mail mail) implements Line {}
+    /** The game or a player changed a block, in a chunk last saved at that time. */
+    record Set(long at, int was, Held now, long saved) implements Line {}
+    /** A chunk came into memory or left it. */
+    record Present(long chunk, boolean is) implements Line {}
+    /**
+     * A chunk as it stands at this moment; {@code blocks} null: the game never made it.
+     *
+     * @param saved the time of its last save
+     * @param whole all of it in the game's saved form, where it is newer in memory than that save, made by whoever first asks (the log's thread, as a rule); null: the copy on the disk is as new
+     */
+    record Land(long chunk, long saved, Whole whole, Ground blocks) implements Line {}
+    /** Gives the same bytes each time; any thread. Two with the same bytes say the same. */
+    interface Whole { byte[] bytes(); }
+    /** A guard's answer. */
+    record Answer(long deed, long at, boolean keeps) implements Line {}
+    /** The tick is over: all that comes from now on is of the next. */
+    record Tick() implements Line {}
+    /** Nothing was under way or unwritten, and the land was let go: it is the game's alone again, and comes anew when it is needed. */
+    record LetGo() implements Line {}
+    /** A write of ours was done, or could not be. {@code value}: what was taken or laid, with its contents. */
+    record Wrote(Write.Key key, Write.How how, Held value) implements Line {}
+    /**
+     * The game is about to save this chunk under this time, or the save that is there is of this time.
+     *
+     * @param things what lies about in it, which the game saves apart; else its blocks
+     */
+    record Saving(long chunk, long time, boolean things) implements Line {}
+
+    default void write(Laws laws, DataOutput o) throws IOException {
+        switch (this) {
+            case Give(long in, Laws.Mail m) -> { o.writeByte(0); o.writeLong(in); m.write(o); }
+            case Set(long at, int was, Held now, long saved) -> { o.writeByte(1); o.writeLong(at); o.writeInt(was); now.write(o); o.writeLong(saved); }
+            case Present(long c, boolean is) -> { o.writeByte(2); o.writeLong(c); o.writeBoolean(is); }
+            case Land(long c, long saved, Whole of, Ground b) -> { byte[] w = of == null ? null : of.bytes(); o.writeByte(3); o.writeLong(c); o.writeLong(saved); o.writeInt(w == null ? -1 : w.length); if (w != null) o.write(w); o.writeBoolean(b != null); if (b != null) Ground.write(o, b); }
+            case Answer(long d, long at, boolean k) -> { o.writeByte(4); o.writeLong(d); o.writeLong(at); o.writeBoolean(k); }
+            case Tick() -> o.writeByte(5);
+            case LetGo() -> o.writeByte(8);
+            case Wrote(Write.Key k, Write.How how, Held v) -> { o.writeByte(6); k.write(o); o.writeByte(how.ordinal()); v.write(o); }
+            case Saving(long c, long t, boolean l) -> { o.writeByte(7); o.writeLong(c); o.writeLong(t); o.writeBoolean(l); }
+        }
+    }
+
+    static Line read(Laws laws, DataInput i) throws IOException {
+        return switch (i.readByte()) {
+            case 0 -> new Give(i.readLong(), laws.mail(i));
+            case 1 -> new Set(i.readLong(), i.readInt(), Held.read(i), i.readLong());
+            case 2 -> new Present(i.readLong(), i.readBoolean());
+            case 3 -> { long c = i.readLong(), t = i.readLong(); int n = i.readInt(); byte[] w = n < 0 ? null : new byte[n]; if (n > 0) i.readFully(w); yield new Land(c, t, w == null ? null : () -> w, i.readBoolean() ? Ground.read(i) : null); }
+            case 4 -> new Answer(i.readLong(), i.readLong(), i.readBoolean());
+            case 5 -> new Tick();
+            case 6 -> new Wrote(Write.Key.read(i), Write.How.values()[i.readByte()], Held.read(i));
+            case 7 -> new Saving(i.readLong(), i.readLong(), i.readBoolean());
+            case 8 -> new LetGo();
+            default -> throw new IOException("a line of a later version");
+        };
+    }
+}

@@ -129,7 +129,7 @@ The whole workshop, so look here before making anything of your own, a script fo
 
 ## Layout
 `mod/` (ModDevGradle 2, NeoForge 21.1.264, Parchment, Java 21): `src/main` the mod, `matter/` and `effects/` the libraries (nested jars:
-`libraries.md`), `explosions/` and `fires/` the mods over them, `sandbox/` (knows no mod), `src/strikeLab` our strikes in the engine's lab,
+`libraries.md`), `laws/` the engine of consequences (pure Java, in the effects jar: `laws.md`), `explosions/` and `fires/` the mods over them, `sandbox/` (knows no mod), `src/strikeLab` our strikes in the engine's lab,
 `src/devtest` GameTest, scenarios and the hands of the dev client (not in the jar), `src/test` unit tests, `run/` launch folders (ignored).
 Other mods in runs are Gradle dependencies (`otherMods` in `build.gradle`). Artem's playing instance is never changed. Scripts, CI: `tools.md`.
 Python with numpy and the like runs as `uv run tools/<script>.py`. Versions: release `X.Y.Z`, then `X.Y.Z-dev`, tests `X.Y.Z-rc.N`, with `+<commit>`;
@@ -237,7 +237,7 @@ Each names its files in `paths:`; open the one that covers what you edit.
   (tick budget).
 - Nuclear: `nuclear.md` (server), `nuclear-client.md`, `nuclear-world.md` (ruins, zone behind the wave), `nuclear-flash.md`, `nuclear-shadows.md`, `nuclear-settle.md`, `ground-tremor.md`, `ruins-ahead.md`, `wave-falls.md`, `fallout.md`,
   `grid.md` (blackout).
-- What breaks and burns: `blast.md`, `destruction.md`, `falls-drawn.md`, `fire.md`.
+- What breaks and burns: `blast.md`, `destruction.md`, `falls-drawn.md`, `fire.md`, `laws.md` (the engine that is to take their place).
 - World and neighbours: `server-chunks.md`, `sable.md`, `dh.md`, `voxy.md`, `replay.md`.
 - Picture: `client.md`, `client-fx.md`, `client-fx-passes.md`, `client-views.md`, `client-bloom.md`, `client-heat.md`, `client-plume.md`, `client-blast-fx.md`,
   `client-blast-cloud.md`, `client-smoke.md`, `client-tubes.md`, `matter.md` (smoke, dust, haze), `matter-picture.md`, `matter-bricks.md`, `matter-blocks.md`, `client-glsl.md`, `client-models.md`.

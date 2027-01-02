@@ -94,7 +94,6 @@ public final class HandGameTests {
     @GameTest(template = "pad")
     public static void whatBreaksInTheHandDropsAsInTheGame(GameTestHelper t) {
         BlockPos at = new BlockPos(3, 2, 3);
-        BlockWriter w = writer(t);
         for (Block b : HOLDERS) {
             t.setBlock(at, full(b));
             fill(t, at);
@@ -106,7 +105,7 @@ public final class HandGameTests {
                 t.setBlock(at, stands);
                 if (stands == Blocks.CHEST) ((Container) t.getBlockEntity(at)).setItem(3, new ItemStack(Items.EMERALD, 5));
                 CompoundTag before = BlockWriter.whole(t.getLevel(), t.absolutePos(at));
-                w.breaks(t.absolutePos(at), was, holds);
+                BlockWriter.breaks(t.getLevel(), t.absolutePos(at), was, holds);
                 Map<String, Integer> ours = lies(t);
                 t.assertTrue(ours.equals(game), b + " at " + stands + " dropped " + ours + ", in the game " + game);
                 CompoundTag after = BlockWriter.whole(t.getLevel(), t.absolutePos(at));

@@ -16,9 +16,14 @@ public final class Stamp {
 
     private Stamp() {}
 
-    /** Above nought for a mark of ours, else below. */
+    /** Above nought for a mark of ours, below for the world's time, nought where the game writes none: what lies about in a chunk. */
     public static long of(CompoundTag chunk) {
-        return chunk.contains(KEY, Tag.TAG_LONG) ? chunk.getLong(KEY) : -1 - chunk.getLong("LastUpdate");
+        return chunk.contains(KEY, Tag.TAG_LONG) ? chunk.getLong(KEY) : chunk.contains("LastUpdate", Tag.TAG_LONG) ? -1 - chunk.getLong("LastUpdate") : 0;
+    }
+
+    /** The same save as another copy. */
+    static void as(CompoundTag chunk, long stamp) {
+        if (stamp > 0) chunk.putLong(KEY, stamp);
     }
 
     static long mark(CompoundTag chunk) {
