@@ -96,6 +96,7 @@ final class Bursts {
             List<Long> gas = new ArrayList<>();
             for (int k = 0; k < off.length; k++) if (off[k] <= Math.max(best, first) && off[k] < Double.MAX_VALUE) gas.addAll(o.buildings.get(k)); else blow(b, o.front, o.buildings.get(k), o.reach, false);
             if (!gas.isEmpty()) blow(b, o.front, gas, o.reach, true);
+            loose(o);
             if (b.given()) s.move(b.deed(), Holder.GIVEN, Holder.SKY, Holder.KG, Math.round(b.kg() * 1e6));
             s.move(b.deed(), b.given() ? Holder.GIVEN : Holder.FUEL, Holder.SKY, Holder.J, Math.round(by.joules(b) * 100));
         }
@@ -112,6 +113,13 @@ final class Bursts {
             s.kept(places);
             open = open.stream().filter(o -> { Set<Long> l = o.takes(); return o.asked.addAll(l) && o.firm.addAll(s.kept(List.of(o.b.deed()), l)); }).toList();
         }
+    }
+
+    /** A lantern, a fence, a chest are in no building: the front has said itself which of them it tears off, and each goes as it gets there. */
+    private void loose(One o) {
+        Map<Long, List<Long>> when = new TreeMap<>();
+        for (long a : o.takes()) if (!o.firm.contains(a) && by.loose(s.at(a))) when.computeIfAbsent(by.ticks(o.b, Math.sqrt(sq(At.x(a) - At.x(o.b.at())) + sq(At.y(a) - At.y(o.b.at())) + sq(At.z(a) - At.z(o.b.at())))), t -> new ArrayList<>()).add(a);
+        for (List<Long> l : when.values()) blow(o.b, o.front, l, o.reach, false);
     }
 
     private static double off(Burst b, List<Long> l) {

@@ -101,6 +101,8 @@ public final class Run implements Laws {
     /** What stands there; under the world's lowest block nothing gives. */
     Stuff stands(Sees s, long at) { return At.y(at) < bottom ? FIRM : stuff(s.at(at)); }
     boolean built(int c) { return c != 0 && Hangs.built(facts.stuff(c)); }
+    /** By itself: it is in no building, and the push tears it off where it is. */
+    boolean loose(int c) { return c != 0 && facts.stuff(c).form() == Stuff.Form.LOOSE; }
     /** Of what is built; rubble lies on it and is none of it. */
     int part(Sees s, long at) { int c = s.at(at); return c != 0 && built(c) && s.loose(at) ? 0 : c; }
     List<Long> together(Sees s, Collection<Long> from) { return Hangs.together(a -> stuff(part(s, a)), from); }

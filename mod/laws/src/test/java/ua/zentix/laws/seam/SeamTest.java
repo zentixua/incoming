@@ -171,4 +171,17 @@ class SeamTest {
         for (Struck.Gone o : w.gone()) g.add(o.block());
         return g;
     }
+
+    /** A charge in a cellar lies under all that is built: its gas lifts the floor over it as if the soil around were a part of the house. */
+    @org.junit.jupiter.api.Test
+    void aChargeUnderTheLowestBlockLiftsTheFloor() {
+        Solvers s = Doors.with(new PlainFacts());
+        int[] x = new int[49], y = new int[49], z = new int[49];
+        for (int i = 0; i < 49; i++) { x[i] = i / 7; z[i] = i % 7; }
+        Building b = new Building((p, q, r) -> q == 0 && p >= 0 && p < 7 && r >= 0 && r < 7 ? s.facts().stuff(BOARDS) : q >= 0 || q >= -3 && p > 0 && p < 6 && r > 0 && r < 6 ? Stuff.AIR : s.facts().stuff(SOIL), x, y, z);
+        Struck.Work w = s.struck().begin(b, new boolean[49], List.of(new Struck.Burst(0, 3, -3, 3, 8 * 4.6e6, 0, 8, s.facts().substance("tnt").curve(8), null)));
+        assertTrue(w.on(1e9));
+        assertTrue(w.gone().size() >= 25, "of the 25 over the cellar: " + w.gone().size());
+        assertTrue(w.out().stream().allMatch(o -> o.y() <= 0), "counted as it was asked: " + w.out());
+    }
 }

@@ -127,11 +127,10 @@ public final class Doors {
                     until = Math.max(until, to);
                     while (next < todo.size() && todo.get(next).when() < until) {
                         double now = todo.get(next).when();
-                        // the law knows no charge under the lowest block of a building: of such a one it gets the front alone
-                        if (todo.get(next) instanceof Burst) { 
+                        if (todo.get(next) instanceof Burst) {
                             // those of one moment press together: two in a house take far more than one after the other. Then those of it that send their front alone
                             List<Burst> gas = new ArrayList<>(), fronts = new ArrayList<>();
-                            for (; next < todo.size() && todo.get(next).when() == now && todo.get(next) instanceof Burst o; next++) (o.y() < 0 || o.joules() == 0 ? fronts : gas).add(o);
+                            for (; next < todo.size() && todo.get(next).when() == now && todo.get(next) instanceof Burst o; next++) (o.joules() == 0 ? fronts : gas).add(o);
                             if (gas.size() == 1) burst(gas.getFirst()); else if (!gas.isEmpty()) burst(gas);
                             fronts.forEach(this::front);
                             continue;
@@ -178,9 +177,10 @@ public final class Doors {
                     int[] of = IntStream.range(0, n).filter(i -> !gone[i]).toArray();
                     if (of.length == 0) return;
                     int[] x = Arrays.stream(of).map(i -> b.x()[i]).toArray(), y = Arrays.stream(of).map(i -> b.y()[i]).toArray(), z = Arrays.stream(of).map(i -> b.z()[i]).toArray();
-                    Cells now = left();
+                    int up = lift(l, y);
+                    Cells now = left(up);
                     Stand s = new Stand(now, x, y, z);
-                    Many w = new Many(now, s, l.stream().map(u -> new Many.Charge(u.x(), u.y(), u.z(), u.joules() / Blown.HEAT, 0)).toList(), 1);
+                    Many w = new Many(now, s, l.stream().map(u -> new Many.Charge(u.x(), u.y() + up, u.z(), u.joules() / Blown.HEAT, 0)).toList(), 1);
                     // each as far as it breaks a pane, or as the houses go: past that a charge is none to them, as Village has it
                     Many.Tops tops = new Many.Tops(List.of(s));
                     w.common = new Many.Common() {
@@ -208,22 +208,32 @@ public final class Doors {
                     }
                 }
 
-                /** The land without what has gone of the building. */
-                private Cells left() {
+                /** To the law all under 0 is ground. A charge in a cellar under the building lies lower than its lowest block: all of it is counted from the charge then. */
+                private int lift(List<Burst> l, int[] y) {
+                    int up = Math.max(0, -l.stream().mapToInt(Burst::y).min().orElse(0));
+                    for (int k = 0; k < y.length; k++) y[k] += up;
+                    return up;
+                }
+
+                /** The land without what has gone of the building, so much higher. */
+                private Cells left(int up) {
                     java.util.Set<Long> lost = new java.util.HashSet<>();
                     for (int i = 0; i < n; i++) if (gone[i]) lost.add(key(b.x()[i], b.y()[i], b.z()[i]));
-                    return lost.isEmpty() ? b.found() : (p, q, r) -> lost.contains(key(p, q, r)) ? Stuff.AIR : b.found().at(p, q, r);
+                    return lost.isEmpty() && up == 0 ? b.found() : (p, q, r) -> lost.contains(key(p, q - up, r)) ? Stuff.AIR : b.found().at(p, q - up, r);
                 }
 
                 private void burst(Burst u) {
                     int[] of = IntStream.range(0, n).filter(i -> !gone[i]).toArray();
                     if (of.length == 0) return;
                     int[] x = Arrays.stream(of).map(i -> b.x()[i]).toArray(), y = Arrays.stream(of).map(i -> b.y()[i]).toArray(), z = Arrays.stream(of).map(i -> b.z()[i]).toArray();
-                    Cells now = left();
-                    Blown w = new Blown(now, new Stand(now, x, y, z), new int[]{u.x(), u.y(), u.z()}, u.joules() / Blown.HEAT, 1, false);
-                    Outs o = new Outs(now, x, y, z, w, u);
+                    int up = lift(List.of(u), y);
+                    Cells now = left(up);
+                    Blown w = new Blown(now, new Stand(now, x, y, z), new int[]{u.x(), u.y() + up, u.z()}, u.joules() / Blown.HEAT, 1, false);
+                    Outs o = new Outs(now, x, y, z, w, new Burst(u.when(), u.x(), u.y() + up, u.z(), u.joules(), u.burns(), u.kg(), u.curve(), u.field()));
                     for (double t = Outs.LOOKS; !w.on(t); t += Outs.LOOKS) o.look(t);
-                    o.all(outs);
+                    List<Out> told = new ArrayList<>();
+                    o.all(told);
+                    for (Out q : told) outs.add(new Out(q.x(), q.y() - up, q.z(), q.face(), q.from(), q.to(), q.joules(), q.kg(), q.soot()));
                     for (Out q : outs) last = Math.max(last, q.to());
                     List<Blown.Gone> l = w.answer();
                     java.util.Map<Long, Integer> index = new java.util.HashMap<>();

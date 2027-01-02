@@ -16,6 +16,8 @@ import java.util.stream.IntStream;
 final class Buildings {
     /** Ticks without a question after which a building sleeps: what it is then counts as found. */
     static final int SLEEPS = 200;
+    /** mg: a blade of grass or a torch that is torn off is in bits, and nobody flies it (est.). */
+    private static final long LIGHT = 2_000_000;
     private final Step s;
     private final Fires fires;
     private final Run by;
@@ -37,7 +39,7 @@ final class Buildings {
         for (var e : h.bored.entrySet()) if (!by.built(s.at(e.getKey())) && by.stuff(s.at(e.getKey())).form() != Stuff.Form.FIRM) land.computeIfAbsent(e.getValue(), d -> new TreeSet<>(Hangs.ORDER)).add(e.getKey());
         Set<Long> no = s.kept(land);
         land.forEach((d, l) -> { for (long a : l) if (!no.contains(a)) goes(d, a, 0, 0, 0, Set.of(), h); });
-        for (long a : all) if (!done.contains(a) && by.built(s.at(a))) { if (s.loose(a)) { alone.add(a); continue; } List<Long> l = building(a, h); done.addAll(l); todo.add(new One(l, h)); }
+        for (long a : all) if (!done.contains(a) && (by.built(s.at(a)) || by.loose(s.at(a)) && !h.bored.containsKey(a))) { if (s.loose(a) || by.loose(s.at(a))) { alone.add(a); continue; } List<Long> l = building(a, h); done.addAll(l); todo.add(new One(l, h)); }
         lone(alone, h);
         Set<Long> round = new TreeSet<>();
         for (One o : todo) o.round(round);
@@ -331,7 +333,8 @@ final class Buildings {
         Facts.Store e = by.facts.store(s.at(at));
         boolean taken = lit != null || e != null && felt >= e.feels();
         Solid.Answer a = by.solvers.solid().ask(new Building((x, y, z) -> by.stands(s, At.of(At.x(at) + x, At.y(at) + y, At.z(at) + z)), new int[1], new int[1], new int[1]), new boolean[1], new boolean[1], press);
-        if (!taken && a.goes()[0] == Solid.Goes.STANDS) return null;
+        // what is torn off goes by the push alone: how it holds otherwise, on a wall or under a roof, the game knows
+        if (!taken && (by.loose(s.at(at)) ? a.goes()[0] != Solid.Goes.BREAKS : a.goes()[0] == Solid.Goes.STANDS)) return null;
         double v = Math.sqrt(a.vx()[0] * a.vx()[0] + a.vy()[0] * a.vy()[0] + a.vz()[0] * a.vz()[0]) / 20, most = blows.isEmpty() ? quickest(List.of(at), h) : Run.FASTEST, less = (v > most ? most / v : 1) / 20;
         return new Lone(at, doing, a.vx()[0] * less, a.vy()[0] * less, a.vz()[0] * less);
     }
@@ -361,7 +364,7 @@ final class Buildings {
         }
         Write.Piece p = s.take(deed, at, mg);
         s.move(deed, Holder.BLOCKS, Holder.PIECES, Holder.KG, mg);
-        if (h.bored.containsKey(at)) { s.bits(deed, at, p, c, mg); s.move(deed, Holder.PIECES, Holder.GROUND, Holder.KG, mg); return; }
+        if (h.bored.containsKey(at) || by.loose(c) && mg < LIGHT) { s.bits(deed, at, p, c, mg); s.move(deed, Holder.PIECES, Holder.GROUND, Holder.KG, mg); return; }
         if (by.outside) {
             Loose l = new Loose(deed, p, c, mg, vx, vy, vz);
             for (int k = Holder.J; k < Holder.KINDS; k++) s.move(deed, k == Holder.J ? Holder.SKY : Holder.GROUND, Holder.PIECES, k, by.has(l, k));
