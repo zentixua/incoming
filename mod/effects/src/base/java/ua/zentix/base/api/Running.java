@@ -5,9 +5,10 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -15,8 +16,9 @@ import ua.zentix.base.inside.Events;
 
 /**
  * The one list of events that go on. The server starts one with a state that tells all a client needs to show it from the start; whoever is near, comes
- * near or joins later gets it with its age. So a part has no packets of its own for this and no code for late joiners. Not saved: a part saves its
- * events and starts them again. Not for a stream of poses every tick.
+ * near or joins later gets it with its age. What moves or changes every tick, in an event or on a piece of land, is {@link News}: all of it, whoever's, goes to a
+ * player in one packet a tick, in the order it was told. So a part has no packets of its own and no code for late joiners. Not saved: a part saves its
+ * events and starts them again.
  */
 public final class Running {
     private Running() {}
@@ -40,7 +42,7 @@ public final class Running {
 
     /** The server's hold of an event. */
     public interface Event<S> {
-        /** What {@link Shown#id} says on the clients: a payload of the part's own names the event by it. */
+        /** What {@link Shown#id} says on the clients. */
         int id();
         Cause cause();
         Vec3 at();
@@ -48,14 +50,47 @@ public final class Running {
         /** Tells everyone near by the end of this tick. */
         void state(S now);
         /**
-         * For what moves every tick, such as pieces in the air: sends the part's own payload at once to everyone who knows the event, always after its
+         * For what moves every tick, such as pieces in the air: everyone who knows the event is told by the end of this tick, always after its
          * {@link Watcher#began}. It is not kept: with {@link #newcomers} a late joiner gets where things stand.
          */
-        void send(CustomPacketPayload news);
+        void tell(News news, byte[] what);
         /** The state a player who comes up is given, asked then; {@link #state} without it. Null: not to be told right now, asked again on the next tick. */
         void newcomers(Supplier<@Nullable S> now);
         void end();
         boolean live();
+    }
+
+    /** News of one kind, in bytes only its part reads. Registered once, on both sides, at setup. */
+    public record News(ResourceLocation id) {}
+
+    /** Reads news of a kind on the client. */
+    public interface Ear {
+        /**
+         * On the thread that reads the packets: what takes long and needs nothing of what was told before is done here.
+         *
+         * @param of the event's number ({@link Event#id}) or the chunk's ({@link ChunkPos#toLong}), or what the part has told it by
+         * @return what is then done on the client's main thread with the world the player is in, in the order the news was told
+         */
+        Consumer<Level> heard(long of, byte[] what);
+    }
+
+    public static News news(ResourceLocation id) {
+        return Events.news(new News(id));
+    }
+
+    /** News of a piece of land, to everyone who has the chunk; who gets it later is told all there is by the part, with {@link #tell}. Server thread. */
+    public static void tell(ServerLevel level, ChunkPos chunk, News news, byte[] what) {
+        level.getChunkSource().chunkMap.getPlayers(chunk, false).forEach(p -> tell(p, chunk.toLong(), news, what));
+    }
+
+    /** To one player, by the end of this tick and after the chunks he was sent in it. Server thread. */
+    public static void tell(ServerPlayer player, long of, News news, byte[] what) {
+        Events.tell(player, of, news, what);
+    }
+
+    /** Client setup: who reads news of this kind; one for each. */
+    public static void hear(News news, Ear ear) {
+        Events.hear(news, ear);
     }
 
     /** Who shows events of a type on the client; registered once, at client setup. Called on the client's main thread. */
@@ -71,7 +106,7 @@ public final class Running {
         Events.through(line);
     }
 
-    /** Client: a part's own payload about an event ({@link Event#send}) goes the way the events go. */
+    /** Client: news of an event ({@link Event#tell}) goes the way the events go. */
     public static void hear(BooleanConsumer told) {
         Events.hear(told);
     }

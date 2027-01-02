@@ -6,6 +6,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -21,6 +22,8 @@ import ua.zentix.base.api.Craft;
 import ua.zentix.blast.law.Blast;
 import ua.zentix.blast.law.Wave;
 import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Opening;
+import ua.zentix.destruction.law.Removals;
 import ua.zentix.destruction.law.Stuff;
 
 /**
@@ -44,18 +47,20 @@ final class Crafts {
         final Vec3 from, to, ex, ey, ez;
         /** What the body went through on its way that is the craft's. */
         final List<BlockPos> pierced;
+        final Craft.Pose pose;
         final Blast blast = new Blast();
         /** The charge, in its frame. */
         Vec3 at = Vec3.ZERO;
         Vec3 push = Vec3.ZERO, pushed = Vec3.ZERO;
 
-        Hull(SubLevelAccess sub, UUID id, BlockWindow window, BoundingBox box, Vec3 from, List<BlockPos> pierced) {
+        Hull(ServerLevel level, SubLevelAccess sub, UUID id, BlockWindow window, BoundingBox box, Vec3 from, List<BlockPos> pierced) {
             this.sub = sub;
             this.id = id;
             this.window = window;
             this.box = box;
             this.pierced = pierced;
             this.from = from;
+            pose = Aboard.ON ? Craft.pose(level, sub, new Vec3(box.minX() + .5 * box.getXSpan(), box.minY() + .5 * box.getYSpan(), box.minZ() + .5 * box.getZSpan())) : null;
             bounds = sub.boundingBox().toMojang();
             to = Craft.toPlot(sub, from);
             ex = Craft.toPlot(sub, from.add(1, 0, 0)).subtract(to);
@@ -75,8 +80,10 @@ final class Crafts {
 
     private final List<Hull> hulls = new ArrayList<>();
     private final double crater;
+    private final ServerLevel level;
 
-    private Crafts(double crater) {
+    private Crafts(ServerLevel level, double crater) {
+        this.level = level;
         this.crater = crater;
     }
 
@@ -88,20 +95,51 @@ final class Crafts {
             UUID id = Craft.uniqueId(sub);
             if (id == null) continue;
             BoundingBox box = Craft.plotBox(sub);
-            if (out == null) out = new Crafts(crater);
-            out.hulls.add(new Hull(sub, id, BlockWindow.shot(level, box), box, at, pierced.stream().filter(box::isInside).toList()));
+            if (out == null) out = new Crafts(level, crater);
+            out.hulls.add(new Hull(level, sub, id, BlockWindow.shot(level, box), box, at, pierced.stream().filter(box::isInside).toList()));
         }
         return out;
     }
 
-    /** What the laws do to each; any thread, once the charge has been counted over the world. {@code way}: the body came by it. */
-    void count(Blast world, Vec3 way) {
+    /** What the laws do to each; any thread, once the charge has been counted over the world. {@code cells}: the world's; {@code way}: the body came by it. */
+    void count(Blast world, Cells cells, Vec3 way) {
+        // under water nothing reaches them
+        if (Aboard.ON && world.working <= 0) return;
+        if (Aboard.ON && world.out <= Aboard.MOST) {
+            // in a hangar under the ground it is the blast in there
+            Blast at = world.inside instanceof Blast in && hulls.stream().anyMatch(h -> within(h, in) > within(h, world)) ? in : world;
+            aboard = new Aboard(level, hulls.stream().map(h -> {
+                Cells own = (x, y, z) -> h.box.isInside(x, y, z) && !h.pierced.contains(new BlockPos(x, y, z)) ? Matter.of(h.window.at(x, y, z)) : Stuff.AIR;
+                h.at = h.to.add(h.turned(new Vec3(at.x, at.y, at.z).subtract(h.from)));
+                List<BlockPos> gone = new ArrayList<>(h.pierced);
+                // what it lies on it cuts by touch; front and gas find that open
+                Direction into = touches(own, h.at, h.turned(way));
+                if (into != null) {
+                    Removals cut = new Removals();
+                    Opening.contact(own, h.at.x, h.at.y, h.at.z, into.getStepX(), into.getStepY(), into.getStepZ(), 0, at.out, crater, cut);
+                    for (int i = 0; i < cut.size; i++) gone.add(new BlockPos(cut.x[i], cut.y[i], cut.z[i]));
+                }
+                return new Aboard.Hull(h.sub, h.id, h.window, h.box, h.pose, gone);
+            }).toList(), cells, at);
+            return;
+        }
+        count(world, way);
+    }
+    private @Nullable Aboard aboard;
+
+    /** kg that get to it from there. */
+    private static double within(Hull h, Blast b) {
+        double share = h.share(b);
+        return b.working * share * share * share;
+    }
+
+    private void count(Blast world, Vec3 way) {
         for (Hull h : hulls) {
             // in a hangar under the ground it is the blast in there
-            double share = h.share(world), kg = world.working * share * share * share;
+            double kg = within(h, world);
             Vec3 at = new Vec3(world.x, world.y, world.z);
             if (world.inside instanceof Blast in) {
-                double there = h.share(in), more = in.working * there * there * there;
+                double more = within(h, in);
                 if (more > kg) {
                     kg = more;
                     at = new Vec3(in.x, in.y, in.z);
@@ -164,7 +202,11 @@ final class Crafts {
     }
 
     /** Into the world; server thread. An explosion of the game has pushed them already, by Sable's own hand. */
-    void go(ServerLevel level, Blasts.Waiting w) {
+    void go(ServerLevel level, Blasts.Waiting w, List<BooleanSupplier> later) {
+        if (aboard != null) {
+            later.add(() -> aboard.step(level, w));
+            return;
+        }
         for (Hull h : hulls) {
             if (w.order() != null && h.push.lengthSqr() > 1e-6) Craft.push(h.sub, h.pushed, h.push);
             if (!w.breaks()) continue;

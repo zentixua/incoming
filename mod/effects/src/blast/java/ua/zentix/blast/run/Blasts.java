@@ -36,6 +36,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.ModList;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.EventHooks;
@@ -228,6 +229,7 @@ public final class Blasts {
         bus.addListener(EventPriority.LOW, (DataMapsUpdatedEvent e) -> Matter.forget());
         bus.addListener((ServerAboutToStartEvent e) -> WorkBudget.background("blast", () -> {
             Blast.warm();
+            if (Aboard.ON && ModList.get().isLoaded("sable")) Aboard.warm();
             return null;
         }));
     }
@@ -425,7 +427,7 @@ public final class Blasts {
             // in the ground, however deep; what a wall loses is no crater
             Direction into = w.order == null ? null : w.order.what.into();
             seen = seen.of(blast.out, w.breaks && blast.contact.size > 0 ? into == null ? Blast.dug(blast.out, seen.high()) : into == Direction.DOWN ? 1 : 0 : 0, seen.water() > 0 ? 1 : blast.wave.away());
-            if (w.order == null || w.order.what.shown()) g.shown.add(w.cause, at, seen, false);
+            if (w.order == null || w.order.what.shown()) g.shown.add(w.cause, at, w.order == null ? seen : seen.stays(w.order.what.stays()), false);
             heat(level, at, seen, w.cause);
         }
         // nobody else knows of it, so it is shown whoever shows the charge itself
@@ -533,7 +535,7 @@ public final class Blasts {
                         for (long l : holes) big.pierced(BlockPos.getX(l), BlockPos.getY(l), BlockPos.getZ(l), way.x * PIERCED, way.y * PIERCED, way.z * PIERCED);
                         big.sort();
                     }
-                    if (crafts != null) crafts.count(big, way);
+                    if (crafts != null) crafts.count(big, there, way);
                     return big;
                 }));
             }
@@ -565,7 +567,7 @@ public final class Blasts {
                 long[] shared = w.breaks ? Arrays.stream(blast.place, 0, blast.size).filter(g.until::containsKey).toArray() : new long[0];
                 List<BlockPos> blocks = reaches(level, w, w.at, w.kg, c.seen, blast, g);
                 blast.free();
-                if (c.crafts != null) c.crafts.go(level, w);
+                if (c.crafts != null) c.crafts.go(level, w, g.beside);
                 for (BlockPos p : blocks) g.take(p.asLong(), level.getGameTime() + Going.TICKS);
                 breaks.add(() -> {
                     Front front = w.breaks ? goes(level, w, blocks, c.left, blast, g) : null;
@@ -599,14 +601,14 @@ public final class Blasts {
             double deep = Water.depth(cells, at.x, at.y, at.z);
             int floor = y;
             while (y - floor < LOOKS && Water.in(cells, at.x, floor - .5, at.z)) floor--;
-            return new Shown.Seen((float) kg, (float) -deep, (float) (deep + at.y - floor), 0, window.at(x, y, z), 1);
+            return new Shown.Seen((float) kg, (float) -deep, (float) (deep + at.y - floor), 0, window.at(x, y, z), 1, 1);
         }
         for (int k = 0; k < LOOKS; k++) {
             Stuff s = cells.at(x, y - k, z);
             // over water it dries the air like anywhere, but throws no dust
-            if (s.solid() || Water.in(cells, at.x, y - k + .5, at.z)) return new Shown.Seen((float) kg, (float) Math.max(0, at.y - (y - k + 1)), 0, 0, window.at(x, y - k, z), 1);
+            if (s.solid() || Water.in(cells, at.x, y - k + .5, at.z)) return new Shown.Seen((float) kg, (float) Math.max(0, at.y - (y - k + 1)), 0, 0, window.at(x, y - k, z), 1, 1);
         }
-        return new Shown.Seen((float) kg, LOOKS, 0, 0, Blocks.AIR.defaultBlockState(), 1);
+        return new Shown.Seen((float) kg, LOOKS, 0, 0, Blocks.AIR.defaultBlockState(), 1, 1);
     }
 
     /**
@@ -626,7 +628,7 @@ public final class Blasts {
             Cells cells = Worn.of(new Sections(left, box), cracks);
             Blast big = new Blast();
             big.run(cells, at.x, at.y, at.z, kg, 0, grounded(cells, at) ? -1 : 0, 0, w.crater());
-            if (crafts != null) crafts.count(big, Vec3.ZERO);
+            if (crafts != null) crafts.count(big, cells, Vec3.ZERO);
             return big;
         });
         g.last = laws;
@@ -647,7 +649,7 @@ public final class Blasts {
                 if (blast == null) return;
                 done(level, w, at, kg, seen, left, blast, g);
                 blast.free();
-                if (crafts != null) crafts.go(level, w);
+                if (crafts != null) crafts.go(level, w, g.beside);
             });
             return true;
         });
