@@ -58,6 +58,13 @@ public final class Run implements Laws {
     /** Blocks between these corners, both included, were changed in this tick by whoever says so: what those bore that are gone is judged. What he has put there stands until something comes to it. */
     public static Mail touched(long deed, long from, long to) { return new Touched(deed, from, to); }
 
+    /** "density", "bears" and its three ways "pull", "crush", "shear", each of all there or, as "bears/iron", of one substance. */
+    public static boolean rules(String word) { String w = word.contains("/") ? word.substring(0, word.indexOf('/')) : word; return List.of("density", "bears", "pull", "crush", "shear").contains(w); }
+    /** What holds in a ball: to be heard as a {@link Line.Rule}, and {@link #judge} with it. */
+    public static Mail rule(long deed, double x, double y, double z, double radius, Map<String, Double> times) { return new Ruled(deed, x, y, z, radius, new TreeMap<>(times)); }
+    /** A rule of that deed has begun, changed or ended in that chunk. */
+    public static Mail judge(long deed, long chunk) { return new Judge(deed, chunk); }
+
     /** A push on what stands in a ball, N·s: what is loose flies, what is joined bears it or breaks. */
     public static Mail shove(long deed, double x, double y, double z, double radius, double px, double py, double pz) { return new Shove(deed, x, y, z, radius, px, py, pz, 0); }
     /** The same by a force that lasts so many seconds: its pressure counts, which a strong thing bears for ever. */
@@ -76,6 +83,8 @@ public final class Run implements Laws {
         }
         Hits hits = new Hits();
         for (Mail m : s.mail) if (m instanceof Touched t) absent(s, t, hits);
+        for (Mail m : s.mail) if (m instanceof Judge j) judged(s, j, hits);
+        touched.addAll(hits.ruled.keySet());
         for (long a : Buildings.stood(s, this, hits.absent.keySet())) touched.add(a);
         Buildings.own(s, touched, this);
         Fires fires = new Fires(s, this);
@@ -90,6 +99,7 @@ public final class Run implements Laws {
             case Blow b -> hits.blow(b);
             case Goes g -> { }
             case Touched t -> { }
+            case Judge j -> { }
             case Fly f -> down.flies(f);
             case Bored b -> { s.own(toSet(b.chunks())); for (long at : b.at()) if (s.at(at) != 0) hits.bored.merge(at, b.deed(), Math::min); }
             case Lies l -> lies.add(l);
@@ -113,6 +123,44 @@ public final class Run implements Laws {
         for (Rest r : rests) down.rests(r, gone, fires);
         fires.keep();
     }
+    private void judged(Step s, Judge j, Hits hits) {
+        s.own(List.of(j.chunk()));
+        View v = s.land(j.chunk());
+        for (Mail m : s.rules()) if (m instanceof Ruled r && r.deed() == j.deed()) for (int q = v.low; q < v.high; q++) {
+            if (v.empty(q) || (q << 4) > r.y() + r.r() + 1 || (q << 4) + 16 < r.y() - r.r() - 1) continue;
+            for (int i = 0; i < 4096; i++) {
+                int c = v.at(i & 15, (q << 4) + (i >> 8), i >> 4 & 15);
+                if (!built(c)) continue;
+                long at = At.of((At.cx(j.chunk()) << 4) + (i & 15), (q << 4) + (i >> 8), (At.cz(j.chunk()) << 4) + (i >> 4 & 15));
+                if (r.holds(at) && !s.loose(at)) hits.ruled.put(at, j.deed());
+            }
+        }
+    }
+
+    /** What that block is here and now: by every rule that holds there. Without one the very same object. */
+    Stuff ruled(Sees s, long at, int code, Stuff plain) {
+        List<Mail> l = s.rules();
+        if (l.isEmpty() || code == 0) return plain;
+        double d = 1, pull = 1, crush = 1, shear = 1;
+        for (Mail m : l) if (m instanceof Ruled r && r.holds(at)) for (var e : r.times().entrySet()) {
+            String w = e.getKey();
+            int cut = w.indexOf('/');
+            if (cut > 0 && !facts.holds(code).containsKey(w.substring(cut + 1))) continue;
+            switch (cut > 0 ? w.substring(0, cut) : w) {
+                case "density" -> d *= e.getValue();
+                case "pull" -> pull *= e.getValue();
+                case "crush" -> crush *= e.getValue();
+                case "shear" -> shear *= e.getValue();
+                case "bears" -> { pull *= e.getValue(); crush *= e.getValue(); shear *= e.getValue(); }
+                default -> { }
+            }
+        }
+        if (d == 1 && pull == 1 && crush == 1 && shear == 1) return plain;
+        Stuff.Hold h = plain.hold();
+        return new Stuff(plain.name(), plain.form(), plain.density() * d, plain.thickness(), plain.bend() * pull, plain.turn(), plain.opens(), plain.cover(), plain.cut(), plain.natural(), plain.rubble(),
+            new Stuff.Hold(h.weight() * d, h.shear() * shear, h.pull() * pull, h.crush() * crush, h.stiffUp(), h.stiffSide()), plain.uneven());
+    }
+
     private void absent(Step s, Touched t, Hits hits) {
         s.own(toSet(t.chunks()));
         for (int y = Math.max(bottom, At.y(t.from())); y <= Math.min(top - 1, At.y(t.to())); y++) for (int x = At.x(t.from()); x <= At.x(t.to()); x++) for (int z = At.z(t.from()); z <= At.z(t.to()); z++) {
@@ -145,7 +193,7 @@ public final class Run implements Laws {
 
     Stuff stuff(int c) { return c == 0 ? Stuff.AIR : facts.stuff(c); }
     /** What stands there; under the world's lowest block nothing gives. */
-    Stuff stands(Sees s, long at) { return At.y(at) < bottom ? FIRM : stuff(s.at(at)); }
+    Stuff stands(Sees s, long at) { if (At.y(at) < bottom) return FIRM; int c = s.at(at); return ruled(s, at, c, stuff(c)); }
     boolean built(int c) { return c != 0 && Hangs.built(facts.stuff(c)); }
     /** Of what is built; rubble lies on it and is none of it. */
     int part(Sees s, long at) { int c = s.at(at); return c != 0 && built(c) && s.loose(at) ? 0 : c; }
@@ -190,6 +238,7 @@ public final class Run implements Laws {
             case Bored b -> thrown(FASTEST);
             case Shove p -> thrown(FASTEST);
             case Touched t -> thrown(FASTEST);
+            case Judge j -> thrown(FASTEST);
             case Goes g -> thrown(FASTEST);
             // what it hits may fly on with the speed it has by then, and no quicker (Hits.Hit)
             case Lies l -> l.f().hard() ? thrown(l.f().speed()) : 1;

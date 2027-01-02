@@ -25,6 +25,14 @@ public final class Engine implements Land {
     /** So many ticks a block we laid counts as lying loose; then it is part of what it touches. Longer than any building stays awake by itself; it costs some 60 bytes a block. */
     static final long LOOSE = 12_000;
     private final Map<Long, Map<Long, Boolean>> answers = new HashMap<>(), lays = new HashMap<>();
+    /** What holds in the name of a deed, from which tick on; empty: nothing. In the order of the deeds. */
+    private final TreeMap<Long, TreeMap<Long, Optional<Mail>>> rules = new TreeMap<>();
+    /** There is any: most worlds have none, and every block asks. */
+    private volatile boolean ruled;
+    @Override public List<Mail> rules(long tick) {
+        if (!ruled) return List.of();
+        synchronized (this) { return rules.values().stream().map(t -> t.floorEntry(tick)).filter(Objects::nonNull).flatMap(e -> e.getValue().stream()).toList(); }
+    }
     /** Deeds that let nothing come down. */
     private final Set<Long> holding = new java.util.concurrent.ConcurrentSkipListSet<>();
     @Override public boolean falls(long deed) { return !holding.contains(deed); }
@@ -81,6 +89,7 @@ public final class Engine implements Land {
             case Line.Found(long c, long saved, long opened) -> found(c, now, opened);
             case Line.Rests r -> {}
             case Line.Holds(long d) -> holding.add(d);
+            case Line.Rule(long d, Mail m) -> { TreeMap<Long, Optional<Mail>> t = rules.computeIfAbsent(d, k -> new TreeMap<>()); t.put(now, Optional.ofNullable(m)); ruled = true; }
             // the tick that is not over yet counts among what has not come: no step has gone by it
             case Line.Off(long d) -> { var l = mail.tailMap(now, true); l.values().forEach(t -> { t.values().forEach(v -> v.removeIf(m -> m.deed() == d && laws.said(m))); t.values().removeIf(List::isEmpty); }); l.values().removeIf(Map::isEmpty); }
             case Line.Wrote l -> { Write w = due.wrote(l, now); if (w != null) wrote(w, l.how(), now); }
@@ -362,6 +371,11 @@ public final class Engine implements Land {
         if (world % 20 == 0) forget(f);
         if (world % 200 == 0) notes.forget(world);
         found.values().removeIf(x -> x.tick < f);
+        if (ruled) {
+            // what no step asks for any more
+            rules.values().removeIf(t -> { Long k = t.floorKey(f); if (k != null) t.headMap(k, false).clear(); return t.size() == 1 && k != null && t.firstEntry().getValue().isEmpty(); });
+            ruled = !rules.isEmpty();
+        }
         if (world % 200 == 0) laid.values().removeIf(l -> { for (int k = 0; k < l.length; k += 2) if ((l[k] >> 1) + LOOSE >= f) return false; return true; });
         // what is not looked through yet still needs them
         while (fresh.isEmpty() && !recent.isEmpty() && recent.peek().tick < f) recent.poll();
@@ -465,6 +479,7 @@ public final class Engine implements Land {
         Set<Long> s = due.deeds();
         for (var t : mail.values()) for (List<Mail> l : t.values()) for (Mail m : l) s.add(m.deed());
         for (List<Kept> l : kept.values()) for (Kept k : l) s.add(k.deed());
+        s.addAll(rules.keySet());
         return s;
     }
     public synchronized long world() { return world; }
@@ -516,6 +531,8 @@ public final class Engine implements Land {
         Map<Long, long[]> lies = new HashMap<>(laid);
         List<Loose> up = List.copyOf(aloft.values());
         List<Write.Piece> down = List.copyOf(landed);
+        Map<Long, Map<Long, Optional<Mail>>> law = new TreeMap<>();
+        rules.forEach((d2, t) -> law.put(d2, new TreeMap<>(t)));
         long[] holds = holding.stream().mapToLong(v -> v).toArray();
         Bytes.Writes d = due.write(), b = books.write();
         return o -> {
@@ -544,6 +561,8 @@ public final class Engine implements Land {
             o.writeInt(down.size());
             for (Write.Piece v : down) v.write(o);
             Bytes.longs(o, holds);
+            o.writeInt(law.size());
+            for (var e : law.entrySet()) { o.writeLong(e.getKey()); o.writeInt(e.getValue().size()); for (var q : e.getValue().entrySet()) { o.writeLong(q.getKey()); o.writeBoolean(q.getValue().isPresent()); if (q.getValue().isPresent()) q.getValue().get().write(o); } }
             d.to(o);
             b.to(o);
         };
@@ -565,6 +584,7 @@ public final class Engine implements Land {
         for (int n = i.readInt(); n > 0; n--) { Loose v = Loose.read(i); aloft.put(v.piece(), v); }
         for (int n = i.readInt(); n > 0; n--) landed.add(Write.Piece.read(i));
         for (long v : Bytes.longs(i)) holding.add(v);
+        for (int n = i.readInt(); n > 0; n--) { TreeMap<Long, Optional<Mail>> t = new TreeMap<>(); rules.put(i.readLong(), t); for (int k = i.readInt(); k > 0; k--) t.put(i.readLong(), i.readBoolean() ? Optional.of(laws.mail(i)) : Optional.empty()); ruled = true; }
         due.read(i);
         books.read(i);
     }

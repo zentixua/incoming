@@ -85,6 +85,22 @@ final class Mails {
         }
         public void write(DataOutput o) throws IOException { o.writeByte(11); o.writeLong(deed); for (double v : new double[]{x, y, z, r, px, py, pz, lasts}) o.writeDouble(v); }
     }
+    /** In this ball, or at the block its middle is in, every number named here is so many times what it is. */
+    record Ruled(long deed, double x, double y, double z, double r, java.util.TreeMap<String, Double> times) implements Mail {
+        public long[] chunks() { return new Shove(deed, x, y, z, r, 0, 0, 0, 0).chunks(); }
+        boolean holds(long at) {
+            if (r == 0) return At.x(at) == Math.floor(x) && At.y(at) == Math.floor(y) && At.z(at) == Math.floor(z);
+            double a = At.x(at) + .5 - x, b = At.y(at) + .5 - y, c = At.z(at) + .5 - z;
+            return a * a + b * b + c * c <= r * r;
+        }
+        public void write(DataOutput o) throws IOException { o.writeByte(13); o.writeLong(deed); for (double v : new double[]{x, y, z, r}) o.writeDouble(v); o.writeInt(times.size()); for (var e : times.entrySet()) { o.writeUTF(e.getKey()); o.writeDouble(e.getValue()); } }
+        static Ruled read(DataInput i) throws IOException { long d = i.readLong(); double x = i.readDouble(), y = i.readDouble(), z = i.readDouble(), r = i.readDouble(); var t = new java.util.TreeMap<String, Double>(); for (int n = i.readInt(); n > 0; n--) t.put(i.readUTF(), i.readDouble()); return new Ruled(d, x, y, z, r, t); }
+    }
+    /** What holds in that chunk has changed in this tick by that deed: who stands there is asked whether he still bears what he has to. */
+    record Judge(long deed, long chunk) implements Mail {
+        public long[] chunks() { return new long[]{chunk}; }
+        public void write(DataOutput o) throws IOException { o.writeByte(14); o.writeLong(deed); o.writeLong(chunk); }
+    }
     /** Somebody has changed blocks in this box himself, in this very tick: what hung on those that are gone is judged in his name. Both corners are in it. */
     record Touched(long deed, long from, long to) implements Mail {
         public long[] chunks() {
@@ -117,6 +133,8 @@ final class Mails {
             case 0 -> new Burst(i.readLong(), i.readLong(), i.readUTF(), i.readDouble(), i.readBoolean());
             case 1 -> Blow.read(i);
             case 7 -> new Goes(i.readLong(), Bytes.longs(i));
+            case 13 -> Ruled.read(i);
+            case 14 -> new Judge(i.readLong(), i.readLong());
             case 12 -> new Touched(i.readLong(), i.readLong(), i.readLong());
             case 11 -> new Shove(i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble());
             case 10 -> new Bored(i.readLong(), Bytes.longs(i));

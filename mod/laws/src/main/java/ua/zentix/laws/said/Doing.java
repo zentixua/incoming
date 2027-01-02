@@ -54,14 +54,7 @@ final class Doing implements Deed {
             o.writeByte(1);
             id(o, id);
             o.writeLong(due);
-            Cause c = g.by();
-            o.writeUTF(c.mod());
-            id(o, c.id());
-            o.writeBoolean(c.player() != null);
-            if (c.player() != null) id(o, c.player());
-            Set<String> spared = ((Values.C) c).spared();
-            o.writeShort(spared.size());
-            for (String s : spared) o.writeUTF(s);
+            cause(o, g.by());
             Place p = g.at();
             o.writeUTF(p.world());
             o.writeBoolean(p.frame() != null);
@@ -80,9 +73,7 @@ final class Doing implements Deed {
             if (i.readByte() != 1) return null;
             UUID id = id(i);
             long due = i.readLong();
-            String mod = i.readUTF();
-            Cause c = Cause.of(mod, id(i), i.readBoolean() ? id(i) : null);
-            for (int n = i.readShort(); n > 0; n--) c = c.spares(i.readUTF());
+            Cause c = cause(i);
             String world = i.readUTF();
             UUID frame = i.readBoolean() ? id(i) : null;
             Place p = Place.of(world, frame, i.readDouble(), i.readDouble(), i.readDouble());
@@ -96,6 +87,21 @@ final class Doing implements Deed {
             return d;
         } catch (IOException e) { throw new UncheckedIOException(e); }
     }
-    private static void id(DataOutput o, UUID u) throws IOException { o.writeLong(u.getMostSignificantBits()); o.writeLong(u.getLeastSignificantBits()); }
-    private static UUID id(DataInput i) throws IOException { return new UUID(i.readLong(), i.readLong()); }
+    static void cause(DataOutput o, Cause c) throws IOException {
+        o.writeUTF(c.mod());
+        id(o, c.id());
+        o.writeBoolean(c.player() != null);
+        if (c.player() != null) id(o, c.player());
+        Set<String> spared = ((Values.C) c).spared();
+        o.writeShort(spared.size());
+        for (String s : spared) o.writeUTF(s);
+    }
+    static Cause cause(DataInput i) throws IOException {
+        String mod = i.readUTF();
+        Cause c = Cause.of(mod, id(i), i.readBoolean() ? id(i) : null);
+        for (int n = i.readShort(); n > 0; n--) c = c.spares(i.readUTF());
+        return c;
+    }
+    static void id(DataOutput o, UUID u) throws IOException { o.writeLong(u.getMostSignificantBits()); o.writeLong(u.getLeastSignificantBits()); }
+    static UUID id(DataInput i) throws IOException { return new UUID(i.readLong(), i.readLong()); }
 }

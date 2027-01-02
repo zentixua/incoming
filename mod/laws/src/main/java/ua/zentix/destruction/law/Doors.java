@@ -86,7 +86,8 @@ public final class Doors {
             int n = b.size();
             Stand s = new Stand(b.found(), b.x().clone(), b.y().clone(), b.z().clone());
             for (int i = 0; i < n; i++) if (gone[i]) s.here[i] = false;
-            Cells now = (x, y, z) -> { int i = s.at(x, y, z); return i >= 0 && !s.here[i] ? Stuff.AIR : b.found().at(x, y, z); };
+            Cells now = (x, y, z) -> { int i = s.at(x, y, z); return i >= 0 && !s.here[i] ? Stuff.AIR : b.is().at(x, y, z); };
+            if (b.now() != null) s.becomes(b.now());
             boolean[] broken = new boolean[n];
             double[][] v = new double[3][n];
             Stand.Push px = new Stand.Push(n, true, true), pz = new Stand.Push(n, false, true);
@@ -102,7 +103,7 @@ public final class Doors {
                 to.force[i] += sign * Math.round(p.peak() * bears);
                 to.blow[i] += sign * Math.round(p.push() * bears);
             }
-            boolean any = false;
+            boolean any = b.now() != null;
             for (int i = 0; i < n; i++) if (taken[i]) { s.here[i] = false; any = true; }
             if (any) s.settle();
             boolean[] was = s.here.clone();
@@ -121,11 +122,19 @@ public final class Doors {
      */
     public static final class TheStruck implements Struck {
         private final Solid solid = new TheSolid();
+        private static Building becomes(Building b, Becomes w) {
+            java.util.Map<Long, Stuff> is = new java.util.HashMap<>();
+            for (int i = 0; i < b.size(); i++) is.put(key(b.x()[i], b.y()[i], b.z()[i]), w.now().get(i));
+            return new Building(b.found(), b.x(), b.y(), b.z(), (x, y, z) -> { Stuff s = is.get(key(x, y, z)); return s != null ? s : b.found().at(x, y, z); });
+        }
         private static final Comparator<Came> ORDER = Comparator.comparingDouble(Came::when).thenComparing(Came::toString);
 
-        @Override public Work begin(Building b, boolean[] before, List<Came> came) {
+        @Override public Work begin(Building found, boolean[] before, List<Came> came) {
             List<Came> todo = new ArrayList<>(came);
             todo.sort(ORDER);
+            Becomes other = came.stream().filter(c -> c instanceof Becomes).map(c -> (Becomes) c).findFirst().orElse(null);
+            todo.removeIf(c -> c instanceof Becomes);
+            Building b = other == null ? found : becomes(found, other);
             int n = b.size();
             boolean[] gone = before.clone();
             return new Work() {
@@ -133,9 +142,12 @@ public final class Doors {
                 private final List<Out> outs = new ArrayList<>();
                 private double last, until;
                 private int next;
+                /** What it has become is asked for before anything else comes. */
+                private boolean fresh = other != null;
 
                 @Override public boolean on(double to) {
                     until = Math.max(until, to);
+                    if (fresh) { fresh = false; ask(0, new boolean[n], List.of()); }
                     while (next < todo.size() && todo.get(next).when() < until) {
                         double now = todo.get(next).when();
                         // the law knows no charge under the lowest block of a building: of such a one it gets the front alone
@@ -147,6 +159,7 @@ public final class Doors {
                             case Hit h -> press.add(new Solid.Press(h.block(), h.face(), h.peak(), h.push()));
                             case Taken t -> taken[t.block()] = !gone[t.block()];
                             case Burst u -> throw new IllegalStateException();
+                            case Becomes w -> throw new IllegalStateException();
                         }
                         ask(now, taken, press);
                     }
@@ -168,7 +181,7 @@ public final class Doors {
                     List<Solid.Press> press = new ArrayList<>();
                     double first = Double.MAX_VALUE;
                     for (int i = 0; i < n; i++) if (!gone[i]) for (int k = 0; k < 6; k++) {
-                        if (b.found().at(b.x()[i] + D[k][0], b.y()[i] + D[k][1], b.z()[i] + D[k][2]).solid()) continue;
+                        if (b.is().at(b.x()[i] + D[k][0], b.y()[i] + D[k][1], b.z()[i] + D[k][2]).solid()) continue;
                         Front.Brings g = u.field().brings(b.x()[i], b.y()[i], b.z()[i], k);
                         if (g == null || g.peak() == 0) continue;
                         press.add(new Solid.Press(i, k, g.peak(), g.push()));
@@ -184,7 +197,7 @@ public final class Doors {
                     boolean[] then = gone.clone();
                     java.util.Map<Long, Integer> lost = new java.util.HashMap<>();
                     for (int i = 0; i < n; i++) if (then[i]) lost.put(key(b.x()[i], b.y()[i], b.z()[i]), i);
-                    Cells now = lost.isEmpty() ? b.found() : (p, q, r) -> lost.containsKey(key(p, q, r)) ? Stuff.AIR : b.found().at(p, q, r);
+                    Cells now = lost.isEmpty() ? b.is() : (p, q, r) -> lost.containsKey(key(p, q, r)) ? Stuff.AIR : b.is().at(p, q, r);
                     Blown w = new Blown(now, new Stand(now, x, y, z), new int[]{u.x(), u.y(), u.z()}, u.joules() / Blown.HEAT, 1, false);
                     Outs o = new Outs(now, x, y, z, w, u);
                     for (double t = Outs.LOOKS; !w.on(t); t += Outs.LOOKS) o.look(t);

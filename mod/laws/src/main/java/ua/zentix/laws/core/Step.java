@@ -58,6 +58,7 @@ public final class Step implements Sees {
                 return near.at(x, y, z);
             }
             @Override public boolean loose(long at) { int c = at(at); return c != 0 && of.loose(at, c, tick); }
+            @Override public List<Mail> rules() { return Step.this.rules(); }
         };
     }
 
@@ -84,6 +85,8 @@ public final class Step implements Sees {
         return near.at(x, y, z);
     }
     @Override public boolean loose(long at) { int c = at(at); return c != 0 && of.loose(at, c, tick); }
+    private volatile List<Mail> rules;
+    @Override public List<Mail> rules() { List<Mail> l = rules; if (l == null) rules = l = of.rules(tick); return l; }
     /** What stood there before anybody changed it in this tick. */
     public int was(long at) {
         long c = At.chunk(at);

@@ -359,6 +359,47 @@ class SpokenTest {
         }
     }
 
+    /** What bears less than it has to comes down in the name of who said so; a little less is borne; a burst finds the weak wall weak; a rule holds on over a start, ends by its time, and its words are checked. */
+    @Test
+    void whatIsSaidToBearLessBearsLess() {
+        Rule on = Rule.at(at(4.5, 2, 4.5), 12, BY);
+        ticks(3);
+        Deed d = laws.hold(on.times("bears", .9));
+        ticks(40);
+        assertTrue(g.history.isEmpty(), g.history::toString);
+        assertEquals(List.of(d), laws.deeds("mod"));
+        g.stop();
+        g.again(new Engine(Scene.laws()));
+        laws = g.voice = new Voice(out, g.engine, new PlainFacts(), out.kept.values());
+        assertEquals(d.id(), laws.deeds("mod").getFirst().id());
+        List<News> broken = new ArrayList<>();
+        laws.told("broken", broken::add);
+        laws.deeds("mod").getFirst().change(on.times("bears/wood", .005));
+        ticks(80);
+        assertTrue(broken.size() > 20, "it stands on nothing: " + broken.size());
+        for (News n : broken.subList(0, 20)) { assertEquals(BY, n.cause()); assertEquals("weakened", n.text("why")); }
+        laws.deeds("mod").getFirst().end();
+        assertTrue(laws.deeds("mod").isEmpty());
+        for (long v : g.engine.audit()) assertEquals(0, v);
+        int[] gone = new int[2];
+        for (int k = 0; k < 2; k++) {
+            SpokenTest t = new SpokenTest();
+            List<News> done = new ArrayList<>();
+            t.laws.told("done", done::add);
+            t.ticks(3);
+            if (k == 1) t.laws.hold(on.times("bears", .5).over(3));
+            t.laws.give(Gift.at(at(4.5, .5, 4.5), 0, BY).put("tnt", .15), 1);
+            t.ticks(90);
+            assertEquals(k + 1, done.size());
+            assertTrue(t.laws.deeds("mod").isEmpty());
+            gone[k] = t.g.history.size();
+        }
+        assertTrue(gone[1] > gone[0] + 5, gone[0] + " and " + gone[1]);
+        assertThrows(IllegalArgumentException.class, () -> laws.hold(on.times("luck", 2)));
+        assertThrows(IllegalArgumentException.class, () -> laws.hold(on.times("bears/phlogiston", 2)));
+        assertThrows(UnsupportedOperationException.class, () -> laws.hold(on.plus("wind", 1, 0, 0)));
+    }
+
     /** The land under a house is taken: it comes down; a hole beside it takes nothing. */
     @Test
     void theLandUnderAHouseBearsIt() {

@@ -28,6 +28,7 @@ public final class Voice implements Laws {
     private final Facts facts;
     /** Given, and not over. */
     private final Map<Long, Doing> live = new ConcurrentHashMap<>();
+    private final Map<Long, Ruling> rules = new ConcurrentHashMap<>();
     /** They waited for a body when the world was closed: whether the engine has heard that is not sure after a cut. */
     private final Set<Doing> again = new HashSet<>();
     /** The last tick before this start. */
@@ -39,14 +40,14 @@ public final class Voice implements Laws {
     /** @param kept what was written down of deeds that may still be to come ({@link Outside#keep}) */
     public Voice(Outside out, Engine engine, Facts facts, Collection<byte[]> kept) {
         this.out = out; this.engine = engine; this.facts = facts;
-        for (byte[] b : kept) { Doing d = Doing.read(this, b); if (d != null && goesOn(d, engine.world())) { live.put(d.number, d); d.asleep = d.due > 0 && d.due <= engine.world() && d.until() == Long.MAX_VALUE; if (d.due < 0) again.add(d); } }
+        for (byte[] b : kept) { Ruling r = Ruling.read(this, b); if (r != null) { if (r.since > 0 && r.until() > engine.world()) rules.put(r.number, r); continue; } Doing d = Doing.read(this, b); if (d != null && goesOn(d, engine.world())) { live.put(d.number, d); d.asleep = d.due > 0 && d.due <= engine.world() && d.until() == Long.MAX_VALUE; if (d.due < 0) again.add(d); } }
         opened = engine.world();
         // what the log has told again while it was played was told before
         engine.met(false);
     }
 
     /** Whose deed it was, by what was kept of it; null: a later version wrote it. */
-    public static Cause cause(byte[] said) { Doing d = Doing.read(null, said); return d == null ? null : d.cause; }
+    public static Cause cause(byte[] said) { Ruling r = Ruling.read(null, said); if (r != null) return r.cause; Doing d = Doing.read(null, said); return d == null ? null : d.cause; }
 
     /** Whether a deed kept so goes on though the engine knows nothing of it: it waits for a body, or is a force that lasts. */
     public static boolean waits(byte[] said, long tick) { Doing d = Doing.read(null, said); return d != null && (d.due < 0 || d.pushes() && goesOn(d, tick)); }
@@ -210,7 +211,51 @@ public final class Voice implements Laws {
         for (String s : v.spared()) if (!SPARED.contains(s) && s.indexOf(':') < 1) try { UUID.fromString(s); } catch (IllegalArgumentException e) { throw new IllegalArgumentException("nobody knows how to spare " + s); }
     }
 
-    @Override public Deed hold(Rule rule) { throw new UnsupportedOperationException("this version of the engine does not do that yet: a rule"); }
+    @Override public Deed hold(Rule rule) {
+        Values.R r = checked(rule);
+        UUID id;
+        Ruling d;
+        int k = 0;
+        do d = new Ruling(this, id = UUID.nameUUIDFromBytes(Ruling.bytes(new UUID(0, k++), 0, r)), r, 0); while (!out.keep(d.number, r.by(), Ruling.bytes(id, 0, r)));
+        Ruling it = d;
+        rules.put(d.number, d);
+        out.soon(() -> { if (!it.over) holds(it, it.rule); });
+        return d;
+    }
+
+    /** From this tick on so, and who stands there is asked whether he still bears it. */
+    private void holds(Ruling d, Values.R now) {
+        d.rule = now;
+        d.since = engine.world() + 1;
+        out.change(d.number, d.bytes());
+        Place p = now.at();
+        out.hear(new Line.Rule(d.number, Run.rule(d.number, p.x(), p.y(), p.z(), now.radius(), now.times())));
+        judges(d, now);
+        // where it held and does not any more nothing falls, for only what is less than it was found can be too little
+    }
+    /** Land that is not in memory is not asked: what it bears there shows when something comes to it. */
+    private void judges(Ruling d, Values.R r) {
+        Place p = r.at();
+        for (int x = floor(p.x() - r.radius()) >> 4; x <= floor(p.x() + r.radius()) >> 4; x++) for (int z = floor(p.z() - r.radius()) >> 4; z <= floor(p.z() + r.radius()) >> 4; z++)
+            if (out.at(At.of(x << 4, floor(p.y()), z << 4)) >= 0) out.hear(new Line.Give(0, Run.judge(d.number, At.chunk(x, z))));
+    }
+    void change(Ruling d, Rule to) { Values.R r = checked(to); out.soon(() -> { if (d.over) return; if (d.since == 0) d.rule = r; else holds(d, r); }); }
+    void end(Ruling d) { out.soon(() -> { if (d.over) return; d.over = true; rules.remove(d.number); if (d.since != 0) { out.hear(new Line.Rule(d.number, null)); d.since = 0; out.change(d.number, d.bytes()); } }); }
+
+    private Values.R checked(Rule rule) {
+        if (!(rule instanceof Values.R r)) throw new IllegalArgumentException("a rule comes from Rule.at");
+        here(r.at());
+        known(r.by());
+        for (String w : r.times().keySet()) {
+            if (w.equals("weight") || w.equals("air")) throw not("makes " + w + " another");
+            if (!Run.rules(w)) throw new IllegalArgumentException("nobody knows what " + w + " is");
+            if (w.contains("/") && facts.substance(w.substring(w.indexOf('/') + 1)) == null) throw new IllegalArgumentException("nobody knows what " + w.substring(w.indexOf('/') + 1) + " is");
+        }
+        for (String w : r.plus().keySet()) { if (!Set.of("weight", "ground", "wind").contains(w)) throw new IllegalArgumentException("nobody knows what " + w + " is"); throw not("adds to " + w); }
+        if (r.at().frame() != null) throw not("holds round a body");
+        if (r.stick()) throw not("sticks to matter that moves");
+        return r;
+    }
     @Override public void touched(Place from, Place to, Cause by) {
         here(from);
         here(to);
@@ -224,7 +269,7 @@ public final class Voice implements Laws {
     }
     private static int floor(double v) { return (int) Math.floor(v); }
 
-    @Override public List<Deed> deeds(String mod) { List<Deed> l = new ArrayList<>(); for (Doing d : live.values()) if (d.cause.mod().equals(mod)) l.add(d); l.sort(Comparator.comparing(Deed::id)); return l; }
+    @Override public List<Deed> deeds(String mod) { List<Deed> l = new ArrayList<>(); for (Doing d : live.values()) if (d.cause.mod().equals(mod)) l.add(d); for (Ruling d : rules.values()) if (d.cause.mod().equals(mod)) l.add(d); l.sort(Comparator.comparing(Deed::id)); return l; }
 
     // ---- what is told ----
 
@@ -296,7 +341,7 @@ public final class Voice implements Laws {
     private Place spot(long at) { return Place.of(out.world(), null, At.x(at) + .5, At.y(at) + .5, At.z(at) + .5); }
 
     /** Whether anything is waited for here. */
-    public boolean waits() { return !live.isEmpty(); }
+    public boolean waits() { return !live.isEmpty() || !rules.isEmpty(); }
 
     /** The tick is about to be over: what comes in it has come. On the world's thread, before the engine hears that it is over. */
     public void tick() {
@@ -329,6 +374,10 @@ public final class Voice implements Laws {
             d.gift.put().forEach((s, kg) -> { if (kg > 0) out.burst(d.number, d.cause, d.at, s, kg, true); });
             if (d.gift.heat() > 0) out.burst(d.number, d.cause, d.at, "heat", d.gift.heat() / TNT, true);
             if (heard("done")) tell(new Told("done", d.gift.at(), now, d.cause, Map.of("late", 0.), Map.of("deed", d.id.toString())));
+        }
+        for (Ruling d : rules.values()) if (d.since != 0 && now >= d.until()) {
+            end(d);
+            if (heard("done")) tell(new Told("done", d.rule.at(), now, d.cause, Map.of("late", 0.), Map.of("deed", d.id.toString())));
         }
         boolean listens = heard("struck");
         for (Note n : engine.met(listens)) if (n.why() == Note.Why.WENT_OFF) { if (n.tick() > opened) out.burst(n.deed(), out.cause(n.deed()), n.at(), n.substance(), n.kg(), false); } else if (listens) tell(news("struck", n.at(), n.tick(), n.deed(), Math.max(0, out.at(n.at())), 0, null, n));

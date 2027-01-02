@@ -20,6 +20,7 @@
   "zentix_effects.why.struck": "Блок %s %s %s получил сильный удар.",
   "zentix_effects.why.pushed": "Блок %s %s %s сорвало ударом.",
   "zentix_effects.why.fell": "Блок %s %s %s упал: исчезло то, что его держало.",
+  "zentix_effects.why.weakened": "Блок %s %s %s упал: он выдерживал меньше, чем должен, так сказал об этом месте мод.",
   "zentix_effects.why.slid": "Блок %s %s %s лежал свободно и упал дальше: исчезло то, на чём он лежал.",
   "zentix_effects.why.crushed": "Блок %s %s %s раздроблен зарядом, который его касался.",
   "zentix_effects.why.burnt": "Блок %s %s %s прогорел насквозь.",

@@ -30,6 +30,7 @@ final class Buildings {
         all.addAll(h.blows.keySet());
         all.addAll(h.taken.keySet());
         all.addAll(h.bored.keySet());
+        all.addAll(h.ruled.keySet());
         for (long a : h.absent.keySet()) over(s, h.absent.get(a), a);
         Set<Long> done = new HashSet<>();
         List<One> todo = new ArrayList<>();
@@ -180,6 +181,7 @@ final class Buildings {
             for (Blow b : burst) for (int k = 0; k < b.at().length; k++) if (index.containsKey(b.at()[k])) { double p = b.brings()[Blow.OF * k + 1]; doing.merge(b.deed(), p, Double::sum); felt.merge(b.at()[k], p, Double::sum); pushed(b, k, p); }
             for (long a : now) { for (Hits.Hit p : h.on.getOrDefault(a, List.of())) { doing.merge(p.deed(), p.push(), Double::sum); felt.merge(a, p.push(), Double::sum); } Long d = h.takes(a); if (d != null) doing.merge(d, 0., Double::sum); }
             for (long a : at) { Long d = h.absent.get(a); if (d != null) doing.merge(d, 0., Double::sum); }
+            for (long a : now) { Long d = h.ruled.get(a); if (d != null) doing.merge(d, 0., Double::sum); }
             deed = most(doing);
 
             // what goes by another law than the push: burnt through, or a store that was struck hard enough
@@ -222,7 +224,7 @@ final class Buildings {
                 Struck.Gone g = by.get(a);
                 int i = index.get(a);
                 if (taken[i] && !firm.contains(a)) came.note(a, deed, s.tick, came.taken(a));
-                else if (g != null) came.note(a, deed, goes[i], g.fell() ? Note.Why.FELL : Note.Why.PUSHED);
+                else if (g != null) came.note(a, deed, goes[i], !g.fell() ? Note.Why.PUSHED : !h.ruled.isEmpty() && burst.isEmpty() && came.on.isEmpty() ? Note.Why.WEAKENED : Note.Why.FELL);
                 came.met(a, deed);
             }
             long last = s.tick;
@@ -269,10 +271,10 @@ final class Buildings {
         void note(long at, long deed, long tick, Note.Why why) {
             double[] v = on.getOrDefault(at, new double[2]);
             Facts.Store own = why == Note.Why.WENT_OFF ? by.facts.store(s.at(at)) : null;
-            if (own != null) { s.note(new Note(at, tick, deed, why, v[0], v[1], Run.bears(by.stuff(s.at(at))), at, own.substance(), own.kg())); return; }
-            s.note(new Note(at, tick, deed, why, v[0], v[1], Run.bears(by.stuff(s.at(at))), most == null ? 0 : most.from(), most == null ? "" : most.substance(), most == null ? 0 : most.kg()));
+            if (own != null) { s.note(new Note(at, tick, deed, why, v[0], v[1], Run.bears(by.stands(s, at)), at, own.substance(), own.kg())); return; }
+            s.note(new Note(at, tick, deed, why, v[0], v[1], Run.bears(by.stands(s, at)), most == null ? 0 : most.from(), most == null ? "" : most.substance(), most == null ? 0 : most.kg()));
         }
-        void met(long at, long deed) { double[] v = on.get(at); if (v != null && v[0] > 0 && v[0] >= Run.bears(by.stuff(s.at(at)))) note(at, deed, s.tick, Note.Why.STRUCK); }
+        void met(long at, long deed) { double[] v = on.get(at); if (v != null && v[0] > 0 && v[0] >= Run.bears(by.stands(s, at))) note(at, deed, s.tick, Note.Why.STRUCK); }
     }
 
     private static BitSet bits(boolean[] b) { BitSet s = new BitSet(); for (int i = 0; i < b.length; i++) s.set(i, b[i]); return s; }
@@ -299,9 +301,13 @@ final class Buildings {
         boolean[] before = new boolean[m];
         Set<Long> own = new HashSet<>();
         List<Struck.Came> came = new ArrayList<>();
+        Stuff[] is = new Stuff[m];
+        boolean other = false;
         for (int k = 0; k < m; k++) {
             long a = at[of[k]];
             own.add(a);
+            Stuff plain = by.stuff(code[of[k]]);
+            other |= (is[k] = by.ruled(s, a, code[of[k]], plain)) != plain;
             x[k] = At.x(a) - ox; y[k] = At.y(a) - oy; z[k] = At.z(a) - oz;
             before[k] = lost[of[k]];
             if (taken[of[k]]) came.add(new Struck.Taken(0, k));
@@ -310,6 +316,7 @@ final class Buildings {
             for (Hits.Hit p : h.on.getOrDefault(a, List.of())) { f[p.face()][0] = Math.max(f[p.face()][0], p.peak()); f[p.face()][1] += Math.rint(p.push() * 1000); }
             for (int q = 0; q < 6; q++) if (f[q][1] > 0) came.add(new Struck.Hit(0, k, q, f[q][0], f[q][1] / 1000));
         }
+        if (other) came.add(new Struck.Becomes(List.of(is)));
         for (Blow b : burst) {
             record Face(long at, int face) {}
             Map<Face, Integer> faces = new HashMap<>();
