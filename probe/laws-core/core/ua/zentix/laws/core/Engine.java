@@ -99,9 +99,11 @@ public final class Engine {
             }
             case LAY -> {
                 if (how == Write.How.EMPTY || how == Write.How.KEPT) change(tick, w.at(), (short) 0);
+                // it is not whole again, for it was never taken
+                if (how == Write.How.EMPTY) books.move(w.deed(), Holder.GAME, Holder.WHOLE, Holder.KG, laws.mg(w.code()) - w.mg());
                 if (how == Write.How.GONE || how == Write.How.KEPT) books.move(w.deed(), Holder.GAME, Holder.ITEMS, Holder.KG, laws.mg(w.code()));
             }
-            case DROP -> { if (how == Write.How.EMPTY) books.move(w.deed(), Holder.ITEMS, Holder.GAME, Holder.KG, laws.mg(w.code())); }
+            case DROP -> { if (how == Write.How.EMPTY) { books.move(w.deed(), Holder.ITEMS, Holder.GAME, Holder.KG, laws.mg(w.code())); books.move(w.deed(), Holder.GAME, Holder.WHOLE, Holder.KG, laws.mg(w.code()) - w.mg()); } }
         }
     }
 

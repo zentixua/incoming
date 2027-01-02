@@ -39,6 +39,7 @@ final class Attack {
         if (kind.equals("top")) return top(k, dx, dz);
         if (kind.equals("creep")) return creep(k, dx, dz);
         if (kind.equals("leap")) return leap(k, dx, dz);
+        if (kind.equals("stale")) return stale(k, dx, dz);
         if (kind.equals("far")) return far(k, dx, dz);
         if (kind.equals("quiet")) return quiet(k, dx, dz);
         if (kind.equals("slow")) return slow(k, dx, dz);
@@ -166,6 +167,17 @@ final class Attack {
         s.until = 290; s.back = 1; return s;
     }
 
+    /** A log burns far off; two charges at one hut a few ticks apart; from 1000 on in land away from memory. */
+    static Scene stale(int k, int dx, int dz) {
+        Random r = new Random(k);
+        Scene s = new Scene("stale " + k); s.dx = dx; s.dz = dz; s.land(-96, -96, 175, 127);
+        s.set(8, 0, 8, Matter.LOG); s.light(2, 8, 0, 8);
+        s.house(66, 2, 9, 8, 1, Matter.BOARDS, Matter.BOARDS);
+        if (k >= 1000) { s.away(48, -32, 95, 47); s.burst(4, 0, 70, 0, 14, 2); s.back = 200; }
+        int t = (k >= 1000 ? 90 : 50) + r.nextInt(20); s.burst(t, 0, 70, 0, 0, 2); s.burst(t + 2 + r.nextInt(6), 0, 76, 0, 6, 2);
+        s.until = 290; s.back = k >= 1000 ? 200 : 1; return s;
+    }
+
     /** Bigger: more houses, long walls over chunk borders, many stores, bigger charges, several at one tick, high ones; twice: a second wave within and after 200 ticks. */
     static Scene violent(long seed, int dx, int dz, boolean twice) {
         Random r = new Random(seed * 77 + 5);
@@ -240,6 +252,7 @@ final class Attack {
                     Game g;
                     switch (what) {
                         case "order" -> { g = new Game(s, new Game.Ways(k, 20, 20, .05, .03, r.nextBoolean() ? 1 << 30 : 20, k % 4 < 2), new Here(), engine(k), new Drive()); Runs.mixed(g, r, 1 + r.nextInt(r.nextBoolean() ? 3 : 60)); }
+                        case "gaps" -> { Engine en = engine(2L * k); g = new Game(s, new Game.Ways(k, 0, 0, .05, .03, 1 << 30, k % 2 == 0), new Here(), en, new Drive()); while (!g.over()) { for (int q = r.nextInt(40); q >= 0 && !g.over(); q--) g.tick(); do { while (g.engine.work()) { } } while (r.nextInt(3) > 0 && g.serve()); } }
                         case "threads" -> { g = new Game(s, new Game.Ways(k, 5, 5, .05, .03, 200, k % 2 == 0), new Here(), new Engine(new Here()), new Drive()); Runs.threads(g, 2 + k % 4, k % 3 * 400); }
                         case "kill1", "kill2", "kill3", "killt" -> { int n = what.equals("kill3") ? 3 : what.equals("kill2") ? 2 : 1; int[] c = new int[n]; for (int q = 0; q < n; q++) c[q] = 1 + r.nextInt(many > 0 && a.length > 5 ? Integer.parseInt(a[5]) : 120); name += " cuts " + Arrays.toString(c); g = cut(s, k, c, .03, a.length > 6 ? Double.parseDouble(a[6]) : .02, what.equals("killt")); }
                         case "moved" -> { int[] q = {new int[]{-40, -40}[0], -33, -7, 3, 8, -16, -32, 16}; int[][] w = {{5, 11}, {-40, -40}, {-7, 0}, {0, -33}, {-16, -16}, {16, 32}, {3, 8}, {-1000003, 777}}; Scene m = shift(s, w[k % 8][0], w[k % 8][1]); name += " by " + m.dx + "," + m.dz; g = Runs.plain(m); }

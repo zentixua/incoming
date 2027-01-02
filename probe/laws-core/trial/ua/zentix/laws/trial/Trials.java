@@ -32,7 +32,7 @@ final class Trials {
 
     /** One thread that keeps up with the world but for a few ticks now and then; guards and disk answer at once. */
     private static Game keeping(Scene s, long seed, Wait.Rule rule) {
-        Game g = new Game(s, new Game.Ways(seed, 0, 0, .05, .03, 1 << 30, false), new Here(), engine(rule, 4 * seed), new Drive());
+        Game g = new Game(s, new Game.Ways(seed, 0, 0, .05, .03, 1 << 30, true), new Here(), engine(rule, 4 * seed), new Drive());
         Runs.keeping(g, new Random(seed));
         return g;
     }

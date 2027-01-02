@@ -23,7 +23,7 @@ public final class Journal {
     public final Engine engine;
     public final Unsaved unsaved = new Unsaved();
     private long line;
-    /** Lines heard since the last tick was over: what the world has said of the tick it was in when it stopped, and need not say again. */
+    /** Gifts, changes and comings heard since the last tick was over: what the world has said of the tick it was in when it stopped, and need not say again. */
     public int open;
     /** Bytes written to the log, and the last record's. */
     public long logged, recorded;
@@ -88,7 +88,7 @@ public final class Journal {
     }
 
     private void take(Line l) {
-        open = l instanceof Line.Tick || l instanceof Line.LetGo ? 0 : open + 1;
+        open = l instanceof Line.Tick ? 0 : l instanceof Line.Give || l instanceof Line.Set || l instanceof Line.Present ? open + 1 : open;
         unsaved.hear(l);
         engine.hear(l);
     }

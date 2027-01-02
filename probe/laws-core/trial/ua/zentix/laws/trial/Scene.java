@@ -121,7 +121,7 @@ final class Scene {
         Scene s = new Scene(name);
         s.dx = dx; s.dz = dz;
         boolean all = name.equals("street");
-        if (all) s.land(-124, -194, 323, 153); else if (name.startsWith("walk")) s.land(-64, -64, 300, 80); else if (name.equals("rim")) s.land(-124, -180, 60, -20); else if (name.equals("fire")) s.land(0, -14, 130, 120); else if (name.equals("thrown")) s.land(30, -4, 180, 153); else if (name.equals("after")) s.land(-64, -64, 79, 79); else if (name.equals("claim")) s.land(86, -148, 223, -12); else s.land(-34, -140, 111, -1);
+        if (all) s.land(-124, -194, 323, 153); else if (name.startsWith("walk")) s.land(-176, -176, 415, 191); else if (name.equals("rim")) s.land(-124, -180, 60, -20); else if (name.equals("fire")) s.land(0, -14, 130, 120); else if (name.equals("thrown")) s.land(30, -4, 180, 153); else if (name.equals("after")) s.land(-64, -64, 79, 79); else if (name.equals("claim")) s.land(86, -148, 223, -12); else s.land(-34, -140, 111, -1);
         if (all || name.equals("walk")) s.walk(8, false);
         if (all || name.equals("walk late")) s.walk(all ? -36 : 8, true);
         if (all || name.equals("rim")) s.rim();

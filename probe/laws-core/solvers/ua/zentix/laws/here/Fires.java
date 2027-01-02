@@ -56,6 +56,8 @@ final class Fires {
     }
 
     void keep() {
+        // burnt through, and a guard keeps the block: it is whole, and its fire is out
+        now.values().removeIf(f -> { if (f.bell() > s.tick) return false; s.move(f.deed(), Holder.WHOLE, Holder.BLOCKS, Holder.KG, f.burnt()); return true; });
         for (var e : was.entrySet()) if (now.get(e.getKey()) != e.getValue()) s.drop(e.getValue());
         for (var e : now.entrySet()) if (was.get(e.getKey()) != e.getValue()) s.put(e.getValue());
     }
