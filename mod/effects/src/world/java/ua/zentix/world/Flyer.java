@@ -21,7 +21,7 @@ public interface Flyer {
         void bits(Loose key, BlockPos at);
 
         /** The piece it is part of has struck what stands: Pa and N s on that face, and its speed, m/s. */
-        void strikes(Loose key, BlockPos at, Direction face, double peak, double push, double speed);
+        void knocks(Loose key, BlockPos at, Direction face, double peak, double push, double speed);
     }
 
     /** They have left the world in this tick. */
