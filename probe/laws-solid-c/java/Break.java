@@ -114,7 +114,18 @@ public final class Break {
     public static long ask(Cells cells, int x, int y, int z, double peak, double impulse, double wx, double wy, double wz) {
         boolean gas = wx == 0 && wy == 0 && wz == 0;
         if (cells.at(x, y, z).form() == Form.VOID) return pack(false, 0, 1, 1, 0);
-        return ask(cells, x, y, z, peak, impulse, wx, wy, wz, gas, gas ? thinWay(cells, x, y, z) : faceWay(cells, x, y, z, wx, wy, wz));
+        if (gas) return thinnest(cells, x, y, z, peak, impulse);
+        int way = faceWay(cells, x, y, z, wx, wy, wz), other = Math.abs(wx) != Math.abs(wz) || way >> 1 == 1 ? way : way < 2 ? 4 + (wz < 0 ? 1 : 0) : wx < 0 ? 1 : 0;
+        long a = ask(cells, x, y, z, peak, impulse, wx, wy, wz, false, way);
+        // straight from the corner neither side comes first: both are asked, or a house turned would break otherwise
+        return other == way || open(cells, x, y, z, other) != open(cells, x, y, z, way) ? a : weaker(a, ask(cells, x, y, z, peak, impulse, wx, wy, wz, false, other));
+    }
+    private static boolean open(Cells cells, int x, int y, int z, int way) { return !cells.at(x - DX[way], y - DY[way], z - DZ[way]).solid(); }
+    /** Of two answers about one block the one by which it goes, and goes the sooner. */
+    private static long weaker(long a, long b) {
+        if (breaks(a) != breaks(b)) return breaks(a) ? a : b;
+        int c = breaks(a) ? Double.compare(speed(a), speed(b)) : Double.compare(strain(a), strain(b));
+        return c != 0 ? c > 0 ? a : b : peakShare(a) >= peakShare(b) ? a : b;
     }
 
     /** The same for still gas that stands denser on one side: it presses along {@code way} (0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z), into the open face there. */
@@ -294,15 +305,20 @@ public final class Break {
         return best < 0 || most < .2 && turned > .5 ? any : best;
     }
 
-    /** Still gas: the thinnest way out. */
-    private static int thinWay(Cells cells, int x, int y, int z) {
+    /** Still gas: the thinnest way out; of several as thin the one that gives. */
+    private static long thinnest(Cells cells, int x, int y, int z, double peak, double impulse) {
         for (int deep = 1; deep < DEEP; deep++) {
+            long best = 0;
+            boolean any = false;
             for (int d = 0; d < 6; d++) {
-                if (cells.at(x - DX[d], y - DY[d], z - DZ[d]).solid()) continue;
-                if (!cells.at(x + DX[d] * deep, y + DY[d] * deep, z + DZ[d] * deep).solid()) return d;
+                if (!open(cells, x, y, z, d) || cells.at(x + DX[d] * deep, y + DY[d] * deep, z + DZ[d] * deep).solid()) continue;
+                long a = ask(cells, x, y, z, peak, impulse, 0, 0, 0, true, d);
+                best = any ? weaker(best, a) : a;
+                any = true;
             }
+            if (any) return best;
         }
-        return 0;
+        return ask(cells, x, y, z, peak, impulse, 0, 0, 0, true, 0);
     }
 
     /** Whether what holds the plate so far along {@code d} is wood alone. */

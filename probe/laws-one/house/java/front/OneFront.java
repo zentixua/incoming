@@ -921,6 +921,16 @@ public final class OneFront {
                         l = w[q + nb];
                         bestSide = c * 2;
                     }
+                    // the corners are laid with the sides along x; who stands beside one on the other sides is met from there as well, or a house turned would break otherwise
+                    if (axis == 2) for (int e = -1; e <= 1; e += 2) {
+                        if (j != e * (m - 1) || e * m < x0 || e * m > x1) continue;
+                        int corner = o + e * sx;
+                        if (open[corner] >= 1 && peak[corner] > p) {
+                            p = peak[corner];
+                            l = late[corner];
+                            bestSide = e < 0 ? 1 : 0;
+                        }
+                    }
                     if (p <= DARK) continue;
                     long ans = strike(o, x, y, z, root(p, false), root(l, true), bestSide, out, core);
                     if (Break.breaks(ans)) {
