@@ -131,36 +131,52 @@ public final class Break {
     /** Movement under a push that stays, against its movement under the same momentum given at once. */
     static double flat(double p) { return p <= 1 ? 0 : 1 - 1 / p; }
 
-    /** {@code impulse} below nought: of a push that stays. */
-    private static long ask(Cells cells, int x, int y, int z, double peak, double impulse, double wx, double wy, double wz, boolean gas, int way) {
-        Stuff s = cells.at(x, y, z);
-        boolean flat = impulse < 0;
-        impulse = Math.abs(impulse);
-        if (s.form() == Form.FIRM || !(peak > 0) || !(impulse > 0)) return pack(false, way, 1 - s.cover(), 1 - s.cover(), 0);
-        double cos = gas ? 1 : wx * DX[way] + wy * DY[way] + wz * DZ[way];
-        double p = gas ? peak : onFace(peak, cos), i = impulse * p / peak;
-        double weak = uneven(x, y, z), resist, mass = s.mass(), limit;
-
+    /**
+     * A block as part of its plate, for a push along one way: all that has to be looked up in the blocks before it can be asked. As long as the blocks round it stay, the plate does, and may be asked with any push.
+     */
+    static final class Plate {
+        private final Stuff s;
+        private final int way;
+        /** Nothing is there; nothing breaks it; it is a plate and no pane, fence or crown. */
+        private boolean empty, firm, plate;
+        private double weak, mass, limit, resist, moment, stays, held, middle, drain, was;
+        private Plate(Stuff s, int way) { this.s = s; this.way = way; }
+        /** The answer of {@link Break#press}. */
+        long press(double peak, double impulse) { return empty ? pack(false, 0, 1, 1, 0) : ask(this, peak, impulse, 1, true); }
+    }
+    static Plate plate(Cells cells, int x, int y, int z, int way) {
+        Plate m = new Plate(cells.at(x, y, z), way);
+        m.empty = m.s.form() == Form.VOID;
+        if (!m.empty && m.s.form() != Form.FIRM) measure(cells, x, y, z, m);
+        return m;
+    }
+    private static void measure(Cells cells, int x, int y, int z, Plate m) {
+        Stuff s = m.s;
+        int way = m.way;
+        m.weak = uneven(x, y, z);
+        m.mass = s.mass();
+        m.was = Math.min(.98, clamp(cells.strain(x, y, z)));
         if (s.form() == Form.LOOSE || s.form() == Form.CROWN) {
-            resist = s.bend() * weak;
-            limit = s.turn();
+            m.resist = s.bend() * m.weak;
+            m.limit = s.turn();
         } else if (s.form() == Form.PANE) {
             // held on four sides by its own frame, one metre each way
-            resist = 16 / 6.0 * s.bend() * s.thickness() * s.thickness() * 2 * weak;
-            limit = Math.max(s.thickness() / 2, s.turn() / 2);
+            m.resist = 16 / 6.0 * s.bend() * s.thickness() * s.thickness() * 2 * m.weak;
+            m.limit = Math.max(s.thickness() / 2, s.turn() / 2);
         } else {
             double thick = 0, strong = 0;
             int layers = 0, dx = DX[way], dy = DY[way], dz = DZ[way];
-            mass = 0;
+            double mass = 0;
+            m.plate = true;
             for (Stuff b = s; layers < DEEP && b.solid(); ) {
-                if (b.form() == Form.FIRM) return pack(false, way, 0, 0, 0);
+                if (b.form() == Form.FIRM) { m.firm = true; return; }
                 thick += b.thickness();
                 strong += b.bend() * b.thickness();
                 mass += b.mass();
                 layers++;
                 b = cells.at(x + dx * layers, y + dy * layers, z + dz * layers);
             }
-            if (layers == DEEP) return pack(false, way, 0, 0, 0);
+            if (layers == DEEP) { m.firm = true; return; }
             // what is mortared bears by its arch between two holds; where it has one it holds by a tenth of that, as in the joints, and by its weight
             boolean arches = s.turn() == 0 && !s.natural();
             double moment = strong * thick / 6, own = s.bend() * s.thickness() * s.thickness();
@@ -194,27 +210,47 @@ public final class Break {
                 for (int k = 1; k <= DEEP && cells.at(x + DX[d] * k, y + DY[d] * k, z + DZ[d] * k).plate(); k++) {
                     int cx = x + DX[d] * k, cy = y + DY[d] * k, cz = z + DZ[d] * k;
                     if (reach(cells, cx, cy, cz, across * 2, way, 1, s, own) <= 0 || reach(cells, cx, cy, cz, across * 2 + 1, way, 1, s, own) <= 0) continue;
-                    double l = k + Math.abs(reach(cells, x, y, z, d ^ 1, way, 1, s, own)) - 1, h = (arches ? 2 * .1 : 2) / (l * l), m = (k - .5) / l;
-                    if (held == 0 || h / m > held / middle || h / m == held / middle && l < span) {
+                    double l = k + Math.abs(reach(cells, x, y, z, d ^ 1, way, 1, s, own)) - 1, h = (arches ? 2 * .1 : 2) / (l * l), mid = (k - .5) / l;
+                    if (held == 0 || h / mid > held / middle || h / mid == held / middle && l < span) {
                         held = h;
-                        middle = m;
+                        middle = mid;
                         span = l;
                     }
                     break;
                 }
             }
-            limit = Math.max(thick / 2, s.turn() * Math.max(1, span) / 2);
+            m.limit = Math.max(thick / 2, s.turn() * Math.max(1, span) / 2);
+            m.mass = mass; m.moment = moment; m.stays = stays; m.held = held; m.middle = middle; m.drain = drain;
+        }
+    }
+
+    private static long ask(Cells cells, int x, int y, int z, double peak, double impulse, double wx, double wy, double wz, boolean gas, int way) {
+        Plate m = new Plate(cells.at(x, y, z), way);
+        if (m.s.form() != Form.FIRM && peak > 0 && impulse != 0) measure(cells, x, y, z, m);
+        return ask(m, peak, impulse, gas ? 1 : wx * DX[way] + wy * DY[way] + wz * DZ[way], gas);
+    }
+
+    /** {@code impulse} below nought: of a push that stays. */
+    private static long ask(Plate m, double peak, double impulse, double cos, boolean gas) {
+        Stuff s = m.s;
+        int way = m.way;
+        boolean flat = impulse < 0;
+        impulse = Math.abs(impulse);
+        if (s.form() == Form.FIRM || !(peak > 0) || !(impulse > 0)) return pack(false, way, 1 - s.cover(), 1 - s.cover(), 0);
+        if (m.firm) return pack(false, way, 0, 0, 0);
+        double p = gas ? peak : onFace(peak, cos), i = impulse * p / peak, resist = m.resist, mass = m.mass, limit = m.limit;
+        if (m.plate) {
             // a pulse still pressing when the plate gives takes it whole; a shorter one is over and only its middle has gone
             double whole = clamp(2 * i / p / Math.sqrt(2 * limit * mass / p) / 2 - 1);
-            middle += (1 - middle) * whole;
+            double middle = m.middle + (1 - m.middle) * whole;
             // held by nothing in its own plane: only its weight keeps it
-            resist = held == 0 ? 500 + mass * 9.81 * .6 : (moment * held + stays) / Math.max(.25, middle) * weak;
-            if (!gas && drain < SPAN && p > peak) {
-                double lasts = 2 * i / p, drains = 3 * (drain - .5) / (SOUND * Math.sqrt(1 + 6 * peak / (7 * P0)));
+            resist = m.held == 0 ? 500 + mass * 9.81 * .6 : (m.moment * m.held + m.stays) / Math.max(.25, middle) * m.weak;
+            if (!gas && m.drain < SPAN && p > peak) {
+                double lasts = 2 * i / p, drains = 3 * (m.drain - .5) / (SOUND * Math.sqrt(1 + 6 * peak / (7 * P0)));
                 i = impulse + (i - impulse) * Math.min(1, drains / lasts);
             }
         }
-        double was = Math.min(.98, clamp(cells.strain(x, y, z))), moved = i * i * (flat ? flat(p / resist) : pulse(p / resist)), needed = 2 * MOVING * mass * resist * limit * (1 - was);
+        double was = m.was, moved = i * i * (flat ? flat(p / resist) : pulse(p / resist)), needed = 2 * MOVING * mass * resist * limit * (1 - was);
         if (moved < needed) return pack(false, way, 1 - s.cover(), 1 - s.cover(), needed > 0 ? was + (1 - was) * moved / needed : 0);
         double speed = Math.min(FASTEST, Math.sqrt(moved - needed) / mass);
         double until = Math.sqrt(2 * s.opens() * mass / p) / (2 * i / p), leak = RUBBLE_LEAK * (1 - Math.sqrt(needed / moved));

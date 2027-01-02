@@ -1,14 +1,14 @@
 package ua.zentix.destruction.law;
 import java.util.*;
 import java.util.stream.*;
-/** Which number of the step moves the answer: six scenes of wood and stone, the sum of blocks lost at six charges, by the first step, its share of the time gone by, and the longest. Args: triples first,share,last. */
+/** Which number of the step moves the answer: six scenes of wood and stone, the sum of blocks lost at six charges, by the first step and its share of the time gone by. Args: pairs first,share. */
 final class Steps {
     public static void main(String[] a) {
         Mark.law = Joined::lost;
         List<Mark.Scene> sc = Mark.scenes(0xabc1).stream().filter(s -> !s.name().contains("outside") && (s.name().startsWith("wooden") || s.name().startsWith("stone"))).toList();
         for (String c : a) {
             double[] v = Arrays.stream(c.split(",")).mapToDouble(Double::parseDouble).toArray();
-            Blown.FIRST = v[0]; Blown.SHARE = v[1]; Blown.LAST = v[2];
+            Blown.FIRST = v[0]; Blown.SHARE = v[1];
             long z = System.nanoTime();
             int[][] n = new int[sc.size()][6];
             double f = 1 + 1e-9 * c.hashCode() / 4e9;
