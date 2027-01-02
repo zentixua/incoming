@@ -387,6 +387,32 @@ public final class MatterEngine {
     public void eye(float x, float y, float z) { eyeX = x; eyeY = y; eyeZ = z; waves.frame(); }
     void eyeAt(float[] to) { to[0] = eyeX; to[1] = eyeY; to[2] = eyeZ; }
 
+    /**
+     * Where the player's view has looked of late: when, which way, the cosine of half its widest opening with some room round it, and how wide it is beside the usual one. A place counts by the finest of those that held it, so a look through binoculars gets finer cells, a quick turn of the head
+     * costs nothing, and only what nobody has looked at for {@link #HOLDS} s is kept {@link #UNSEEN} times coarser. None is told: all is in view.
+     */
+    private final java.util.ArrayDeque<float[]> views = new java.util.ArrayDeque<>();
+    /** Trials: {@code -Dmatter.unseen=3}, 1 or less: wherever one looks, all the same; {@code -Dmatter.holds=} s. */
+    private static final float UNSEEN = Float.parseFloat(System.getProperty("matter.unseen", "1")), HOLDS = Float.parseFloat(System.getProperty("matter.holds", "5"));
+    /** Half the height of the usual view at the distance 1 (70 degrees), the finest a glass may ask for beside it, and how often a view is kept, s. */
+    private static final float USUAL = .7002f, GLASS = .1f, OFTEN = .25f;
+
+    /** The view of the player: a unit vector, half its height and half its diagonal at the distance 1. */
+    void view(float x, float y, float z, float high, float across) {
+        if (UNSEEN <= 1) return; double half = Math.min(Math.atan(across) + .17, Math.PI);      // ten degrees round it
+        float[] v = {time, x, y, z, (float) half, clamp(high / USUAL, GLASS, 1)}, last = views.peekLast();
+        while (!views.isEmpty() && (views.peekFirst()[0] < time - HOLDS || views.peekFirst()[0] > time)) views.pollFirst();
+        if (last == null || views.isEmpty() || time - last[0] >= OFTEN || last[1] * x + last[2] * y + last[3] * z < .996f || last[5] != v[5]) views.addLast(v);
+    }
+
+    /** How much farther off a box counts than it is: by the views that held it. */
+    private float counts(float x, float y, float z, float s, float t) {
+        if (views.isEmpty() || !others.isEmpty()) return 1;      // another view draws it too (a mirror, a camera's screen), and only where that one stands is known
+        float dx = x + s / 2 - eyeX, dy = y + t / 2 - eyeY, dz = z + s / 2 - eyeZ; double r = .5 * Math.sqrt(2 * s * s + t * t), d = Math.sqrt(dx * dx + dy * dy + dz * dz); float least = UNSEEN; if (d <= r) { for (float[] v : views) least = Math.min(least, v[5]); return Math.min(least, 1); }
+        double wide = Math.asin(r / d); for (float[] v : views) if (v[5] < least && Math.acos(Math.clamp((dx * v[1] + dy * v[2] + dz * v[3]) / d, -1, 1)) < v[4] + wide) least = v[5];
+        return least;
+    }
+
     /** How much coarser than {@link Law#angle} everything is kept, so that the bricks suffice; finer while a few clouds leave most of them unused. */
     float tight = 1;
 
@@ -776,14 +802,22 @@ public final class MatterEngine {
         float wide = cell * Math.max(Math.min(tight, 1), Math.max(tight, far > 1 ? far : 0) / SPARED); return near && far > 1 ? Math.min(wide, Math.max(r / 7, cell * Math.max(tight, COARSEST) / SPARED)) : wide;
     }
 
+    /** How wide the cells are that the eye asks for at a place, m, and no wider than by its distance alone: a strike near the eye has wide cells too where bricks are short, and is large on the screen all the same. */
+    float cell(float x, float y, float z) { return Math.min(MatterGrid.ACROSS[open(x, y, z)], law.angle * (float) Math.sqrt((x - eyeX) * (x - eyeX) + (y - eyeY) * (y - eyeY) + (z - eyeZ) * (z - eyeZ))); }
+
     /** What the eye asks for at a place, whatever room it lies in. */
     private int open(float x, float y, float z) { return open(x, y, z, givers.far(x, y, z, 0, 0) ? 2 : 0); }
-    private int open(float x, float y, float z, int way) { return levelFor(x, y, z, 1, grain(x, y, z, 1), widest(x, y, z, 0, 0, 1, way), Float.MAX_VALUE, tight(way)); }
+    private int open(float x, float y, float z, int way) { return levelFor(x, y, z, 1, grain(x, y, z, 1), widest(x, y, z, 0, 0, 1, way), Float.MAX_VALUE, tight(way), counts(x, y, z, 0, 0)); }
 
-    private int levelFor(float x, float y, float z, float slack, float grain, float widest, float held, float tight) {
-        float d = (float) Math.sqrt((x - eyeX) * (x - eyeX) + (y - eyeY) * (y - eyeY) + (z - eyeZ) * (z - eyeZ));
+    /** The finest cell that {@link #thin} may ask for, as a share of the one the eye asks for at its distance. 0: none, as it was (a trial: {@code -Dmatter.shown=}). */
+    private static final float SHOWN = Float.parseFloat(System.getProperty("matter.shown", "0"));
+
+    private int levelFor(float x, float y, float z, float slack, float grain, float widest, float held, float tight, float counts) {
+        float d = (float) Math.sqrt((x - eyeX) * (x - eyeX) + (y - eyeY) * (y - eyeY) + (z - eyeZ) * (z - eyeZ)) * counts;
         int l = finest();
         while (l < grid.deep - 1 && (MatterGrid.ACROSS[l + 1] < law.angle * tight / slack * d || MatterGrid.ACROSS[l + 1] <= grain)) l++;
+        // what a cloud needs for its form it needs as far as the form is seen: told in metres alone, its finest cells held three hundred bricks from any distance, and all else in view grew coarser for them
+        widest = Math.max(widest, SHOWN * law.angle / slack * d);
         while (l > finest() && MatterGrid.ACROSS[l] > widest) l--;
         while (l > 0 && MatterGrid.ACROSS[l] > held) l--;       // walls hold in an unseen past too, whose cells are wider
         return l;
@@ -794,7 +828,7 @@ public final class MatterEngine {
 
     private int levelFor(int level, int x, int y, int z, float slack, int way) {
         float s = MatterGrid.ACROSS[level] * 16, t = MatterGrid.UP[level] * 16;
-        return levelFor(clamp(eyeX, x * s, x * s + s), clamp(eyeY, y * t, y * t + t), clamp(eyeZ, z * s, z * s + s), slack, grain((x + .5f) * s, (y + .5f) * t, (z + .5f) * s, slack), widest(x * s, y * t, z * s, s, t, slack, way), held(x * s, y * t, z * s, s, t), tight(way));
+        return levelFor(clamp(eyeX, x * s, x * s + s), clamp(eyeY, y * t, y * t + t), clamp(eyeZ, z * s, z * s + s), slack, grain((x + .5f) * s, (y + .5f) * t, (z + .5f) * s, slack), widest(x * s, y * t, z * s, s, t, slack, way), held(x * s, y * t, z * s, s, t), tight(way), counts(x * s, y * t, z * s, s, t));
     }
 
     /** From the eye to a brick, m. */

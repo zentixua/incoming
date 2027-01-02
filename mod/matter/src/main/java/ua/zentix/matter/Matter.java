@@ -58,6 +58,14 @@ public final class Matter {
 
     /** Whether something of this age, s, needs the short steps; {@code fast}: whether its gas still crosses many cells in a step, {@code wave}: when its front has passed the eye. */
     static boolean early(double age, boolean fast, double wave) { return age > -2 * STEP && age < Math.max(fast ? GREAT : EARLY, wave); }
+    /** A trial: {@code -Dmatter.calm=8}: an event that is so small on the screen that its cells are this wide, m, needs no short steps, young as it is: its gas crosses no more of them in a long one. 0: as it was. */
+    private static final float CALM = Float.parseFloat(System.getProperty("matter.calm", "0"));
+    /** A front is near before it has come: its dust by the eye lies in fine cells, so from the last quarter of its way on it has the short steps again. */
+    private boolean calm(Event s, double age, Vec3 eye) {
+        if (CALM <= 0 || cell(s.at) < CALM) return false; Front wave = s.source.wave();
+        double near = .75 * Math.hypot(s.at.x - eye.x, s.at.z - eye.z); return wave == null || s.wave == null || wave.outer() < near || cell(eye.lerp(s.at, .25)) >= CALM && !(age >= wave.arrivalAt(near));
+    }
+    private float cell(Vec3 at) { return engine.cell((float) (at.x - originX), (float) at.y, (float) (at.z - originZ)); }
     /**
      * Seconds of one step while a sudden event inside a building throws its matter. In a room of 9 m a whole step takes more out of a cell than it
      * holds, and the solver makes up the difference: 12 % too much soot for a small burst, 26 % for a large one; in halves all stay within 0.6 % (lab,
@@ -1232,7 +1240,7 @@ public final class Matter {
             // a step goes no farther than the air crosses in its smallest cells: a few of those round the eye alone kept the steps short where the card can pay for few
             int finest = coarse ? 2 : pass.cost().rare() ? 1 : 0; engine.law.finest = slips ? Math.max(finest, wide) : finest; boolean violent = engine.violent(2 * STEP);
             // a client that cannot prepare so many steps takes longer ones: smoke in slow motion would be worse, and so would longer frames
-            boolean early = events.stream().anyMatch(s -> !s.steady && early(s.age(t, now), violent, s.wave == null || s.source.wave() == null ? 0 : s.source.wave().passes(Math.hypot(s.at.x - eye.x, s.at.z - eye.z))));
+            boolean early = events.stream().anyMatch(s -> !s.steady && !calm(s, s.age(t, now), eye) && early(s.age(t, now), violent, s.wave == null || s.source.wave() == null ? 0 : s.source.wave().passes(Math.hypot(s.at.x - eye.x, s.at.z - eye.z))));
             step = coarse || !past && !EXACT && behind > LAG || !early ? 2 * STEP : STEP;
             if (step == STEP) for (Event s : events) if (s.sudden && indoors(s.age(t, now)) < step && inside(s, s.age(t, now), t)) step = STEP / 2;
             if (step == STEP && !past && pass.cost().rare()) step = 2 * STEP;

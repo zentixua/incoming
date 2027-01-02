@@ -105,6 +105,12 @@ final class MatterDraw {
     /** Makes ahead what the first line for the log needs; false: there is more to make. */
     boolean sight() { if (sight == null) { sight = new MatterSight(); return false; } return sight.stock(); }
 
+    /** Tells the engine which way the player's view looks and how wide it is, by the corners of its picture. */
+    private static void looks(MatterEngine e, Matrix4f camera) {
+        Matrix4f rays = new Matrix4f(camera).invert(); Vector3f mid = way(rays, 0, 0), up = way(rays, 0, 1), corner = way(rays, 1, 1); e.view(mid.x, mid.y, mid.z, (float) Math.tan(mid.angle(up)), (float) Math.tan(Math.min(mid.angle(corner), 1.5f)));
+    }
+    private static Vector3f way(Matrix4f rays, float x, float y) { org.joml.Vector4f v = rays.transform(new org.joml.Vector4f(x, y, 1, 1)); return new Vector3f(v.x / v.w, v.y / v.w, v.z / v.w).normalize(); }
+
     void draw(MatterView in, Matter.Frame f) {
         boolean was = in.drawn; in.drawn = false; if (f.own()) { width = f.width(); height = f.height(); }
         if (failed || f.distance() < 0) return;
@@ -114,6 +120,7 @@ final class MatterDraw {
             if (stalled()) return;
             Vec3 eye = f.eye(); cost().begin(f.own()); if (MatterCalls.on) MatterCalls.queued = cost().queued(); MatterCalls.mark("cost");
             // the player's view steps the matter, the others look at it
+            if (f.own() && matter.engine != null) looks(matter.engine, f.camera());
             if (f.own()) matter.advance(f.level(), eye, f.partial(), true);
             MatterEngine e = matter.engine; if (f.own() && e != null && matter.readsSky()) { matter.around.sky(f); MatterCalls.mark("sky"); return; }
             if (e != null && e.bricksInUse() == 0) lost(e, f);
