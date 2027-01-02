@@ -29,8 +29,8 @@ final class Pairs {
     /** Each scene's sweep by one way against its sweep by another: per cent of charge in the live scenes. */
     static double[] against(String title, List<Two> sc, double[][] xy, BiFunction<Two, Double, Set<Long>> x, BiFunction<Two, Double, Set<Long>> y) {
         int S = sc.size();
-        List<Set<Long>> p = IntStream.range(0, S * N).parallel().mapToObj(i -> x.apply(sc.get(i / N), kg(i % N))).toList(), q; if (xy != null) { Many.SUM = xy[0][0] == 1; Many.FORGETS = xy[0][0] == 2; } q = IntStream.range(0, S * N).parallel().mapToObj(i -> y.apply(sc.get(i / N), kg(i % N))).toList();
-        Many.SUM = Many.FORGETS = false;
+        List<Set<Long>> p = IntStream.range(0, S * N).parallel().mapToObj(i -> x.apply(sc.get(i / N), kg(i % N))).toList(), q; if (xy != null) { Many.SUM = xy[0][0] == 1; } q = IntStream.range(0, S * N).parallel().mapToObj(i -> y.apply(sc.get(i / N), kg(i % N))).toList();
+        Many.SUM = false;
         double sum = 0, worst = 0; int live = 0;
         StringBuilder b = new StringBuilder();
         for (int s = 0; s < S; s++) {
@@ -98,7 +98,6 @@ final class Pairs {
             });
             System.out.printf("turned and mirrored: %d of %d out of the mark, at most %d blocks%n", off[1], off[0], off[2]);
         }
-        if (part.contains("forgets")) against("one charge, a wall that forgets what is over", places, new double[][]{{2}}, one, one);
         // for the trial, a switch is thrown between the two sweeps
         if (part.contains("bare")) {
             BiFunction<Two, Double, Set<Long>> next = (t, kg) -> lost(t.s.town(), t.s.at(), 1, c(t.a, kg / 2, 0), c(new int[]{t.a[0], t.a[1] + 1, t.a[2]}, kg / 2, 0));
