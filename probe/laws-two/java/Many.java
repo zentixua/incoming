@@ -208,7 +208,9 @@ final class Many {
             int[] a = span(c), q = {a[0], Math.min(a[1], c.y), a[2]}, e = {a[3] + 1, a[4] + 1, a[5] + 1};
             if (from == null) { from = q; to = e; } else for (int k = 0; k < 3; k++) { from[k] = Math.min(from[k], q[k]); to[k] = Math.max(to[k], e[k]); }
         }
-        hand = Math.max(BURNS, Blown.HAND * longest() / Air.SOUND);
+        double free = longest();
+        hand = 0;
+        for (Charge c : g) { int[] a = span(c); hand = Math.max(hand, Blown.hand(c.kg, Math.sqrt(Blown.sq(c.x, a[0], a[3]) + Blown.sq(c.z, a[2], a[5]) + Blown.sq(c.y, Math.min(c.y, a[1]), a[4])), free)); }
         if (air != null) air.fine();
         if (air == null || !Arrays.equals(b, box)) {
             Air was = air;

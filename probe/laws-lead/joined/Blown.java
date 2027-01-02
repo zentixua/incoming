@@ -154,7 +154,7 @@ public final class Blown {
         double[] room = dry || with != null ? null : room(floor);
         boolean roof = !dry && far <= NEAR * cube && (room == null || room[1] > .5 || !holds(Math.min(1e4, SURE / room[0])));
         house = new int[][]{{lo[0], base(), lo[1]}, {hi[0] + 1, hi[1] + 1, hi[2] + 1}};
-        int edge = 3 + (int) Math.ceil(EDGE * cube);
+        int edge = 3 + (int) Math.ceil((with == null ? EDGE : 1) * cube);
         int[] box = {Math.min(lo[0], c[0] - 1) - edge, lie.floor(Math.min(lo[0], c[0] - 1) - edge, Math.min(lo[1], c[2] - 1) - edge, Math.max(hi[0], c[0] + 1) + edge, Math.max(hi[2], c[2] + 1) + edge, edge), Math.min(lo[1], c[2] - 1) - edge, Math.max(hi[0], c[0] + 1) + edge + 1, Math.max(hi[1], c[1] + 1) + edge + 1, Math.max(hi[2], c[2] + 1) + edge + 1};
         this.box = box;
         if (fine == 0) { over = true; return; }
@@ -163,7 +163,7 @@ public final class Blown {
         if (air != null) {
             air.fine = fine;
             if (with == null) air.sleeps();
-            hand = with == null ? Math.max(BURNS, HAND * longest(house) / Air.SOUND) : Double.MAX_VALUE;
+            hand = with == null ? hand(road, far, longest(house)) : Double.MAX_VALUE;
             if (RIM) air.from(c[0] + .5, c[1] + .5, c[2] + .5);
             air.give(air.at(c[0], c[1], c[2]), kg * HEAT, kg);
             given = kg * HEAT;
@@ -273,7 +273,7 @@ public final class Blown {
             if (wash != null) air.on(h);
             else if (air != null) {
                 if (now < burns) given += air.burn(kg * AFTER * Math.min(h, burns - now) / burns);
-                air.carries = now < burns; air.tau = SWING * Math.clamp(now * SHARE, FIRST, RINGS);
+                air.carries = now < burns; air.tau = swing(now);
                 if (now >= hand / fine) air.settles(house[0], house[1]);
                 if (!rests) air.on(h);
             }
@@ -455,6 +455,7 @@ public final class Blown {
     static final boolean WHOLE = Boolean.getBoolean("whole");
     /** The longest the damping of a swing is reckoned by, s: a number of the law and not of the step. */
     private static final double RINGS = 2e-3;
+    static double swing(double now) { return SWING * Math.clamp(now * SHARE, FIRST, RINGS); }
     static double SWING = Double.parseDouble(System.getProperty("swing", ".05"));
     static double SHARE = Double.parseDouble(System.getProperty("share", ".01")), FIRST = Double.parseDouble(System.getProperty("first", "1e-4"));
 
@@ -508,7 +509,7 @@ public final class Blown {
                 worked = w = new Steps(w.at, w.whens, w.n + 1);
                 double h = step(now, fine);
                 if (now < BURNS) r.burn(kg * AFTER * Math.min(h, BURNS - now) / BURNS);
-                r.carries = now < BURNS; r.tau = SWING * Math.clamp(now * SHARE, FIRST, RINGS); r.on(h);
+                r.carries = now < BURNS; r.tau = swing(now); r.on(h);
                 now += h;
             }
             return step < w.n;
@@ -716,12 +717,15 @@ public final class Blown {
     /** What burns on after the burst takes as long as its gas needs to find air: a wave four and a half times across some 8 m (after Oswald 2018; est.). Measured along lines through the charge, one log before the door changed it. */
     static final double BURNS = .08;
     /**
-     * The air is worked by large cells ({@link Rooms}) from when a wave could have run so many times over the free way in the building, from wall to wall: by then it has been thrown back from everything there is and what is left swings as large
-     * cells can. In a hall that takes as much longer as the hall is long; a wave along it is sharp as long as it is loud. By T2's measure the ruin is then .2 % of the charge from the metre grid's, where half the step moves it 1.5. It goes finer with
-     * the step.
+     * The air is worked by large cells ({@link Rooms}) from when a wave could have run so many times over the free way in the building, from wall to wall, since it came to it: by then it has been thrown back from everything there is and what is left swings as large
+     * cells can. In a hall that takes as much longer as the hall is long; a wave along it is sharp as long as it is loud. It goes finer with the step.
      */
     static double HAND = Double.parseDouble(System.getProperty("hand", "3.5"));
     private double hand;
+    /** And never sooner than this, s: from here on by T2's lines the large cells move no more than the metre grid kept to the end; at .08 half the step moves 5.3 % of the charge for 2.9. */
+    static double SOON = Double.parseDouble(System.getProperty("soon", ".16"));
+    private static double hand(Road road, double far, double longest) { return road.to(far) + Math.max(SOON, HAND * longest / Air.SOUND); }
+    static double hand(double kg, double far, double longest) { return hand(new Road(OneFront.Wave.tnt(kg)), far, longest); }
     /** The building's lowest corner, and past its highest. */
     private final int[][] house;
     /** How far the air of the building goes free from wall to wall, along x, up or along z, whichever is the longest: for each block of it the run it lies in, and of these the mean, so a line through a door is no hall. */
@@ -748,7 +752,7 @@ public final class Blown {
     /** So many times what the front brings a house holds in every wall when its gas is left out, and as many times more as the charge is shut in ({@link #room}). Of a thousand houses whose answer the gas changed none held more than 3.2 times (Sure). */
     static double SURE = Double.parseDouble(System.getProperty("sure", "5"));
     static final double NEAR = Double.parseDouble(System.getProperty("near", "16"));
-    private static double sq(int v, int lo, int hi) { double d = Math.max(0, Math.max(lo - v, v - hi)); return d * d; }
+    static double sq(int v, int lo, int hi) { double d = Math.max(0, Math.max(lo - v, v - hi)); return d * d; }
     private static double whole(double v, double of) { return Math.rint(v * of) / of; }
     /** To the air: what covers less than half of its face, a fence or a rail, shuts nothing in. */
     private boolean solid(int x, int y, int z) { if (y < 0) return true; int i = s.at(x, y, z); if (i < 0) { Stuff q = t.at(x, y, z); return q.solid() || !wet && water(q) && wide(x, y, z); } return !broken[i] && s.stuff[i].solid() && s.stuff[i].cover() >= .5; }

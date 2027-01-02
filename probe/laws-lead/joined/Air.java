@@ -402,7 +402,7 @@ public class Air {
         double w = 0, c = 0, a = 0;
         for (double[] q : from) {
             double[] d = {x - q[0], y - q[1], z - q[2]};
-            double l = Math.max(1, Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2])), s = Math.max(.2, Math.abs(d[k]) / l), v = q[3] / l;
+            double l = Math.max(1, Math.sqrt(d[0] * d[0] + d[2] * d[2] + d[1] * d[1])), s = Math.max(.2, Math.abs(d[k]) / l), v = q[3] / l;
             if (from.length == 1) return new double[]{l, s};
             w += v; c += v * s; a += v * s / l;
         }

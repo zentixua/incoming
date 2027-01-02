@@ -10,6 +10,9 @@ import java.util.*;
 final class Rooms {
     static final int WIDE = Integer.getInteger("wide", 4);
     private static final double G = Air.G, G1 = Air.G1, E0 = Air.P0 / .4, RHO0 = Gas.RHO0, GRAV = 9.81, SOUND = Air.SOUND;
+    /** Grains of a millionth of a joule, of a gram, of a metre a second: what is added up in whole grains comes to the same in any order, so a house turned or mirrored is the same to the last digit. */
+    private static final double JOULE = 1 << 20, KILO = 1 << 30, PACE = 1 << 30;
+    private static double grain(double v, double of) { return Math.rint(v * of) / of; }
     private final Air air;
     private final int[] by, size, many = new int[3];
     /** Which large cell a row, a layer, a column is in, and where each begins. */
@@ -45,7 +48,7 @@ final class Rooms {
         air = a; by = new int[]{a.nz, a.n, 1}; size = new int[]{a.nx, a.ny, a.nz};
         this.middle = middle; this.before = before;
         for (int k = 0; k < 3; k++) cuts(k, size[k] - 2, Math.clamp(house[k], 1, size[k] - 1), Math.clamp(house[k + 3], 1, size[k] - 1));
-        of = new int[a.all]; root = new int[a.all]; area = new int[a.all]; seen = new boolean[a.all]; hole = new byte[a.all]; at = new int[3][a.all]; answer = new float[3][a.all];
+        of = new int[a.all]; root = new int[a.all]; area = new int[a.all]; seen = new boolean[a.all]; hole = new byte[a.all]; found = new byte[a.all]; at = new int[3][a.all]; answer = new float[3][a.all];
         for (int[] l : at) Arrays.fill(l, -1);
         air.answers(answer);
         room(256); link(1024);
@@ -91,8 +94,8 @@ final class Rooms {
     double over(int i) { int r = of[i]; return r == 0 ? 0 : G1 * e[r] * one[r]; }
     void over(int n, int[] at, double[] to) { for (int q = 0; q < n; q++) { int i = at[q], r = i < 0 ? 0 : of[i]; to[q] = G1 * e[r] * one[r]; } }
     double has(int i) { int r = of[i]; return r == 0 ? 0 : e[r] * one[r] + E0; }
-    void pays(int i, double j) { int r = of[i]; if (r > 0) e[r] -= j; else gone -= j; }
-    void gives(int i, double j, double kg) { int r = of[i]; if (r > 0) { e[r] += j; mass[r] += kg; } else gone += j; }
+    void pays(int i, double j) { int r = of[i]; j = grain(j, JOULE); if (r > 0) e[r] -= j; else gone -= j; }
+    void gives(int i, double j, double kg) { int r = of[i]; j = grain(j, JOULE); kg = grain(kg, KILO); if (r > 0) { e[r] += j; mass[r] += kg; } else gone += j; }
     double energy() { double s = gone; for (int r = 1; r < rooms; r++) if (vol[r] > 0) s += e[r]; for (int l = 0; l < links; l++) if (face[l] > 0) s += move[l]; return s; }
     void opens(int x, int y, int z) { dirty.set((in[1][y] * many[0] + in[0][x]) * many[2] + in[2][z]); }
     String says() { return rooms - 1 - spareRooms + " rooms, " + (links - spareLinks) + " openings"; }
@@ -132,6 +135,8 @@ final class Rooms {
             // within a room the air goes as it goes through the room
             for (int k = 0; k < 3; k++) if (of[i + by[k]] == r) v[k][i] = (float) (flow[k][r] / across[k][r]);
         }
+        // what went through the rooms that stay was asked for nothing
+        for (double[] f : flow) Arrays.fill(f, 0, rooms, 0);
         for (int h = 0; h < lit; h++) {
             int i = hot[h], r = of[i];
             if (r > 0 && vol[r] > 0) { vol[r] = one[r] = e[r] = mass[r] = sum[r] = 0; for (int k = 0; k < 3; k++) flow[k][r] = 0; if (spareRooms == emptyRoom.length) emptyRoom = Arrays.copyOf(emptyRoom, 2 * spareRooms); emptyRoom[spareRooms++] = r; }
@@ -144,7 +149,7 @@ final class Rooms {
             q = find(i);
             if (q == i) { if (spareRooms > 0) r = emptyRoom[--spareRooms]; else { r = rooms++; if (rooms > vol.length) room(2 * rooms); } for (int k = 0; k < 3; k++) { mid[k][r] = 0; across[k][r] = 0; } } else r = of[q];
             of[i] = r;
-            vol[r]++; e[r] += ce[i]; mass[r] += cm[i]; sum[r] += cs[i];
+            vol[r]++; e[r] += grain(ce[i], JOULE); mass[r] += grain(cm[i], KILO); sum[r] += grain(cs[i], JOULE);
             mid[0][r] += x + .5; mid[1][r] += y + .5; mid[2][r] += z + .5;
             // as wide across a way as it has blocks for each layer it has along it
             across[0][r] = (double) ((long) across[0][r] | 1L << x - from[0][in[0][x]]); across[1][r] = (double) ((long) across[1][r] | 1L << y - from[1][in[1][y]]); across[2][r] = (double) ((long) across[2][r] | 1L << z - from[2][in[2][z]]);
@@ -182,7 +187,7 @@ final class Rooms {
         int a = la[l], b = lb[l];
         if (a == 0 || b == 0) answer[k][i] = (float) moved[l];
         if (face[l] == 0) return;
-        double f = .5 * u[l] * face[l];
+        double f = grain(.5 * u[l] * face[l], PACE);
         e[a] += of1[l] * move[l]; e[b] += of2[l] * move[l];
         flow[k][a] += f; flow[k][b] += f;
         // what is no opening any more is counted along and comes to nothing
@@ -207,7 +212,7 @@ final class Rooms {
             chain[l] = table[h]; table[h] = l + 1;
         }
         at[k][i] = l;
-        face[l]++; fill[l] += air.wide[k][i]; u[l] += v[k][i]; moved[l] += answer[k][i];
+        face[l]++; fill[l] += air.wide[k][i]; u[l] += grain(v[k][i], PACE); moved[l] += grain(answer[k][i], PACE);
         where[0][l] += x + (k == 0 ? 1 : .5); where[1][l] += y + (k == 1 ? 1 : .5); where[2][l] += z + (k == 2 ? 1 : .5);
     }
     private void shapes(int l) {
@@ -225,8 +230,8 @@ final class Rooms {
         rise[l] = k == 1 && a > 0 && b > 0 ? mid[1][b] - mid[1][a] : 0;
         of1[l] = a == 0 ? 0 : b == 0 ? 1 : .5; of2[l] = b == 0 ? 0 : a == 0 ? 1 : .5;
         if (a == 0 || b == 0) { double[] q = Air.beyond(middle, where[0][l], where[1][l], where[2][l], k); far[l] = q[0]; cos[l] = q[1]; }
-        double m = move[l] = .5 * (.5 * ((a == 0 ? RHO0 : mass[a] * one[a]) + (b == 0 ? RHO0 : mass[b] * one[b]))) * len[l] * face[l] * u[l] * u[l];
-        e[a] -= of1[l] * m; e[b] -= of2[l] * m;
+        double m = move[l] = grain(.5 * (.5 * ((a == 0 ? RHO0 : mass[a] * one[a]) + (b == 0 ? RHO0 : mass[b] * one[b]))) * len[l] * face[l] * u[l] * u[l], JOULE / 2);
+        e[a] = Math.max(e[a] - of1[l] * m, -.95 * E0 * vol[a]); e[b] = Math.max(e[b] - of2[l] * m, -.95 * E0 * vol[b]);
     }
 
     /**
@@ -235,7 +240,7 @@ final class Rooms {
      */
     private int[] stack = new int[512], patch = new int[512];
     private final boolean[] seen;
-    private final byte[] hole;
+    private final byte[] hole, found;
     private void parts(int x0, int y0, int z0, int x1, int y1, int z1, float[] is, float[][] open) {
         int[] lo = {x0, y0, z0}, hi = {x1, y1, z1}, c = new int[3];
         int most = Math.max((x1 - x0) * (y1 - y0), Math.max((x1 - x0) * (z1 - z0), (y1 - y0) * (z1 - z0)));
@@ -245,14 +250,16 @@ final class Rooms {
         for (int y = y0; y < y1 && bare; y++) for (int x = x0; x < x1 && bare; x++) for (int i = i(x, y, z0), end = i + z1 - z0; i < end; i++) bare &= is[i] > 0;
         if (bare) { for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) for (int i = i(x, y, z0), end = i + z1 - z0; i < end; i++) root[i] = first; return; }
         if (most > stack.length) { stack = new int[most]; patch = new int[most]; }
-        for (c[0] = x0; c[0] < x1; c[0]++) for (c[1] = y0; c[1] < y1; c[1]++) for (c[2] = z0; c[2] < z1; c[2]++) hole[i(c[0], c[1], c[2])] = 0;
+        for (c[0] = x0; c[0] < x1; c[0]++) for (c[1] = y0; c[1] < y1; c[1]++) for (c[2] = z0; c[2] < z1; c[2]++) { int i = i(c[0], c[1], c[2]); hole[i] = found[i] = 0; }
         for (int k = 0; k < 3; k++) {
             widths(k, lo, hi, c, is, open, 0);
             for (c[0] = x0; c[0] < x1; c[0]++) for (c[1] = y0; c[1] < y1; c[1]++) for (c[2] = z0; c[2] < z1; c[2]++) {
                 int i = i(c[0], c[1], c[2]);
-                if (is[i] > 0 && 2 * area[i] < Math.max(c[k] > lo[k] && is[i - by[k]] > 0 ? area[i - by[k]] : 0, c[k] < hi[k] - 1 && is[i + by[k]] > 0 ? area[i + by[k]] : 0)) hole[i] |= 1 << k;
+                if (is[i] > 0 && 2 * area[i] < Math.max(c[k] > lo[k] && is[i - by[k]] > 0 ? area[i - by[k]] : 0, c[k] < hi[k] - 1 && is[i + by[k]] > 0 ? area[i + by[k]] : 0)) found[i] |= 1 << k;
             }
         }
+        // only now, or what is found one way would have a say in what is found the next
+        for (c[0] = x0; c[0] < x1; c[0]++) for (c[1] = y0; c[1] < y1; c[1]++) for (c[2] = z0; c[2] < z1; c[2]++) { int i = i(c[0], c[1], c[2]); hole[i] = found[i]; }
         for (int k = 0; k < 3; k++) { widths(k, lo, hi, c, is, open, 0); widths(k, lo, hi, c, is, open, 1); }
     }
     /** {@code step} 0: how wide the air across this way is at each block; 1: each passage from one layer to the next held against it. */
@@ -269,7 +276,7 @@ final class Rooms {
                     int a1 = a + (o == 0 ? 1 : o == 1 ? -1 : 0), b1 = b + (o == 2 ? 1 : o == 3 ? -1 : 0);
                     if (a1 < 0 || b1 < 0 || a1 >= hi[p] - lo[p] || b1 >= hi[q] - lo[q]) continue;
                     int m = j + (a1 - a) * bp + (b1 - b) * bq, wall = 1 << (o < 2 ? p : q);
-                    if (seen[m] || ((hole[m] ^ hole[j]) & wall) != 0 || !(step == 0 ? is[m] > 0 : open[k][m] > 0 && is[m] > 0 && is[m + bk] > 0)) continue;
+                    if (seen[m] || ((hole[m] ^ hole[j]) & wall) != 0 || step == 1 && ((hole[m + bk] ^ hole[j + bk]) & wall) != 0 || !(step == 0 ? is[m] > 0 : open[k][m] > 0 && is[m] > 0 && is[m + bk] > 0)) continue;
                     seen[m] = true; stack[t] = a1 << 8 | b1; patch[t++] = m;
                 }
             }
@@ -304,7 +311,7 @@ final class Rooms {
         reads();
         for (int l = 0; l < links; l++) {
             int a = la[l], b = lb[l];
-            double w = .5 * Math.max(quick[a], quick[b]) * face[l] / len[l], d = Math.abs(u[l]) * face[l];
+            double w = Math.rint(.5 * Math.max(quick[a], quick[b]) * face[l] / len[l]), d = grain(Math.abs(u[l]) * face[l], PACE);
             rate[a] += w; wind[a] += d;
             rate[b] += w; wind[b] += d;
         }
@@ -324,8 +331,8 @@ final class Rooms {
     /** No quicker than sound where it comes from. */
     private static void within(int n, double[] s, double[] t, double[] u) { for (int l = 0; l < n; l++) u[l] = Math.max(-t[l], Math.min(s[l], u[l])); }
     /** What goes through is of the room it comes from. */
-    private static void goes(int n, double dt, double by, double add, double[] u, double[] fill, double[] h, double[] k, double[] to) { for (int l = 0; l < n; l++) { double f = dt * u[l] * fill[l], w = Math.abs(f); to[l] = .5 * (w + f) * by * (h[l] + add) - .5 * (w - f) * by * (k[l] + add); } }
-    private static void moves(int n, double[] r, double[] s, double[] len, double[] face, double[] u, double[] to) { for (int l = 0; l < n; l++) to[l] = .5 * (.5 * (r[l] + s[l])) * len[l] * face[l] * u[l] * u[l]; }
+    private static void goes(int n, double dt, double by, double add, double grains, double[] u, double[] fill, double[] h, double[] k, double[] to) { for (int l = 0; l < n; l++) { double f = dt * u[l] * fill[l], w = Math.abs(f); to[l] = Math.rint((.5 * (w + f) * by * (h[l] + add) - .5 * (w - f) * by * (k[l] + add)) * grains) / grains; } }
+    private static void moves(int n, double[] r, double[] s, double[] len, double[] face, double[] u, double[] to) { for (int l = 0; l < n; l++) to[l] = Math.rint(.5 * (.5 * (r[l] + s[l])) * len[l] * face[l] * u[l] * u[l] * (JOULE / 2)) / (JOULE / 2); }
     private static void presses(int n, double ahead, double[] e, double[] sum, double[] one, double[] to) { for (int r = 0; r < n; r++) to[r] = G1 * (e[r] - ahead * sum[r]) * one[r]; }
 
     private boolean step(double dt, double tau) {
@@ -342,8 +349,8 @@ final class Rooms {
         beside(n, la, sound, g1); beside(n, lb, sound, g2);
         within(n, g1, g2, u);
         beside(n, la, heat, g1); beside(n, lb, heat, g2);
-        goes(n, dt, G, E0, u, fill, g1, g2, flux);
-        goes(n, dt, 1, 0, u, fill, g3, g4, g5);
+        goes(n, dt, G, E0, JOULE, u, fill, g1, g2, flux);
+        goes(n, dt, 1, 0, KILO, u, fill, g3, g4, g5);
         for (int l = 0; l < n; l++) { int a = la[l], b = lb[l]; double j = flux[l], k = g5[l]; now[a] += j; dm[a] += k; now[b] -= j; dm[b] -= k; }
         for (int r = 1; r < rooms; r++) if (now[r] * one[r] > .9 * (heat[r] + E0)) { double[] t = u; u = old; old = t; return false; }
         now[0] = 0;
