@@ -8,7 +8,7 @@
 #include account
 #endif
 // Matter and heat: one axis of a conservative flux-form semi-Lagrangian step (Lin and Rood 1996) with van Leer slopes;
-// each axis divides by the air left in the cell by the axes before it, so even matter stays even. What falls is carried by the air's
+// each axis divides by the air left in the cell by the axes before it, so even matter stays even (under a roof heat is kept as warmth instead: below). What falls is carried by the air's
 // speed less its own fall, so it too is never less than nothing.
 // A group takes 16 rows of a brick along AX: it reads each cell once, makes each flux once, and only then sums. Levels go from the
 // finest up: a brick at the edge of its level leaves its fluxes in EDGE, and the coarser cell beyond takes those, so nothing is lost or
@@ -150,9 +150,16 @@ bool held(int i, int st) {
     ivec3 near = cellOf(i), from = cellOf(i + st); vec3 r = RAT[br[bi].org.w - 1];
     return finer(near, r) < 0 && finer(from, r) >= 0 && abs(uAt(cellOf(max(i, i + st)))[AX]) * k[AX] * r[AX] > 6.;
 }
+// The cells of air that came with it: as much as the finer faces' own speeds carry, in cells of this level.
+float airGiven(int kid, int side, ivec3 q, vec3 r) {
+    float s = 0.; int i1 = (AX + 1) % 3, i2 = (AX + 2) % 3; q[AX] = 16 * side;
+    for (int x = 0; x < int(r[i1]); x++) for (int y = 0; y < int(r[i2]); y++) { ivec3 g = q; g[i1] += x; g[i2] += y; s += clamp(texelFetch(U, tex(kid, g), 0)[AX] * k[AX] * r[AX], -6., 6.); }
+    return s / (r.x * r.y * r.z);
+}
+float moved = 0.;                           // cells of air that flux() found the matter of: fewer than d where the way ends at a wall
 // What crosses the low face of cell i, open, when d cells of air do.
 void flux(int i, float d, out vec4 f0, out vec4 f1) {
-    f0 = vec4(0); f1 = vec4(0); float left = abs(d); if (left <= 1e-5) return;
+    f0 = vec4(0); f1 = vec4(0); moved = 0.; float left = abs(d); if (left <= 1e-5) return;
     int st = d > 0. ? -1 : 1; if (d > 0.) i -= 1;
     Cell c = get(i);
     for (int n = 0; n < 7 && left > 1e-5; n++) {
@@ -168,7 +175,7 @@ void flux(int i, float d, out vec4 f0, out vec4 f1) {
         if (end) break;
         i += st; c = x;
     }
-    if (d < 0.) { f0 = -f0; f1 = -f1; }
+    moved = d - sign(d) * left; if (d < 0.) { f0 = -f0; f1 = -f1; }
 }
 // The same where the way comes out of finer cells: these give what they gave, and no more. A step that has too few parts holds matter to six cells of its own level (d), and the coarser cells beside finer ones
 // let go of what those had not brought: a twentieth of a great burst's soot was made so.
@@ -242,15 +249,15 @@ void main() {
     lies = 1. - FREE[(i + H) * 16 + row]; df = vec3(d) - down * (1. - lies);
 #endif
     if (tangled) { if (falls != 0u) df = vec3(ordered(i, d, fall.x), ordered(i, d, fall.y), fine > 0. ? ordered(i, d, fine) : 0.); d = ordered(i, d, 0.); }
-    vec4 f0 = vec4(0), f1 = vec4(0); int kid = -1, side = 0; ivec3 q = c; vec3 r = vec3(2);
+    vec4 f0 = vec4(0), f1 = vec4(0); float air = 0.; int kid = -1, side = 0; ivec3 q = c; vec3 r = vec3(2);
     if (L > 0) {                                            // finer cells on one side of the face: theirs is what passes
         r = RAT[L - 1]; ivec3 low = c - E, high = c; int a = finer(low, r), b = finer(high, r);
         if (a >= 0 && b < 0) { kid = a; side = 1; q = low; } else if (b >= 0 && a < 0) { kid = b; side = 0; q = high; }
     }
     if (kid >= 0) {
-        given(kid, side, q, r, f0, f1);
+        given(kid, side, q, r, f0, f1); if (roofed(bi)) air = airGiven(kid, side, q, r);
     } else if (!(i < 16 ? get(i).m < 0. : shut(c))) {
-        flux(i, d, f0, f1);
+        flux(i, d, f0, f1); air = moved;
         if (falls != 0u) {                                  // coarse dust and grains take their share of the colour down
             float s = f0.y + f0.z + f1.y; vec4 a0, a1; vec2 own = abs(s) > 1e-9 ? f1.zw / s : vec2(0), colour = vec2(0); bool dust = true;      // its colour goes with the air's
 #ifdef SLOW
@@ -274,7 +281,7 @@ void main() {
         if (MIX[L] > 0.) mixed(i, max(abs(d), max(abs(df.x), abs(df.y))), CELL[L][AX], f0, f1);
 #endif
     }
-    ivec3 line = br[bi].org.xyz * 16 + c + 40000; line[AX] = L; float by = rnd(uvec3(line) + uvec3(SEED, SEED * 7, AX + 6)); uvec4 f = pack(fair(f0, by), fair(f1, by)); F[id] = f; G[id] = (i < 16 ? M[(i + H) * 16 + row] < 0. : shut(c)) ? 0. : d; if (i == 0 || i == 16) edge[edgeAt(bi, i >> 4, c)] = f;
+    ivec3 line = br[bi].org.xyz * 16 + c + 40000; line[AX] = L; float by = rnd(uvec3(line) + uvec3(SEED, SEED * 7, AX + 6)); uvec4 f = pack(fair(f0, by), fair(f1, by)); F[id] = f; G[id] = air; if (i == 0 || i == 16) edge[edgeAt(bi, i >> 4, c)] = f;
     barrier();
 #ifdef SLOW
     vec4 gone = vec4(0);
@@ -295,8 +302,9 @@ void main() {
             // a cell in a part is held back (ordered), a half closed cell, as over a slab, has twice the speed through its half open sides, and one that gives way (parted.csh) has more come in than go. Each kept the heat of other air: at the foot of a draught a cell had five
             // times the heat of all round it, and in a shut cavity with rubble on its floor that stirred the air for ever, at 100 m/s and more, from the third second on after it had come to rest.
             if (roofed(bi)) {
-                float was = abs(m), now_ = was + G[id] - G[id + 1]; bool last = DONE.x + DONE.y + DONE.z == 2; ivec3 t = base + c;
-                q1.w = (now_ > .05 ? q1.w / now_ : half0(own).w / was) * (last ? 1. : max(was - (texelFetch(U, t + E, 0)[AX] - texelFetch(U, t, 0)[AX]) * k[AX], .05));
+                float was = abs(m), now_ = was + G[id] - G[id + 1]; q1.w = now_ > .05 ? q1.w / now_ : half0(own).w / was;
+                // as the next axis counts it (ownAt); after the last it is that of one cell of air
+                if (DONE.x + DONE.y + DONE.z < 2) { ivec3 t = base + c; vec4 u0 = texelFetch(U, t, 0); float next = 1. + u0.w * DT; for (int a = 0; a < 3; a++) if (DONE[a] == 1 || a == AX) { ivec3 e = ivec3(0); e[a] = 1; next -= (texelFetch(U, t + e, 0)[a] - u0[a]) * k[a]; } q1.w *= max(next, .05); }
             }
             if (DONE.x + DONE.y + DONE.z == 2) {
                 q1.w -= DT * LAW.y * .5 * (texelFetch(U, base + c, 0).y + texelFetch(U, base + c + ivec3(0, 1, 0), 0).y);
