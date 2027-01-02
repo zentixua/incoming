@@ -306,7 +306,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertRegex(jobs["ci"], r"needs: \[[^\]]*clean_install")
         self.assertRegex(jobs["release"], r"needs: ci\n")
         self.assertIn("needs.ci.result == 'success'", jobs["release"])
-        # Implicit success() also sees the build/unit/GameTest jobs a reused release skips (3.10.3 run 41404224487).
+        # Implicit success() also sees the jobs a run skips, here the reuse job (3.10.3 run 41404224487).
         self.assertRegex(jobs["release"], r"\n    if: \$\{\{ !cancelled\(\) && ")
         needs = re.search(r"needs: \[([^\]]*)\]", jobs["ci"])[1].split(", ")
         self.assertEqual(set(needs) - {"changes"}, set(jobs) - {"changes", "ci", "release"})
@@ -327,17 +327,21 @@ class ReleaseTests(unittest.TestCase):
 
         checked = {job: "success" for job in needs} | {"reuse": "skipped"}
         reused = checked | {job: "skipped" for job in mod} | {"reuse": "success"}
+        reuse_step = jobs["changes"].split("id: reuse\n", 1)[1].split("\n", 2)[0]
+        self.assertIn("github.event_name == 'push'", reuse_step)
+        self.assertNotIn("workflow_dispatch", reuse_step)
         for release in (False, True):
             self.assertTrue(passes(release, checked), release)
-            self.assertTrue(passes(release, reused), release)
+            # Only a push may take another run's jar: it names that run's commit, not the released one.
+            self.assertEqual(not release, passes(release, reused), release)
             for job in needs:
                 for outcome in ("failure", "cancelled"):
                     self.assertFalse(passes(release, checked | {job: outcome}), (release, job, outcome))
         for job in needs:
             if job not in ("changes", "reuse"):
-                # Outside a release any check may be unnecessary; a release skips only mod checks it reused.
+                # Outside a release any check may be unnecessary; a release needs them all.
                 self.assertTrue(passes(False, checked | {job: "skipped"}), job)
-                self.assertFalse(passes(True, (reused if job not in mod else checked) | {job: "skipped"}), job)
+                self.assertFalse(passes(True, checked | {job: "skipped"}), job)
 
     def test_local_client_is_rejected_before_touching_files(self):
         with patch.dict(os.environ, {"GITHUB_ACTIONS": "false"}):
