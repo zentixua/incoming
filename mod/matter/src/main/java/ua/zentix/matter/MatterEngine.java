@@ -390,7 +390,7 @@ public final class MatterEngine {
     /** How much coarser than {@link Law#angle} everything is kept, so that the bricks suffice; finer while a few clouds leave most of them unused. */
     float tight = 1;
 
-    private void budget() {
+    private void budget(double d) {
         int used = grid.slots - grid.freeSlots(), few = law.few > 0 ? law.few : grid.slots / 5;
         int more = 0, old = 0; for (Brick b : grid.at) if (b != null) { if (b.far) old++; else if (b.aside) more++; }
         asides = more; fars = old;
@@ -406,7 +406,7 @@ public final class MatterEngine {
         double free = (grid.freeSlots() - held + ready + gives) / slots + (givers.yields() ? TAKES : 0);
         // a place that was refused says more than any count: the cloud of a 50 kg charge kept half a metre in the lowest sixteen, had no slot above them, and showed the border as a straight cut
         if (denied > 0) free = Math.min(free, DENIED); denied = 0;
-        tight = tight(tight, (float) free, (float) (leaving / slots), used, few);
+        tight = tight(tight, (float) free, (float) (leaving / slots), used, few, d / Matter.STEP);
     }
 
     /** When something last gave matter whose cloud fades ({@link Matter.Event#fades}), and anything else, s. */
@@ -501,14 +501,14 @@ public final class MatterEngine {
      * them while they are still there (their matter needs bricks of the coarser level): what was asked a second ago and is not done yet is not asked again.
      * It grows by what is short, for all that is in sight pays: grown by a twelfth a step at once, it left a fourth of the bricks unused for good.
      * Finer than the setting's they are only while few are {@code used}, what gives way included: the dust of a launch got so under its own column, and the gas of the motor
-     * in cells of half a metre took three times the card's time.
+     * in cells of half a metre took three times the card's time. That goes by time, {@code steps}: how many short steps ({@link Matter#STEP}) this one is, or smoke solved in long ones gets its shape in twice the seconds.
      */
-    static float tight(float tight, float free, float leaving, int used, int few) {
+    static float tight(float tight, float free, float leaving, int used, int few, double steps) {
         float soon = free + .5f * leaving;
         if (soon < .2f) return Math.min(tight * (free < .08f ? 1.12f : 1 + .3f * (.2f - soon)), 64);
         if (tight > 1) return free > .26f ? Math.max(tight * Math.max(1 - BACK * (free - .26f), .95f), 1) : tight;
-        if (used < few) return Math.max(tight * .97f, .4f);
-        return used > 1.75f * few ? Math.min(tight * 1.03f, 1) : tight;
+        if (used < few) return Math.max(tight * (float) Math.pow(.97f, Math.max(steps, 1)), .4f);
+        return used > 1.75f * few ? Math.min(tight * (float) Math.pow(1.03f, Math.max(steps, 1)), 1) : tight;
     }
 
     /** Cells come back by this times what is free too much, a twentieth a step at most: as fast as they grow for what is short. */
@@ -776,7 +776,7 @@ public final class MatterEngine {
         float wide = cell * Math.max(Math.min(tight, 1), Math.max(tight, far > 1 ? far : 0) / SPARED); return near && far > 1 ? Math.min(wide, Math.max(r / 7, cell * Math.max(tight, COARSEST) / SPARED)) : wide;
     }
 
-    /** How wide the cells are that the eye asks for at a place, m, and no wider than by its distance alone: a strike near the eye has wide cells too where bricks are short, and is large on the screen all the same. */
+    /** How wide the cells are that the eye asks for at a place, m, and no wider than by its distance alone: what is near the eye has wide cells too where bricks are short, and is large on the screen all the same. */
     float cell(float x, float y, float z) { return Math.min(MatterGrid.ACROSS[open(x, y, z)], law.angle * (float) Math.sqrt((x - eyeX) * (x - eyeX) + (y - eyeY) * (y - eyeY) + (z - eyeZ) * (z - eyeZ))); }
 
     /** What the eye asks for at a place, whatever room it lies in. */
@@ -1092,7 +1092,7 @@ public final class MatterEngine {
         for (int i = 0; i < n; i++) {
             // of the step after this one only its likely length is known, or it was said
             float next = i < n - 1 ? d : then > 0 ? then : dt;
-            prepare(() -> { MatterCalls.mark(null); listen(d); MatterCalls.mark("listen"); grid.pass(); budget(); lacked = grid.refused; asked = grid.births - grid.ahead(); MatterCalls.mark("budget"); });
+            prepare(() -> { MatterCalls.mark(null); listen(d); MatterCalls.mark("listen"); grid.pass(); budget(d); lacked = grid.refused; asked = grid.births - grid.ahead(); MatterCalls.mark("budget"); });
             prepare(() -> room(given, 0, false)); if (!shut.isEmpty()) prepare(() -> ask(0)); prepare(() -> front(d)); prepare(() -> fit(d, given)); prepare(this::opening); if (i == n - 1 && !soon.isEmpty()) { prepare(() -> look(Math.clamp(works.left(), LOOKS / 4, LOOKS))); prepare(this::opening); } prepare(this::settle); works.add(new Works.Work(Costs.SOURCES, costs.of(Costs.SOURCES), () -> sources(d, given), true));
             add(Costs.MATTER, () -> matter(d));
             for (int k = 1; k < 3; k++) { int pass = k; add(pass == 1 ? Costs.SECOND : Costs.THIRD, () -> transport(pass)); }

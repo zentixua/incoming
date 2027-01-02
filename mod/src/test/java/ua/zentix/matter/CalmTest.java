@@ -36,4 +36,12 @@ class CalmTest {
         Front wave = front(8000); assertTrue(Matter.calm(cells(6000), 6000, wave, 10)); assertFalse(Matter.calm(cells(6000), 6000, wave, .75 * 6000 / 340 + .1)); assertFalse(Matter.calm(cells(6000), 6000, wave, 17));
         assertFalse(Matter.calm(cells(2800), 2800, wave, 1), "a quarter of that way off its dust is in cells under 8 m");
     }
+
+    /** Cells nobody is short of get finer by the second, not by the step: a missile's far smoke, seen through a glass, had its shape 1.2 s late. */
+    @Test
+    void longStepsGetTheirFineCellsAsSoon() {
+        float brief = 1, twice = 1; for (int i = 0; i < 20; i++) brief = MatterEngine.tight(brief, .9f, 0, 24, 90, 1); for (int i = 0; i < 10; i++) twice = MatterEngine.tight(twice, .9f, 0, 24, 90, 2);
+        assertTrue(brief < .6f); org.junit.jupiter.api.Assertions.assertEquals(brief, twice, 1e-4f);
+        assertTrue(MatterEngine.tight(1, .9f, 0, 24, 90, .5) == MatterEngine.tight(1, .9f, 0, 24, 90, 1), "parts of a step keep their pace");
+    }
 }
