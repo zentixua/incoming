@@ -1,0 +1,84 @@
+1 blocks between, the rule with 4.0 sizes (36 of 36 worked as one): 0.0 % of charge in the mean, 0.0 the worst
+    wood and wood, a charge in each              0.0 % | 720/720 788/788 626/626 792/792 785/785 688/688
+    wood and wood, in the one and between        0.0 % | 250/250 241/241 318/318 427/427 570/570 604/604
+    wood and brick, a charge in each             0.0 % | 360/360 373/373 375/375 535/535 528/528 527/527
+    wood and brick, in the one and between       0.0 % | 182/182 185/185 257/257 362/362 526/526 528/528
+    brick and brick, a charge in each            0.0 % | 120/120 103/103 93/93 105/105 123/123 138/138
+    brick and brick, in the one and between      0.0 % | 68/68 52/52 57/57 85/85 114/114 133/133
+2 blocks between, the rule with 4.0 sizes (36 of 36 worked as one): 0.0 % of charge in the mean, 0.0 the worst
+    wood and wood, a charge in each              0.0 % | 720/720 802/802 610/610 787/787 783/783 656/656
+    wood and wood, in the one and between        0.0 % | 171/171 212/212 321/321 463/463 548/548 552/552
+    wood and brick, a charge in each             0.0 % | 358/358 369/369 352/352 531/531 526/526 527/527
+    wood and brick, in the one and between       0.0 % | 129/129 172/172 291/291 439/439 524/524 525/525
+    brick and brick, a charge in each            0.0 % | 118/118 97/97 86/86 99/99 118/118 133/133
+    brick and brick, in the one and between      0.0 % | 45/45 41/41 52/52 84/84 113/113 130/130
+3 blocks between, the rule with 4.0 sizes (36 of 36 worked as one): 0.0 % of charge in the mean, 0.0 the worst
+    wood and wood, a charge in each              0.0 % | 729/729 801/801 610/610 708/708 767/767 654/654
+    wood and wood, in the one and between        0.0 % | 152/152 197/197 323/323 455/455 545/545 550/550
+    wood and brick, a charge in each             0.0 % | 355/355 366/366 349/349 451/451 526/526 527/527
+    wood and brick, in the one and between       0.0 % | 118/118 167/167 300/300 433/433 520/520 525/525
+    brick and brick, a charge in each            0.0 % | 119/119 95/95 85/85 96/96 116/116 133/133
+    brick and brick, in the one and between      0.0 % | 42/42 38/38 55/55 81/81 111/111 130/130
+4 blocks between, the rule with 4.0 sizes (30 of 36 worked as one): 0.0 % of charge in the mean, 0.0 the worst
+    wood and wood, a charge in each              0.0 % | 729/729 787/787 611/615 708/708 766/766 654/654
+    wood and wood, in the one and between        0.0 % | 145/145 176/176 321/321 456/456 545/545 546/546
+    wood and brick, a charge in each             0.0 % | 353/353 335/335 350/350 449/447 527/527 527/527
+    wood and brick, in the one and between       0.0 % | 110/110 165/165 300/300 434/434 519/519 523/523
+    brick and brick, a charge in each            0.0 % | 116/116 95/95 83/78 94/92 115/115 131/131
+    brick and brick, in the one and between      0.0 % | 38/38 37/37 50/50 79/79 111/111 131/131
+5 blocks between, the rule with 4.0 sizes (24 of 36 worked as one): 0.4 % of charge in the mean, 2.2 the worst
+    wood and wood, a charge in each              2.2 % | 728/728 768/772 611/615 709/708 764/736 655/655
+    wood and wood, in the one and between        0.0 % | 131/131 170/170 317/317 452/452 541/541 546/546
+    wood and brick, a charge in each             0.0 % | 352/352 332/335 348/349 451/447 528/520 527/527
+    wood and brick, in the one and between       0.0 % | 102/102 147/147 294/294 433/433 520/520 524/524
+    brick and brick, a charge in each            0.0 % | 116/116 97/87 82/76 96/92 113/109 129/129
+    brick and brick, in the one and between      0.0 % | 36/36 37/37 45/45 75/75 111/111 128/128
+6 blocks between, the rule with 4.0 sizes (18 of 36 worked as one): 1.7 % of charge in the mean, 5.4 the worst
+    wood and wood, a charge in each              5.4 % | 762/726 768/772 615/615 708/708 764/736 655/646
+    wood and wood, in the one and between        0.0 % | 124/124 232/232 314/314 451/451 543/543 546/546
+    wood and brick, a charge in each             4.7 % | 351/315 332/333 349/350 450/447 527/520 527/521
+    wood and brick, in the one and between       0.0 % | 98/98 210/210 297/297 432/432 521/521 524/524
+    brick and brick, a charge in each            0.0 % | 116/109 97/85 82/76 95/92 115/109 130/125
+    brick and brick, in the one and between      0.0 % | 35/35 33/33 47/47 76/76 112/112 128/128
+7 blocks between, the rule with 4.0 sizes (18 of 36 worked as one): 1.9 % of charge in the mean, 6.8 the worst
+    wood and wood, a charge in each              6.8 % | 761/726 769/772 614/615 707/707 765/736 661/646
+    wood and wood, in the one and between        0.0 % | 122/122 233/233 309/309 434/434 537/537 542/542
+    wood and brick, a charge in each             4.7 % | 350/315 331/333 351/350 449/446 527/520 527/520
+    wood and brick, in the one and between       0.0 % | 95/95 211/211 291/291 431/431 518/518 524/524
+    brick and brick, a charge in each            0.0 % | 117/109 96/85 81/77 95/92 115/109 130/125
+    brick and brick, in the one and between      0.0 % | 34/34 33/33 42/42 75/75 108/108 131/131
+8 blocks between, the rule with 4.0 sizes (15 of 36 worked as one): 2.2 % of charge in the mean, 6.3 the worst
+    wood and wood, a charge in each              6.3 % | 761/726 770/772 614/615 707/707 765/736 659/650
+    wood and wood, in the one and between        2.1 % | 129/129 249/249 311/311 433/433 535/535 540/514
+    wood and brick, a charge in each             4.7 % | 350/315 333/333 352/351 449/446 527/521 527/520
+    wood and brick, in the one and between       0.0 % | 101/101 228/228 294/294 431/431 518/518 522/514
+    brick and brick, a charge in each            0.0 % | 117/109 94/85 81/78 93/92 115/110 130/125
+    brick and brick, in the one and between      0.0 % | 34/34 35/35 42/42 78/78 106/106 126/119
+10 blocks between, the rule with 4.0 sizes (12 of 36 worked as one): 2.3 % of charge in the mean, 6.3 the worst
+    wood and wood, a charge in each              5.7 % | 761/726 785/772 612/612 707/707 766/736 654/652
+    wood and wood, in the one and between        1.8 % | 139/139 290/290 310/310 432/432 517/514 538/514
+    wood and brick, a charge in each             6.3 % | 350/315 347/333 349/348 449/446 528/520 527/522
+    wood and brick, in the one and between       0.0 % | 111/111 268/268 295/295 432/432 517/514 521/514
+    brick and brick, a charge in each            0.0 % | 115/109 94/85 81/78 93/92 115/109 130/126
+    brick and brick, in the one and between      0.0 % | 34/34 33/33 47/47 80/80 105/103 129/119
+12 blocks between, the rule with 4.0 sizes (9 of 36 worked as one): 1.5 % of charge in the mean, 4.7 the worst
+    wood and wood, a charge in each              4.1 % | 763/759 785/772 612/612 707/707 766/735 672/652
+    wood and wood, in the one and between        0.0 % | 156/156 288/288 297/297 434/431 516/514 518/514
+    wood and brick, a charge in each             4.7 % | 352/315 334/333 349/348 449/447 527/520 526/522
+    wood and brick, in the one and between       0.0 % | 129/129 269/269 297/297 434/431 516/514 518/514
+    brick and brick, a charge in each            0.0 % | 115/109 91/85 79/78 93/93 115/109 129/127
+    brick and brick, in the one and between      0.0 % | 34/34 33/33 51/51 78/78 103/103 125/119
+14 blocks between, the rule with 4.0 sizes (6 of 36 worked as one): 1.2 % of charge in the mean, 4.7 the worst
+    wood and wood, a charge in each              2.5 % | 763/760 772/772 612/612 706/707 764/735 658/652
+    wood and wood, in the one and between        0.0 % | 155/155 285/285 310/311 432/431 518/514 516/514
+    wood and brick, a charge in each             4.7 % | 352/316 334/333 349/346 448/447 526/520 525/522
+    wood and brick, in the one and between       0.0 % | 132/132 270/270 310/311 432/431 518/514 516/514
+    brick and brick, a charge in each            0.0 % | 114/111 91/85 79/76 93/93 111/109 128/126
+    brick and brick, in the one and between      0.0 % | 33/33 32/32 45/43 77/78 105/103 121/119
+16 blocks between, the rule with 4.0 sizes (3 of 36 worked as one): 1.2 % of charge in the mean, 4.7 the worst
+    wood and wood, a charge in each              2.4 % | 763/760 772/772 612/612 706/707 764/735 657/651
+    wood and wood, in the one and between        0.0 % | 197/197 270/273 311/311 434/431 516/514 514/514
+    wood and brick, a charge in each             4.7 % | 352/316 334/333 348/346 447/447 525/520 524/522
+    wood and brick, in the one and between       0.0 % | 178/178 270/273 311/311 434/431 516/514 514/514
+    brick and brick, a charge in each            0.0 % | 112/111 91/85 78/76 93/93 111/109 128/127
+    brick and brick, in the one and between      0.0 % | 33/33 33/29 45/43 80/78 105/103 119/119

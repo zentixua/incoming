@@ -1,0 +1,13 @@
+ok   goods beside the charge in a brick room, as a village: 81 without, 82 with, one air 82
+ok   a fence post beside 1.0 kg in a hall: 342 and 342
+ok   a fence post beside 2.0 kg in a hall: 522 and 522
+ok   a fence post beside 4.0 kg in a hall: 618 and 618
+ok   a pillar overturned by the later charge: 7 gone, the first at 3.0
+ok   a charge far off that takes nothing: 207 alone, 208 and 210 with it 0.01 and 0.02 s later
+ok   heat closes over a rest: 1.2 J of 29999154 missing
+ok   no charge, no blocks, nothing that weighs: nothing lost
+ok   every block listed twice: 207 and 207
+ok   what is lost before a second charge at 10 s is what the first takes alone: 0 of 18 differ
+ok   what the push took before a second charge at 0.05 s: 0 of 9 differ in one house; where it joins two houses into one event 0 of 6, at most 0 blocks
+ok   what the push took before a second charge at 0.3 s: 0 of 9 differ in one house; where it joins two houses into one event 6 of 6, at most 4 blocks
+ok   a charge at no moment: refused

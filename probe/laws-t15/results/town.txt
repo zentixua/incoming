@@ -1,4 +1,4 @@
-the front: 766 ms, cold
+the front: 842 ms, cold
    x    y    z  | peak left: gas equations, front, ratio | push left: gas equations, front, ratio
   9.0    1   0.5 | 1.72 1.70 0.99 | 2.06 1.24 0.60
  18.0    1   0.5 | 2.53 2.89 1.14 | 1.69 1.59 0.94

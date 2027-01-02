@@ -4,20 +4,20 @@
 ### Peak, kPa
 | Point | Published | Mod | Mod / published | Core | Core / published |
 |---|---:|---:|---:|---:|---:|
-| 1, before the corner, 0.76 m | 1400 | 348.6 | 0.25 ✗ | 1327 | 0.95 |
-| 2, before the corner, 0.76 m | 1150 | 348.6 | 0.30 ✗ | 1327 | 1.15 |
-| 3, before the corner, 1.07 m | 950.0 | 202.7 | 0.21 ✗ | 1062 | 1.12 |
-| 4, before the corner, 1.07 m | 950.0 | 202.7 | 0.21 ✗ | 1062 | 1.12 |
-| 5, round the corner, 0.61 m | 560.0 | 42.65 | 0.08 ✗ | 594.4 | 1.06 |
-| 6, round the corner, 0.61 m | 820.0 | 42.65 | 0.05 ✗ | 594.4 | 0.72 |
-| 7, round the corner, 0.91 m | 510.0 | 24.28 | 0.05 ✗ | 548.2 | 1.07 |
-| 8, round the corner, 0.91 m | 420.0 | 24.28 | 0.06 ✗ | 548.2 | 1.31 |
-| 9, round the corner, 1.68 m | 320.0 | 8.008 | 0.03 ✗ | 458.5 | 1.43 |
-| 10, round the corner, 1.68 m | 410.0 | 8.008 | 0.02 ✗ | 458.5 | 1.12 |
-| 11, round the corner, 2.29 m | 280.0 | 3.708 | 0.01 ✗ | 400.6 | 1.43 |
-| 12, round the corner, 2.29 m | 330.0 | 3.708 | 0.01 ✗ | 400.6 | 1.21 |
+| 1, before the corner, 0.76 m | 1400 | 348.6 | 0.25 ✗ | 1225 | 0.88 |
+| 2, before the corner, 0.76 m | 1150 | 348.6 | 0.30 ✗ | 1225 | 1.07 |
+| 3, before the corner, 1.07 m | 950.0 | 202.7 | 0.21 ✗ | 979.6 | 1.03 |
+| 4, before the corner, 1.07 m | 950.0 | 202.7 | 0.21 ✗ | 979.6 | 1.03 |
+| 5, round the corner, 0.61 m | 560.0 | 42.65 | 0.08 ✗ | 535.0 | 0.96 |
+| 6, round the corner, 0.61 m | 820.0 | 42.65 | 0.05 ✗ | 535.0 | 0.65 ✗ |
+| 7, round the corner, 0.91 m | 510.0 | 24.28 | 0.05 ✗ | 490.2 | 0.96 |
+| 8, round the corner, 0.91 m | 420.0 | 24.28 | 0.06 ✗ | 490.2 | 1.17 |
+| 9, round the corner, 1.68 m | 320.0 | 8.008 | 0.03 ✗ | 407.8 | 1.27 |
+| 10, round the corner, 1.68 m | 410.0 | 8.008 | 0.02 ✗ | 407.8 | 0.99 |
+| 11, round the corner, 2.29 m | 280.0 | 3.708 | 0.01 ✗ | 355.7 | 1.27 |
+| 12, round the corner, 2.29 m | 330.0 | 3.708 | 0.01 ✗ | 355.7 | 1.08 |
 
-Within 1.5: mod 0 of 12 (0.01 to 0.30 times), core 12 of 12 (0.72 to 1.43 times).
+Within 1.5: mod 0 of 12 (0.01 to 0.30 times), core 11 of 12 (0.65 to 1.27 times).
 
 ### Impulse of the first pulse, kPa ms, at the scale of the test
 | Point | Published | Mod | Mod / published | Core | Core / published |
@@ -36,25 +36,25 @@ Within 1.5: mod 0 of 8 (0.05 to 0.14 times), core 5 of 8 (0.60 to 0.77 times).
 ### Arrival, ms, at the scale of the test
 | Point | Published | Mod | Mod / published | Core | Core / published |
 |---|---:|---:|---:|---:|---:|
-| 1, before the corner, 0.76 m | 0.6300 | 0.8970 | 1.42 | 0.7668 | 1.22 |
-| 2, before the corner, 0.76 m | 0.6200 | 0.8970 | 1.45 | 0.7668 | 1.24 |
-| 3, before the corner, 1.07 m | 0.9000 | 1.392 | 1.55 ✗ | 1.033 | 1.15 |
-| 4, before the corner, 1.07 m | 0.8700 | 1.392 | 1.60 ✗ | 1.033 | 1.19 |
-| 5, round the corner, 0.61 m | 2.200 | 2.783 | 1.26 | 2.124 | 0.97 |
-| 6, round the corner, 0.61 m | 2.250 | 2.783 | 1.24 | 2.124 | 0.94 |
-| 7, round the corner, 0.91 m | 2.680 | 3.020 | 1.13 | 2.572 | 0.96 |
-| 8, round the corner, 0.91 m | 2.750 | 3.020 | 1.10 | 2.572 | 0.94 |
-| 9, round the corner, 1.68 m | 3.880 | 3.962 | 1.02 | 3.548 | 0.91 |
-| 10, round the corner, 1.68 m | 3.890 | 3.962 | 1.02 | 3.548 | 0.91 |
-| 11, round the corner, 2.29 m | 4.820 | 5.001 | 1.04 | 4.334 | 0.90 |
-| 12, round the corner, 2.29 m | 4.800 | 5.001 | 1.04 | 4.334 | 0.90 |
+| 1, before the corner, 0.76 m | 0.6300 | 0.8970 | 1.42 | 0.7906 | 1.25 |
+| 2, before the corner, 0.76 m | 0.6200 | 0.8970 | 1.45 | 0.7906 | 1.28 |
+| 3, before the corner, 1.07 m | 0.9000 | 1.392 | 1.55 ✗ | 1.067 | 1.19 |
+| 4, before the corner, 1.07 m | 0.8700 | 1.392 | 1.60 ✗ | 1.067 | 1.23 |
+| 5, round the corner, 0.61 m | 2.200 | 2.783 | 1.26 | 2.196 | 1.00 |
+| 6, round the corner, 0.61 m | 2.250 | 2.783 | 1.24 | 2.196 | 0.98 |
+| 7, round the corner, 0.91 m | 2.680 | 3.020 | 1.13 | 2.667 | 1.00 |
+| 8, round the corner, 0.91 m | 2.750 | 3.020 | 1.10 | 2.667 | 0.97 |
+| 9, round the corner, 1.68 m | 3.880 | 3.962 | 1.02 | 3.691 | 0.95 |
+| 10, round the corner, 1.68 m | 3.890 | 3.962 | 1.02 | 3.691 | 0.95 |
+| 11, round the corner, 2.29 m | 4.820 | 5.001 | 1.04 | 4.501 | 0.93 |
+| 12, round the corner, 2.29 m | 4.800 | 5.001 | 1.04 | 4.501 | 0.94 |
 
-Within 1.5: mod 10 of 12 (1.02 to 1.60 times), core 12 of 12 (0.90 to 1.24 times).
+Within 1.5: mod 10 of 12 (1.02 to 1.60 times), core 12 of 12 (0.93 to 1.28 times).
 
 Parts, kPa and kPa ms (mod: wave peak, wave impulse, gas peak, gas impulse; core: front peak, front impulse, air peak):
-  gauge 1: mod 348.6 71.8 0.0 0.0; core 1327.3 162.6 515.0
-  gauge 3: mod 202.7 62.3 0.0 0.0; core 1061.8 180.7 412.2
-  gauge 5: mod 42.6 29.5 0.0 0.0; core 594.4 214.3 180.3
-  gauge 7: mod 24.3 21.0 0.0 0.0; core 548.2 233.2 168.1
-  gauge 9: mod 8.0 11.0 0.0 0.0; core 458.5 264.6 143.3
-  gauge 11: mod 3.7 7.0 0.0 0.0; core 400.6 282.4 129.9
+  gauge 1: mod 348.6 71.8 0.0 0.0; core 1225.2 155.5 515.0
+  gauge 3: mod 202.7 62.3 0.0 0.0; core 979.6 172.6 412.2
+  gauge 5: mod 42.6 29.5 0.0 0.0; core 535.0 201.0 180.3
+  gauge 7: mod 24.3 21.0 0.0 0.0; core 490.2 217.6 168.1
+  gauge 9: mod 8.0 11.0 0.0 0.0; core 407.8 245.5 143.3
+  gauge 11: mod 3.7 7.0 0.0 0.0; core 355.7 261.4 129.9

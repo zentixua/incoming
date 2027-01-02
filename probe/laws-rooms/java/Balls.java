@@ -9,7 +9,7 @@ final class Balls {
         List<Mark.Scene> sc = great ? new ArrayList<>() : new ArrayList<>(Mark.scenes(Long.decode("0x" + a[0])));
         if (great) for (Object[] h : Home.OF) { Town t = (Town) h[1]; List<int[]> at = Trial.blocks(t); for (int y : new int[]{10, 16}) sc.add(new Mark.Scene(h[0] + ", " + y + " up", t, at, at.size(), new int[]{8, y, 5}, new int[]{17, 11})); }
         for (Stuff w : new Stuff[]{Stuffs.BOARDS, Stuffs.BRICK}) for (int off : great ? new int[]{12, 24, 40} : new int[]{3, 6, 9}) { Town t = Twenty.village(w, w); List<int[]> at = Trial.blocks(t); sc.add(new Mark.Scene(w.name() + ", " + off + " off", t, at, at.size(), new int[]{5, 0, -off}, new int[]{11, 9})); }
-        int n = 10;
+        int n = Integer.getInteger("charges", 10);
         double d = Math.log(most) / n;
         List<List<Set<Long>>> r = new ArrayList<>();
         for (int q = 1; q < a.length; q++) { Blown.REACH = Double.parseDouble(a[q]); r.add(IntStream.range(0, sc.size() * n).parallel().mapToObj(i -> Mark.keys(Joined.lost(sc.get(i / n).town(), sc.get(i / n).at(), null, sc.get(i / n).charge(), least * Math.pow(most, (i % n + .5) / n), 0, 1))).toList()); }
