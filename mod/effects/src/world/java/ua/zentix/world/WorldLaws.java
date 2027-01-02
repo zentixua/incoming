@@ -24,9 +24,9 @@ import ua.zentix.base.api.Became;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.WorkBudget;
 import ua.zentix.base.api.WorkClock;
+import ua.zentix.destruction.law.Doors;
 import ua.zentix.laws.core.At;
 import ua.zentix.laws.core.Laws;
-import ua.zentix.laws.plain.Plain;
 import ua.zentix.laws.run.Run;
 
 /** The engine of consequences in the worlds of a server: where it is given something, and where the game's events reach it. */
@@ -81,7 +81,7 @@ public final class WorldLaws {
 
     private static void opens(LevelEvent.Load e) {
         if (!(e.getLevel() instanceof ServerLevel level)) return;
-        LevelLaws l = new LevelLaws(level, names -> new Run(Plain.with(new GameFacts(names)), level.getMinBuildHeight(), level.getMaxBuildHeight()));
+        LevelLaws l = new LevelLaws(level, names -> new Run(Doors.with(new GameFacts(names)), level.getMinBuildHeight(), level.getMaxBuildHeight()));
         level.getData(LAWS).laws = l;
         keep(level, l);
     }

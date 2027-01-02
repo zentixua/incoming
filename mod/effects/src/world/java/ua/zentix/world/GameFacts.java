@@ -1,6 +1,8 @@
 package ua.zentix.world;
 
 import java.util.Map;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.world.level.block.TntBlock;
 import org.jetbrains.annotations.Nullable;
@@ -31,17 +33,19 @@ final class GameFacts implements Facts {
     public Stuff stuff(int code) {
         return stuffs.computeIfAbsent(code, c -> {
             BlockFacts f = facts(c);
-            return Stuff.of(f.material(), f.share());
+            return Stuff.of(f.material(), f.share()).even();
         });
     }
 
     @Override
-    public Map<String, Double> holds(int code) {
-        if (code == 0) return Map.of();
+    public SortedMap<String, Double> holds(int code) {
+        SortedMap<String, Double> all = new TreeMap<>();
+        if (code == 0) return all;
         BlockFacts f = facts(code);
         double wood = Math.min(f.fuel(), f.mass()), rest = f.mass() - wood;
-        if (wood <= 0) return Map.of(f.material().name(), rest);
-        return rest <= 0 ? Map.of("wood", wood) : Map.of("wood", wood, f.material().name(), rest);
+        if (wood > 0) all.put("wood", wood);
+        if (rest > 0 || wood <= 0) all.merge(f.material().name(), rest, Double::sum);
+        return all;
     }
 
     @Override
