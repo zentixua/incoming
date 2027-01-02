@@ -619,7 +619,7 @@ public final class Collapse {
         double speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
         // to bits by the blow itself, as at the end of a fall
         double broke = Math.max(CRUSH, speed * speed / 2);
-        if (crushed || !s.solid() || s.form() == Stuff.Form.PANE || rnd.nextDouble() > flies(s, speed)) crumbs.add(new Crumb(b, c.x, c.y, c.z, vx, vy, vz));
+        if (crushed || !s.solid() || s.form() == Stuff.Form.PANE || s.rubble() <= 1 && rnd.nextDouble() > flies(s, speed)) crumbs.add(new Crumb(b, c.x, c.y, c.z, vx, vy, vz));
         else {
             // what a harder blow gives goes into breaking it: the bits fly that fast, what is left of the block does not
             float slow = speed <= WHOLE ? 1 : (float) (WHOLE / speed) * (.4f + .6f * rnd.nextFloat());
