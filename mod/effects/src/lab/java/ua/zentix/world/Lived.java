@@ -111,6 +111,7 @@ public final class Lived {
     public Lived() {
         if (TICKS == 0) return;
         NeoForge.EVENT_BUS.addListener(this::starts);
+        ua.zentix.base.api.Became.listen((l, at, was, is) -> answers(l, at));
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ServerTickEvent.Pre e) -> began = System.nanoTime());
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, this::tick);
         NeoForge.EVENT_BUS.addListener((EntityJoinLevelEvent e) -> {
@@ -128,6 +129,21 @@ public final class Lived {
     }
 
     private boolean clearing;
+    /** Houses struck in this life that have not answered yet: when their charge goes off, in ticks of this life. */
+    private final Map<Plot, Integer> asked = new java.util.HashMap<>();
+
+    /** The first block of a struck house that changes: so long after the flash it answers. */
+    private void answers(ServerLevel level, BlockPos at) {
+        if (asked.isEmpty() || clearing) return;
+        asked.entrySet().removeIf(e -> {
+            Plot p = e.getKey();
+            if (p.level != level || tick < e.getValue() || plan(p.kind, at.getX() - p.at.getX(), at.getY() - p.at.getY(), at.getZ() - p.at.getZ()) == null) return false;
+            Base.LOG.info("LIVED answer kind={} after {} ticks, {} ms", p.kind, tick - e.getValue(), (System.nanoTime() - flash.getOrDefault(p, System.nanoTime())) / 1_000_000);
+            return true;
+        });
+    }
+
+    private final Map<Plot, Long> flash = new java.util.HashMap<>();
     private final Map<String, Long> engineTook = new java.util.HashMap<>();
     private long collected;
 
@@ -234,6 +250,9 @@ public final class Lived {
         }
         tick++;
         total++;
+        asked.forEach((p, t) -> {
+            if (t == tick) flash.put(p, System.nanoTime());
+        });
         while (!later.isEmpty() && later.peek().tick <= tick) {
             Later l = later.poll();
             l.what.go(l.level);
@@ -407,6 +426,7 @@ public final class Lived {
         LevelLaws laws = WorldLaws.of(p.level);
         switch (p.state) {
             case EMPTY -> {
+                asked.remove(p);
                 // rebuilt land is the game's change, and may fall into the middle of something a house away
                 if (p.seen < 40 || tick > ends - 200) return;
                 clear(p);
@@ -435,7 +455,11 @@ public final class Lived {
                     int side = (int) Math.ceil(Math.cbrt(RAID));
                     Base.LOG.info("LIVED raid: {} charges beside plot {}", RAID, p.id);
                     for (int i = 0; i < RAID; i++) gives(p, p.at.offset(12 + i % side, i / side / side, i / side % side), 19, 1 + i * 200 / RAID);
-                } else gives(p, charge(p), KG[p.kind], in);
+                } else {
+                    gives(p, charge(p), KG[p.kind], in);
+                    asked.put(p, tick + in);
+                    flash.remove(p);
+                }
                 // whoever stands there is often gone before it is over
                 for (int i = 0; i < players.length; i++) if (goal[i] == p && chance.nextInt(2) == 0) until[i] = tick + in + chance.nextInt(120);
                 if (cuts && chance.nextInt(6) == 0) {
@@ -476,6 +500,7 @@ public final class Lived {
     }
 
     private void judges(Plot p, LevelLaws laws) {
+        if (asked.remove(p) != null) Base.LOG.info("LIVED answer kind={} none", p.kind);
         Map<Integer, Integer> have = new TreeMap<>();
         Map<String, Integer> blocks = new TreeMap<>();
         List<String> stands = new ArrayList<>();
