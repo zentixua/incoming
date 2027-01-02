@@ -71,6 +71,9 @@ final class Page {
         return false;
     }
 
+    /** When the game last changed each place that it did; null: none that is remembered. */
+    Map<Integer, Long> changed() { Map<Integer, Long> m = null; for (int k = 0; k < when.length; k++) if ((when[k] & 1) == 0) { if (m == null) m = new HashMap<>(); m.put(where[k], when[k]); } return m; }
+
     /** All the changes of one moment at once: code by place. */
     Page with(long moment, Map<Integer, Integer> to, Laws laws) {
         int a = count(moment), b = count(moment + 1);

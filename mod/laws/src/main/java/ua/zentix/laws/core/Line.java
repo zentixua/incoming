@@ -43,6 +43,40 @@ public sealed interface Line {
     record Off(long deed) implements Line {}
     /** A write of ours was done, or could not be. {@code value}: what was taken or laid, with its contents. */
     record Wrote(Write.Key key, Write.How how, Held value) implements Line {}
+    /** So many writes of ours to one chunk were done as they were meant, all at once and none of a block that holds anything; in the order in which they were due. The same as each of them for itself. */
+    record Wrotes(long chunk, List<Wrote> of) implements Line {
+        void write(DataOutput o) throws IOException {
+            o.writeLong(chunk);
+            o.writeInt(of.size());
+            if (of.isEmpty()) return;
+            long first = of.getFirst().key.tick();
+            o.writeLong(first);
+            // a city writes millions: what is the same for most is not written
+            for (Wrote w : of) {
+                Write.Key k = w.key;
+                int late = (int) (k.tick() - first);
+                boolean own = k.piece().at() == k.at() && k.piece().tick() == k.tick();
+                o.writeByte(k.what().ordinal() | (own ? 8 : 0) | (late == 0 ? 0 : 16));
+                if (late != 0) o.writeInt(late);
+                o.writeInt(At.in(k.at()));
+                o.writeInt(w.value.code());
+                if (!own) k.piece().write(o);
+            }
+        }
+        static Wrotes read(DataInput i) throws IOException {
+            long chunk = i.readLong();
+            int n = i.readInt();
+            List<Wrote> l = new ArrayList<>(n);
+            long first = n == 0 ? 0 : i.readLong();
+            for (; n > 0; n--) {
+                int b = i.readByte();
+                long tick = first + ((b & 16) == 0 ? 0 : i.readInt()), at = At.out(chunk, i.readInt());
+                int code = i.readInt();
+                l.add(new Wrote(new Write.Key(tick, at, Write.What.values()[b & 7], (b & 8) != 0 ? new Write.Piece(at, tick) : Write.Piece.read(i)), Write.How.DONE, code == 0 ? Held.NOTHING : new Held(code, null)));
+            }
+            return new Wrotes(chunk, l);
+        }
+    }
     /**
      * The game is about to save this chunk under this time, or the save that is there is of this time.
      *
@@ -63,6 +97,7 @@ public sealed interface Line {
             case Rests() -> o.writeByte(11);
             case Wrote(Write.Key k, Write.How how, Held v) -> { o.writeByte(6); k.write(o); o.writeByte(how.ordinal()); v.write(o); }
             case Saving(long c, long t, boolean l) -> { o.writeByte(7); o.writeLong(c); o.writeLong(t); o.writeBoolean(l); }
+            case Wrotes w -> { o.writeByte(12); w.write(o); }
             case Off(long d) -> { o.writeByte(9); o.writeLong(d); }
         }
     }
@@ -81,6 +116,7 @@ public sealed interface Line {
             case 9 -> new Off(i.readLong());
             case 10 -> new Found(i.readLong(), i.readLong(), i.readLong());
             case 11 -> new Rests();
+            case 12 -> Wrotes.read(i);
             default -> throw new IOException("a line of a later version");
         };
     }

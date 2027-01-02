@@ -1,14 +1,19 @@
 package ua.zentix.laws.core;
 
 import java.util.*;
-import java.util.function.BooleanSupplier;
 
-/** The one writer: does what is due to the blocks of chunks in memory, in the order of the event, and tells how it went. What the game or a guard has kept meanwhile is a change of theirs, no fault. */
+/**
+ * The one writer: does what is due to the blocks of chunks in memory, chunk by chunk, each in the order of the event, and tells how it went. What the game or a guard has kept meanwhile is a change of theirs, no fault.
+ * <p>Where much of a chunk changes ({@link Game#many}) all that is plain there is put at once: where the block alone goes or comes, nobody keeps it and it is as the laws have it. Everything else goes one by one, by the same rule.
+ * That is no other outcome, only a cheaper way to it.
+ */
 public final class Writer {
     /** The game's side of it. A value is a block with all it holds. */
     public interface Game {
         boolean loaded(long chunk);
-        /** What comes next, in order, as far as there is time: to ask the guards about many at once. */
+        /** What is written first has the least; the tick at which the chunk's oldest was due. */
+        default double first(long chunk, long tick) { return tick; }
+        /** What comes next one by one, in order, as far as there is time: to ask the guards about many at once. */
         default void next(List<Write> due) {}
         /** Whether a guard keeps that block now from the deed, or keeps it from laying something there. */
         boolean keeps(long deed, long at, boolean lays);
@@ -22,39 +27,186 @@ public final class Writer {
         void bits(long at, Held value);
         /** That is done now, as it was meant; {@code value}: the block it was done with. Nothing may be written from here. */
         default void did(Write w, Held value) {}
+
+        /** From so many writes due in a chunk what is plain there is put at once. */
+        default int many() { return Integer.MAX_VALUE; }
+        /** The code of what stands there, if it is a block and nothing beside it, whose going nobody notices but those beside it; else below nought. */
+        default int plain(long at) { return -1; }
+        /** The same of a block that is laid. */
+        default boolean plain(int code) { return false; }
+        /** {@link #keeps} for all of these, of one chunk, at once. */
+        default boolean[] keep(List<Write> of) { boolean[] k = new boolean[of.size()]; for (int i = 0; i < k.length; i++) k[i] = keeps(of.get(i).deed(), of.get(i).at(), of.get(i).what() == Write.What.LAY); return k; }
+        /** These stand there now, all plain: {@code places} by {@link At#in}, with whose deed each is. */
+        default void put(long chunk, int count, int[] places, int[] codes, long[] deeds) { throw new UnsupportedOperationException(); }
     }
 
-    private Writer() {}
+    /** Asked before each thing that is done: false, and the rest waits for the next time. {@code writes}: how many it is. */
+    @FunctionalInterface
+    public interface Time { boolean more(int writes); }
 
-    /** @param time asked before each: false, and the rest waits for the next time
-     *  @return what was done, to be told */
-    public static List<Line.Wrote> write(Journal j, Game g, BooleanSupplier time) {
-        Engine e = j.engine;
-        Set<Long> held = new HashSet<>();
-        List<Line.Wrote> done = new ArrayList<>();
-        List<Write> due = e.due();
-        g.next(due);
-        for (Write w : due) {
-            if (!time.getAsBoolean()) break;
-            boolean lays = w.what() == Write.What.LAY || w.what() == Write.What.DROP || w.what() == Write.What.BITS, block = w.what() != Write.What.DROP && w.what() != Write.What.BITS;
-            // a piece is laid down only after it was taken, and what comes later to that block only after that
-            if (!g.loaded(At.chunk(w.at())) || held.contains(w.at()) || lays && e.has(w) == Due.Has.WAITS) { held.add(w.at()); continue; }
-            Held value = lays ? e.has(w) == Due.Has.HAND ? e.hand(w.piece()) : Held.NOTHING : g.at(w.at());
-            Write.How how = lays && e.has(w) == Due.Has.LOST ? Write.How.EMPTY : !block ? Write.How.DONE : e.gameChanged(w) ? Write.How.GONE : e.foundSince(w) || g.keeps(w.deed(), w.at(), lays) ? Write.How.KEPT : Write.How.DONE;
-            // something else stands there and nobody said so: land the game has made since, or a mod that writes past the game. It is a change of the game's like any other, and told now
-            if (how == Write.How.DONE && block) {
-                Held there = lays ? g.at(w.at()) : value;
-                int meant = lays ? 0 : w.code();
-                if (there.code() != meant) { j.hear(new Line.Set(w.at(), meant, there, g.saved(At.chunk(w.at())))); how = Write.How.GONE; }
+    /** A chunk something is due to. */
+    public record Owed(long chunk, long since, int count) {}
+
+    /**
+     * What is due in one chunk, and what is known of it at that moment.
+     *
+     * @param hand    for what comes out of the hand: what it is, or null
+     * @param lost    for the same: it was never to be had
+     * @param changed when the game last changed a place, by {@link At#in}; null: nowhere
+     * @param found   up to that tick nothing is done there, for the land was found changed
+     */
+    record Open(long chunk, List<Write> due, Held[] hand, boolean[] lost, Map<Integer, Long> changed, long found) {
+        boolean gone(Write w) { Long m = changed == null ? null : changed.get(At.in(w.at())); return m != null && m > Page.ours(w.tick()); }
+    }
+
+    /** Places one question to the guards is about at most, for those that go one by one. */
+    private static final int NEXT = 1024;
+
+    /** @return what was done, to be told */
+    public static List<Line.Wrote> write(Journal j, Game g, Time time) { return new Writer(j, g, time).all(); }
+
+    private final Journal j;
+    private final Engine e;
+    private final Game g;
+    private final Time time;
+    private final List<Line.Wrote> done = new ArrayList<>();
+    /** There is no time left. */
+    private boolean over;
+    /** Something in this chunk waits for a piece that has not been taken. */
+    private boolean waits;
+    private final Places places = new Places();
+
+    private Writer(Journal j, Game g, Time time) { this.j = j; this.e = j.engine; this.g = g; this.time = time; }
+
+    private static boolean lays(Write w) { return w.what() == Write.What.LAY || w.what() == Write.What.DROP || w.what() == Write.What.BITS; }
+    private static boolean block(Write w) { return w.what() != Write.What.DROP && w.what() != Write.What.BITS; }
+
+    private List<Line.Wrote> all() {
+        record Next(double first, Owed of) {}
+        List<Next> l = new ArrayList<>();
+        for (Owed o : e.owing()) l.add(new Next(g.first(o.chunk, o.since), o));
+        l.sort(Comparator.comparingDouble(Next::first).thenComparingLong(n -> n.of.since));
+        Map<Long, Open> open = new HashMap<>();
+        List<Write> next = new ArrayList<>();
+        for (Next n : l) { if (next.size() >= NEXT) break; if (n.of.count < g.many() && g.loaded(n.of.chunk)) { Open o = e.open(n.of.chunk); open.put(n.of.chunk, o); next.addAll(o.due); } }
+        if (!next.isEmpty()) g.next(next);
+        // a piece may be taken in one chunk and laid in another: whoever waited for it is gone to again
+        for (List<Long> todo = l.stream().map(n -> n.of.chunk).toList(); !todo.isEmpty() && !over; ) {
+            List<Long> again = new ArrayList<>();
+            int had = done.size();
+            for (long c : todo) {
+                if (!g.loaded(c)) continue;
+                waits = false;
+                Open o = open.remove(c);
+                chunk(o == null ? e.open(c) : o);
+                if (over) break;
+                if (waits) again.add(c);
             }
-            Line.Wrote l = new Line.Wrote(w.key(), how, value);
-            j.hear(l);
-            done.add(l);
-            if (how == Write.How.DONE && block) g.set(w.at(), lays ? value : Held.NOTHING);
-            else if (how == Write.How.DONE && w.what() == Write.What.BITS) g.bits(w.at(), value);
-            else if (lays && how != Write.How.EMPTY) g.item(w.at(), value);
-            if (how == Write.How.DONE) g.did(w, value);
+            todo = done.size() > had ? again : List.of();
         }
         return done;
+    }
+
+    private void chunk(Open o) {
+        List<Write> one = o.due.size() >= g.many() ? together(o) : o.due;
+        Set<Long> held = new HashSet<>();
+        for (Write w : one) {
+            if (over) return;
+            one(o, w, held);
+        }
+    }
+
+    private void one(Open o, Write w, Set<Long> held) {
+        if (!time.more(1)) { over = true; return; }
+        boolean lays = lays(w), block = block(w);
+        Due.Has has = lays ? e.has(w) : null;
+        // a piece is laid down only after it was taken, and what comes later to that block only after that
+        if (held.contains(w.at()) || has == Due.Has.WAITS) { held.add(w.at()); waits = true; return; }
+        Held value = lays ? has == Due.Has.HAND ? e.hand(w.piece()) : Held.NOTHING : g.at(w.at());
+        Write.How how = has == Due.Has.LOST ? Write.How.EMPTY : !block ? Write.How.DONE : e.gameChanged(w) ? Write.How.GONE : w.tick() <= o.found || g.keeps(w.deed(), w.at(), lays) ? Write.How.KEPT : Write.How.DONE;
+        // something else stands there and nobody said so: land the game has made since, or a mod that writes past the game. It is a change of the game's like any other, and told now
+        if (how == Write.How.DONE && block) {
+            Held there = lays ? g.at(w.at()) : value;
+            int meant = lays ? 0 : w.code();
+            if (there.code() != meant) { j.hear(new Line.Set(w.at(), meant, there, g.saved(o.chunk))); how = Write.How.GONE; }
+        }
+        Line.Wrote l = new Line.Wrote(w.key(), how, value);
+        j.hear(l);
+        done.add(l);
+        if (how == Write.How.DONE && block) g.set(w.at(), lays ? value : Held.NOTHING);
+        else if (how == Write.How.DONE && w.what() == Write.What.BITS) g.bits(w.at(), value);
+        else if (lays && how != Write.How.EMPTY) g.item(w.at(), value);
+        if (how == Write.How.DONE) g.did(w, value);
+    }
+
+    // ---- many at once ----
+
+    /** For each place: what stands there by now, and did at first; whether it is not for this way; whether what comes there waits. */
+    private int[] now, was;
+    private boolean[] alone, waiting;
+    private long[] whose;
+
+    /** Puts what is plain at once. @return what is left to be done one by one */
+    private List<Write> together(Open o) {
+        int n = o.due.size();
+        int[] at = new int[n];
+        places.clear();
+        now = new int[n]; was = new int[n]; alone = new boolean[n]; waiting = new boolean[n]; whose = new long[n];
+        List<Write> ask = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            Write w = o.due.get(i);
+            int had = places.count, p = at[i] = places.of(At.in(w.at()));
+            if (p == had) { was[p] = now[p] = g.plain(w.at()); alone[p] = now[p] < 0; }
+            alone[p] |= switch (w.what()) {
+                case TAKE, CLEAR -> o.gone(w) || w.tick() <= o.found;
+                case LAY -> o.gone(w) || w.tick() <= o.found || o.lost[i] || !g.plain(w.code()) || o.hand[i] != null && (o.hand[i].holds() != null || o.hand[i].code() != w.code());
+                case BITS -> o.lost[i] || o.hand[i] != null && o.hand[i].holds() != null;
+                case DROP -> true;
+            };
+            if (!alone[p] && block(w)) ask.add(w);
+        }
+        boolean[] keeps = g.keep(ask);
+        List<Write> one = new ArrayList<>();
+        List<Line.Wrote> all = new ArrayList<>(n);
+        List<Write> did = new ArrayList<>(n);
+        Map<Integer, Held> plain = new HashMap<>();
+        Map<Write.Piece, Held> taken = null;
+        for (int i = 0, k = 0; i < n; i++) {
+            Write w = o.due.get(i);
+            int p = at[i];
+            // by identity: what was asked about before its place turned out to be for the other way is passed over
+            boolean asked = k < ask.size() && ask.get(k) == w, keep = asked && keeps[k];
+            if (asked) k++;
+            if (waiting[p]) continue;
+            if (!alone[p] && keep) alone[p] = true;
+            if (!alone[p] && block(w) && now[p] != (w.what() == Write.What.LAY ? 0 : w.code())) alone[p] = true;
+            if (alone[p]) { one.add(w); continue; }
+            Held v;
+            if (lays(w)) {
+                v = o.hand[i];
+                if (v == null && At.chunk(w.piece().at()) == o.chunk) {
+                    if (taken == null) { taken = new HashMap<>(); for (int q = 0; q < did.size(); q++) if (did.get(q).what() == Write.What.TAKE) taken.put(did.get(q).piece(), all.get(q).value()); }
+                    v = taken.get(w.piece());
+                }
+                if (v == null) { waiting[p] = waits = true; continue; }
+                if (w.what() == Write.What.LAY) { now[p] = w.code(); whose[p] = w.deed(); }
+            } else {
+                v = plain.computeIfAbsent(now[p], c -> new Held(c, null));
+                if (taken != null && w.what() == Write.What.TAKE) taken.put(w.piece(), v);
+                now[p] = 0;
+                whose[p] = w.deed();
+            }
+            all.add(new Line.Wrote(w.key(), Write.How.DONE, v));
+            did.add(w);
+        }
+        if (all.isEmpty()) return one;
+        if (!time.more(all.size())) { over = true; return one; }
+        j.hear(new Line.Wrotes(o.chunk, all));
+        done.addAll(all);
+        int c = 0;
+        for (int p = 0; p < places.count; p++) if (now[p] != was[p]) { places.in[c] = places.in[p]; now[c] = now[p]; whose[c++] = whose[p]; }
+        if (c > 0) g.put(o.chunk, c, places.in, now, whose);
+        for (int i = 0; i < did.size(); i++) g.did(did.get(i), all.get(i).value());
+        return one;
     }
 }

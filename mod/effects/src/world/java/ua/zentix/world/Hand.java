@@ -1,5 +1,6 @@
 package ua.zentix.world;
 
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
@@ -16,15 +17,20 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.BlockFacts;
 import ua.zentix.base.api.BlockWriter;
+import ua.zentix.base.api.Craft;
 import ua.zentix.base.api.Material;
+import ua.zentix.base.api.Plain;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.laws.core.At;
 import ua.zentix.laws.core.Held;
@@ -45,8 +51,13 @@ final class Hand implements Writer.Game {
     /** Changed since the neighbours were last told, by deed. */
     private final Map<Long, List<BlockPos>> changed = new HashMap<>();
     private long deed;
-    /** The hand is at work: a change the world tells of at one place is its own. */
+    /** The hand is at work: a change the world tells of at one place is its own; or every one is, while much of a chunk is put at once. */
     private @Nullable BlockPos at;
+    private boolean whole;
+    /** The chunk last asked about for many at once; null: not in it, for a craft is near. */
+    private @Nullable LevelChunk plain;
+    private long plainOf;
+    private int plainAt = -1;
 
     Hand(ServerLevel level, Names names, Deeds deeds, Things things, LongUnaryOperator saved, LevelLaws laws) {
         this.laws = laws;
@@ -76,6 +87,21 @@ final class Hand implements Writer.Game {
         return true;
     }
 
+    /** So near a player everything is written before all else, blocks. */
+    private static final double NEAR = 64;
+
+    /** What comes late is seen: near a player first, then as the wave comes to whoever looks on, and it comes to the eye and the ear of one who is far off later. */
+    @Override
+    public double first(long chunk, long tick) {
+        double far = Double.MAX_VALUE;
+        int x = (At.cx(chunk) << 4) + 8, z = (At.cz(chunk) << 4) + 8;
+        for (ServerPlayer p : level.players()) far = Math.min(far, Math.max(0, Math.hypot(p.getX() - x, p.getZ() - z) - 8));
+        return far <= NEAR ? tick - 1e12 : tick + Math.min(far, 1e9) / SOUND;
+    }
+
+    /** Blocks a tick. */
+    private static final double SOUND = 17.15;
+
     /** Places in one question at most, as many as {@code Claims} puts into one; what more there is comes in a later tick, or is asked one by one. */
     private static final int AT_ONCE = 1024;
 
@@ -93,6 +119,84 @@ final class Hand implements Writer.Game {
     public boolean keeps(long deed, long at, boolean lays) {
         this.deed = deed;
         return !may(deeds.cause(deed).may(), pos(at)) || !writer(deed).may(pos(at)) || laws.kept(new Laws.Ask(deed, at, lays));
+    }
+
+    @Override
+    public int many() {
+        return MANY;
+    }
+
+    /** From so many on a chunk is put at once. */
+    static int MANY = Integer.getInteger("zentix.laws.many", 8);
+
+    @Override
+    public int plain(long at) {
+        long chunk = At.chunk(at);
+        // a mod's craft may come near between two ticks
+        if (chunk != plainOf || plainAt != level.getServer().getTickCount()) {
+            plainOf = chunk;
+            plainAt = level.getServer().getTickCount();
+            LevelChunk c = level.getChunkSource().getChunkNow(At.cx(chunk), At.cz(chunk));
+            double high = (level.getMaxBuildHeight() - level.getMinBuildHeight()) / 2.;
+            plain = c == null || Craft.mayHaveCraftNear(level, new Vec3((At.cx(chunk) << 4) + 8, level.getMinBuildHeight() + high, (At.cz(chunk) << 4) + 8), high + CRAFT) ? null : c;
+        }
+        int y = At.y(at);
+        if (plain == null || level.isOutsideBuildHeight(y)) return -1;
+        BlockState s = plain.getSection(plain.getSectionIndex(y)).getBlockState(At.x(at) & 15, y & 15, At.z(at) & 15);
+        return Plain.is(s) ? names.of(s) : -1;
+    }
+
+    /** So far from a craft Sable may keep a copy of the world's blocks, which hears only of those that change one by one: its sections near by, a chunk, and twenty ticks of flight. */
+    private static final double CRAFT = 72;
+
+    @Override
+    public boolean plain(int code) {
+        return Plain.is(names.state(code));
+    }
+
+    @Override
+    public boolean[] keep(List<Write> of) {
+        boolean[] keeps = new boolean[of.size()];
+        Map<Long, List<BlockPos>> by = new LinkedHashMap<>();
+        for (Write w : of) by.computeIfAbsent(w.deed(), d -> new ArrayList<>()).add(pos(w.at()));
+        Map<Long, LongOpenHashSet> may = new HashMap<>();
+        by.forEach((d, l) -> {
+            List<BlockPos> left = may(d, l);
+            // in most places nobody keeps anything
+            if (left.size() == l.size()) return;
+            LongOpenHashSet in = new LongOpenHashSet();
+            for (BlockPos p : left) in.add(p.asLong());
+            may.put(d, in);
+        });
+        Map<Long, Boolean> free = new HashMap<>();
+        for (int i = 0; i < keeps.length; i++) {
+            Write w = of.get(i);
+            LongOpenHashSet in = may.isEmpty() ? null : may.get(w.deed());
+            keeps[i] = in != null && !in.contains(pos(w.at()).asLong()) || !free.computeIfAbsent(w.deed(), laws.voice::free) && laws.kept(new Laws.Ask(w.deed(), w.at(), w.what() == Write.What.LAY));
+        }
+        return keeps;
+    }
+
+    @Override
+    public void put(long chunk, int count, int[] places, int[] codes, long[] deed) {
+        List<BlockPos> at = new ArrayList<>(count);
+        List<BlockState> to = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            at.add(pos(At.out(chunk, places[i])));
+            to.add(names.state(codes[i]));
+        }
+        List<BlockPos> heard;
+        whole = true;
+        try {
+            heard = BlockWriter.whole(level, level.getChunk(At.cx(chunk), At.cz(chunk)), at, to, i -> deeds.cause(deed[i]));
+        } finally {
+            whole = false;
+        }
+        // in the order of the list, so each is found again going along with it
+        for (int i = 0, k = 0; k < heard.size(); i++) if (at.get(i) == heard.get(k)) {
+            changed.computeIfAbsent(deed[i], d -> new ArrayList<>()).add(at.get(i));
+            k++;
+        }
     }
 
     /** Which of these a claim or a rule keeps from the deed: asked at once, for each question wakes every claim mod. */
@@ -168,7 +272,7 @@ final class Hand implements Writer.Game {
     }
 
     boolean own(BlockPos p) {
-        return p.equals(at);
+        return whole || p.equals(at);
     }
 
     /** What stands beside the changed places reacts now, as in the game: water runs in, a torch drops. That is the game's doing and comes back as its change. */

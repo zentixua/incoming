@@ -25,6 +25,7 @@ public final class Unsaved {
         void found(long chunk, long saved) { of.put(chunk, new ArrayList<>(List.of(new Span(saved, null, new ArrayList<>())))); }
         void next(long chunk, long time) { List<Span> l = of.computeIfAbsent(chunk, x -> new ArrayList<>()); if (l.isEmpty() || l.getLast().time != time) l.add(new Span(time, null, new ArrayList<>())); }
         void op(long saved, Op o) { of.computeIfAbsent(At.chunk(o.at), c -> new ArrayList<>(List.of(new Span(saved, null, new ArrayList<>())))).getLast().ops.add(o); }
+        void ops(long chunk, List<Op> l) { if (!l.isEmpty()) of.computeIfAbsent(chunk, c -> new ArrayList<>(List.of(new Span(0, null, new ArrayList<>())))).getLast().ops.addAll(l); }
         void saved(long chunk, long time) { List<Span> l = of.get(chunk); if (l != null && l.stream().anyMatch(s -> s.time == time)) while (l.getFirst().time != time) l.removeFirst(); }
         void tidy() { of.values().removeIf(l -> l.size() == 1 && l.getFirst().whole == null && l.getFirst().ops.isEmpty()); }
 
@@ -92,6 +93,11 @@ public final class Unsaved {
                 if (bits && v.holds() == null) return;
                 if (how == Write.How.DONE && k.what() != Write.What.DROP && !bits) blocks.op(0, new Op(k.at(), lays ? v : Held.NOTHING));
                 else if (how != Write.How.EMPTY && lays) things.op(0, new Op(k.at(), v, k.piece().at(), bits));
+            }
+            case Line.Wrotes l -> {
+                List<Op> o = new ArrayList<>(l.of().size());
+                for (Line.Wrote w : l.of()) if (w.key().what() != Write.What.BITS) o.add(new Op(w.key().at(), w.key().what() == Write.What.LAY ? w.value() : Held.NOTHING));
+                blocks.ops(l.chunk(), o);
             }
             case Line.Found(long c, long saved, long opened) -> {
                 blocks.found(c, saved);

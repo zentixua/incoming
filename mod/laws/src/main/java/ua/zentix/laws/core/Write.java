@@ -15,6 +15,8 @@ public record Write(long tick, long at, What what, Piece piece, long deed, int c
     public record Piece(long at, long tick) implements Comparable<Piece> {
         public void write(DataOutput o) throws IOException { o.writeLong(at); o.writeLong(tick); }
         public static Piece read(DataInput i) throws IOException { return new Piece(i.readLong(), i.readLong()); }
+        /** Millions lie in a table at once, and the plain one of a record puts many of those of a house into one bin. */
+        @Override public int hashCode() { long v = (at ^ tick * 0x94D049BB133111EBL) * 0x9E3779B97F4A7C15L; return (int) (v >>> 32); }
         @Override public int compareTo(Piece p) { return tick != p.tick ? Long.compare(tick, p.tick) : Long.compare(at, p.at); }
     }
 
@@ -25,6 +27,7 @@ public record Write(long tick, long at, What what, Piece piece, long deed, int c
     }
     public Key key() { return new Key(tick, at, what, piece); }
 
+    int compareTo(Key k) { return tick != k.tick ? Long.compare(tick, k.tick) : at != k.at ? Long.compare(at, k.at) : what != k.what ? what.compareTo(k.what) : piece.compareTo(k.piece); }
     @Override public int compareTo(Write w) { return tick != w.tick ? Long.compare(tick, w.tick) : at != w.at ? Long.compare(at, w.at) : what != w.what ? what.compareTo(w.what) : piece.compareTo(w.piece); }
 
     void write(DataOutput o) throws IOException { o.writeLong(tick); o.writeLong(at); o.writeByte(what.ordinal()); piece.write(o); o.writeLong(deed); o.writeInt(code); o.writeLong(mg); }

@@ -159,7 +159,7 @@ final class Game implements Writer.Game {
 
     long writes;
     void write() { long z = System.nanoTime(); try { write0(); } finally { writes += System.nanoTime() - z; } }
-    private void write0() { for (Line.Wrote w : Writer.write(journal, this, new java.util.function.BooleanSupplier() { int left = ways.writes; @Override public boolean getAsBoolean() { return left-- > 0; } })) note(w); }
+    private void write0() { for (Line.Wrote w : Writer.write(journal, this, new Writer.Time() { int left = ways.writes; @Override public boolean more(int n) { return left-- > 0; } })) note(w); }
 
     /** What steps wait for, each after its own while. */
     boolean serve() {
@@ -226,6 +226,13 @@ final class Game implements Writer.Game {
     @Override public long saved(long c) { return chunks.get(c).saved; }
     @Override public Held at(long at) { Chunk k = chunks.get(At.chunk(at)); return k == null ? Held.NOTHING : held(k.of[in(at)]); }
     @Override public void set(long at, Held v) { chunks.get(At.chunk(at)).of[in(at)] = value(v); }
+    /** In one way of three every chunk is put at once as far as it can be, in one from five writes on, in one never: the end has to be the same. */
+    @Override public int many() { return ways == Ways.PLAIN ? Integer.MAX_VALUE : new int[]{1, 5, Integer.MAX_VALUE}[Math.floorMod(ways.seed, 3)]; }
+    @Override public int plain(long at) { long v = chunks.get(At.chunk(at)).of[in(at)]; return v >> 16 == 0 ? (int) v : -1; }
+    @Override public boolean plain(int code) { return true; }
+    @Override public void put(long c, int n, int[] in, int[] codes, long[] deeds) { for (int k = 0; k < n; k++) chunks.get(c).of[in(At.out(c, in[k]))] = codes[k]; put += n; }
+    /** Blocks put many at once. */
+    long put;
     @Override public void bits(long at, Held v) { if (v.holds() != null) chunks.get(At.chunk(at)).items.add(inside(v)); }
     /** What was in a thing that broke to bits: it weighs nothing, as it is no block. */
     private static long inside(Held v) { return value(v) & ~0xFFFFL; }

@@ -216,6 +216,8 @@ public final class Voice implements Laws {
         tell(news(what, w.at(), w.tick(), w.deed(), what.equals("laid") ? 0 : value.code(), what.equals("laid") ? value.code() : 0, w.piece(), why));
     }
 
+    /** Nobody is there to keep anything from that deed. */
+    public boolean free(long deed) { return guards.isEmpty() && out.cause(deed).may("blocks"); }
     /** Whether some mod's guard keeps what stands there, or keeps that place free, from the deed. Asked once for each. On the world's thread. */
     public boolean keeps(Ask q) {
         if (!out.cause(q.deed()).may("blocks")) return true;

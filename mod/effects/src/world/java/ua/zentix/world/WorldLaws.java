@@ -34,6 +34,7 @@ import ua.zentix.base.api.WorkClock;
 import ua.zentix.destruction.law.Doors;
 import ua.zentix.laws.core.At;
 import ua.zentix.laws.core.Laws;
+import ua.zentix.laws.core.Writer;
 import ua.zentix.laws.run.Answers;
 import ua.zentix.laws.run.Run;
 
@@ -191,7 +192,7 @@ public final class WorldLaws {
     private static final class Lane implements WorkBudget.Lane {
         /** One server runs in a game at a time; what it holds are measurements, not the world's state. */
         private final WorkClock clock = WorkClock.decaying(.5);
-        private static final int WRITE = 0, SERVE = 1;
+        private static final int WRITE = 0, SERVE = 1, WHOLE = 2;
 
         @Override
         public boolean pending(MinecraftServer server) {
@@ -210,7 +211,7 @@ public final class WorldLaws {
                 LevelLaws l = of(level);
                 if (l == null || !l.goes()) continue;
                 l.serve(each(clock, SERVE));
-                l.write(each(clock, WRITE));
+                l.write(writes(clock));
             }
         }
 
@@ -228,6 +229,12 @@ public final class WorldLaws {
                     return works;
                 }
             };
+        }
+
+        /** The same: one block is a unit, and so are all those of a chunk that are put at once. */
+        private static Writer.Time writes(WorkClock clock) {
+            BooleanSupplier one = each(clock, WRITE), whole = each(clock, WHOLE);
+            return n -> (n > 1 ? whole : one).getAsBoolean();
         }
 
         /** After the last world: all that was told since the last tick is of one moment. */

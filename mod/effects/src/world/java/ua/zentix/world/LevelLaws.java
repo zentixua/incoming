@@ -21,6 +21,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
+import java.util.function.Function;
 import java.util.function.LongFunction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -129,6 +130,9 @@ final class LevelLaws implements Keeper {
         return DimensionType.getStorageFolder(level.dimension(), level.getServer().getWorldPath(LevelResource.ROOT)).resolve("data").resolve("zentix_laws");
     }
 
+    /** For the measurement: answers that are made up, laid over the real ones. */
+    static Function<Run, Laws> over = r -> r;
+
     LevelLaws(ServerLevel level, BiFunction<Names, Substances, Run> laws) {
         this.level = level;
         Path folder = folder(level);
@@ -137,8 +141,9 @@ final class LevelLaws implements Keeper {
         substances = new Substances(folder.resolve("substances"));
         shelf = new Shelf(folder, names, deeds, substances);
         Run of = laws.apply(names, substances);
-        engine = new Engine(of);
-        journal = new Journal(shelf, of, engine);
+        Laws all = over.apply(of);
+        engine = new Engine(all);
+        journal = new Journal(shelf, all, engine);
         deeds.keep(engine.deeds());
         opened = engine.world();
         voice = new Voice(new Spoken(this, deeds), engine, of.facts, deeds.said());
@@ -393,7 +398,7 @@ final class LevelLaws implements Keeper {
     }
 
     /** What is due, for as long as there is time. */
-    void write(BooleanSupplier time) {
+    void write(Writer.Time time) {
         Writer.write(journal, hand, time);
         hand.wake();
     }

@@ -9,12 +9,15 @@ import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
+import java.util.function.IntFunction;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -103,6 +106,26 @@ public final class BlockWriter {
             // another mod's block that cannot save itself: the game leaves it out of the chunk too, and a log must not stop a fall
             return null;
         }
+    }
+
+    /** Takes a chunk of which much has changed to the players who hold it. */
+    @FunctionalInterface
+    public interface Sends {
+        /**
+         * The blocks are in the chunk, its light is being counted. Server thread.
+         *
+         * @param changed how many places of it
+         * @param relit   whether its light changes
+         * @return false: it is not worth it, and the game tells of each place
+         */
+        boolean whole(ServerLevel level, LevelChunk chunk, int changed, boolean relit);
+    }
+
+    private static volatile @Nullable Sends sends;
+
+    /** For the mod that has a better way for whole chunks than the game, which tells its clients of each place. At setup; there is one. */
+    public static void sends(Sends by) {
+        sends = by;
     }
 
     private static List<BlockPos> tell(ServerLevel level, List<BlockPos> changed) {
@@ -215,6 +238,37 @@ public final class BlockWriter {
                 done.add(p);
             }
         }
+    }
+
+    /**
+     * Many places of one chunk at once, where what stands there and what comes is {@link Plain}. The caller has asked ({@link #filter}) in this same tick and knows that each place changes. A craft nearby hears only of blocks that go one by one
+     * ({@link #put}), so beside one this is not for use.
+     *
+     * @param by whose doing each is, by its number in the list: asked only if somebody keeps a log
+     * @return those of them that something beside them may react to, for {@link #wake}
+     */
+    public static List<BlockPos> whole(ServerLevel level, LevelChunk chunk, List<BlockPos> at, List<BlockState> to, IntFunction<Cause> by) {
+        WholeChunk w = new WholeChunk(level, chunk, at, to);
+        boolean relit = w.write();
+        for (int i = 0; i < w.was.length; i++) Became.tell(level, at.get(i), w.was[i], to.get(i));
+        for (Log l : LOGS) for (int i = 0; i < w.was.length; i++) l.changed(level, at.get(i), w.was[i], to.get(i), null, by.apply(i));
+        send(level, chunk, at, relit);
+        Hung.fall(level, chunk.getPos());
+        for (var t : WATCHERS) t.accept(level, Collections.unmodifiableList(at));
+        return w.heard();
+    }
+
+    private static void send(ServerLevel level, LevelChunk chunk, List<BlockPos> at, boolean relit) {
+        ChunkHolder holder = level.getChunkSource().chunkMap.getVisibleChunkIfPresent(chunk.getPos().toLong());
+        List<ServerPlayer> players = holder == null ? List.of() : level.getChunkSource().chunkMap.getPlayers(chunk.getPos(), false);
+        if (players.isEmpty()) return;
+        if (holder.getTickingChunk() == null) {
+            // at the edge of what they see the game tells nobody of single places
+            for (ServerPlayer p : players) p.connection.chunkSender.markChunkPendingToSend(chunk);
+            return;
+        }
+        Sends s = sends;
+        if (s == null || !s.whole(level, chunk, at.size(), relit)) for (BlockPos p : at) holder.blockChanged(p);
     }
 
     /**

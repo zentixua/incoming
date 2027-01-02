@@ -43,6 +43,7 @@ final class Told {
             case Line.Land d -> d.chunk() == c;
             case Line.Answer w -> At.chunk(w.at()) == c;
             case Line.Wrote w -> At.chunk(w.key().at()) == c;
+            case Line.Wrotes w -> w.chunk() == c;
             case Line.Saving s -> s.chunk() == c;
             case Line.LetGo g -> true;
             case Line.Off o -> true;
