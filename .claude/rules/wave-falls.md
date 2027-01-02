@@ -26,7 +26,7 @@ paths:
 - **What stands looks as it did a frame before.** It is cut in pieces of six pixels, but its look is read finer than that: by single blocks near by, at the level Voxy draws in the place of its picture (`grain`). Where a
   block is under some three pixels a side has one colour and alike ones are joined, so it costs no more faces than coarse cells did. Which law, says who drew it before (`Cells.far`): the game (its light, dark corners,
   leaves and panes with their holes) or Voxy (`voxy.md`). Coarse cells lost windows and put a white parapet over a whole roof. Only a city too large for the card gets them.
-  What one sees through (stained glass, a pane far away) is blended in a call of its own, the far ones before anything near, and writes no depth: `Hides` would drop what is behind it (`Cut.SHEER`). A shader pack draws it with the rest, less what is mostly holes (plain far panes). More of it than a frame has room for (`Sweep.SHEER`): the smallest on the screen go, by the count of the frame before, so the choice is the same from frame to frame.
+  What one sees through (stained glass, a pane far away) is blended in a call of its own, the far ones first, and writes no depth: `Hides` would drop what is behind it (`Cut.SHEER`). A shader pack draws it with the rest, less what is mostly holes (plain far panes). More of it than a frame has room for (`Sweep.SHEER`): the smallest on the screen go.
 - Paintings and frames go with their wall (`Hung`).
 - **Thin glass** is drawn by a program of our own without a pack (`pieces.fsh`): Sodium leaves out what is less than .1 opaque, the game's own program what is less than half, and in the smaller textures
   every pane was; panes were gone from a house the moment its pieces stood for it. What the game reads without smaller textures (`cutout`: full glass) is read so here too (`Cut.SHARP`).
@@ -46,13 +46,13 @@ paths:
   Known gap: where a block is less than a pixel, or Voxy does not know the land, a far chunk has one picture, seen when the first house of its section breaks.
 - **Hidden pieces are not drawn** (`Hides`): `hide.csh` makes squares of the farthest depth from the last frame, `piece.csh` drops what lies behind them or in thick smoke. Only while the depth
   of exactly the last frame is known (`SceneDepth.made`).
-- **Past the world's far plane** pieces are drawn with Voxy's projection into its depth (`LodTarget`), before the entities. Check far away with ground behind the pieces, not sky or houses still standing.
-- **Voxy meshes the ruins in flight** (`VoxyHold`): given at the burst, a city's 11 000 chunks took all cores for twenty seconds. It gets the blocks early, the finished
+- **Past the world's far plane** pieces are drawn with Voxy's projection into its depth (`LodTarget`), before the entities. Check with ground behind the pieces, not sky.
+- **Voxy meshes the ruins in flight** (`VoxyHold`): given at the burst, a city took all cores for twenty seconds. The finished
   meshes of a held square (512 blocks) wait, and go to the card section by section, when the first house in a section is about to break (`FirstFalls`; as large as the coarsest Voxy may
-  draw there, `VoxyCells.coarsest`: a house gone before its pieces stand is the worst; a lost eighth, which takes all under it, with the last house). From then on pieces stand for its houses, like Voxy's but not the same. A chunk that comes
+  draw there, `VoxyCells.coarsest`: a house gone before its pieces stand is the worst; a lost eighth, which takes all under it, with the last house). From then on pieces stand for its houses. A chunk that comes
   after the burst takes the same way while it can (`kept`). A chunk still standing in the world keeps out of the far picture
   once its ruins were sent (`NuclearWorld.shownRuined`), or its scorched copy puts the house up again. A strike called off: `FarAhead.undo` sends the land as it stands.
-  Known gap: Voxy saves the blocks at once, so a world left in the last seconds of a flight shows far ruins there until the strike lands.
+  Known gaps: Voxy saves the blocks at once, so a world left late in a flight shows far ruins until the strike lands; a burst over squares another strike in flight holds lets its ruins go too.
 - **Whose wave.** Every `RuinAhead` tells its burst (`Of`): only the owner is sure to get a `NukeWarning`. A burst without a flight has a number of its own (`sudden`). The server notes far
   ruins as given and skips the same bytes later, so what the client could not use it reports back (`LOST`, `C2S.VoxyStale`). Squares are held by strike: one that ends lets go only of its own.
   A respawn sends the whole state again (`synced`): strikes go on, near ruins come anew and the same ones are not cut twice (`prints`).
