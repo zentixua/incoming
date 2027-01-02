@@ -485,4 +485,21 @@ class CoreTest {
         }
         assertEquals(0, goes(new double[]{4, 4, 0}, 0, 1), "neither may");
     }
+
+    /** A store in the house that both have struck goes off in the name of the one that may: in the other's it would stand there afterwards, and have gone off all the same. */
+    @Test
+    void aStoreGoesOffInTheNameOfWhoMay() {
+        Scene s = new Scene("store");
+        s.land(-64, -64, 79, 79);
+        s.house(0, 0, 9, 8, 2, ua.zentix.laws.plain.PlainFacts.BOARDS, ua.zentix.laws.plain.PlainFacts.BOARDS);
+        s.set(2, 0, 0, ua.zentix.laws.plain.PlainFacts.STORE);
+        s.burst(3, 0, 3, 0, -4, 4);
+        s.burst(3, 0, 5, 0, -4, 3);
+        s.barred.add(1000L);
+        s.until = 60;
+        s.back = 1;
+        Game g = Runs.plain(s);
+        assertTrue(Runs.end(g).whole(), () -> "" + Runs.end(g).count());
+        assertTrue(g.history.entrySet().stream().anyMatch(e -> e.getKey().endsWith(" 2 0 0 CLEAR") && e.getValue().startsWith("DONE")), () -> "" + g.history);
+    }
 }
