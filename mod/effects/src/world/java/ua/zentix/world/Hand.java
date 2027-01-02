@@ -76,16 +76,11 @@ final class Hand implements Writer.Game {
         return true;
     }
 
-    /** Places in one question at most, as many as {@code Claims} puts into one; what more there is comes in a later tick, or is asked one by one. */
-    private static final int AT_ONCE = 1024;
-
     /** Each question wakes every claim mod, so they are asked about the next ones together; the writer keeps the answers for this tick. */
     @Override
     public void next(List<Write> due) {
         Map<Long, List<BlockPos>> by = new LinkedHashMap<>();
-        Map<Long, Boolean> there = new HashMap<>();
-        for (Write w : due.size() > AT_ONCE ? due.subList(0, AT_ONCE) : due)
-            if (w.what() != Write.What.DROP && there.computeIfAbsent(At.chunk(w.at()), this::loaded)) by.computeIfAbsent(w.deed(), d -> new ArrayList<>()).add(pos(w.at()));
+        for (Write w : due) if (w.what() != Write.What.DROP) by.computeIfAbsent(w.deed(), d -> new ArrayList<>()).add(pos(w.at()));
         by.forEach(this::may);
     }
 

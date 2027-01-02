@@ -5,8 +5,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 
 import static ua.zentix.laws.plain.PlainFacts.FENCE;
 import static ua.zentix.laws.plain.PlainFacts.GRASS;
@@ -274,6 +277,72 @@ class CoreTest {
         assertTrue(Runs.end(g).whole(), () -> "" + Runs.end(g).count());
     }
 
+    /** What is due comes in portions in the order of the event, all of it to land that is there; a debt elsewhere is not even looked at, for it may wait for days beside everything that happens meanwhile. */
+    @Test
+    void debtsElsewhereAreNobodysConcern() {
+        Due d = new Due();
+        Random r = new Random(1);
+        List<Write> here = new ArrayList<>();
+        for (int i = 0; i < 9000; i++) {
+            long at = At.of(r.nextInt(160), r.nextInt(60), r.nextInt(160));
+            Write w = new Write(r.nextInt(50), at, Write.What.TAKE, new Write.Piece(at, i), 1, 5, 1000);
+            d.add(w);
+            if (At.cx(At.chunk(at)) < 3) here.add(w);
+        }
+        Collections.sort(here);
+        Set<Long> there = new HashSet<>();
+        for (long c : d.chunks()) if (At.cx(c) < 3) there.add(c);
+        List<Write> got = new ArrayList<>();
+        for (Due.Portion l = null; !(l = d.next(there, l, 100)).of().isEmpty(); ) { assertTrue(l.of().size() <= 100); got.addAll(l.of()); }
+        assertEquals(here, got);
+        assertTrue(d.next(Set.of(At.chunk(99, 99)), null, 100).of().isEmpty());
+        // a worker hands in something older between two portions: it does not wait behind what is later at the same place
+        Due.Portion first = d.next(there, null, 5000);
+        Write old = new Write(-1, here.getFirst().at(), Write.What.TAKE, new Write.Piece(here.getFirst().at(), -1), 1, 5, 1000);
+        d.add(old);
+        assertEquals(old, d.next(there, first, 100).of().getFirst());
+    }
+
+    /** A whole world is saved while something goes on at one place in it: of all that land nothing is kept once it is over, though nobody has said yet which copy is on the disk; of what was touched all is. */
+    @Test
+    void landThatWasOnlySavedIsForgotten() {
+        Unsaved u = new Unsaved();
+        for (int c = 0; c < 50; c++) for (int t = 1; t < 4; t++) u.hear(new Line.Saving(At.chunk(c, 0), t * 100 + c, false));
+        long at = At.of(40, 9, 3);
+        u.hear(new Line.Set(at, 0, new Held(5, null), 302));
+        u.hear(new Line.Saving(At.chunk(at), 402, false));
+        u.tidy();
+        assertEquals(Set.of(At.chunk(at)), u.chunks());
+        assertEquals(1, u.forward(At.chunk(at), 102).ops().size());
+        u.saved(At.chunk(at), 402, false);
+        u.tidy();
+        assertTrue(u.chunks().isEmpty());
+    }
+
+    /** A world saved by an older version of the engine goes on with a new beginning and keeps the old files beside; one saved by a later version is left alone. */
+    @Test
+    void anOlderRecordGoesAside() {
+        Drive d = new Drive();
+        Laws laws = Scene.outside();
+        try (Journal j = new Journal(d, laws, new Engine(laws))) { j.record(); j.hear(new Line.Present(At.chunk(1, 1), true)); }
+        byte[] now = Bytes.unpacked(d.read("record"));
+        for (int by : new int[]{-1, 1}) {
+            byte[] other = now.clone();
+            java.nio.ByteBuffer.wrap(other).putInt(Journal.VERSION + by);
+            d.replace("record", Bytes.packed(other));
+            byte[] had = d.read("record"), log = d.read("log");
+            if (by > 0) { assertThrows(java.io.UncheckedIOException.class, () -> new Journal(d, laws, new Engine(laws))); assertSame(had, d.read("record")); continue; }
+            try (Journal j = new Journal(d, laws, new Engine(laws))) {
+                assertEquals(Journal.VERSION - 1, j.older);
+                assertNull(d.read("record"));
+                assertSame(had, d.read("record.of-" + j.older));
+                assertSame(log, d.read("log.of-" + j.older));
+                j.record();
+            }
+            try (Journal j = new Journal(d, laws, new Engine(laws))) { assertEquals(0, j.older); }
+        }
+    }
+
     /** A fence and grass are in no building: the front itself tears them off, the grass to bits; those far away stay. */
     @Test
     void whatStandsByItselfGoesByTheFront() {
@@ -292,5 +361,46 @@ class CoreTest {
         assertTrue(g.history.keySet().stream().anyMatch(k -> k.endsWith("0 0 3 BITS")) && g.history.keySet().stream().anyMatch(k -> k.contains(" 3 0 0 TAKE")), () -> "" + g.history);
         assertTrue(g.history.keySet().stream().noneMatch(k -> k.contains(" 40 ") && !k.contains("LAY")), () -> "" + g.history);
         assertTrue(Runs.end(g).whole(), () -> "" + Runs.end(g).count());
+    }
+
+    /** Two huts 320 blocks apart with a charge in each, the second a tick later: the second's answer does not wait for the first's, though nobody has read the land between them. When a player builds beside the first, what it reaches is not known any more and all wait as they have to; either way the same comes out. */
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void whatIsFarAwayDoesNotWait(boolean builds) throws Exception {
+        Scene s = new Scene("far");
+        for (int x : new int[]{0, 320}) { s.land(x - 128, -128, x + 128, 128); s.house(x, 0, 7, 7, 1, ua.zentix.laws.plain.PlainFacts.BOARDS, ua.zentix.laws.plain.PlainFacts.BOARDS); }
+        s.burst(3, 0, 3, 0, 3, 8);
+        s.burst(4, 0, 323, 0, 3, 7);
+        if (builds) for (int x = 7; x < 20; x++) s.change(8, x, 3, 3, ua.zentix.laws.plain.PlainFacts.BOARDS);
+        s.until = 40;
+        List<String> ends = new ArrayList<>();
+        for (boolean holds : new boolean[]{false, true}) {
+            var second = new java.util.concurrent.CountDownLatch(holds ? 1 : 0);
+            boolean[] came = {false};
+            ua.zentix.laws.seam.Solvers by = ua.zentix.destruction.law.Doors.with(new ua.zentix.laws.plain.PlainFacts());
+            ua.zentix.laws.seam.Front front = by.front();
+            double first = by.facts().substance("tnt").curve(8).peak(10);
+            // the first's front is in work for as long as the second needs for all
+            Laws l = new Watched(new ua.zentix.laws.run.Run(by.front(new ua.zentix.laws.seam.Front() {
+                @Override public int reach(Curve c) { return front.reach(c); }
+                @Override public double arrives(Curve c, double r) { return front.arrives(c, r); }
+                @Override public Field run(Land land, int x, int y, int z, Curve c) {
+                    if (c.peak(10) == first) try { came[0] = second.await(20, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                    return front.run(land, x, y, z, c);
+                }
+            }), 0, Scene.HIGH, new ua.zentix.laws.run.Answers(), true), q -> { }, q -> { if (!q.writes.isEmpty() && At.x(q.writes.getFirst().at()) > 300) second.countDown(); });
+            Engine e = new Engine(l);
+            e.late = true;
+            Game g = new Game(s, new Game.Ways(1, -1, -1, 0, 0, 1 << 30, false), l, e, new Drive());
+            boolean[] over = {false};
+            List<Thread> t = new ArrayList<>();
+            for (int k = 0; k < 2; k++) t.add(Thread.ofPlatform().start(() -> { try { while (!over[0]) if (!e.work()) e.rest(1); } catch (InterruptedException x) { Thread.currentThread().interrupt(); } }));
+            while (e.world() < 30 || !e.written()) { g.tick(); g.serve(); Thread.sleep(1); }
+            over[0] = true;
+            for (Thread x : t) x.join();
+            assertTrue(builds || came[0], "the second has waited for the first");
+            ends.add(g.end());
+        }
+        assertEquals(ends.get(0), ends.get(1));
     }
 }

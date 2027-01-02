@@ -476,7 +476,7 @@ class BlastTest {
     void deathReachesAsFarAsTheGames() {
         for (double[] c : new double[][]{{TNT, 4.3}, {CREEPER, 2.6}}) {
             double r = 0, w = c[0] * 1.8;
-            while (Harm.share(Shock.peak(r + .1, w), Shock.impulse(r + .1, w), .6, .5) >= 1) r += .1;
+            while (Harm.share(Harm.front(Shock.peak(r + .1, w), Shock.impulse(r + .1, w), .6), .5) >= 1) r += .1;
             System.out.printf("%.0f kg: half die within %.1f m, push at 3 / 6 / 10 m %.1f %.1f %.1f m/s%n", c[0], r, Harm.push(Shock.peak(3, w), Shock.impulse(3, w), .6),
                     Harm.push(Shock.peak(6, w), Shock.impulse(6, w), .6), Harm.push(Shock.peak(10, w), Shock.impulse(10, w), .6));
             assertTrue(r > c[1] * .75 && r < c[1] * 1.3, "" + r);

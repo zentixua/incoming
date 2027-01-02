@@ -160,6 +160,11 @@ final class Deeds implements AutoCloseable {
         return tag;
     }
 
+    /** For the measurement. */
+    synchronized int size() {
+        return of.size();
+    }
+
     void sure() {
         file.sure();
     }

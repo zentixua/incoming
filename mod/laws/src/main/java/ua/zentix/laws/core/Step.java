@@ -157,6 +157,12 @@ public final class Step implements Sees {
 
     public List<Kept> kept(long chunk) { return of.kept(chunk); }
 
+    /** Nothing that comes of this mail leaves these chunks, as the land is now: whatever lies elsewhere need not wait for it. One that came or that is sent. Not said: it may go as far as the land lets it ({@link Laws#range}). */
+    public void foot(Mail m, Collection<Long> chunks) { feet.put(m, chunks.stream().mapToLong(c -> c).toArray()); }
+    /** Whether that has been said of it and still holds. */
+    public boolean footed(Mail m) { return of.footed(m); }
+    final Map<Mail, long[]> feet = new IdentityHashMap<>();
+
     public void send(long in, Mail m) { if (in < 1) throw new IllegalArgumentException("nothing comes before the next tick"); sent.add(new Sent(tick + in, m)); }
     /** For whoever asks why: no law hears of it. */
     public void note(Note n) { notes.add(n); }

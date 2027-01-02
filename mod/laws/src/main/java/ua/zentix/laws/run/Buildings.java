@@ -74,7 +74,7 @@ final class Buildings {
         // those nobody asks anything go on by what was said before. Only where it was sent: of land this step came to otherwise the tick may be over already, and the plan that lies there now carried out
         Set<Awake> on = new LinkedHashSet<>();
         for (Laws.Mail m : s.mail) if (m instanceof Goes g) for (long c : g.chunks()) for (Laws.Kept k : s.kept(c)) if (k instanceof Awake a && !asked.contains(a) && a.goes(s.tick)) on.add(a);
-        on.stream().sorted(Comparator.comparing(a -> a.at()[0], Hangs.ORDER)).forEach(a -> leave(a, h));
+        on.stream().sorted(Comparator.comparing(a -> a.at()[0], Hangs.ORDER)).forEach(a -> leave(a, h, s.mail.stream().allMatch(m -> !(m instanceof Goes) || s.footed(m))));
         return gone;
     }
 
@@ -294,7 +294,7 @@ final class Buildings {
                 for (int i = 0; i < k; i++) { int j = part[i]; pa[i] = at[j]; pc[i] = code[j]; pg[i] = goes[j]; pw[i] = whose[j]; System.arraycopy(way, 3 * j, pv, 3 * i, 3); }
                 Awake a = new Awake(deed, pa, pc, pg, pw, pv, last + SLEEPS);
                 s.put(a);
-                leave(a, h);
+                leave(a, h, true);
             }
         }
     }
@@ -342,12 +342,15 @@ final class Buildings {
 
     private static BitSet bits(boolean[] b) { BitSet s = new BitSet(); for (int i = 0; i < b.length; i++) s.set(i, b[i]); return s; }
 
-    /** All that goes of it in this tick; and when it has to be looked at again. */
-    private void leave(Awake a, Hits h) {
+    /** All that goes of it in this tick; and when it has to be looked at again. {@code closed}: nothing has been built on to it since it was found. */
+    private void leave(Awake a, Hits h, boolean closed) {
         Set<Long> own = Run.toSet(a.at());
         for (int i = 0; i < a.at().length; i++) if (a.goes()[i] == s.tick && by.part(s, a.at()[i]) == a.code()[i]) goes(a.by()[i], a.at()[i], a.way()[3 * i], a.way()[3 * i + 1], a.way()[3 * i + 2], own, h);
         long next = a.next(s.tick);
-        if (next != 0) s.send(next - s.tick, new Goes(a.deed(), a.chunks()));
+        if (next == 0) return;
+        Goes g = new Goes(a.deed(), a.chunks());
+        if (by.outside && closed) s.foot(g, Run.toSet(a.chunks()));
+        s.send(next - s.tick, g);
     }
 
     /** Whether it is the building that was found, with nothing added: of what goes in this tick or later all still stands. */
