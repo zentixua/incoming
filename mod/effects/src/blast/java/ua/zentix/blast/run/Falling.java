@@ -45,8 +45,13 @@ final class Falling implements Flyer {
     private static Flown owner(Back back) {
         return new Flown() {
             @Override
+            public void begins(Object key) {
+                back.begins((Loose) key);
+            }
+
+            @Override
             public void lies(Object key, BlockPos at, BlockState as) {
-                back.lies((Loose) key, at);
+                back.lies((Loose) key, at, as);
             }
 
             @Override

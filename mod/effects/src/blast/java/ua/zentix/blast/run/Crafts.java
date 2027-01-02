@@ -158,15 +158,6 @@ final class Crafts {
     /** What was asked about these bursts before they came. */
     List<Aboard> early = List.of();
 
-    /** Whether any of them is in or by one of these blocks of the world. */
-    boolean in(List<int[]> built) {
-        for (Hull h : hulls) {
-            AABB b = h.bounds.inflate(Question.NEAR);
-            for (int[] p : built) if (b.contains(p[0] + .5, p[1] + .5, p[2] + .5)) return true;
-        }
-        return false;
-    }
-
     /** For a burst that is still to come: what this has begun, for {@link #early} of the burst itself; null: it was begun before, or there is nothing to ask. */
     @Nullable Aboard aboard() {
         return aboard;

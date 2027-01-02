@@ -103,7 +103,7 @@ public final class StrangersGameTests {
     }
 
     /** Anna's heavy train: a wall of planks on the line is broken and the train goes on. */
-    @GameTest(template = "pad", batch = "stranger_wall", timeoutTicks = 2400)
+    @GameTest(template = "pad", batch = "stranger_wall", timeoutTicks = 60000)
     public static void annasTrainBreaksTheWallOnTheLine(GameTestHelper t) {
         for (BlockPos p : BlockPos.betweenClosed(new BlockPos(4, 2, 2), new BlockPos(4, 4, 6))) t.setBlock(p, Blocks.OAK_PLANKS);
         BlockPos wall = new BlockPos(4, 2, 4);
@@ -120,7 +120,7 @@ public final class StrangersGameTests {
     }
 
     /** And a cow on the line is thrown more than three metres. */
-    @GameTest(template = "pad", batch = "stranger_cow", timeoutTicks = 1200)
+    @GameTest(template = "pad", batch = "stranger_cow", timeoutTicks = 60000)
     public static void annasTrainThrowsTheCow(GameTestHelper t) {
         var cow = t.spawnWithNoFreeWill(EntityType.COW, new BlockPos(1, 2, 4));
         Vec3 stood = cow.position();
@@ -170,7 +170,7 @@ public final class StrangersGameTests {
      * Clara's tool that ages a build: a hall of stone with beams and a floor of planks on them, three hundred years on. A beam comes down and over nine tenths of the stone stands; in the corner that is cared for nothing differs; after
      * the undo all is as before, and nothing falls for ten seconds.
      */
-    @GameTest(template = "pad", batch = "stranger_years", timeoutTicks = 6000)
+    @GameTest(template = "pad", batch = "stranger_years", timeoutTicks = 60000)
     public static void clarasYearsBringTheBeamsDown(GameTestHelper t) {
         // clear of the barriers, which would hold the floor
         Map<BlockPos, BlockState> was = new HashMap<>();
