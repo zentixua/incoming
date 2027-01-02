@@ -306,8 +306,8 @@ final class Hand implements Writer.Game {
     }
 
     /**
-     * What stands beside the changed places reacts now, as in the game: water runs in, a torch drops. That is the game's doing and comes back as its change. It costs as much as the writing itself, so what there is no time for waits for the
-     * next tick.
+     * What stands beside the changed places reacts now, as in the game: water runs in, a torch drops. That is the game's doing and comes back as its change. It costs half as much as the writing itself and comes after it: a wall that stands
+     * though the wave is past is seen, and not a pane that lets go of it a little later.
      */
     void wake(Writer.Time time) {
         while (!changed.isEmpty() && time.more(1)) {
