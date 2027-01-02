@@ -111,11 +111,18 @@ final class LevelLaws implements Keeper {
     private final Set<Long> found = new HashSet<>();
     /** The last tick before the world was opened. */
     private final long opened;
+    /** Gone out of memory, and its save is not known to be sure yet: kept in {@link #onDisk} until then. */
+    private final Set<Long> last = ConcurrentHashMap.newKeySet();
     /** Gone out of memory in this tick. */
     private final List<ChunkPos> left = new ArrayList<>();
     private volatile boolean closed;
     /** For the measurement: nanoseconds of the world's thread, by what they went to. */
     final long[] took = new long[Took.values().length];
+
+    /** Whether that land is in memory. */
+    boolean there(long n) {
+        return loaded.contains(ChunkPos.asLong(At.cx(n), At.cz(n)));
+    }
 
     /** Changes told. */
     long told;
@@ -140,6 +147,9 @@ final class LevelLaws implements Keeper {
         Run of = laws.apply(names, substances);
         engine = new Engine(of);
         journal = new Journal(shelf, of, engine);
+        if (journal.older > 0) Base.LOG.warn("What the engine has saved in {} is of an older version ({}) and goes aside: what was still flying or falling when the world was closed is not there any more, all else is", level.dimension().location(), journal.older);
+        // the log does not say of which version it is: a record does, so there is always one before it
+        if (!shelf.has("record")) journal.record();
         deeds.keep(engine.deeds(), engine.world());
         opened = engine.world();
         voice = new Voice(new Spoken(this, deeds), engine, of.facts, deeds.said());
@@ -315,7 +325,7 @@ final class LevelLaws implements Keeper {
     /** Whether what had been taken out of that land may be told of: null, as long as it is not in memory and nobody knows. */
     @Nullable Boolean ours(long n) {
         if (found.contains(n)) return false;
-        return loaded.contains(ChunkPos.asLong(At.cx(n), At.cz(n))) ? true : null;
+        return there(n) ? true : null;
     }
 
     /**
@@ -347,6 +357,8 @@ final class LevelLaws implements Keeper {
     /** A chunk was read to come into memory. Any thread. */
     void comes(ChunkPos at, CompoundTag saved) {
         onDisk.put(chunk(at), Stamp.of(saved));
+        // long before the game says that it is there, if it ever does
+        last.remove(chunk(at));
     }
 
     /** The game has made this copy of the chunk and will write it: all that is in it has to be told first. */
@@ -414,7 +426,10 @@ final class LevelLaws implements Keeper {
     /** The tick is over. */
     void tick() {
         ticks++;
-        for (ChunkPos p : left) if (!loaded.contains(p.toLong())) onDisk.remove(chunk(p));
+        for (ChunkPos p : left) if (!loaded.contains(p.toLong())) {
+            // its last save may still be on its way, and is to be known for sure before what led to it is let go
+            if (journal.unsaved.concerns(chunk(p))) last.add(chunk(p)); else onDisk.remove(chunk(p));
+        }
         left.clear();
         things.again();
         for (Runnable r; (r = said.poll()) != null; ) r.run();
@@ -478,10 +493,15 @@ final class LevelLaws implements Keeper {
         if (closed) return;
         long began = System.nanoTime();
         rested();
+        List<Long> over = last.stream().filter(n -> there(n) || !onWay.containsKey(n)).toList();
         deeds.forget(engine.deeds(), engine.world());
         Map<Long, Long> there = new HashMap<>(onDisk);
         // what is written is sure only when the disk says so
         things.saved();
+        for (long n : over) {
+            last.remove(n);
+            if (!there(n)) onDisk.remove(n);
+        }
         level.getChunkSource().chunkMap.worker.synchronize(true).thenRun(() -> there.forEach((n, stamp) -> journal.unsaved.saved(n, stamp, false)));
         if (goes || voice.timed() || !journal.unsaved.chunks().isEmpty()) journal.record();
         took(Took.RECORD, began);
@@ -595,6 +615,17 @@ final class LevelLaws implements Keeper {
                 working.decrementAndGet();
             }
         });
+    }
+
+    /** For tests: which copy is on the disk, as far as is known here. */
+    long mark(long chunk, boolean things) {
+        return things ? this.things.mark(chunk) : onDisk.getOrDefault(chunk, 0L);
+    }
+
+    /** For the measurement: how much is kept of everything that could grow. */
+    String holds() {
+        return "unsaved=" + journal.unsaved.chunks().size() + " disk=" + onDisk.size() + "/" + things.copies() + " way=" + onWay.size() + " flown=" + flown.size() + " deeds=" + deeds.size() + " owed=" + engine.owed().size() + " rubble=" + rubble.size()
+                + " record=" + journal.recorded + " logged=" + journal.logged;
     }
 
     /** The server has saved and closed its worlds: all that runs is kept whole and goes on at the next start. */
