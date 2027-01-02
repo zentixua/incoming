@@ -149,6 +149,8 @@ public final class Fire {
     private static final double REREAD = 3;
     /** Seconds a flame holds on with no air. */
     private static final double SMOTHERS = 10;
+    /** K of a flame of wood: nothing it touches gets warmer. */
+    private static final double FLAME = 1200;
     private static final double SIGMA = 5.67e-8, CALM_AIR = 10, ROOM_AIR = 20;
     /** m²/kg: how soot shuts out heat. A wall that does not burn: J/(m² K) of what of it is warmed with the room, W/(m² K) into the rest (brick). */
     private static final double DARK = 1200, WALL = 22e3, DEEP = 14;
@@ -971,7 +973,7 @@ public final class Fire {
             if (flame) c.pace = pace(c);
         }
         boolean open = c.free > 0;
-        double comes = (in * TOUCHES + c.warmth) * (open ? 1 : .25), net = comes;
+        double comes = (in * TOUCHES + c.warmth) * (open ? 1 : .25), net = comes * Math.max(0, 1 - Math.pow(k / FLAME, 4));
         if (room) net += c.got;
         else if (open) net -= CALM_AIR * (k - world()) + .9 * SIGMA * (Math.pow(k, 4) - Math.pow(world(), 4));
         // whose warmth it is: of the side flames touched it from last
@@ -1061,7 +1063,8 @@ public final class Fire {
         double rises = net / (skin * lights);
         c.heat = Math.max(0, c.heat + dt * rises);
         // what a flame is still warming toward its own counts as caught: else the day would take the flame first
-        if (in > 0 && f.kg > 0 && open && c.fuel > .999 && c.heat > .2 && rises > RISES) caught.addTo(Place.key(c.x >> 2, c.y >> 2, c.z >> 2), dt / LATELY);
+        boolean breathes = room && c.fresh > least(k) + .03;
+        if (in > 0 && f.kg > 0 && open && (breathes || c.free > c.within) && c.fuel > .999 && c.heat > .2 && c.heat < 1 && rises > RISES) caught.addTo(Place.key(c.x >> 2, c.y >> 2, c.z >> 2), dt / LATELY);
         if (c.stuff == Stuff.GLASS) {
             if (c.heat > 1) go(c);
             return;
@@ -1079,7 +1082,6 @@ public final class Fire {
         }
         // shut in on all sides, or with no air left, it only smoulders
         if (c.heat <= 1 || !open) return;
-        boolean breathes = room && c.fresh > least(k) + .03;
         // by its room's air the side to the room lights, by a flame that touches the side that flame stands on
         int at = in == 0 && c.warmth == 0 && room ? ROOM : c.warmth > 0 && in == 0 ? YARD : via;
         // a side with a block before it has no air: it only chars, until that block has gone
@@ -1401,6 +1403,8 @@ public final class Fire {
             // burnt out and cooled below a glow it is a wall like others, and nobody asks it any more
             if (c.stage == Cell.Stage.BURNT && !c.active) continue;
             double k = c.stage != Cell.Stage.BURNS ? warm(c) : c.cover > 0 ? Math.max(700 * Math.min(1, c.air * 3), warm(c)) : a.world + 300 * (1 - c.fuel);
+            // warm from the yard's side alone: a block is a metre of wood, and that does not come through it
+            if (c.side == YARD && c.stage != Cell.Stage.BURNS) k = Math.min(k, a.warmth(p));
             double f = much[p] * (ROOM_AIR * (a.warmth(p) - k) + upA[p] * SIGMA * (Math.pow(a.warmth(p), 4) - Math.pow(k, 4))), down = sees * much[p] * seen(h, p, k);
             a.heat(p, -f * dt);
             takes(h, p, down * dt);
