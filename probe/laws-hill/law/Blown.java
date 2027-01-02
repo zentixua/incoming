@@ -68,6 +68,8 @@ public final class Blown {
         // a charge set into a block has that block first: its gas is shut in there with it and presses until it goes; from then on the charge stands in the room the block has left
         int in = s.at(c[0], c[1], c[2]);
         if (in >= 0 && !s.ground[in] && s.stuff[in].solid() && java.util.stream.IntStream.range(0, 6).anyMatch(k -> Break.breaks(Break.press(t, c[0], c[1], c[2], kg * HEAT * Air.G1, kg * HEAT * Air.G1 * BURNS, k)))) { broken[in] = true; t.empty(c[0], c[1], c[2]); }
+        // a charge set into soil or rock at its face throws that open, as it lies there or listed; deep under, its gas stays shut in
+        if (c[1] >= 0 && (in < 0 || s.ground[in]) && t.at(c[0], c[1], c[2]).natural() && java.util.Arrays.stream(D).anyMatch(d -> !t.at(c[0] + d[0], c[1] + d[1], c[2] + d[2]).solid())) { t.empty(c[0], c[1], c[2]); if (in >= 0) broken[in] = true; }
         this.t = t;
         int reach = WHOLE ? 60 : Math.max(Math.max(Math.max(c[0] - lo[0], hi[0] - c[0]), Math.max(c[2] - lo[1], hi[2] - c[2])), Math.max(c[1] + 1 - base(), hi[1] + 1 - c[1])) + 2;
         // the front sees the land as it lies, all it reaches, and land and water throw it back whole: no push breaks a hill
@@ -120,9 +122,12 @@ public final class Blown {
     /** All an answer hangs on beside the listed blocks: what the front brings to each face, and what stands unlisted in the worked air. Where two are the same the answers are. */
     String hangs() {
         StringBuilder b = new StringBuilder().append(lie.height()).append(Arrays.toString(peak)).append(Arrays.toString(lasts)).append(Arrays.toString(comes)).append(Arrays.toString(part));
-        for (int y = box[1]; y < box[4]; y++) for (int x = box[0]; x < box[3]; x++) for (int z = box[2]; z < box[5]; z++) if (y >= 0 && s.at(x, y, z) < 0 && solid(x, y, z)) b.append(x).append(',').append(y).append(',').append(z).append(' ');
+        for (int y = box[1]; y < box[4]; y++) for (int x = box[0]; x < box[3]; x++) for (int z = box[2]; z < box[5]; z++) if (y >= 0 && s.at(x, y, z) < 0 && solid(x, y, z)) b.append(x).append(',').append(y).append(',').append(z).append(beside(x, y, z) ? t.at(x, y, z).name() : "").append(' ');
         return b.toString();
     }
+
+    /** Whether the building touches it: only then what it is made of has a say. */
+    private boolean beside(int x, int y, int z) { for (int k = 0; k < 27; k++) if (s.at(x + k / 9 - 1, y + k / 3 % 3 - 1, z + k % 3 - 1) >= 0) return true; return false; }
 
     /** Goes on to that moment of play. @return whether nothing presses any more: then it is over, and {@link #answer} may be asked */
     boolean on(double until) {
@@ -457,8 +462,10 @@ public final class Blown {
             what = new Stuff[w * h * d];
             for (int y = 0, i = 0; y < h; y++) for (int x = 0; x < w; x++) for (int z = 0; z < d; z++) what[i++] = world.at(x + x0, y + y0, z + z0);
         }
-        void empty(int x, int y, int z) { int a = x - x0, b = y - y0, e = z - z0; what[(b * w + a) * d + e] = Stuff.AIR; }
-        @Override public Stuff at(int x, int y, int z) { int a = x - x0, b = y - y0, e = z - z0; return a < 0 || b < 0 || e < 0 || a >= w || b >= h || e >= d ? world.at(x, y, z) : what[(b * w + a) * d + e]; }
+        private int[] hole;
+        void empty(int x, int y, int z) { int a = x - x0, b = y - y0, e = z - z0; if (a < 0 || b < 0 || e < 0 || a >= w || b >= h || e >= d) hole = new int[]{x, y, z}; else what[(b * w + a) * d + e] = Stuff.AIR; }
+        private Stuff far(int x, int y, int z) { return hole != null && x == hole[0] && y == hole[1] && z == hole[2] ? Stuff.AIR : world.at(x, y, z); }
+        @Override public Stuff at(int x, int y, int z) { int a = x - x0, b = y - y0, e = z - z0; return a < 0 || b < 0 || e < 0 || a >= w || b >= h || e >= d ? far(x, y, z) : what[(b * w + a) * d + e]; }
         @Override public double strain(int x, int y, int z) { return world.strain(x, y, z); }
         @Override public boolean loosened(int x, int y, int z) { return world.loosened(x, y, z); }
         @Override public boolean gone(int x, int y, int z) { return world.gone(x, y, z); }

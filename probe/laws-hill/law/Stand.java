@@ -227,11 +227,8 @@ final class Stand {
     }
 
     /** What the land beside it bears of it, by the joint of wall and soil. */
-    private long leans(int i, long own) {
-        long b = 0;
-        for (int k = 0; k < 4; k++) if ((beside[i] >> k & 1) != 0) { Stuff s = cells.at(x[i] + SX[k], y[i], z[i] + SZ[k]); b += 100 * Math.min(own, Math.max(1, Math.round(s.thickness() * 100)) * Math.round(5000 * s.hold().crush() / 30)); }
-        return b;
-    }
+    private long leans(int i, long own) { long b = 0; for (int k = 0; k < 4; k++) if ((beside[i] >> k & 1) != 0) b += joint(i, k, own); return b; }
+    private long joint(int i, int k, long own) { Stuff s = cells.at(x[i] + SX[k], y[i], z[i] + SZ[k]); return 100 * Math.min(own, Math.max(1, Math.round(s.thickness() * 100)) * Math.round(5000 * s.hold().crush() / 30)); }
 
     /** What a block bears pulled across a cut so many rows deep. */
     private double across(int i, int deep) {
@@ -750,18 +747,21 @@ final class Stand {
         int[] bad = new int[16], floor = new int[16], rim = new int[16], edge = new int[16], rim2 = new int[16], edge2 = new int[16];
         int[][] runs = push == null ? null : runs(push.alongX);
         boolean[] land = land();
-        byte[] leans = new byte[n];
-        // what the land beside it bears of its weight, as the joints have it, hundredths of a newton
+        // what the land beside it bears of its weight, as the joints have it, hundredths of a newton; the same by the side it is on, and times twice the height over the ground: so much it gives to what leans or is pushed that way
         long[] hangs = new long[n];
+        long[][] gives = new long[4][n], high2 = new long[4][n];
         for (int l = h - 2; l > 0; l--) {
             int from = first[l], to = first[l + 1];
             for (int q = from; q < to; q++) {
                 int i = order[q];
                 if (!here[i] || land[i]) continue;
-                leans[i] = beside[i];
                 long face = (long) cm[i] * crush[i];
-                hangs[i] = leans(i, face);
-                for (int k = 0; k < 4; k++) { int j = there(cell[i] + side(k)); if (j >= 0 && land[j]) { leans[i] |= (byte) (1 << k); hangs[i] += 100 * Math.min(face, (long) cm[j] * crush[j]); } }
+                hangs[i] = 0;
+                for (int k = 0; k < 4; k++) {
+                    int j = there(cell[i] + side(k));
+                    long w = (beside[i] >> k & 1) != 0 ? joint(i, k, face) : j >= 0 && land[j] ? 100 * Math.min(face, (long) cm[j] * crush[j]) : 0;
+                    hangs[i] += w; gives[k][i] = w; high2[k][i] = w * (2L * l + 1);
+                }
                 up[i] = i;
                 m[i] = kg[i];
                 mx[i] = (long) kg[i] * (x[i] - x0);
@@ -788,8 +788,8 @@ final class Stand {
                     mx[r] += mx[s];
                     mz[r] += mz[s];
                     firm[r] |= firm[s];
-                    leans[r] |= leans[s];
                     hangs[r] += hangs[s];
+                    for (int w = 0; w < 4; w++) { gives[w][r] += gives[w][s]; high2[w][r] += high2[w][s]; }
                     if (push != null) {
                         f[r] += f[s];
                         fy[r] += fy[s];
@@ -840,7 +840,8 @@ final class Stand {
                 // once for a run: at its first block
                 if (!here[i] || land[i] || !stands(i) || slight[i]) continue;
                 int o = push.alongX ? 1 : dz, p = there(cell[i] - o);
-                if (p >= 0 && !slight[p] && stands(p)) continue;
+                // soil before it is no wall: the run begins here
+                if (solidAt(cell[i] - o) && stands(p)) continue;
                 int r = find(i);
                 // added up in whole newtons, in any order
                 rack[r] += Math.rint(bears(i, o, runs, (double) m[r] * G / a[r] * cm[i], push.alongX));
@@ -862,21 +863,20 @@ final class Stand {
                     double inert = ((double) Math.subtractExact(Math.multiplyExact(akk, a[i]), Math.multiplyExact(ak, ak)) / a[i] * unit * unit + own[i] / 120_000.) / 100;
                     double low = ((double) (ak - lo * a[i]) / a[i]) * unit + grain / 2, high = ((double) (hi * a[i] - ak) / a[i]) * unit + grain / 2;
                     double wide = Math.max(low, high), glue = af[i] / (double) a[i] * 1000 * inert / wide, down = load * Math.max(0, 1 - tight);
-                    double by = load * off, can = down * (by > 0 ? high : low) + glue;
-                    if (!against(leans[i], k, by)) lean = Math.max(lean, Math.abs(by) / can);
+                    double by = load * off, can = down * (by > 0 ? high : low) + glue + props(gives, high2, i, k, by, l);
+                    lean = Math.max(lean, Math.abs(by) / can);
                     if (k == 0) leansX = by; else if (k == 1) leansZ = by;
                     if (push == null || (k == 0) != push.alongX || k > 1) continue;
-                    double force = f[i] * scale, arm = f[i] == 0 ? 0 : fy[i] / 2. / f[i] - l, both = by + force * arm, may = down * (both > 0 ? high : low) + glue;
-                    // the hill stands in the way
-                    boolean tips = !against(leans[i], k, both), folds = !against(leans[i], k, force);
+                    double force = f[i] * scale, arm = f[i] == 0 ? 0 : fy[i] / 2. / f[i] - l, both = by + force * arm, may = down * (both > 0 ? high : low) + glue + props(gives, high2, i, k, both, l);
+                    // the hill stands in the way, as far as it bears
+                    double stiff = rack[i] + gives[2 * k + (force > 0 ? 0 : 1)][i] / 100.;
                     if (b == null) {
-                        side = Math.max(tips ? Math.abs(both) / may : 0, folds ? Math.abs(force) / rack[i] : 0);
-                        if (LIMITS && !note && !noteUsual) System.out.printf(java.util.Locale.ROOT, "  height %d: tips %.2f, folds %.2f, as found in the usual wind %.3f, feet %d, %.0f kN of %.0f%n", l + y0, Math.abs(both) / may, Math.abs(force) / rack[i], wasU[i], many[i], force / 1e3, rack[i] / 1e3);
+                        side = Math.max(Math.abs(both) / may, Math.abs(force) / stiff);
+                        if (LIMITS && !note && !noteUsual) System.out.printf(java.util.Locale.ROOT, "  height %d: tips %.2f, folds %.2f, as found in the usual wind %.3f, feet %d, %.0f kN of %.0f%n", l + y0, Math.abs(both) / may, Math.abs(force) / stiff, wasU[i], many[i], force / 1e3, stiff / 1e3);
                         continue;
                     }
-                    if (!folds) continue;
                     // a blow is over before the building has moved far: how far it does, against half the way to its foot's edge: what its weight holds it back with is less the farther it leans, and none there
-                    double bears = Math.min(rack[i], arm > 0 ? Math.max(0, (down * (force > 0 ? high : low) + glue - (by * force > 0 ? Math.abs(by) : 0)) / arm) : rack[i]);
+                    double bears = Math.min(stiff, arm > 0 ? Math.max(0, (down * (force > 0 ? high : low) + glue + props(gives, high2, i, k, force, l) - (by * force > 0 ? Math.abs(by) : 0)) / arm) : stiff);
                     double pulse = Math.abs(b[i] * scale), moved = pulse * pulse * Break.pulse(Math.abs(force) / Math.max(1, bears)) / (2 * m[i] * Math.max(1, bears));
                     side = moved / ((force > 0 ? high : low) / 2);
                 }
@@ -926,10 +926,11 @@ final class Stand {
         return t;
     }
 
-    /** Whether land stands beside it on the side it leans or is pushed to: along x, z, and the two slants between. */
-    private static boolean against(byte land, int k, double by) {
-        int s = by > 0 ? 1 : 2, x = land & s, z = land >> 2 & (k == 3 ? 3 - s : s);
-        return land != 0 && by != 0 && (k == 0 ? x != 0 : k == 1 ? z != 0 : (x | z) != 0);
+    /** The moment about its foot, N m, with which the land on that side keeps it from leaning or being pushed over: what each touching face bears, times its height. Along x, z, and the two slants between. */
+    private static double props(long[][] gives, long[][] high2, int i, int k, double by, int l) {
+        int a = by > 0 ? 0 : 1, c = k == 3 ? 3 - a : 2 + a;
+        double x = (high2[a][i] - 2. * l * gives[a][i]) / 200, z = (high2[c][i] - 2. * l * gives[c][i]) / 200;
+        return k == 0 ? x : k == 1 ? z : (x + z) * Math.sqrt(.5);
     }
 
     private boolean beyond(int i, int rim, int edge) { int a = Math.abs(rim) == 1 ? x[i] - x0 : z[i] - z0; return rim > 0 ? a > edge : a < edge; }
@@ -1077,7 +1078,7 @@ final class Stand {
     }
 
     private boolean joined(int c, int o, int on, int[] run) {
-        return based[grid[c]] || rests[grid[c]] || held[grid[c]] || beside[grid[c]] != 0 || firm(c + o, run) || firm(c - o, run) || firm(c + on, run);
+        return based[grid[c]] || rests[grid[c]] || held[grid[c]] || firm(c + o, run) || firm(c - o, run) || firm(c + on, run);
     }
 
     /** No block of the slant itself: of a floor, or of a post that goes on up or down. */
