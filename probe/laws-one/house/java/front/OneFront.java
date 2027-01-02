@@ -389,27 +389,35 @@ public final class OneFront {
                 fill[0] = c.solid() ? 1 : 0;
                 return false;
             }
-            // four lines a side, each looked along block by block: a wall one block thick is not missed
-            int n = Math.min(4, s), step = s / n, x0 = of.ox + x * s - s / 2, y0 = of.oy + y * s - s / 2, z0 = of.oz + z * s - s / 2, half = step / 2, shut = 0;
+            // four lines a side, each looked along block by block from the charge outwards: a wall one block thick is not missed. Level ways evenly about the cell's middle, its outermost lines shared with the next cell, or a house mirrored would lie a block
+            // otherwise on the grid
+            int n = Math.min(4, s), step = s / n, half = step / 2, more = half == 0 ? 1 : 0, cx = of.ox + x * s, y0 = of.oy + y * s - s / 2, cz = of.oz + z * s;
+            double shut = 0;
+            long best = Long.MAX_VALUE;
             boolean soft = false;
-            for (int i = 0; i < n; i++) for (int k = 0; k < n; k++) for (int j = 0; j < s; j++) {
-                int px = x0 + (axis == 0 ? j : i * step + half), py = y0 + (axis == 1 ? j : (axis == 0 ? i : k) * step + half), pz = z0 + (axis == 2 ? j : k * step + half);
-                if (axis == 1 && j == 0) {
-                    int t = of.land.top(px, pz);
-                    if (t < y0) break;
-                } else if (axis != 1 && of.land.top(px, pz) < py) continue;
-                Stuff c = of.land.at(px, py, pz);
-                if (!c.solid() || c == Stuff.UNKNOWN && py >= of.land.low()) continue;
-                shut++;
-                if (!c.natural() && !soft) {
-                    soft = true;
-                    sx_ = px;
-                    sy_ = py;
-                    sz_ = pz;
+            for (int i = 0; i < n + (axis == 1 ? more : 0); i++) for (int k = 0; k < n + more; k++) {
+                // along x: height, z; along z: height, x; upright: x, z
+                int a = i * step + half, b = k * step + half;
+                double part = (axis == 1 && (i == 0 || i == n) ? 1 - .5 * more : 1) * (k == 0 || k == n ? 1 - .5 * more : 1);
+                for (int j = 0; j < s; j++) {
+                    int on = (axis == 0 ? x : z) < 0 ? s / 2 - j : j - s / 2;
+                    int px = axis == 0 ? cx + on : axis == 1 ? cx + a - s / 2 : cx + b - s / 2, py = axis == 1 ? y0 + j : y0 + a, pz = axis == 2 ? cz + on : cz + b - s / 2;
+                    if (axis == 1 && j == 0) {
+                        int t = of.land.top(px, pz);
+                        if (t < y0) break;
+                    } else if (axis != 1 && of.land.top(px, pz) < py) continue;
+                    Stuff c = of.land.at(px, py, pz);
+                    if (!c.solid() || c == Stuff.UNKNOWN && py >= of.land.low()) continue;
+                    shut += part;
+                    if (!c.natural()) {
+                        // the one nearest to the charge speaks for the cell, whichever way the house is turned
+                        long dx = px - of.ox, dy = py - of.oy, dz = pz - of.oz, far = (dx * dx + dy * dy + dz * dz << 12) + dy + 2048;
+                        if (far < best) { best = far; soft = true; sx_ = px; sy_ = py; sz_ = pz; }
+                    }
+                    break;
                 }
-                break;
             }
-            fill[0] = shut / (double) (n * n);
+            fill[0] = shut / (n * n);
             return soft;
         }
 
@@ -424,7 +432,7 @@ public final class OneFront {
             }
             if (sky) for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
                 int i = index(x, y1, z);
-                if (done[i] != 0) continue;
+                if (done[i] != 0 || !clear(x, y1, z)) continue;
                 peak[i] = late[i] = open[i] = 1;
                 done[i] = 1;
             }
@@ -443,6 +451,16 @@ public final class OneFront {
                 System.arraycopy(o, 0, open, 0, o.length);
             }
             for (int m = from; m <= to; m++) shell(m, out, core, true);
+        }
+
+        /** Whether the line from the charge to that cell goes over all that stands: then the open wave is there. What lies under a roof is no such place, and is worked as any other. */
+        private boolean clear(int x, int y, int z) {
+            int n = Math.max(Math.abs(y), Math.max(Math.abs(x), Math.abs(z)));
+            for (int k = 0; k < n; k++) {
+                double f = (double) k * s / n;
+                if (of.land.top(of.ox + (int) Math.rint(x * f), of.oz + (int) Math.rint(z * f)) >= of.oy + Math.rint(y * f)) return false;
+            }
+            return true;
         }
 
         /** Whether at the rim the push outlasts the clearing of a face one block wide: below that nothing depends on what is behind. */
@@ -496,8 +514,8 @@ public final class OneFront {
                 if (!f.there) continue;
                 if (!f.even) {
                     double r = m * s, len = 2 * of.wave.impulse(r) / of.wave.peak(r) * Shock.SOUND;
-                    spread(f, f.v, (float) (SPREAD_PEAK * len / s));
-                    if (!peakOnly) spread(f, f.w, (float) (SPREAD_IMPULSE * len / s));
+                    spread(f, f.v, (float) (SPREAD_PEAK * len / s), m);
+                    if (!peakOnly) spread(f, f.w, (float) (SPREAD_IMPULSE * len / s), m);
                 }
                 lay(f);
                 finish(f, m, out, core, breaks);
@@ -600,7 +618,7 @@ public final class OneFront {
             }
             for (int f = 0; f < 4; f++) if (faces[f].there) for (int j = 0; j < faces[f].nc; j++) {
                 int c = faces[f].c0 + j;
-                line(faces[f].a, impulse ? faces[f].w : faces[f].v, j * faces[f].nb, 1, faces[f].nb, (float) (k * Math.sqrt(1 + (double) c * c / ((double) m * m))));
+                line(faces[f].a, impulse ? faces[f].w : faces[f].v, j * faces[f].nb, 1, faces[f].nb, k, faces[f].b0, c, m);
             }
         }
 
@@ -825,20 +843,24 @@ public final class OneFront {
         }
 
         /** Across the way, along both sides of the plane: an implicit step, so a long wave may heal a shade at once; walls let nothing by. */
-        private void spread(Face f, float[] u, float k) {
+        private void spread(Face f, float[] u, float k, int m) {
             int nb = f.nb, nc = f.nc;
             float[] a = f.a;
             // one way and then the other, and the other way about: the mean of both, or a house turned by a quarter is lit otherwise
             float[] w = Arrays.copyOf(u, nb * nc);
-            for (int j = 0; j < nc; j++) line(a, u, j * nb, 1, nb, k);
-            for (int i = 0; i < nb; i++) line(a, u, i, nb, nc, k);
-            for (int i = 0; i < nb; i++) line(a, w, i, nb, nc, k);
-            for (int j = 0; j < nc; j++) line(a, w, j * nb, 1, nb, k);
+            for (int j = 0; j < nc; j++) line(a, u, j * nb, 1, nb, k, f.b0, f.c0 + j, m);
+            for (int i = 0; i < nb; i++) line(a, u, i, nb, nc, k, f.c0, f.b0 + i, m);
+            for (int i = 0; i < nb; i++) line(a, w, i, nb, nc, k, f.c0, f.b0 + i, m);
+            for (int j = 0; j < nc; j++) line(a, w, j * nb, 1, nb, k, f.b0, f.c0 + j, m);
             for (int q = 0; q < nb * nc; q++) u[q] = .5f * (u[q] + w[q]);
         }
 
-        /** Thomas' way through one line. */
-        private void line(float[] a, float[] u, int from, int step, int n, float k) {
+        /**
+         * Thomas' way through one line of a side {@code m} off, from place {@code b0} on, {@code c} to the other side. On the slant places of a flat side lie closer together as the wave sees them, and its way from one side to the next is longer:
+         * by (1 + b²) and by the root of 1 + b² + c², b and c over m.
+         */
+        private void line(float[] a, float[] u, int from, int step, int n, float k, int b0, int c, int m) {
+            double mm = (double) m * m, cc = c * (double) c / mm;
             int start = 0;
             while (start < n) {
                 while (start < n && a[from + start * step] <= 0) start++;
@@ -854,7 +876,7 @@ public final class OneFront {
                     float before = 0;
                     for (int i = start; i < end; i++) {
                         int q = from + i * step;
-                        float own = a[q], on = i + 1 < end ? k * Math.min(own, a[q + step]) : 0, e = own + before + on;
+                        float own = a[q], on = i + 1 < end ? slant(k, b0 + i + .5, cc, mm) * Math.min(own, a[q + step]) : 0, e = own + before + on;
                         if (i > start) e -= before * up[i - 1];
                         up[i] = on / e;
                         float x = (own * u[q] + (i > start ? before * diag[i - 1] : 0)) / e;
@@ -867,6 +889,8 @@ public final class OneFront {
                 start = end;
             }
         }
+
+        private static float slant(float k, double b, double cc, double mm) { double bb = b * b / mm; return (float) (k * (1 + bb) * Math.sqrt(1 + bb + cc)); }
 
         /** What the wave does to one block: the blow until it clears, then the push of what is before it less what is behind. */
         private long strike(int o, int x, int y, int z, float p, float l, int side, Out out, int [] core) {

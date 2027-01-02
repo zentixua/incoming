@@ -1,0 +1,52 @@
+400 runs, the gas changes the answer in 142; of those that hold the most:
+  holds 3.17 times the front: 3 with the gas, 0 without; shed of masonry at [5, 0, -1], 16.3 kg
+  holds 2.17 times the front: 8 with the gas, 0 without; hall at [7, 4, 20], 0.1 kg
+  holds 1.97 times the front: 6 with the gas, 0 without; villa at [12, 0, 4], 0.1 kg
+  holds 1.01 times the front: 8 with the gas, 0 without; cellar at [3, 10, 6], 0.1 kg
+  holds 1.01 times the front: 7 with the gas, 0 without; villa at [14, 4, 21], 3.1 kg
+  holds 0.92 times the front: 14 with the gas, 0 without; hall at [7, 5, 20], 0.4 kg
+  holds 0.92 times the front: 2 with the gas, 0 without; hall at [12, 7, 26], 3.4 kg
+  holds 0.92 times the front: 3 with the gas, 2 without; glasshouse at [-1, 5, -2], 0.9 kg
+  holds 0.84 times the front: 1 with the gas, 0 without; cabin at [4, 3, -1], 0.3 kg
+  holds 0.84 times the front: 2 with the gas, 1 without; house of boards at [14, 8, 3], 1.3 kg
+  holds 0.76 times the front: 96 with the gas, 0 without; glasshouse at [9, 2, 3], 0.1 kg
+  holds 0.76 times the front: 38 with the gas, 1 without; villa at [12, 4, 5], 7.0 kg
+left out from 1.5 times on: 48 % of the houses, 31 % of the time, 3 answers wrong
+left out from 2.0 times on: 45 % of the houses, 28 % of the time, 2 answers wrong
+left out from 2.5 times on: 42 % of the houses, 25 % of the time, 1 answers wrong
+left out from 3.0 times on: 39 % of the houses, 23 % of the time, 1 answers wrong
+left out from 4.0 times on: 36 % of the houses, 20 % of the time, 0 answers wrong
+left out from 5.0 times on: 34 % of the houses, 18 % of the time, 0 answers wrong
+left out from 6.0 times on: 32 % of the houses, 16 % of the time, 0 answers wrong
+left out from 8.0 times on: 29 % of the houses, 15 % of the time, 0 answers wrong
+540 runs, the gas changes the answer in 10; of those that hold the most:
+  holds 1.63 times the front: 3 with the gas, 0 without; masonry/boards, 4 off, 18.8 kg
+  holds 0.69 times the front: 4 with the gas, 0 without; brick/boards, a wall behind the charge, 4 off, 16.5 kg
+  holds 0.69 times the front: 3 with the gas, 0 without; brick/boards, a wall behind the charge, 4 off, 16.1 kg
+  holds 0.63 times the front: 13 with the gas, 0 without; brick/boards, a wall behind the charge, 4 off, 18.2 kg
+  holds 0.43 times the front: 7 with the gas, 5 without; boards/boards, walls on both sides, 4 off, 15.0 kg
+  holds 0.32 times the front: 12 with the gas, 10 without; boards/boards, walls on both sides, 4 off, 15.5 kg
+  holds 0.24 times the front: 11 with the gas, 8 without; boards/boards, 4 off, 14.5 kg
+  holds 0.22 times the front: 10 with the gas, 8 without; boards/boards, walls on both sides, 4 off, 13.4 kg
+  holds 0.22 times the front: 24 with the gas, 11 without; boards/boards, walls on both sides, 4 off, 18.2 kg
+  holds 0.00 times the front: 15 with the gas, 10 without; boards/boards, a wall behind the charge, 4 off, 13.6 kg
+left out from 1.5 times on: 94 % of the houses, 92 % of the time, 1 answers wrong
+left out from 2.0 times on: 91 % of the houses, 89 % of the time, 0 answers wrong
+left out from 2.5 times on: 90 % of the houses, 88 % of the time, 0 answers wrong
+left out from 3.0 times on: 87 % of the houses, 85 % of the time, 0 answers wrong
+left out from 4.0 times on: 82 % of the houses, 79 % of the time, 0 answers wrong
+left out from 5.0 times on: 78 % of the houses, 74 % of the time, 0 answers wrong
+left out from 6.0 times on: 71 % of the houses, 65 % of the time, 0 answers wrong
+left out from 8.0 times on: 63 % of the houses, 54 % of the time, 0 answers wrong
+45 runs, the gas changes the answer in 3; of those that hold the most:
+  holds 0.92 times the front: 56 with the gas, 0 without; brick/boards, a wall behind the charge, 25 off, 431.6 kg
+  holds 0.63 times the front: 151 with the gas, 12 without; boards/boards, 25 off, 248.5 kg
+  holds 0.43 times the front: 170 with the gas, 11 without; boards/boards, a wall behind the charge, 25 off, 242.2 kg
+left out from 1.5 times on: 84 % of the houses, 83 % of the time, 0 answers wrong
+left out from 2.0 times on: 73 % of the houses, 70 % of the time, 0 answers wrong
+left out from 2.5 times on: 64 % of the houses, 59 % of the time, 0 answers wrong
+left out from 3.0 times on: 56 % of the houses, 49 % of the time, 0 answers wrong
+left out from 4.0 times on: 33 % of the houses, 25 % of the time, 0 answers wrong
+left out from 5.0 times on: 29 % of the houses, 19 % of the time, 0 answers wrong
+left out from 6.0 times on: 24 % of the houses, 18 % of the time, 0 answers wrong
+left out from 8.0 times on: 11 % of the houses, 7 % of the time, 0 answers wrong

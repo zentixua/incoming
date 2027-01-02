@@ -1,0 +1,1 @@
+12 charges of 8 kg 0.05 s apart: 72 of 824 lost in 1.87 s (bare ground, air, fronts, faces, a charge coming, the solid: 0.59, 0.60, 0.21, 0.27, 0.17, 0.01); each joined from the beginning: 72 lost, 0 others, 4.32 s; in one box for all from the first on: 72 lost, 0 others than the first, 0 than the second
