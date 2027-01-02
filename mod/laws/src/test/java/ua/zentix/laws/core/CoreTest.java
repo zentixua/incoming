@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Random;
 import java.util.Set;
 
+import static ua.zentix.laws.plain.PlainFacts.FENCE;
+import static ua.zentix.laws.plain.PlainFacts.GRASS;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** A few runs of each line of the mark (docs/design/laws/laws-core.md); the whole of it: {@code ./gradlew :laws:trial --args="Trials order -9 0 20"} and the others in {@code laws/trials.sh}. Scenes: {@link Scene#of}. */
@@ -70,7 +72,7 @@ class CoreTest {
     /** The rule of waiting taken out: a check that does not notice it proves nothing. */
     @Test
     void noticesWhenNobodyWaits() {
-        Scene s = Scene.of(-3, 0, 0);
+        Scene s = Scene.of(-4, 0, 0);
         Runs.End want = Runs.end(Runs.settle(s));
         int seen = 0;
         for (int k = 0; k < 4; k++) { try { if (Runs.end(Trials.mixed(s, k, Wait.Rule.NONE, 20, 20, true)).against(want) != null) seen++; } catch (RuntimeException e) { seen++; } }
@@ -334,5 +336,25 @@ class CoreTest {
             }
             try (Journal j = new Journal(d, laws, new Engine(laws))) { assertEquals(0, j.older); }
         }
+    }
+
+    /** A fence and grass are in no building: the front itself tears them off, the grass to bits; those far away stay. */
+    @Test
+    void whatStandsByItselfGoesByTheFront() {
+        Laws l = Scene.laws();
+        Scene s = new Scene("fences");
+        s.land(-48, -48, 63, 63);
+        s.set(3, 0, 0, FENCE);
+        s.set(0, 0, 3, GRASS);
+        s.set(40, 0, 0, FENCE);
+        s.set(0, 0, 40, GRASS);
+        s.burst(3, 0, 0, 0, 0, 19);
+        s.until = 60;
+        Engine e = new Engine(l);
+        Game g = new Game(s, new Game.Ways(1, -1, -1, 0, 0, 1 << 30, true), l, e, new Drive());
+        while (!g.over()) { g.tick(); while (e.work()) { } }
+        assertTrue(g.history.keySet().stream().anyMatch(k -> k.endsWith("0 0 3 BITS")) && g.history.keySet().stream().anyMatch(k -> k.contains(" 3 0 0 TAKE")), () -> "" + g.history);
+        assertTrue(g.history.keySet().stream().noneMatch(k -> k.contains(" 40 ") && !k.contains("LAY")), () -> "" + g.history);
+        assertTrue(Runs.end(g).whole(), () -> "" + Runs.end(g).count());
     }
 }
