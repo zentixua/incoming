@@ -73,6 +73,10 @@ public final class Claims {
 
     /** The chunk and the eight round it: a block that goes tells its neighbours, wire carries it on, and a read of a chunk that is not ready would load it. */
     public boolean ready(BlockPos at) {
+        return ready(level, at);
+    }
+
+    public static boolean ready(ServerLevel level, BlockPos at) {
         for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++)
             if (level.getChunkSource().getChunkNow((at.getX() >> 4) + x, (at.getZ() >> 4) + z) == null) return false;
         return true;

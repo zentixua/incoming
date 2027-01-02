@@ -1,0 +1,210 @@
+package ua.zentix.world;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Set;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import ua.zentix.base.Base;
+import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.WorldRules;
+import ua.zentix.laws.core.At;
+
+/** The thinnest line through all of it: a charge is given, a whole house answers, the world is written, and it is over. */
+@GameTestHolder(Base.ID)
+@PrefixGameTestTemplate(false)
+public final class LineGameTests {
+    static final BlockPos CHEST = new BlockPos(3, 2, 3), CHARGE = new BlockPos(5, 2, 5);
+
+    /** The stand-in for the burst has a front and no gas: it takes so much to break a wall of boards. */
+    static final double KG = 200;
+
+    /** Five by five inside, a roof over it, a chest with seven diamonds. */
+    static int house(GameTestHelper t) {
+        int n = 0;
+        for (int x = 2; x <= 8; x++) for (int z = 2; z <= 8; z++) for (int y = 2; y <= 5; y++)
+            if (x == 2 || x == 8 || z == 2 || z == 8 || y == 5) {
+                t.setBlock(new BlockPos(x, y, z), Blocks.OAK_PLANKS);
+                n++;
+            }
+        t.setBlock(CHEST, Blocks.CHEST);
+        ((Container) t.getBlockEntity(CHEST)).setItem(0, new ItemStack(Items.DIAMOND, 7));
+        return n;
+    }
+
+    static Cause cause(WorldRules may) {
+        return Cause.of(Base.id("test"), null, null, may);
+    }
+
+    private static AABB around(GameTestHelper t) {
+        return new AABB(t.absolutePos(new BlockPos(5, 3, 5))).inflate(120, 30, 120);
+    }
+
+    /** In every chest and lying about. */
+    static int diamonds(GameTestHelper t) {
+        int n = 0;
+        for (ItemEntity e : t.getLevel().getEntitiesOfClass(ItemEntity.class, around(t))) if (e.getItem().is(Items.DIAMOND)) n += e.getItem().getCount();
+        for (BlockPos p : BlockPos.betweenClosed(t.absolutePos(new BlockPos(-100, -2, -100)), t.absolutePos(new BlockPos(110, 14, 110))))
+            if (t.getLevel().hasChunk(p.getX() >> 4, p.getZ() >> 4) && t.getLevel().getBlockEntity(p) instanceof Container c) n += c.countItem(Items.DIAMOND);
+        return n;
+    }
+
+    static int boards(GameTestHelper t) {
+        int n = 0;
+        for (BlockPos p : BlockPos.betweenClosed(new BlockPos(2, 2, 2), new BlockPos(8, 5, 8))) if (t.getBlockState(p).is(Blocks.OAK_PLANKS)) n++;
+        return n;
+    }
+
+    /** Over, or not yet: here ticks go by as fast as they can, and the laws work beside them in a time of their own, so each tick that waits for them lasts as one of the game's may. */
+    static void over(GameTestHelper t, LevelLaws laws) {
+        if (!laws.goes()) return;
+        try {
+            Thread.sleep(20);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        String doing = laws.engine.doing();
+        t.fail("still under way: " + doing.substring(0, Math.min(700, doing.length())));
+    }
+
+    @GameTest(template = "pad", batch = "line_one", timeoutTicks = 1200)
+    public static void oneChargeOneHouse(GameTestHelper t) {
+        int stood = house(t), had = diamonds(t);
+        LevelLaws laws = WorldLaws.of(t.getLevel());
+        t.assertFalse(laws.goes(), "something is under way before anything was given");
+        WorldLaws.burst(t.getLevel(), t.absolutePos(CHARGE), "tnt", KG, cause(WorldRules.ALL), 0);
+        long began = System.nanoTime();
+        int[] far = {-1};
+        t.succeedWhen(() -> {
+            over(t, laws);
+            // what flew further than the game has land in memory waits for it, and the engine rests meanwhile
+            if (far[0] < 0) {
+                Set<Long> owed = laws.engine.owed();
+                far[0] = owed.size();
+                Base.LOG.info("LINE one house: {} steps, {} in vain, {} ticks, {} ms, {} chunks far off are owed something", laws.engine.steps, laws.engine.vain, t.getTick(), (System.nanoTime() - began) / 1_000_000, far[0]);
+                for (long c : owed) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) t.getLevel().setChunkForced(At.cx(c) + x, At.cz(c) + z, true);
+            }
+            t.assertTrue(laws.engine.idle(), "land is there and what is owed to it is not: " + laws.engine.owed().size());
+            int left = boards(t), have = diamonds(t);
+            Base.LOG.info("LINE one house: {} of {} boards left, {} diamonds, off {}", left, stood, have, List.of(Arrays.stream(laws.engine.audit()).boxed().toArray()));
+            t.assertTrue(left < stood, "nothing broke");
+            t.assertTrue(have == had, have + " diamonds of " + had);
+            for (long off : laws.engine.audit()) t.assertTrue(off == 0, "the sum does not close");
+        });
+    }
+
+    /** Glass that may not be broken stands, and where rubble may not stay what comes down lies there as things. */
+    @GameTest(template = "pad", batch = "line_rules", timeoutTicks = 1200)
+    public static void theWorldsRulesHold(GameTestHelper t) {
+        int stood = house(t);
+        BlockPos glass = new BlockPos(5, 3, 2);
+        t.setBlock(glass, Blocks.GLASS);
+        LevelLaws laws = WorldLaws.of(t.getLevel());
+        WorldLaws.burst(t.getLevel(), t.absolutePos(CHARGE), "tnt", KG, cause(new WorldRules(true, false, true, false, true)), 0);
+        t.succeedWhen(() -> {
+            over(t, laws);
+            t.assertBlockPresent(Blocks.GLASS, glass);
+            int left = boards(t), all = 0;
+            for (BlockPos p : BlockPos.betweenClosed(new BlockPos(-30, 1, -30), new BlockPos(40, 12, 40))) if (t.getBlockState(p).is(Blocks.OAK_PLANKS)) all++;
+            t.assertTrue(left < stood - 1, "nothing broke");
+            t.assertTrue(all == left, (all - left) + " boards lie about as blocks");
+        });
+    }
+
+    /** What is the game's own stays so: sand that loses its floor falls by the game and is there once, water stays where a block in it goes, none comes with a block that is laid down, and TNT in the wall goes off with the rest. */
+    @GameTest(template = "pad", batch = "line_loose", timeoutTicks = 1200)
+    public static void sandWaterAndDynamite(GameTestHelper t) {
+        int stood = house(t), sand = 0;
+        for (int x = 3; x <= 7; x++) for (int z = 3; z <= 7; z++, sand++) t.setBlock(new BlockPos(x, 6, z), Blocks.SAND);
+        BlockPos wet = new BlockPos(7, 2, 5), tnt = new BlockPos(8, 2, 5);
+        t.setBlock(wet, Blocks.OAK_STAIRS.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, true));
+        t.setBlock(tnt, Blocks.TNT);
+        int all = sand;
+        LevelLaws laws = WorldLaws.of(t.getLevel());
+        WorldLaws.burst(t.getLevel(), t.absolutePos(CHARGE), "tnt", KG, cause(WorldRules.ALL), 0);
+        int[] still = {0};
+        t.succeedWhen(() -> {
+            over(t, laws);
+            AABB near = around(t);
+            t.assertTrue(t.getLevel().getEntitiesOfClass(FallingBlockEntity.class, near).isEmpty() && ++still[0] > 20, "sand is still falling");
+            int lies = 0, springs = 0;
+            for (ItemEntity e : t.getLevel().getEntitiesOfClass(ItemEntity.class, near)) if (e.getItem().is(Items.SAND)) lies += e.getItem().getCount();
+            for (BlockPos p : BlockPos.betweenClosed(new BlockPos(-60, 1, -60), new BlockPos(70, 14, 70))) {
+                if (!t.getLevel().hasChunk(t.absolutePos(p).getX() >> 4, t.absolutePos(p).getZ() >> 4)) continue;
+                if (t.getBlockState(p).is(Blocks.SAND)) lies++;
+                if (t.getBlockState(p).getFluidState().isSource()) springs++;
+            }
+            Base.LOG.info("LINE sand {} of {}, springs {}, {} of {} boards, tnt {}", lies, all, springs, boards(t), stood, t.getBlockState(tnt));
+            t.assertFalse(t.getBlockState(wet).is(Blocks.OAK_STAIRS), "the stairs stand: nothing is tried here");
+            t.assertTrue(lies == all, "sand " + lies + " of " + all);
+            t.assertTrue(springs == 1 && t.getBlockState(wet).getFluidState().isSource(), springs + " springs");
+            t.assertFalse(t.getBlockState(tnt).is(Blocks.TNT), "TNT stands");
+            for (long off : laws.engine.audit()) t.assertTrue(off == 0, "the sum does not close");
+        });
+    }
+
+    /** A burst said ahead and called off has never been; said again in the same name it comes when it is said to. */
+    @GameTest(template = "pad", batch = "line_off", timeoutTicks = 1200)
+    public static void whatIsCalledOffHasNeverBeen(GameTestHelper t) {
+        int stood = house(t);
+        LevelLaws laws = WorldLaws.of(t.getLevel());
+        Cause cause = cause(WorldRules.ALL);
+        WorldLaws.burst(t.getLevel(), t.absolutePos(CHARGE), "tnt", KG, cause, 60);
+        t.runAfterDelay(30, () -> WorldLaws.off(t.getLevel(), cause));
+        t.runAfterDelay(100, () -> {
+            t.assertTrue(boards(t) == stood && !laws.goes(), "it went off, or is waited for");
+            WorldLaws.burst(t.getLevel(), t.absolutePos(CHARGE), "tnt", KG, cause, 5);
+        });
+        t.runAfterDelay(101, () -> t.succeedWhen(() -> {
+            over(t, laws);
+            t.assertTrue(boards(t) < stood, "nothing broke");
+        }));
+    }
+
+    /** While the laws are late a player empties the chest and mends the wall: he has what he took, the mended place is his and stands, and nothing is there twice. */
+    @GameTest(template = "pad", batch = "line_meddled", timeoutTicks = 1200)
+    public static void whatAPlayerDoesMeanwhileIsHis(GameTestHelper t) {
+        house(t);
+        int had = diamonds(t);
+        LevelLaws laws = WorldLaws.of(t.getLevel());
+        WorldLaws.burst(t.getLevel(), t.absolutePos(CHARGE), "tnt", KG, cause(WorldRules.ALL), 0);
+        BlockPos wall = new BlockPos(5, 3, 2);
+        int[] took = {0};
+        t.runAfterDelay(4, () -> {
+            t.assertTrue(laws.engine.behind() > 2 && t.getBlockState(wall).is(Blocks.OAK_PLANKS), "the laws are not late: nothing is tried here");
+            took[0] = ((Container) t.getBlockEntity(CHEST)).removeItem(0, 3).getCount();
+            t.setBlock(wall, Blocks.STONE_BRICKS);
+            t.setBlock(wall.above(), Blocks.AIR);
+        });
+        t.succeedWhen(() -> {
+            t.assertTrue(took[0] == 3, "nobody has come yet");
+            over(t, laws);
+            t.assertTrue(t.getBlockState(wall).is(Blocks.STONE_BRICKS), "the mended place is " + t.getBlockState(wall));
+            t.assertTrue(diamonds(t) == had - 3, diamonds(t) + " diamonds of " + (had - 3));
+            for (long off : laws.engine.audit()) t.assertTrue(off == 0, "the sum does not close");
+        });
+    }
+
+    /** Who may not break blocks breaks none, and nobody is asked twice. */
+    @GameTest(template = "pad", batch = "line_kept", timeoutTicks = 1200)
+    public static void whatTheWorldKeepsStands(GameTestHelper t) {
+        int stood = house(t), had = diamonds(t);
+        LevelLaws laws = WorldLaws.of(t.getLevel());
+        WorldLaws.burst(t.getLevel(), t.absolutePos(CHARGE), "tnt", KG, cause(new WorldRules(false, true, true, true, true)), 0);
+        t.succeedWhen(() -> {
+            over(t, laws);
+            t.assertTrue(boards(t) == stood && diamonds(t) == had, boards(t) + " of " + stood + " boards left");
+        });
+    }
+}
