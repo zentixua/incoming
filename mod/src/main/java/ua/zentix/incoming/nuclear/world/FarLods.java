@@ -1,5 +1,6 @@
 package ua.zentix.incoming.nuclear.world;
 
+import ua.zentix.world.Made;
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.nbt.CompoundTag;
@@ -45,7 +46,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  * as disk plan, {@link DiskStatus#scan}): final blocks await plan ({@link #PLAN_WAIT}); partial
  * or absent (explored-world edge: cannot build copy, DH generator would build intact LOD) enters world
  * in 5×5 square ({@link FarZone}): vanilla finishes generation, load path applies ruins, mark sends LOD to DH.
- * 1.17 chunk with below-zero retrogen ({@link DiskStatus.State#FINAL}) that timed out awaiting plan also enters world square. Both only where the server has DH ({@link DhUpdates#horizons}).
+ * 1.17 chunk with below-zero retrogen ({@link Made#FINAL}) that timed out awaiting plan also enters world square. Both only where the server has DH ({@link DhUpdates#horizons}).
  * <p>
  * Only with DH or Voxy players ({@link DhUpdates#room}, {@code compat/VoxyLods}), only chunks within
  * {@link #FAR_CHUNKS} of player: farther DH by default
@@ -71,7 +72,7 @@ public final class FarLods {
     /** Concurrent disk chunk-header reads. */
     static final int SCANS = 32;
     /**
-     * Disk state of wave-reached chunk without plan ({@link DiskStatus.State}): header reading; whole or below-zero
+     * Disk state of wave-reached chunk without plan ({@link Made}): header reading; whole or below-zero
      * retrogen (plan may still arrive); partial or absent.
      */
     private static final byte SCANNING = 1, WHOLE = 2, FINAL = 3, PARTIAL = 4;

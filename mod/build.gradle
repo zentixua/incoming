@@ -62,7 +62,7 @@ evaluationDependsOn(':effects')
 evaluationDependsOn(':sandbox')
 def matterSets = project(':matter').sourceSets
 def effectsSets = project(':effects').sourceSets
-def effectsParts = ['main', 'base', 'scene', 'destruction', 'fire', 'blast'].collect { effectsSets[it] }
+def effectsParts = ['main', 'base', 'world', 'scene', 'destruction', 'fire', 'blast'].collect { effectsSets[it] }
 def libraries = files(matterSets.main.output, effectsParts.collect { it.output })
 def matterLab = matterSets.lab.output
 // -PworldMods: the runs also carry the mods of the world's explosions and fires (mod/explosions, mod/fires)
