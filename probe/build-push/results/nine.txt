@@ -1,0 +1,32 @@
+nine storeys of panels 12 kPa 1.0 s 0: lost  215 (panes 215 roof 0 fell 0) end 0.557, loop 287 ms all 338; rest state 35 ms, front 200 ms, all together 573 ms
+nine storeys of panels 12 kPa 1.0 s 1: lost  215 (panes 215 roof 0 fell 0) end 0.614, loop 304 ms all 348; rest state 35 ms, front 220 ms, all together 604 ms
+nine storeys of panels 35 kPa 0.9 s 0: lost  215 (panes 215 roof 0 fell 0) end 0.502, loop 235 ms all 280; rest state 37 ms, front 202 ms, all together 519 ms
+nine storeys of panels 35 kPa 0.9 s 1: lost  215 (panes 215 roof 0 fell 0) end 0.585, loop 325 ms all 378; rest state 35 ms, front 249 ms, all together 662 ms
+nine storeys of panels 35 kPa 3.0 s 0: lost  215 (panes 215 roof 0 fell 0) end 0.501, loop 341 ms all 389; rest state 30 ms, front 196 ms, all together 615 ms
+nine storeys of panels 35 kPa 3.0 s 1: lost  215 (panes 215 roof 0 fell 0) end 0.584, loop 341 ms all 372; rest state 32 ms, front 290 ms, all together 693 ms
+nine storeys of panels 70 kPa 0.7 s 0: lost  215 (panes 215 roof 0 fell 0) end 0.471, loop 282 ms all 327; rest state 35 ms, front 210 ms, all together 572 ms
+nine storeys of panels 70 kPa 0.7 s 1: lost  215 (panes 215 roof 0 fell 0) end 0.517, loop 341 ms all 374; rest state 34 ms, front 257 ms, all together 664 ms
+nine storeys on posts  12 kPa 1.0 s 0: lost  328 (panes 252 roof 0 fell 0) end 0.610, loop 258 ms all 285; rest state 16 ms, front 221 ms, all together 523 ms
+nine storeys on posts  12 kPa 1.0 s 1: lost  252 (panes 252 roof 0 fell 0) end 0.615, loop 319 ms all 345; rest state 17 ms, front 214 ms, all together 576 ms
+nine storeys on posts  35 kPa 0.9 s 0: lost 1787 (panes 252 roof 80 fell 1089) end 0.670, loop 438 ms all 587; rest state 17 ms, front 191 ms, all together 795 ms
+nine storeys on posts  35 kPa 0.9 s 1: lost  552 (panes 252 roof 0 fell 0) end 0.748, loop 641 ms all 668; rest state 21 ms, front 237 ms, all together 925 ms
+nine storeys on posts  35 kPa 3.0 s 0: lost 1798 (panes 252 roof 80 fell 1080) end 0.730, loop 471 ms all 638; rest state 18 ms, front 211 ms, all together 867 ms
+nine storeys on posts  35 kPa 3.0 s 1: lost  572 (panes 252 roof 0 fell 0) end 0.813, loop 751 ms all 776; rest state 26 ms, front 325 ms, all together 1127 ms
+nine storeys on posts  70 kPa 0.7 s 0: lost 1949 (panes 252 roof 82 fell 907) end 0.875, loop 658 ms all 859; rest state 18 ms, front 201 ms, all together 1078 ms
+nine storeys on posts  70 kPa 0.7 s 1: lost 2063 (panes 252 roof 106 fell 1047) end 1.134, loop 892 ms all 1106; rest state 18 ms, front 225 ms, all together 1349 ms
+five storeys of brick  12 kPa 1.0 s 0: lost   79 (panes 79 roof 0 fell 0) end 0.550, loop 111 ms all 126; rest state 12 ms, front 126 ms, all together 264 ms
+five storeys of brick  12 kPa 1.0 s 1: lost   79 (panes 79 roof 0 fell 0) end 0.598, loop 134 ms all 149; rest state 15 ms, front 152 ms, all together 316 ms
+five storeys of brick  35 kPa 0.9 s 0: lost  158 (panes 79 roof 0 fell 0) end 0.512, loop 190 ms all 214; rest state 19 ms, front 170 ms, all together 402 ms
+five storeys of brick  35 kPa 0.9 s 1: lost  134 (panes 79 roof 0 fell 0) end 0.566, loop 140 ms all 154; rest state 12 ms, front 160 ms, all together 326 ms
+five storeys of brick  35 kPa 3.0 s 0: lost  165 (panes 79 roof 0 fell 0) end 0.543, loop 142 ms all 155; rest state 11 ms, front 129 ms, all together 295 ms
+five storeys of brick  35 kPa 3.0 s 1: lost  170 (panes 79 roof 0 fell 0) end 0.881, loop 342 ms all 358; rest state 16 ms, front 217 ms, all together 591 ms
+five storeys of brick  70 kPa 0.7 s 0: lost  313 (panes 79 roof 0 fell 0) end 0.671, loop 245 ms all 260; rest state 13 ms, front 139 ms, all together 412 ms
+five storeys of brick  70 kPa 0.7 s 1: lost  341 (panes 79 roof 0 fell 0) end 0.717, loop 298 ms all 321; rest state 18 ms, front 189 ms, all together 529 ms
+wood                   12 kPa 1.0 s 0: lost   95 (panes 24 roof 30 fell 18) end 0.630, loop 33 ms all 45; rest state 2 ms, front 89 ms, all together 136 ms
+wood                   12 kPa 1.0 s 1: lost   59 (panes 24 roof 22 fell 1) end 0.504, loop 23 ms all 32; rest state 2 ms, front 92 ms, all together 127 ms
+wood                   35 kPa 0.9 s 0: lost  824 (panes 24 roof 187 fell 41) end 1.058, loop 107 ms all 118; rest state 2 ms, front 86 ms, all together 206 ms
+wood                   35 kPa 0.9 s 1: lost  724 (panes 24 roof 184 fell 20) end 1.393, loop 139 ms all 163; rest state 2 ms, front 91 ms, all together 256 ms
+wood                   35 kPa 3.0 s 0: lost  837 (panes 24 roof 187 fell 37) end 0.925, loop 122 ms all 138; rest state 2 ms, front 95 ms, all together 234 ms
+wood                   35 kPa 3.0 s 1: lost  812 (panes 24 roof 187 fell 61) end 1.154, loop 159 ms all 175; rest state 3 ms, front 123 ms, all together 301 ms
+wood                   70 kPa 0.7 s 0: lost  841 (panes 24 roof 187 fell 65) end 0.762, loop 85 ms all 104; rest state 2 ms, front 98 ms, all together 204 ms
+wood                   70 kPa 0.7 s 1: lost  854 (panes 24 roof 187 fell 19) end 1.034, loop 153 ms all 173; rest state 2 ms, front 90 ms, all together 265 ms

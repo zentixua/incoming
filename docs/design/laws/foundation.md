@@ -149,6 +149,7 @@ Players are told changed blocks the game's own way, and events by the base's `Ru
 | What six judges said | [the last](https://github.com/zentixua/incoming/blob/603f3c49c8c8de87685d5288c040171bb55f307f/docs/design/laws/judgement-6.md), which names those before it |
 | Fires against published ones | [fire.md](fire.md) |
 | A whole city under one great burst | [RESULT.md](../../../probe/build-city/RESULT.md) of its trial |
+| One wave for TNT's push and a great burst's | [RESULT.md](../../../probe/build-push/RESULT.md) of its trial |
 | Who works on what, and the order into `main` | issue [#1722](https://github.com/zentixua/incoming/issues/1722) |
 
 ## 11. Old beside new

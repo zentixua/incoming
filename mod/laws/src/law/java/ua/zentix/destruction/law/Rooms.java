@@ -288,14 +288,35 @@ final class Rooms {
     }
 
     // ---- a step
-    void on(double dt, double tau, double part) {
+    /** Who says what is beyond the rim before a step, and hears that it is done; null: the open's calm air. */
+    interface Before { void says(Rooms r, double dt); }
+    private double[] outPress, outDense, outWind;
+    private boolean waves;
+    /** By the faces of the rim that way: the energy and the wind of a wave there. */
+    void beyond(int k, int[] rim, int[] cells, float[] wind) {
+        if (outPress == null || outPress.length < la.length) { outPress = new double[la.length]; outDense = new double[la.length]; outWind = new double[la.length]; }
+        if (k == 0) for (int q = 0; q < rims; q++) { int l = rimmed[q]; outPress[l] = outDense[l] = outWind[l] = 0; }
+        waves = true;
+        for (int j = 0; j < rim.length; j++) {
+            int l = at[k][rim[j]], c = cells[j];
+            if (l < 0 || face[l] == 0) continue;
+            outPress[l] += grain(air.e[c], JOULE); outDense[l] += grain(air.mass[c], KILO); outWind[l] += grain(wind[j], PACE);
+        }
+        if (k == 2) for (int q = 0; q < rims; q++) { int l = rimmed[q]; double n = 1 / face[l]; outPress[l] *= n; outDense[l] *= n; outWind[l] *= n; }
+    }
+    /** At the openings of the rim the wave's own number stands for the open's. */
+    private void outside(double[] of, double by, double[] before, double[] behind) { if (waves) for (int q = 0; q < rims; q++) { int l = rimmed[q]; (la[l] == 0 ? before : behind)[l] = by * of[l]; } }
+
+    void on(double dt, double tau, double part, Before wave, java.util.function.DoubleConsumer done) {
         if (!dirty.isEmpty()) makes();
         double left = dt;
         while (left > 1e-12) {
             double h = longest(tau) * part;
             int n = (int) Math.ceil(left / h);
             h = left / n;
+            if (wave != null) wave.says(this, h);
             while (!step(h, tau)) h /= 2;
+            done.accept(h);
             left -= h;
             steps++;
         }
@@ -344,19 +365,21 @@ final class Rooms {
         System.arraycopy(u, 0, old, 0, links);
         int n = links;
         beside(n, la, press, g1); beside(n, lb, press, g2); beside(n, la, dense, g3); beside(n, lb, dense, g4);
+        outside(outPress, G1, g1, g2); outside(outDense, 1, g3, g4);
         pushes(n, g1, g2, g3, g4, rise, g5);
         speeds(n, dt, g5, g3, g4, len, loss, back, u);
-        for (int q = 0; q < rims; q++) { int l = rimmed[q]; double w = lb[l] == 0 ? 1 : -1, k = dt * RHO0 / (.5 * (g3[l] + g4[l]) * len[l] * (1 / SOUND + dt / far[l])); u[l] = (u[l] + w * k * moved[l]) / (1 + k / cos[l]); }
+        for (int q = 0; q < rims; q++) { int l = rimmed[q]; double w = lb[l] == 0 ? 1 : -1, k = dt * RHO0 / (.5 * (g3[l] + g4[l]) * len[l] * (1 / SOUND + dt / far[l])), v0 = waves ? outWind[l] : 0; u[l] = v0 + (u[l] - v0 + w * k * moved[l]) / (1 + k / cos[l]); }
         beside(n, la, sound, g1); beside(n, lb, sound, g2);
         within(n, g1, g2, u);
         beside(n, la, heat, g1); beside(n, lb, heat, g2);
+        outside(outPress, 1, g1, g2);
         goes(n, dt, G, E0, JOULE, u, fill, g1, g2, flux);
         goes(n, dt, 1, 0, KILO, u, fill, g3, g4, g5);
         for (int l = 0; l < n; l++) { int a = la[l], b = lb[l]; double j = flux[l], k = g5[l]; now[a] += j; dm[a] += k; now[b] -= j; dm[b] -= k; }
         for (int r = 1; r < rooms; r++) if (now[r] * one[r] > .9 * (heat[r] + E0)) { double[] t = u; u = old; old = t; return false; }
         now[0] = 0;
         for (int r = 1; r < rooms; r++) { e[r] -= now[r]; mass[r] = Math.max(mass[r] - dm[r], 1e-4 * vol[r]); dense[r] = mass[r] * one[r]; }
-        for (int q = 0; q < rims; q++) { int l = rimmed[q]; double w = lb[l] == 0 ? 1 : -1, a = dt / far[l]; gone += w * flux[l]; moved[l] += a / (1 / SOUND + a) * (w * u[l] / cos[l] - moved[l]); }
+        for (int q = 0; q < rims; q++) { int l = rimmed[q]; double w = lb[l] == 0 ? 1 : -1, a = dt / far[l]; gone += w * flux[l]; moved[l] += a / (1 / SOUND + a) * (w * (waves ? u[l] - outWind[l] : u[l]) / cos[l] - moved[l]); }
         // what motion has gained its air has lost: of both rooms half and half, and at the rim all of the inner one's
         beside(n, la, dense, g3); beside(n, lb, dense, g4);
         moves(n, g3, g4, len, face, u, g6);
