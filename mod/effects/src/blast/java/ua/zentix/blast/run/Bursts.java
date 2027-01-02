@@ -95,11 +95,14 @@ public final class Bursts {
         /** Parts that are on their way out of the world. */
         private int parts = 1;
         private boolean told, answered;
+        /** Something built is in its reach: what of it opens, and when, is the engine's to say. */
+        private final boolean near;
         /** The engine's own tick in which it went off. */
         private final long began = LawsOf.tick(level);
 
         Gone(Blasts.Waiting w, Vec3 at, Blast today, BlockWindow window, Houses in, boolean near, List<Deed> deeds, Runnable gone) {
             this.deeds = deeds;
+            this.near = near;
             this.w = w;
             this.at = at;
             this.gone = gone;
@@ -172,7 +175,7 @@ public final class Bursts {
 
         /** Whoever the gas comes to is asked about with the walls that open: as soon as it is known which, and when. {@code goes}: of all whose answer is known, by the engine's tick. */
         void opened(Map<Deed, Map<BlockPos, Long>> goes) {
-            if (answered || !told && !goes.keySet().containsAll(deeds)) return;
+            if (answered || near && !told && !goes.keySet().containsAll(deeds)) return;
             answered = true;
             List<Stream.Opens> walls = new ArrayList<>();
             for (Deed d : deeds) goes.getOrDefault(d, Map.of()).forEach((p, t) -> walls.add(new Stream.Opens(p.getX(), p.getY(), p.getZ(), Math.max(0, t - began) * .05)));
@@ -354,11 +357,9 @@ public final class Bursts {
         if (!under.isEmpty()) {
             Predicate<Deed> works = LawsOf.works(level);
             List<Deed> ask = new ArrayList<>();
-            for (Gone o : under) if (!o.answered) ask.addAll(o.deeds);
-            if (!ask.isEmpty()) {
-                Map<Deed, Map<BlockPos, Long>> goes = LawsOf.goes(level, ask);
-                for (Gone o : under) o.opened(goes);
-            }
+            for (Gone o : under) if (!o.answered && o.near) ask.addAll(o.deeds);
+            Map<Deed, Map<BlockPos, Long>> goes = ask.isEmpty() ? Map.of() : LawsOf.goes(level, ask);
+            for (Gone o : under) o.opened(goes);
             // whoever is told may ask for more
             List<Gone> over = new ArrayList<>();
             for (Gone o : List.copyOf(under)) if (o.tick(g, o.deeds.stream().anyMatch(works))) over.add(o);

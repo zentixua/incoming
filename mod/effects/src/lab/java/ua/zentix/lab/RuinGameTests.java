@@ -455,10 +455,10 @@ public final class RuinGameTests {
             Set<BlockPos> apart = new HashSet<>(dug.get(0));
             apart.removeAll(dug.get(1));
             dug.get(1).stream().filter(p -> !dug.get(0).contains(p)).forEach(apart::add);
-            int crown = 0;
-            for (int i = 2; i < 4; i++) for (BlockPos p : BlockPos.betweenClosed(o[i].offset(-2, 3, -2), o[i].offset(2, 5, 2))) if (!level.getBlockState(p).isAir()) crown++;
-            Base.LOG.info("RUIN open land: {} blocks dug in today's way, {} otherwise by the new; of two crowns {} blocks still hang", dug.get(0).size(), apart.size(), crown);
-            test.assertTrue(dug.get(0).size() > 3 && apart.isEmpty() && crown == 0, dug + " dug, " + crown + " of the crowns hang");
+            List<String> crown = new ArrayList<>();
+            for (int i = 2; i < 4; i++) for (BlockPos p : BlockPos.betweenClosed(o[i].offset(-2, 3, -2), o[i].offset(2, 5, 2))) if (!level.getBlockState(p).isAir()) crown.add(i + ": " + p.subtract(o[i]).toShortString() + " " + level.getBlockState(p).getBlock());
+            Base.LOG.info("RUIN open land: {} blocks dug in today's way, {} otherwise by the new; of two crowns {} blocks still hang", dug.get(0).size(), apart.size(), crown.size());
+            test.assertTrue(dug.get(0).size() > 3 && apart.isEmpty() && crown.isEmpty(), dug.get(0).size() + " dug, otherwise " + apart + "; of the crowns hang " + crown);
         }));
     }
 
