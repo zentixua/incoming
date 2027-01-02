@@ -33,7 +33,6 @@ final class Many {
     /** For the trial: bare ground as the sum of each charge alone. */
     static boolean SUM = Boolean.getBoolean("sum");
     /** For the trial: the air is kept when nothing presses any more. */
-    static boolean COOL = Boolean.getBoolean("cool");
     static boolean KEEP = Boolean.getBoolean("keep");
 
     final Cells world;
@@ -136,8 +135,11 @@ final class Many {
         list();
     }
 
+    /** Those that weigh something, by moment and place. */
     static Charge[] sorted(Collection<Charge> l) {
         List<Charge> q = new ArrayList<>(l), r = new ArrayList<>();
+        for (Charge c : q) if (!Double.isFinite(c.kg) || !(Math.abs(c.at) <= 1e9)) throw new IllegalArgumentException("no such charge: " + c);
+        q.removeIf(c -> c.kg <= 0);
         q.sort(Comparator.comparingDouble(Charge::at).thenComparingInt(Charge::y).thenComparingInt(Charge::x).thenComparingInt(Charge::z).thenComparingDouble(Charge::kg));
         for (Charge c : q) { Charge p = r.isEmpty() ? null : r.getLast(); if (p != null && p.at == c.at && p.x == c.x && p.y == c.y && p.z == c.z) r.set(r.size() - 1, new Charge(c.x, c.y, c.z, p.kg + c.kg, c.at)); else r.add(c); }
         return r.toArray(new Charge[0]);
@@ -198,11 +200,13 @@ final class Many {
         private final int lift;
         private final Object of;
         private int step = -1;
+        /** Time since it went off, and when its next kept picture is due: the building's steps are other ones as soon as another charge comes. */
+        private double mine, due;
         Kept(Charge c) { this.c = c; lift = lift(c); of = QUICK ? QuickBare.of(c.kg, c.y - lift, fine) : Blown.Bare.of(c.kg, c.y - lift, fine); }
         public int at(int x, int y, int z) { return of instanceof Blown.Bare b ? b.at(x - c.x, y - lift, z - c.z) : ((QuickBare) of).at(x - c.x, y - lift, z - c.z); }
         public double over(int node) { return step < 0 ? 0 : of instanceof Blown.Bare b ? b.over(step, node) : ((QuickBare) of).over(step, node); }
-        public void off(List<Charge> l) { if (l.contains(c)) step = 0; }
-        public void on(double since, double h) { if (step >= 0) step++; }
+        public void off(List<Charge> l) { if (l.contains(c)) { step = 0; mine = 0; due = Blown.step(0, fine); } }
+        public void on(double since, double h) { if (step < 0) return; mine += h; while (due <= mine + 1e-9) { step++; due += Blown.step(due, fine); } }
     }
 
     /** Several: worked beside the building's air, at the same moments and in the same steps, as far as each alone is asked. */
@@ -251,7 +255,6 @@ final class Many {
         public void off(List<Charge> of) {
             List<Charge> l = of.stream().filter(all::contains).toList();
             if (l.isEmpty()) return;
-            if (COOL && !gone.isEmpty()) r.cools();
             Object f = r.fuel();
             double kg = 0;
             for (Charge c : l) {
@@ -340,7 +343,6 @@ final class Many {
         for (Charge c : l) front(c);
         List<Charge> g = l.stream().filter(this::near).toList();
         if (!g.isEmpty()) {
-            if (COOL && !gone.isEmpty()) air.cools();
             Object f = air.fuel();
             double kg = 0;
             for (Charge c : g) { air.give(air.at(c.x, c.y, c.z), c.kg * HEAT, c.kg, f); given += c.kg * HEAT; kg += c.kg; gone.add(new double[]{c.x + .5, c.y + .5, c.z + .5, c.kg}); }
@@ -537,7 +539,7 @@ final class Many {
                 rests();
                 TIME[5].add(System.nanoTime() - z);
                 running = false;
-                if (next == of.length) { over = true; end = now; if (air != null) after = air.energy(); }
+                if (next == of.length) { over = true; end = now; if (air != null) after += air.energy(); }
             } else if (meets) running = false;
             else if (now >= until) break;
         }
@@ -667,7 +669,8 @@ final class Many {
         List<Integer> l = new ArrayList<>();
         for (int i = 0; i < n; i++) if (!s.here[i] && !out[i] && !fell[i]) l.add(i);
         if (l.isEmpty()) return;
-        double end = lastWent();
+        // what a push only overturns goes no earlier than the charge that pushed it
+        double end = Math.max(lastWent(), lastCharge);
         for (int i : l) { fell[i] = true; when[i] = end; }
         double[] t = java.util.stream.IntStream.range(0, n).filter(i -> gives[i] && out[i] && when[i] > from).mapToDouble(i -> when[i]).sorted().distinct().toArray();
         Set<Integer> mine = new HashSet<>(l);
@@ -682,7 +685,10 @@ final class Many {
     }
 
     /** One block that is gone: where, when (s after the first charge), and whether the push took it or it lost its hold. */
-    public static List<Blown.Gone> burst(Cells world, List<int[]> blocks, Collection<Charge> charges) { return new Many(world, Blown.stand(world, blocks), charges, 1).work().answer(); }
+    public static List<Blown.Gone> burst(Cells world, List<int[]> blocks, Collection<Charge> charges) { return sorted(charges).length == 0 || blocks.isEmpty() ? List.of() : new Many(world, Blown.stand(world, once(blocks)), charges, 1).work().answer(); }
+
+    /** A block listed twice is one. */
+    static Collection<int[]> once(List<int[]> l) { Map<Long, int[]> m = new LinkedHashMap<>(); for (int[] p : l) m.put((p[0] + (1L << 25)) << 38 | (p[2] + (1L << 25)) << 12 | p[1] + 2048L & 0xFFF, p); return m.values(); }
 
     List<Blown.Gone> answer() {
         List<Blown.Gone> l = new ArrayList<>();

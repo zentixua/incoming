@@ -41,7 +41,8 @@ final class Village {
         for (Many.Charge q : c) {
             double reach = link * Math.cbrt(q.kg()), best = Double.MAX_VALUE;
             double[] d = new double[b.size()];
-            for (int i = 0; i < d.length; i++) { d[i] = away(q, box[i]); if (d[i] <= Math.max(reach, best)) { d[i] = b.get(i).stream().mapToDouble(p -> Math.sqrt(sq(p[0] - q.x()) + sq(p[1] - q.y()) + sq(p[2] - q.z()))).min().orElseThrow(); best = Math.min(best, d[i]); } }
+            // as the plain law has it, from the building's box: who is in a hall is no way off it, whatever stands beside
+            for (int i = 0; i < d.length; i++) best = Math.min(best, d[i] = away(q, box[i]));
             int first = -1;
             for (int i = 0; i < d.length; i++) if (d[i] <= Math.max(reach, best)) { if (first < 0) first = i; else up[root(up, i)] = root(up, first); }
             to.add(first);
@@ -60,6 +61,7 @@ final class Village {
 
     /** All that is lost, whoever listed what in whatever order. */
     static List<Blown.Gone> burst(Cells world, List<int[]> blocks, Collection<Many.Charge> charges, double link, double fine) {
+        if (blocks.isEmpty() || Many.sorted(charges).length == 0) return List.of();
         Village v = new Village(world, blocks, charges, link, fine);
         for (double t : v.moments) { v.comes(t); double to = v.after(t); v.many.parallelStream().forEach(m -> m.on(to)); }
         return v.answer();

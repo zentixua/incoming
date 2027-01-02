@@ -95,13 +95,6 @@ final class SlowAir implements Sky {
         return s;
     }
 
-    @Override public void cools() {
-        for (int k = 0; k < 3; k++) for (int y = 0; y < ny; y++) {
-            float[] m = next(mass, k, y, t0), q = next(e, k, y, t1);
-            for (int i = 0; i < n; i++) if (u[k][y][i] != 0) { float c = RHO0 * (2 + (e[y][i] + q[i]) / E0); u[k][y][i] *= (float) Math.sqrt(Math.min(1, (mass[y][i] + m[i]) / c)); }
-        }
-        for (int y = 0; y < ny; y++) for (int i = 0; i < n; i++) if (air[y][i] > 0) mass[y][i] = RHO0 * (1 + e[y][i] / E0);
-    }
     @Override public Object fuel() { Fuel f = new Fuel(); f.at = f(); fuels.add(f); return f; }
     @Override public void burnt(Object f) { fuels.remove(f); }
     @Override public void give(int i, double joules, double kg, Object fuel) { Fuel f = (Fuel) fuel; f.gave += kg; if (i < 0) { outEnergy += joules; f.out += kg; return; } e[i / n][i % n] += (float) joules; mass[i / n][i % n] += (float) kg; f.at[i / n][i % n] += (float) kg; }
