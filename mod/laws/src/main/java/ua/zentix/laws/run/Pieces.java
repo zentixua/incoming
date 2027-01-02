@@ -69,7 +69,7 @@ final class Pieces {
         int k = l.face();
         double push = l.f().mg() / 1e6 * 20 * Math.abs(k < 2 ? l.f().vx() : k < 4 ? l.f().vy() : l.f().vz());
         // as the rubble of the solid has it: a blow, all at once
-        hits.add(l.hit(), new Hits.Hit(l.f().deed(), (byte) k, 1e9, push));
+        hits.add(l.hit(), new Hits.Hit(l.f().deed(), (byte) k, 1e9, push, l.f().speed()));
     }
 
     /** All places in which something may come to lie, or from which it may fall on, are asked about together. */

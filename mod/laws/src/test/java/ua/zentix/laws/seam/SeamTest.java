@@ -47,8 +47,8 @@ class SeamTest {
     @ParameterizedTest @MethodSource("solvers")
     void whatComesLaterChangesNothingThatWas(Solvers s) {
         Building b = hut(s.facts());
-        Front.Curve c = s.facts().substance("tnt").curve(40);
-        Struck.Burst one = new Struck.Burst(0, -2, 0, 2, 40 * 4.6e6, 0, 40, c, s.front().run(land(b), -2, 0, 2, c)), two = new Struck.Burst(1, 6, 0, 2, 40 * 4.6e6, 0, 40, c, s.front().run(land(b), 6, 0, 2, c));
+        Front.Curve c = s.facts().substance("tnt").curve(120);
+        Struck.Burst one = new Struck.Burst(0, -2, 0, 2, 120 * 4.6e6, 0, 120, c, s.front().run(land(b), -2, 0, 2, c)), two = new Struck.Burst(1, 6, 0, 2, 120 * 4.6e6, 0, 120, c, s.front().run(land(b), 6, 0, 2, c));
         Struck.Work alone = s.struck().begin(b, new boolean[b.size()], List.of(one)), both = s.struck().begin(b, new boolean[b.size()], List.of(one, two));
         alone.on(1);
         both.on(1);

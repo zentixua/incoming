@@ -45,6 +45,7 @@ final class Mails {
     /** A piece in flight: where it is, counted from the block it was, and how fast, blocks and blocks a tick. {@code hard}: it hits what it meets; what fell with its building has done that there already. */
     record Fly(long deed, Piece piece, int code, long mg, double x, double y, double z, double vx, double vy, double vz, boolean hard) implements Mail {
         public long[] chunks() { return in(cell()); }
+        double speed() { return Math.sqrt(vx * vx + vy * vy + vz * vz); }
         long cell() { return At.of(At.x(piece.at()) + (int) Math.floor(x), At.y(piece.at()) + (int) Math.floor(y), At.z(piece.at()) + (int) Math.floor(z)); }
         public void write(DataOutput o) throws IOException { o.writeByte(2); o.writeLong(deed); piece.write(o); o.writeInt(code); o.writeLong(mg); o.writeDouble(x); o.writeDouble(y); o.writeDouble(z); o.writeDouble(vx); o.writeDouble(vy); o.writeDouble(vz); o.writeBoolean(hard); }
     }

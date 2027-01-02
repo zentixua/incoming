@@ -118,7 +118,9 @@ public final class Run implements Laws {
             case Burst b -> reach(b) + thrown(FASTEST);
             case Blow b -> thrown(FASTEST);
             case Goes g -> thrown(FASTEST);
-            case Fly f -> 2 + Math.hypot(f.vx(), f.vz()) * (Math.max(0, f.vy()) + Math.sqrt(f.vy() * f.vy() + 2 * G * (HIGH + Math.max(0, f.y())))) / G;
+            // what it strikes may fly on with the speed it has by then, and no quicker (Hits.Hit)
+            case Lies l -> l.f().hard() ? thrown(l.f().speed()) : 1;
+            case Fly f -> (f.hard() ? thrown(Math.sqrt(f.speed() * f.speed() + 2 * G * (HIGH + Math.max(0, f.y())))) : 0) + 2 + Math.hypot(f.vx(), f.vz()) * (Math.max(0, f.vy()) + Math.sqrt(f.vy() * f.vy() + 2 * G * (HIGH + Math.max(0, f.y())))) / G;
             case Bell b -> 0;
             default -> 1;
         };
