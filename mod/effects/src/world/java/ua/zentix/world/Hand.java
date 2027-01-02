@@ -76,16 +76,11 @@ final class Hand implements Writer.Game {
         return true;
     }
 
-    /** Places in one question at most, as many as {@code Claims} puts into one; what more there is comes in a later tick, or is asked one by one. */
-    private static final int AT_ONCE = 1024;
-
     /** Each question wakes every claim mod, so they are asked about the next ones together; the writer keeps the answers for this tick. */
     @Override
     public void next(List<Write> due) {
         Map<Long, List<BlockPos>> by = new LinkedHashMap<>();
-        Map<Long, Boolean> there = new HashMap<>();
-        for (Write w : due.size() > AT_ONCE ? due.subList(0, AT_ONCE) : due)
-            if (w.what() != Write.What.DROP && there.computeIfAbsent(At.chunk(w.at()), this::loaded)) by.computeIfAbsent(w.deed(), d -> new ArrayList<>()).add(pos(w.at()));
+        for (Write w : due) if (w.what() != Write.What.DROP) by.computeIfAbsent(w.deed(), d -> new ArrayList<>()).add(pos(w.at()));
         by.forEach(this::may);
     }
 
@@ -130,7 +125,7 @@ final class Hand implements Writer.Game {
         BlockState was = level.getBlockState(p), to = names.state(now.code());
         this.at = p;
         try {
-            if (!writer(deed).put(p, to, tag(now.holds()))) return;
+            if (!(to.isAir() ? writer(deed).lift(p) : writer(deed).put(p, to, tag(now.holds())))) return;
         } finally {
             this.at = null;
         }
@@ -138,6 +133,7 @@ final class Hand implements Writer.Game {
         // water belongs to the place and not to the block it stood in: it stays where a block goes, and none comes with one that is laid down. That is the game's, and told as its change
         BlockState then = to.isAir() && !(was.getBlock() instanceof LiquidBlock) ? was.getFluidState().createLegacyBlock() : to.hasProperty(BlockStateProperties.WATERLOGGED) ? to.setValue(BlockStateProperties.WATERLOGGED, false) : to;
         if (then != to) level.setBlock(p, then, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        if (!to.isAir() && !BlockWriter.stands(level, p)) level.destroyBlock(p, true);
     }
 
     @Override
@@ -164,6 +160,7 @@ final class Hand implements Writer.Game {
 
     @Override
     public void did(Write w, Held value) {
+        if (w.what() == Write.What.BITS) laws.broke(w, value);
         WorldLaws.Leaves by = WorldLaws.leaves;
         if (by != null && w.what() == Write.What.BITS && value.code() != 0 && value.holds() == null) by.bits(level, deeds.cause(w.deed()), pos(w.at()), names.state(value.code()));
         laws.voice.did(w, value);

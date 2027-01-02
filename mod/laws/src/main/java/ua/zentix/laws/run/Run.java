@@ -306,6 +306,8 @@ public final class Run implements Laws {
         });
     }
 
+    @Override public boolean open(Mail m) { return m instanceof Burst || m instanceof Blow || m instanceof Bored; }
+
     @Override public void rests() { fronts.forget(); }
 
     @Override public Mail mail(DataInput i) throws IOException { return Mails.mail(i); }

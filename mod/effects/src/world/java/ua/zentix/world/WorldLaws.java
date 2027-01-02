@@ -150,45 +150,14 @@ public final class WorldLaws {
         things.zentix$lies(l.things);
     }
 
-    /**
-     * A charge goes off there in so many ticks. What follows comes later, never within this call; said ahead, it is worked out ahead.
-     *
-     * @param substance what it is made of
-     */
-    public static void burst(ServerLevel level, BlockPos at, String substance, double kg, Cause cause, int in) {
-        LevelLaws l = of(level);
-        if (l == null) throw new IllegalStateException("the engine is off");
-        l.give(cause, in, deed -> Run.burst(deed, At.of(at.getX(), at.getY(), at.getZ()), substance, kg));
-    }
-
-    /** The same of a charge that has cut these blocks where it touched them, or that its body has flown through: its front finds them gone. In one tick at the soonest. */
-    public static void burst(ServerLevel level, BlockPos at, String substance, double kg, Cause cause, int in, List<BlockPos> cut) {
-        LevelLaws l = of(level);
-        if (l == null) throw new IllegalStateException("the engine is off");
-        if (!cut.isEmpty()) l.give(cause, Math.max(1, in) - 1, deed -> Run.bored(deed, cut.stream().mapToLong(p -> At.of(p.getX(), p.getY(), p.getZ())).toArray()));
-        burst(level, at, substance, kg, cause, Math.max(1, in));
-    }
-
     /** Whether the engine is in that world. */
     public static boolean there(ServerLevel level) {
         return of(level) != null;
     }
 
-    /** Whether anything given in the name of that cause still goes on. */
-    public static boolean goes(ServerLevel level, Cause cause) {
-        LevelLaws l = of(level);
-        return l != null && l.goes(cause);
-    }
-
     /** How often a building's law has had to work since the start, and how often it was asked: what was foreseen rightly is asked again and not worked again. */
     public static long[] worked() {
         return new long[]{ANSWERS.worked, ANSWERS.asked};
-    }
-
-    /** What was said ahead in the name of that cause and has not gone off yet does not. Said again with the same cause, it has moved. */
-    public static void off(ServerLevel level, Cause cause) {
-        LevelLaws l = of(level);
-        if (l != null) l.off(cause);
     }
 
     private static volatile boolean asked;
@@ -227,6 +196,12 @@ public final class WorldLaws {
     public static boolean goes(ServerLevel level) {
         LevelLaws l = of(level);
         return l != null && l.goes();
+    }
+
+    /** For whoever looks why it does not end: what the engine is at, and what it waits for. */
+    public static String doing(ServerLevel level) {
+        LevelLaws l = of(level);
+        return l == null ? "off" : l.engine.doing();
     }
 
     /** What is due in all worlds, within the one budget of a tick. */

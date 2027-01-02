@@ -35,6 +35,7 @@ import ua.zentix.blast.law.Wave;
 import ua.zentix.blast.law.Worn;
 import ua.zentix.destruction.api.Destruction;
 import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Stream;
 import ua.zentix.destruction.law.Stuff;
 import ua.zentix.laws.core.Hangs;
 import ua.zentix.laws.v1.Deed;
@@ -90,13 +91,11 @@ public final class Bursts {
         private final Blast ground;
         private final List<BlockPos> over = new ArrayList<>();
         private final BlockState[] was;
-        /** What of the building held but bent, by today's measure, and what it was: it wears cracks if it still stands at the end. */
-        private final List<BlockPos> bent = new ArrayList<>();
-        private final List<Float> strain = new ArrayList<>();
-        private final List<BlockState> whole = new ArrayList<>();
         /** Parts that are on their way out of the world. */
         private int parts = 1;
-        private boolean told;
+        private boolean told, answered;
+        /** The engine's own tick in which it went off. */
+        private final long began = LawsOf.tick(level);
 
         Gone(Blasts.Waiting w, Vec3 at, Blast today, BlockWindow window, Houses in, boolean near, List<Deed> deeds, Runnable gone) {
             this.deeds = deeds;
@@ -116,12 +115,6 @@ public final class Bursts {
                     bears.add(p);
                     ground.goes(BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p), today.seconds[i], today.vx[i], today.vy[i], today.vz[i], today.crushed[i]);
                     over.add(BlockPos.of(top));
-                }
-                for (var e : today.bent.long2FloatEntrySet()) if (built.test(e.getLongKey())) {
-                    BlockPos p = BlockPos.of(e.getLongKey());
-                    bent.add(p);
-                    strain.add(e.getFloatValue());
-                    whole.add(window.at(p.getX(), p.getY(), p.getZ()));
                 }
                 today.keep(p -> !built.test(p) && !bears.contains(p) && !land.apply(p).name().equals("log"));
             }
@@ -163,20 +156,18 @@ public final class Bursts {
             }
             if (works) return false;
             told = true;
-            cracks();
+            opened(Map.of());
             done();
             return true;
         }
 
-        private void cracks() {
-            Destruction.Event e = null;
-            for (int i = 0; i < bent.size(); i++) {
-                BlockPos p = bent.get(i);
-                if (level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null || level.getBlockState(p) != whole.get(i)) continue;
-                if (e == null) e = Destruction.open(level, BlockPos.containing(at), holds(w.cause()));
-                e.crack(p, strain.get(i));
-            }
-            if (e != null) e.close();
+        /** Whoever the gas comes to is asked about with the walls that open: as soon as it is known which, and when. {@code goes}: of all whose answer is known, by the engine's tick. */
+        void opened(Map<Deed, Map<BlockPos, Long>> goes) {
+            if (answered || !told && !goes.keySet().containsAll(deeds)) return;
+            answered = true;
+            List<Stream.Opens> walls = new ArrayList<>();
+            for (Deed d : deeds) goes.getOrDefault(d, Map.of()).forEach((p, t) -> walls.add(new Stream.Opens(p.getX(), p.getY(), p.getZ(), Math.max(0, t - began) * .05)));
+            gases.known(List.of(w), new double[1], walls);
         }
 
         private void goes(Blast b, BlockWindow window, boolean first, boolean falls) {
@@ -192,6 +183,7 @@ public final class Bursts {
     }
 
     private final Blasts blasts;
+    private final Gases gases;
     private final ServerLevel level;
     /** The craft round bursts that are about to be handed over. */
     final Map<Blasts.Waiting, Aboard> craft = new IdentityHashMap<>();
@@ -201,7 +193,8 @@ public final class Bursts {
     /** Events of charges that others have given the engine in its own language: all else that a burst does is done here, and they are not given again. */
     private final List<UUID> others = new ArrayList<>();
 
-    Bursts(Blasts blasts, ServerLevel level) {
+    Bursts(Blasts blasts, ServerLevel level, Gases gases) {
+        this.gases = gases;
         this.blasts = blasts;
         this.level = level;
         fuses = new Fuses(level);
@@ -350,6 +343,12 @@ public final class Bursts {
         }
         if (!under.isEmpty()) {
             Predicate<Deed> works = LawsOf.works(level);
+            List<Deed> ask = new ArrayList<>();
+            for (Gone o : under) if (!o.answered) ask.addAll(o.deeds);
+            if (!ask.isEmpty()) {
+                Map<Deed, Map<BlockPos, Long>> goes = LawsOf.goes(level, ask);
+                for (Gone o : under) o.opened(goes);
+            }
             // whoever is told may ask for more
             List<Gone> over = new ArrayList<>();
             for (Gone o : List.copyOf(under)) if (o.tick(g, o.deeds.stream().anyMatch(works))) over.add(o);
@@ -510,11 +509,5 @@ public final class Bursts {
             }
         });
         early.add(e);
-    }
-
-    /** What its deed does to cracks it does by its own rules; nothing falls by it. */
-    private static Cause holds(Cause c) {
-        WorldRules may = c.may();
-        return new Cause(c.event(), c.origin(), c.player(), c.by(), new WorldRules(may.breaks(), may.glass(), may.burns(), may.rubbleStays(), false));
     }
 }

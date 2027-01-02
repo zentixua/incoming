@@ -10,6 +10,9 @@ public interface Laws {
     /** Nothing goes on and the land was let go: what they remembered of it to save time may go too. */
     default void rests() {}
 
+    /** Something may still come of it that no answer has said yet. */
+    default boolean open(Mail m) { return true; }
+
     /** Milligrams of a block. */
     long mg(int code);
     /** Nothing stands there. */
@@ -46,6 +49,9 @@ public interface Laws {
 
     /** Something the laws keep about a place from one step to the next: a building that is awake, a fire. Never changes. */
     interface Kept {
+        interface Goes { void goes(long deed, long at, long tick); }
+        /** What it knows to go, each with whose doing it is. */
+        default void goes(Goes to) {}
         /** The last tick at which a step may still ask for it. */
         long until();
         long[] chunks(); long deed(); void write(DataOutput o) throws IOException; }

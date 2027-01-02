@@ -26,7 +26,8 @@ public final class Unsaved {
         void next(long chunk, long time) { List<Span> l = of.computeIfAbsent(chunk, x -> new ArrayList<>()); if (l.isEmpty() || l.getLast().time != time) l.add(new Span(time, null, new ArrayList<>())); }
         void op(long saved, Op o) { of.computeIfAbsent(At.chunk(o.at), c -> new ArrayList<>(List.of(new Span(saved, null, new ArrayList<>())))).getLast().ops.add(o); }
         void saved(long chunk, long time) { List<Span> l = of.get(chunk); if (l != null && l.stream().anyMatch(s -> s.time == time)) while (l.getFirst().time != time) l.removeFirst(); }
-        void tidy() { of.values().removeIf(l -> l.size() == 1 && l.getFirst().whole == null && l.getFirst().ops.isEmpty()); }
+        /** Of land that was only saved there is nothing to bring forward, whichever of its copies is on the disk. */
+        void tidy() { of.values().removeIf(l -> l.stream().allMatch(s -> s.whole == null && s.ops.isEmpty())); }
 
         Forward forward(long chunk, long time) {
             List<Span> l = of.get(chunk);

@@ -12,7 +12,7 @@ import java.util.concurrent.*;
  * again if all of that is still so. It may be lost at any moment: it saves time and never changes an answer.
  */
 public final class Answers {
-    public record Said(List<Struck.Gone> gone, List<Struck.Out> out) {}
+    public record Said(List<Struck.Gone> gone, List<Struck.Out> out, List<Struck.Bent> bent) {}
 
     /** Blocks looked at that are kept, 12 bytes each, over all answers: 24 MB. A house with its air is some 20,000. */
     private static final int MOST = 2_000_000;
@@ -74,7 +74,7 @@ public final class Answers {
 
     private record Known(int[] at, Stuff[] what, Said said) {
         /** In blocks looked at: what was asked and said takes room as well, some 50 bytes a face and 90 an opening. */
-        int size(Question q) { int n = what.length + q.x.length + 7 * (said.out.size() + said.gone.size()); for (Object c : q.came) n += c instanceof List<?> l ? 3 * l.size() : 4; return n; }
+        int size(Question q) { int n = what.length + q.x.length + 7 * (said.out.size() + said.gone.size()) + 3 * said.bent.size(); for (Object c : q.came) n += c instanceof List<?> l ? 3 * l.size() : 4; return n; }
         boolean holds(Cells now) { for (int k = 0; k < what.length; k++) if (!what[k].equals(now.at(at[3 * k], at[3 * k + 1], at[3 * k + 2]))) return false; return true; }
     }
 
@@ -101,7 +101,7 @@ public final class Answers {
         Looked at = new Looked(b.found());
         Struck.Work w = law.begin(new Building(at, b.x(), b.y(), b.z()), before, came);
         if (!w.on(1e9)) throw new IllegalStateException("it never comes to rest");
-        Known k = at.known(new Said(w.gone(), w.out()));
+        Known k = at.known(new Said(w.gone(), w.out(), w.bent()));
         synchronized (this) {
             worked++;
             nanos += System.nanoTime() - began;

@@ -1,6 +1,7 @@
 package ua.zentix.blast.run;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -285,6 +286,18 @@ final class Aboard {
         // what went by touch does not wait for the law
         for (int i = 0; i < all.size(); i++) go(level, w, all.get(i), k == null ? List.of() : k.lost.get(i), k == null ? null : k.pressed.get(i));
         return k == null ? done : k.over && (!w.breaks() || all.stream().allMatch(o -> o.went == k.lost.get(all.indexOf(o)).size()));
+    }
+
+    /** By craft what goes of it as it lay at the burst, and when, s after that: all of it once {@link #step} has said it is over. */
+    Map<UUID, Map<BlockPos, Double>> went() {
+        Map<UUID, Map<BlockPos, Double>> l = new HashMap<>();
+        for (int i = 0; i < all.size(); i++) {
+            Map<BlockPos, Double> m = new HashMap<>();
+            for (BlockPos p : all.get(i).hull.gone) m.put(p, 0.);
+            if (known != null) for (Lost b : known.lost.get(i)) m.put(b.at, b.when);
+            l.put(all.get(i).hull.id, m);
+        }
+        return l;
     }
 
     private @Nullable Thrown thrown;

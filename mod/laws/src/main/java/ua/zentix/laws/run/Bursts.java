@@ -97,7 +97,7 @@ final class Bursts {
         Map<Long, List<Long>> known = new HashMap<>();
         for (One o : all) o.finds(known);
         // what it does it does to these buildings; what comes loose is flown by others, and where it lands they say
-        if (by.outside) for (One o : all) { Set<Long> f = new TreeSet<>(o.chunks); for (List<Long> u : o.buildings) f.addAll(chunks(u)); s.foot(o.b, f); }
+        if (by.outside) for (One o : all) { Set<Long> f = new TreeSet<>(o.chunks); for (List<Long> u : o.buildings) f.addAll(whole(u)); s.foot(o.b, f); }
         fronts(all);
         for (One o : all) {
             Burst b = o.b;
@@ -140,7 +140,24 @@ final class Bursts {
         for (List<Long> l : when.values()) blow(o.b, o.front, l, o.reach, false);
     }
 
-    private static Set<Long> chunks(List<Long> blocks) { Set<Long> s = new TreeSet<>(); for (long a : blocks) s.add(At.chunk(a)); return s; }
+    private final Map<List<Long>, Set<Long>> wholes = new IdentityHashMap<>();
+    /** The chunks of all that is asked with these blocks: what was one building with them when it was last found, all that hangs together with that now, and so on ({@link Buildings#building}). */
+    private Set<Long> whole(List<Long> blocks) {
+        return wholes.computeIfAbsent(blocks, k -> {
+            Set<Long> chunks = new TreeSet<>(), in = new HashSet<>();
+            Set<Awake> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+            for (Collection<Long> more = blocks; !more.isEmpty(); ) {
+                Set<Long> fresh = new TreeSet<>();
+                for (long a : more) if (in.add(a)) fresh.add(At.chunk(a));
+                chunks.addAll(fresh);
+                Set<Long> next = new HashSet<>();
+                for (long c : chunks) for (Laws.Kept o : s.kept(c)) if (o instanceof Awake a && !seen.contains(a) && Arrays.stream(a.at()).anyMatch(in::contains)) { seen.add(a); for (long b : a.at()) if (!in.contains(b)) next.add(b); }
+                more = next.isEmpty() ? next : new HashSet<>(next);
+                if (!next.isEmpty()) for (long b : by.together(s, next)) if (!in.contains(b)) more.add(b);
+            }
+            return chunks;
+        });
+    }
 
     private static double off(Burst b, List<Long> l) {
         int[] lo = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE}, hi = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE}, c = {At.x(b.at()), At.y(b.at()), At.z(b.at())};
@@ -177,7 +194,7 @@ final class Bursts {
             for (int q = 0; q < Blow.OF; q++) to[Blow.OF * k + q] = (float) v[q];
         }
         Blow w = new Blow(b.deed(), b.at(), s.tick, b.substance(), b.kg(), gas, at, face, to);
-        if (by.outside) s.foot(w, chunks(blocks));
+        if (by.outside) s.foot(w, whole(blocks));
         s.send(by.ticks(b, near), w);
     }
     private static double sq(double v) { return v * v; }

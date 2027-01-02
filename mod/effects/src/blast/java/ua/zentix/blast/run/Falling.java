@@ -26,6 +26,18 @@ final class Falling implements Flyer {
         Destruction.fly(level, cause, all, owners.computeIfAbsent(back, Falling::owner));
     }
 
+    @Override
+    public void breaks(ServerLevel level, Cause cause, List<Bits> bits, Back back) {
+        List<Flown.Bits> all = new ArrayList<>(bits.size());
+        for (Bits b : bits) all.add(new Flown.Bits(b.from(), b.is(), b.speed(), b.crushed()));
+        Destruction.breaks(level, cause, all, owners.computeIfAbsent(back, Falling::owner));
+    }
+
+    @Override
+    public void bends(ServerLevel level, Cause cause, Map<BlockPos, Float> share) {
+        Destruction.bends(level, cause, share);
+    }
+
     void forget() {
         owners.clear();
     }

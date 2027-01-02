@@ -10,6 +10,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.laws.core.At;
+import ua.zentix.laws.said.Voice;
 import ua.zentix.laws.v1.Cause;
 import ua.zentix.laws.v1.Deed;
 import ua.zentix.laws.v1.Laws;
@@ -82,5 +83,26 @@ public final class LawsOf {
     public static Predicate<Deed> works(ServerLevel level) {
         LevelLaws l = WorldLaws.of(level);
         return l == null ? d -> false : l.works();
+    }
+
+    /** The engine's own tick that is under way. */
+    public static long tick(ServerLevel level) {
+        LevelLaws l = WorldLaws.of(level);
+        return l == null ? 0 : l.engine.world() + 1;
+    }
+
+    /** Of those deeds of which all answers are known, what goes out of its place by them, with the engine's tick in which it does: some seconds ahead. The others are not there. */
+    public static Map<Deed, Map<BlockPos, Long>> goes(ServerLevel level, Collection<Deed> of) {
+        LevelLaws l = WorldLaws.of(level);
+        Map<Deed, Map<BlockPos, Long>> all = new HashMap<>();
+        if (l == null) return all;
+        Map<Long, Deed> by = new HashMap<>();
+        for (Deed d : of) by.put(Voice.number(d), d);
+        l.engine.goes(by.keySet()).forEach((n, goes) -> {
+            Map<BlockPos, Long> m = new HashMap<>();
+            goes.forEach((at, tick) -> m.put(Hand.pos(at), tick));
+            all.put(by.get(n), m);
+        });
+        return all;
     }
 }

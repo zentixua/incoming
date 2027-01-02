@@ -99,6 +99,18 @@ final class Own {
 
     /** Somebody the server takes for a player, in the middle of the test; what our running events tell him is written down in words. He leaves with the test. */
     static ServerPlayer listener(GameTestHelper t, String name, List<String> heard) {
+        ServerPlayer p = listener(t, name, packet -> {
+            if (packet instanceof ClientboundCustomPayloadPacket own) {
+                String said = EventsCheck.says(own.payload());
+                if (!said.isEmpty()) heard.add(said);
+            }
+        });
+        heard.clear();
+        return p;
+    }
+
+    /** The same with every packet he is sent. */
+    static ServerPlayer listener(GameTestHelper t, String name, Consumer<Object> hears) {
         ServerLevel l = t.getLevel();
         CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), name), false);
         ServerPlayer p = new ServerPlayer(l.getServer(), l, cookie.gameProfile(), cookie.clientInformation());
@@ -106,10 +118,7 @@ final class Own {
         new EmbeddedChannel(new ChannelOutboundHandlerAdapter() {
             @Override
             public void write(ChannelHandlerContext c, Object packet, ChannelPromise done) {
-                if (packet instanceof ClientboundCustomPayloadPacket own) {
-                    String said = EventsCheck.says(own.payload());
-                    if (!said.isEmpty()) heard.add(said);
-                }
+                hears.accept(packet);
                 ReferenceCountUtil.release(packet);
                 done.setSuccess();
             }
@@ -119,7 +128,6 @@ final class Own {
         p.setGameMode(GameType.SPECTATOR);
         BlockPos at = t.absolutePos(new BlockPos(2, 2, 2));
         p.teleportTo(at.getX(), at.getY(), at.getZ());
-        heard.clear();
         after(t, () -> l.getServer().getPlayerList().remove(p));
         return p;
     }

@@ -66,7 +66,8 @@ The cycle, from the whole to the part and back:
 ## Sound
 A sandbox WAV (`tools/sandbox.sh shot … --at none`) beside the state before the change at the same distance;
 reference: a recording at a stated distance. Compare loudness over time (`ffmpeg -af ebur128`) and spectrograms
-(`sox … spectrogram`); `tools/audition_sounds.py` for near/far and small speakers. Reach comes from `strike/Hearing`
+(`sox … spectrogram`); `tools/audition_sounds.py` for near/far and small speakers,
+`tools/sound_judge/` for a blast that must be heard as one blow. Reach comes from `strike/Hearing`
 and the recording spectra of `tools/build_sounds.py`, never a tuned gain.
 
 ## When it does not converge

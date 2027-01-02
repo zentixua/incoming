@@ -50,6 +50,8 @@ public final class Voice implements Laws {
         engine.met(false);
     }
 
+    /** A gift as it is kept ({@link Outside#keep}): for trials of who keeps it. */
+    public static byte[] said(Gift gift) { return Doing.bytes(new UUID(0, 0), 0, 0, (Values.G) gift); }
     /** Whose deed it was, by what was kept of it; null: a later version wrote it. */
     public static Cause cause(byte[] said) { Ruling r = Ruling.read(null, said); if (r != null) return r.cause; Doing d = Doing.read(null, said); return d == null ? null : d.cause; }
 

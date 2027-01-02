@@ -171,11 +171,13 @@ neoForge {
             sourceSet = sourceSets.lab
             // LAB_COST=<changes a tick>: what the engine takes of the world's thread: lab, world/Cost
             // LAB_WITHOUT=on, off: a life with the engine or without it, by tools/laws_without.sh
-            gameDirectory = project.file(System.getenv('LAB_COST') ? 'run/cost' : System.getenv('LAB_WITHOUT') ? 'run/without' : 'run/cut')
+            // LAB_LIVED=<ticks>: hours of a server that is lived in: lab, world/Lived, by tools/laws_lived.py; LAB_DIR its folder, LAB_ENGINE=off a life without the engine
+            gameDirectory = project.file(System.getenv('LAB_LIVED') ? System.getenv('LAB_DIR') ?: 'run/lived' : System.getenv('LAB_COST') ? 'run/cost' : System.getenv('LAB_WITHOUT') ? 'run/without' : 'run/cut')
             systemProperty 'lab.cost', System.getenv('LAB_COST') ?: '0'
+            systemProperty 'lab.lived', System.getenv('LAB_LIVED') ?: '0'
             systemProperty 'lab.without', (System.getenv('LAB_WITHOUT') != null).toString()
             if (System.getenv('LAB_JVM')) jvmArguments.addAll(System.getenv('LAB_JVM').split(' '))
-            systemProperty 'zentix.laws', (System.getenv('LAB_WITHOUT') != 'off').toString()
+            systemProperty 'zentix.laws', (System.getenv('LAB_WITHOUT') != 'off' && System.getenv('LAB_ENGINE') != 'off').toString()
             systemProperty 'lab.cut', System.getenv('LAB_CUT') ?: '0'
             programArgument '--nogui'
         }
