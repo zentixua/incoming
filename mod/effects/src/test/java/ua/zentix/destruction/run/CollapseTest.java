@@ -97,6 +97,33 @@ class CollapseTest {
         c.free();
     }
 
+    /** The same house comes down on rubble that is still in the air itself. */
+    @Test
+    void aWholeHouseOnFallingRubbleGivesItsDustBelowToo() {
+        Assumptions.assumeTrue(Physics.ready());
+        Collapse c = new Collapse(new Town(), 0, 0, 0, 48, 3000, 1);
+        c.guests = true;
+        // thrown up against it: single blocks, each a piece
+        for (int x = 0; x < 9; x++) for (int y = 27; y < 32; y++) for (int z = 0; z < 9; z++) c.fly(c.guest(x, y, z, Stuffs.MASONRY), 0, 19, 0);
+        IntArrayList house = new IntArrayList();
+        for (int x = 0; x < 9; x++) for (int y = 34; y < 54; y++) for (int z = 0; z < 9; z++)
+            if (x == 0 || z == 0 || x == 8 || z == 8 || y % 4 == 2) house.add(c.guest(x, y, z, Stuffs.BRICK));
+        c.falls(house.toIntArray());
+        int first = 0;
+        for (int k = 0; k < 60 && first == 0; k++) {
+            c.step();
+            float foot = Float.MAX_VALUE;
+            for (Piece p : c.pieces) if (p.size() > 120) for (int i = 0; i < p.size(); i++) foot = Math.min(foot, p.centre(i, new Vector3f()).y);
+            for (Collapse.Blow b : c.blows) if (c.stuff[b.block()].name().equals("brick")) {
+                first++;
+                assertTrue(b.y() < foot + 2, "dust " + (b.y() - foot) + " m over its foot");
+            }
+            c.taken();
+        }
+        assertTrue(first > 0, "nothing struck it");
+        c.free();
+    }
+
     /** Dust is of the energy a fall has and no longer than it: no more broke than the house could give by coming down, and nothing gives once its last piece lies. */
     @Test
     void dustIsOfTheFallAndEndsWithIt() {
