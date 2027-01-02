@@ -112,7 +112,7 @@ public final class Doors {
             int n = b.size();
             Stand s = new Stand(b.found(), b.x().clone(), b.y().clone(), b.z().clone());
             for (int i = 0; i < n; i++) if (gone[i]) s.here[i] = false;
-            Cells now = worn(b.found(), 0, (x, y, z) -> { int i = s.at(x, y, z); return i >= 0 && !s.here[i] ? Stuff.AIR : b.is().at(x, y, z); });
+            Cells now = (x, y, z) -> { int i = s.at(x, y, z); return i >= 0 && !s.here[i] ? Stuff.AIR : b.is().at(x, y, z); };
             if (b.now() != null) s.becomes(b.now());
             boolean[] broken = new boolean[n];
             double[][] v = new double[3][n];
@@ -138,21 +138,8 @@ public final class Doors {
             Goes[] goes = new Goes[n];
             for (int i = 0; i < n; i++) goes[i] = s.here[i] || gone[i] || taken[i] ? Goes.STANDS : broken[i] ? Goes.BREAKS : Goes.FALLS;
             for (int k = 0; k < 3; k++) for (int i = 0; i < n; i++) if (goes[i] != Goes.BREAKS) v[k][i] = 0;
-            double[] bent = new double[n];
-            boolean less = false;
-            for (boolean t : taken) less |= t;
-            if (less) {
-                long[] passes = s.loads();
-                for (int i = 0; i < n; i++) {
-                    double bears = s.stuff[i].thickness() * 1000 * 5000 * s.stuff[i].hold().crush() / 30;
-                    if (s.here[i] && !s.ground[i] && bears > 0 && passes[i] > MORE * s.bore[i]) bent[i] = passes[i] * 9.81 * AT_ONCE / bears;
-                }
-            }
-            return new Answer(goes, v[0], v[1], v[2], bent);
+            return new Answer(goes, v[0], v[1], v[2]);
         }
-
-        /** What the law takes for more than a block bore as found, and how it counts a load that comes at once ({@code Stand.posts}). */
-        private static final double MORE = 1.15, AT_ONCE = 2;
     }
 
     /**
@@ -216,7 +203,6 @@ public final class Doors {
                     Cells found = left(0);
                     Solid.Answer a = solid.ask(b, gone.clone(), taken, press);
                     for (Solid.Press p : press) if (a.goes()[p.block()] == Solid.Goes.STANDS && !gone[p.block()] && !taken[p.block()]) bends(found, p.block(), b.x()[p.block()], b.y()[p.block()], b.z()[p.block()], p.face(), p.peak(), p.push(), now);
-                    for (int i = 0; i < n; i++) if (a.bent()[i] >= SEEN && a.bent()[i] > bends[i]) { bends[i] = Math.min(.99, a.bent()[i]); since[i] = now; }
                     for (int i = 0; i < n; i++) {
                         if (taken[i]) { gone[i] = true; continue; }
                         if (gone[i] || a.goes()[i] == Solid.Goes.STANDS) continue;
@@ -288,7 +274,7 @@ public final class Doors {
                 private Cells left(int up) {
                     java.util.Set<Long> lost = new java.util.HashSet<>();
                     for (int i = 0; i < n; i++) if (gone[i]) lost.add(key(b.x()[i], b.y()[i], b.z()[i]));
-                    return lost.isEmpty() && up == 0 && b.now() == null ? b.found() : worn(b.found(), -up, (p, q, r) -> lost.contains(key(p, q - up, r)) ? Stuff.AIR : b.is().at(p, q - up, r));
+                    return lost.isEmpty() && up == 0 ? b.is() : (p, q, r) -> lost.contains(key(p, q - up, r)) ? Stuff.AIR : b.is().at(p, q - up, r);
                 }
 
                 private void burst(Burst u) {
@@ -321,14 +307,6 @@ public final class Doors {
             };
         }
         private static long key(int x, int y, int z) { return (long) (x + 100_000) << 40 | (long) (y + 100_000) << 20 | z + 100_000; }
-    }
-
-    /** These cells, bent as far as those were that lie {@code low} lower. */
-    private static Cells worn(Cells of, int low, Cells now) {
-        return new Cells() {
-            @Override public Stuff at(int x, int y, int z) { return now.at(x, y, z); }
-            @Override public double strain(int x, int y, int z) { return of.strain(x, y + low, z); }
-        };
     }
 
     private static double whole(double v, double of) { return Math.rint(v * of) / of; }
