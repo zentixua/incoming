@@ -70,6 +70,17 @@ final class Stand {
     private final boolean[] spanned;
     private final float[] leant, pressed;
 
+    /** The same building as it was found, whole again: all that was worked out about it then is taken over, for it hangs on nothing that came later. */
+    Stand(Stand o) {
+        cells = o.cells; n = o.n; x = o.x; y = o.y; z = o.z; stuff = o.stuff; x0 = o.x0; y0 = o.y0; z0 = o.z0; w = o.w; h = o.h; d = o.d; dz = o.dz; dy = o.dy; grid = o.grid; cell = o.cell;
+        based = o.based; held = o.held; slight = o.slight; loose = o.loose; crown = o.crown; rests = o.rests; earth = o.earth; ground = o.ground; kg = o.kg; cm = o.cm; pull = o.pull; crush = o.crush; cost = o.cost; load = o.load;
+        edges = o.edges; hung = o.hung; anchor = o.anchor; floats = o.floats; first = o.first; order = o.order; spanned = o.spanned; leant = o.leant; pressed = o.pressed; spare = o.spare; bore = o.bore; judged = o.judged;
+        System.arraycopy(o.stood, 0, stood, 0, stood.length);
+        here = new boolean[n]; Arrays.fill(here, true);
+        fell = new boolean[n];
+        if (floats > 0) floating = afloat();
+    }
+
     /** The blocks of a building, any order; what is not among them and solid is ground. */
     Stand(Cells cells, int[] x, int[] y, int[] z) {
         this.cells = cells;

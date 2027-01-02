@@ -36,6 +36,16 @@ public final class Blown {
     /** The sides it was pressed out by: what sucks there afterwards holds it back. */
     private final int[] flew;
     private final int[] node, open, went, list;
+    /** What presses on the faces of the list; the face across the same wall, by its place in the list or the place past the last; where each wall begins in it; whether something was thrown at it. */
+    private final double[] press;
+    private final int[] mate, wall;
+    private final boolean[] hit;
+    private final Break.Plate[] plates;
+    private int walls;
+    /** From then on neither the front nor the open has anything to say at any face. */
+    private double loud;
+    /** When a face has nothing more to get from the front, and nothing more to take off for the open. */
+    private final double[] ends, quiet;
     private final boolean[] gives;
     private final double fine;
     private double last, burns, now;
@@ -87,6 +97,8 @@ public final class Blown {
         had = new double[6 * n]; most = new double[6 * n]; owed = new double[6 * n]; asked = new double[6 * n]; bore = new double[6 * n]; under = new double[6 * n]; pace = new double[n]; gap = new double[n];
         node = new int[6 * n]; open = new int[6 * n]; list = new int[6 * n]; went = new int[n]; flew = new int[n];
         gives = new boolean[n];
+        ends = new double[6 * n]; quiet = new double[6 * n];
+        press = new double[6 * n + 1]; mate = new int[6 * n]; wall = new int[n + 1]; hit = new boolean[n]; plates = new Break.Plate[6 * n];
         for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) {
             int x = s.x[i] + D[k][0], y = s.y[i] + D[k][1], z = s.z[i] + D[k][2];
             if (broken[i] || s.ground[i] || t.at(x, y, z).solid() || y < 0) continue;
@@ -98,6 +110,7 @@ public final class Blown {
             peak[o] = Math.rint(Break.onFace(p, cos));
             lasts[o] = Math.E * whole(im / p, 1e6);
             comes[o] = whole(arrives(wave, r), 1e6);
+            ends[o] = comes[o] + 12 * lasts[o];
             last = Math.max(last, comes[o] + lasts[o]);
         }
         // the front's curve has in it what the gas does in the open; the air gives only what the walls add to that: the same charge is worked twice on one grid, among the walls and on bare ground, and the second is taken off. So no rule
@@ -126,8 +139,10 @@ public final class Blown {
             open[o] = bare.at((int) Math.rint(Math.abs(x) * of), (int) Math.rint(y * of) + c[1] - lift, (int) Math.rint(Math.abs(z) * of));
             fades[o] = of; tardy[o] = r * (1 - of) / Air.SOUND;
         }
+        if (air != null) for (int o = 0; o < open.length; o++) quiet[o] = open[o] < 0 ? 0 : bare.over() + tardy[o];
+        for (int o = 0; o < quiet.length; o++) loud = Math.max(loud, Math.max(ends[o], quiet[o]));
         faces(node, air);
-        looks = list(node, list);
+        lists();
         if (through) on(Double.MAX_VALUE);
     }
 
@@ -143,53 +158,12 @@ public final class Blown {
     /** Goes on to that moment of play. @return whether nothing presses any more: then it is over, and {@link #answer} may be asked */
     boolean on(double until) {
         while (!over && now < until) {
-            double h = step(now, fine), top = 0;
-            int gone = 0;
-            float[] free = bare == null ? null : bare.at(step);
-            double[] side = new double[6];
-            for (int q = 0; q < looks; ) {
-                int i = list[q] / 6, sides = 0;
-                double flies = 0, hard = 0;
-                boolean gave = gives[i];
-                int from = q;
-                Arrays.fill(side, 0);
-                for (int o; q < looks && (o = list[q]) / 6 == i; q++) {
-                    double u = peak[o] == 0 ? -1 : (now + h / 2 - comes[o]) / lasts[o], g = air == null ? 0 : Math.rint(air.over(node[o]) - (open[o] < 0 ? 0 : part[o] * (fades[o] == 0 ? free[open[o]] : fades[o] * bare.then(now - tardy[o], open[o])))), p = g;
-                    if (u >= 0 && u < 1) { p = Math.max(g, peak[o] * (1 - u) * Math.exp(-u)); owed[o] += (p - g) * h; }
-                    else if (u >= 1 && u < 12) p = Math.max(LOW, g - owed[o] * Math.E * (u - 1) * Math.exp(-u) / lasts[o]);
-                    top = Math.max(top, Math.abs(p));
-                    side[o - 6 * i] = p;
-                }
-                for (int w = from; w < q; w++) {
-                    int o = list[w], k = o - 6 * i;
-                    // equal pushes on both sides hold each other, and what sucks behind a wall helps what presses before it
-                    double p = side[k] - side[k ^ 1];
-                    if (!gave && struck[o] > 0) { had[o] += struck[o]; most[o] = Math.max(most[o], hits[o]); asked[o] = 0; p = Math.max(p, 1e-9); }
-                    struck[o] = hits[o] = 0;
-                    if (gave) { if ((flew[i] >> k & 1) != 0) hard = sides == 0 ? p : Math.max(hard, p); if ((flew[i] >> k & 1) != 0) sides |= 1 << k; continue; }
-                    // what sucks it takes back what has pressed it, never below rest: else a wall goes by how long a room rings
-                    if (p <= 0) { had[o] = Math.max(0, had[o] + p * h); continue; }
-                    had[o] += p * h;
-                    most[o] = Math.max(most[o], p);
-                    // far from its limit it is asked again when it has had a tenth more; near it at every step, for the moment it goes lets the air out
-                    if (most[o] < 300 || had[o] < asked[o] || had[o] <= bore[o] && most[o] == under[o]) continue;
-                    // what it has borne it bears again: a room that rings brings the same push many times
-                    bore[o] = had[o]; under[o] = most[o];
-                    long a = Break.press(t, s.x[i], s.y[i], s.z[i], most[o], had[o], k ^ 1);
-                    if (Break.breaks(a)) { flies = Math.max(flies, Break.speed(a)); sides |= 1 << k; continue; }
-                    asked[o] = Break.strain(a) < .4 ? 1.1 * had[o] : 0;
-                }
-                // what has given is pressed on and flies; the gap round it is as large as its face when it has gone a quarter of a metre, and only then the gas is out and the block away: who gives first does not spare its neighbours at once
-                if (gave) {
-                    pace[i] = Math.max(0, pace[i] + hard / s.stuff[i].mass() * h);
-                    gap[i] += pace[i] * h;
-                    if (gap[i] >= .25) { when[i] = lastWent = now + h; goes(i, air, pace[i], sides, node, i); flies(i, pace[i], sides, now + h); went[gone++] = i; }
-                } else if (sides != 0) { gives[i] = true; pace[i] = flies; flew[i] = sides; }
-            }
+            double h = step(now, fine), top = presses(h);
+            int gone = bears(h);
             pays();
             for (int j = 0; j < gone; j++) opens(went[j], node, air);
             strikes(now + h);
-            if (gone > 0) looks = list(node, list);
+            if (gone > 0) lists();
             if (air != null) {
                 if (now < burns) given += air.burn(kg * AFTER * Math.min(h, burns - now) / burns);
                 air.carries = now < burns; air.tau = SWING * step(now, 1); if (now >= HAND) air.settles(); air.on(h);
@@ -201,8 +175,86 @@ public final class Blown {
         if (over && end == 0) ends();
         return over;
     }
+    /** What presses on each face that looks into air, Pa, in the order of the list. @return the most of it. */
+    private double presses(double h) {
+        double mid = now + h / 2, top = 0;
+        if (mid >= loud) for (int q = 0; q < looks; q++) { double p = air == null ? 0 : air.says(node[list[q]]); press[q] = p; top = Math.max(top, Math.abs(p)); }
+        else {
+            float[] free = bare == null ? null : bare.at(step);
+            for (int q = 0; q < looks; q++) {
+                int o = list[q];
+                double g = air == null ? 0 : air.over(node[o]);
+                // what the open would have brought is over at some moment, and is not asked for after it
+                if (now < quiet[o]) g -= part[o] * (fades[o] == 0 ? free[open[o]] : fades[o] * bare.then(now - tardy[o], open[o]));
+                double p = g = Math.rint(g);
+                if (mid >= comes[o] && mid < ends[o]) {
+                    double u = (mid - comes[o]) / lasts[o];
+                    if (u < 1) { p = Math.max(g, peak[o] * (1 - u) * Math.exp(-u)); owed[o] += (p - g) * h; }
+                    else p = Math.max(LOW, g - owed[o] * Math.E * (u - 1) * Math.exp(-u) / lasts[o]);
+                }
+                press[q] = p;
+                top = Math.max(top, Math.abs(p));
+            }
+        }
+        press[looks] = 0;
+        return top;
+    }
+    /** What each wall makes of it. Equal pushes on both sides hold each other, and what sucks behind a wall helps what presses before it. @return how many blocks went, in {@link #went}. */
+    private int bears(double h) {
+        int gone = 0;
+        for (int b = 0; b < walls; b++) {
+            int from = wall[b], to = wall[b + 1], i = list[from] / 6;
+            if (gives[i]) {
+                // what has given is pressed on and flies; the gap round it is as large as its face when it has gone a quarter of a metre, and only then the gas is out and the block away: who gives first does not spare its neighbours at once
+                double hard = 0;
+                int sides = 0;
+                for (int q = from; q < to; q++) { int k = list[q] - 6 * i; if ((flew[i] >> k & 1) == 0) continue; double p = press[q] - press[mate[q]]; hard = sides == 0 ? p : Math.max(hard, p); sides |= 1 << k; }
+                pace[i] = Math.max(0, pace[i] + hard / s.stuff[i].mass() * h);
+                gap[i] += pace[i] * h;
+                if (gap[i] >= .25) { when[i] = lastWent = now + h; goes(i, air, pace[i], sides, node, i); flies(i, pace[i], sides, now + h); went[gone++] = i; }
+                continue;
+            }
+            int sides = 0;
+            double flies = 0;
+            for (int q = from; q < to; q++) {
+                int o = list[q];
+                double p = press[q] - press[mate[q]];
+                if (hit[i]) {
+                    if (struck[o] > 0) { had[o] += struck[o]; most[o] = Math.max(most[o], hits[o]); asked[o] = 0; p = Math.max(p, 1e-9); }
+                    struck[o] = hits[o] = 0;
+                }
+                // what sucks it takes back what has pressed it, never below rest: else a wall goes by how long a room rings
+                if (p <= 0) { had[o] = Math.max(0, had[o] + p * h); continue; }
+                double got = had[o] += p * h, m = most[o] = Math.max(most[o], p);
+                // far from its limit it is asked again when it has had a tenth more; near it at every step, for the moment it goes lets the air out
+                if (m < 300 || got < asked[o] || got <= bore[o] && m == under[o]) continue;
+                double flying = asks(i, o);
+                if (flying >= 0) { flies = Math.max(flies, flying); sides |= 1 << o - 6 * i; }
+            }
+            hit[i] = false;
+            if (sides != 0) { gives[i] = true; pace[i] = flies; flew[i] = sides; }
+        }
+        return gone;
+    }
+    /** How quick it flies if it breaks by what it has had on that side, or -1. */
+    private double asks(int i, int o) {
+        // what it has borne it bears again: a room that rings brings the same push many times
+        bore[o] = had[o]; under[o] = most[o];
+        // the blocks of a plate are those it was hit with: what goes meanwhile is still on its way
+        if (plates[o] == null) plates[o] = Break.plate(t, s.x[i], s.y[i], s.z[i], o - 6 * i ^ 1);
+        long a = plates[o].press(most[o], had[o]);
+        if (Break.breaks(a)) return Math.max(0, Break.speed(a));
+        asked[o] = Break.strain(a) < .4 ? 1.1 * had[o] : 0;
+        return -1;
+    }
     /** A piece in flight: from where, which way, how quick, N s, Pa, since when. */
-    private record Flight(int x, int y, int z, int way, double speed, double blow, double peak, double since) {}
+    private static final class Flight {
+        final int x, y, z, way;
+        final double speed, blow, peak, since;
+        /** So far there is nothing in its way, and there never will be: blocks only go. */
+        int clear;
+        Flight(int x, int y, int z, int way, double speed, double blow, double peak, double since) { this.x = x; this.y = y; this.z = z; this.way = way; this.speed = speed; this.blow = blow; this.peak = peak; this.since = since; }
+    }
     private final List<Flight> flights = new ArrayList<>();
     private void flies(int i, double speed, int sides, double when) {
         double m = s.stuff[i].mass() * speed / Math.max(1, Integer.bitCount(sides)), thick = Math.max(.001, s.stuff[i].thickness());
@@ -215,14 +267,15 @@ public final class Blown {
             double gone = f.speed * (now - f.since), most = f.speed * FALLS;
             int far = (int) Math.min(gone, most) + 1;
             boolean ends = gone > most;
-            for (int d = 1; d <= far; d++) {
+            for (int d = f.clear + 1; d <= far; d++) {
                 int x = f.x + d * D[f.way][0], y = f.y + d * D[f.way][1], z = f.z + d * D[f.way][2];
                 if (!solid(x, y, z)) continue;
                 int q = s.at(x, y, z);
-                if (q >= 0 && !s.ground[q]) { int o = 6 * q + (f.way ^ 1); struck[o] += Math.rint(f.blow); hits[o] = Math.max(hits[o], Math.rint(f.peak)); }
+                if (q >= 0 && !s.ground[q]) { int o = 6 * q + (f.way ^ 1); hit[q] = true; struck[o] += Math.rint(f.blow); hits[o] = Math.max(hits[o], Math.rint(f.peak)); }
                 ends = true;
                 break;
             }
+            f.clear = far;
             if (ends) l.remove();
         }
     }
@@ -295,7 +348,12 @@ public final class Blown {
                 now += h;
             }
             steps = r.steps;
+            moment = whens.stream().mapToDouble(v -> v).toArray(); kept = at.toArray(float[][]::new);
         }
+        private final double[] moment;
+        private final float[][] kept;
+        /** From then on it rests. */
+        double over() { return Math.nextUp(moment[moment.length - 1]); }
         private long steps;
         String says() { return at.size() + " steps of play, " + steps + " of the air, a ball of " + wide + " blocks, " + at.size() * (long) rest.length * 4 / 1000000 + " MB kept"; }
         String apart(Bare o) { float m = 0; for (int i = 0; i < at.size(); i++) for (int j = 0; j < at.get(i).length; j++) m = Math.max(m, Math.abs(at.get(i)[j] - o.at.get(i)[j])); return at.size() + " and " + o.at.size() + " steps, " + m + " Pa apart"; }
@@ -305,11 +363,11 @@ public final class Blown {
         /** Over, at a moment, between the two steps beside it. */
         double then(double now, int node) {
             if (now < 0) return 0;
-            int k = Collections.binarySearch(whens, now);
+            int k = Arrays.binarySearch(moment, now);
             if (k < 0) k = -k - 2;
-            if (k >= at.size() - 1) return at(k)[node] * (k == at.size() - 1 ? 1 : 0);
-            double t = (now - whens.get(k)) / (whens.get(k + 1) - whens.get(k));
-            return at.get(k)[node] * (1 - t) + at.get(k + 1)[node] * t;
+            if (k >= moment.length - 1) return kept[moment.length - 1][node] * (now == moment[moment.length - 1] ? 1 : 0);
+            double t = (now - moment[k]) / (moment[k + 1] - moment[k]);
+            return kept[k][node] * (1 - t) + kept[k + 1][node] * t;
         }
         /** Pressure at that step by place; none once it has rested. */
         float[] at(int step) { return step < at.size() ? at.get(step) : rest; }
@@ -377,7 +435,16 @@ public final class Blown {
         }
     }
     /** The faces that look into air, in the order of the blocks. */
-    private static int list(int[] node, int[] to) { int m = 0; for (int o = 0; o < node.length; o++) if (node[o] != -2) to[m++] = o; return m; }
+    private void lists() {
+        looks = walls = 0;
+        for (int i = 0, o = 0; i < s.n; i++) {
+            int from = looks;
+            for (int k = 0; k < 6; k++, o++) if (node[o] != -2) { list[looks] = o; mate[looks] = (k & 1) == 1 && node[o - 1] != -2 ? looks - 1 : -1; if (mate[looks] >= 0) mate[looks - 1] = looks; looks++; }
+            if (looks > from) wall[walls++] = from;
+        }
+        wall[walls] = looks;
+        for (int q = 0; q < looks; q++) if (mate[q] < 0) mate[q] = looks;
+    }
     private void faces(int[] node, Air air) { for (int i = 0; i < s.n; i++) for (int k = 0; k < 6; k++) { int x = s.x[i] + D[k][0], y = s.y[i] + D[k][1], z = s.z[i] + D[k][2]; node[6 * i + k] = broken[i] || s.ground[i] || solid(x, y, z) ? -2 : air == null ? -1 : air.at(x, y, z); } }
     private static double arrives(OneFront.Wave w, double r) { double s = 0; for (double x = .05; x < r; x += .1) s += .1 / Shock.front(w.peak(x)); return s; }
 
@@ -418,7 +485,7 @@ public final class Blown {
         // the first of the moments at which it does not hold is its own, so the later ones are not asked once all have theirs
         for (int k = 0, m = Math.min(16, at.length); k < m && left > 0; k++) {
             double now = at[(int) ((long) k * (at.length - 1) / Math.max(1, m - 1))];
-            Stand then = new Stand(world, s.x, s.y, s.z);
+            Stand then = new Stand(s);
             for (int i = 0; i < s.n; i++) if (broken[i] && this.when[i] <= now) then.lose(s.x[i], s.y[i], s.z[i]);
             then.settle();
             for (int i = 0; i < s.n; i++) if (Double.isNaN(when[i]) && !then.here[i]) { when[i] = now; left--; }

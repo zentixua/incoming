@@ -172,10 +172,13 @@ public final class Air {
     /** What its gas burns with the room's air, J, where the gas is; what has left the box burns outside it. */
     double burn(double joules) {
         if (gave <= 0) return 0;
+        if (rooms != null) { rooms.burns(joules / gave); return joules * (1 - (outSmoke + rooms.left) / gave); }
         for (int p = 0; p < parts; p++) burns(lows[p], highs[p], (float) (joules / gave), smoke, e);
         return joules * (1 - outSmoke / gave);
     }
     public double over(int i) { return i < 0 ? 0 : rooms != null ? rooms.over(i) : G1 * e[i]; }
+    /** The same in whole Pa. */
+    double says(int i) { return i < 0 ? 0 : rooms != null ? rooms.says(i) : Math.rint(G1 * e[i]); }
     /** What the air has over the open air's, with its motion and what has gone out, J. */
     double energy() { double s = outEnergy; for (float[] v : gone) for (float o : v) s += o; if (rooms != null) return s + rooms.energy(); for (int i = 0; i < all; i++) s += air[i] * e[i] + motion[i]; return s; }
 
@@ -204,6 +207,7 @@ public final class Air {
     float[] heat() { return e; }
     float[] kilos() { return mass; }
     float[] went() { return sum; }
+    float[] smoke() { return smoke; }
     float[] motion() { return motion; }
     float[][] open() { return open; }
     float[][] wide() { return wide; }
