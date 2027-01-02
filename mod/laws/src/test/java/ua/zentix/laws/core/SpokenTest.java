@@ -164,6 +164,24 @@ class SpokenTest {
         assertTrue(g.history.isEmpty());
     }
 
+    /** Who spares falls takes what his charge itself takes, and what hung on that hangs on, over a stop too. */
+    @Test
+    void whoSparesFallsLetsNothingComeDown() {
+        List<News> broken = new ArrayList<>();
+        laws.told("broken", broken::add);
+        ticks(3);
+        laws.give(Gift.at(at(4.5, .5, 4.5), 0, BY.spares("falls")).put("tnt", 5), 1);
+        ticks(5);
+        g.stop();
+        g.again(new Engine(Scene.laws()));
+        laws = g.voice = new Voice(out, g.engine, new PlainFacts(), out.kept.values());
+        laws.told("broken", broken::add);
+        over(g);
+        assertTrue(broken.size() > 20, "nothing broke");
+        assertTrue(broken.stream().allMatch(n -> n.text("why").equals("pushed")), () -> broken.stream().map(n -> n.text("why")).distinct().toList().toString());
+        for (long v : g.engine.audit()) assertEquals(0, v);
+    }
+
     /** A push of so many N·s on a wall: little is borne, much takes it. */
     @Test
     void aPushIsBorneOrTakesTheWall() {

@@ -46,6 +46,7 @@ final class Told {
             case Line.Saving s -> s.chunk() == c;
             case Line.LetGo g -> true;
             case Line.Off o -> true;
+            case Line.Holds h -> true;
             case Line.Rests r -> true;
             case Line.Found d -> d.chunk() == c;
             case Line.Tick t -> false;

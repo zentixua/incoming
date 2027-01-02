@@ -25,6 +25,9 @@ public final class Engine implements Land {
     /** So many ticks a block we laid counts as lying loose; then it is part of what it touches. Longer than any building stays awake by itself; it costs some 60 bytes a block. */
     static final long LOOSE = 12_000;
     private final Map<Long, Map<Long, Boolean>> answers = new HashMap<>(), lays = new HashMap<>();
+    /** Deeds that let nothing come down. */
+    private final Set<Long> holding = new java.util.concurrent.ConcurrentSkipListSet<>();
+    @Override public boolean falls(long deed) { return !holding.contains(deed); }
     /** When a chunk came into memory or left it, by the tick. */
     private final Map<Long, TreeMap<Long, Boolean>> present = new HashMap<>();
     /** Those of them that say more than that it is there. */
@@ -77,6 +80,7 @@ public final class Engine implements Land {
             case Line.LetGo g -> letGo();
             case Line.Found(long c, long saved, long opened) -> found(c, now, opened);
             case Line.Rests r -> {}
+            case Line.Holds(long d) -> holding.add(d);
             // the tick that is not over yet counts among what has not come: no step has gone by it
             case Line.Off(long d) -> { var l = mail.tailMap(now, true); l.values().forEach(t -> { t.values().forEach(v -> v.removeIf(m -> m.deed() == d && laws.said(m))); t.values().removeIf(List::isEmpty); }); l.values().removeIf(Map::isEmpty); }
             case Line.Wrote l -> { Write w = due.wrote(l, now); if (w != null) wrote(w, l.how(), now); }
@@ -394,6 +398,7 @@ public final class Engine implements Land {
         kept.values().forEach(l -> l.forEach(k -> still.add(k.deed())));
         answers.keySet().retainAll(still);
         lays.keySet().retainAll(still);
+        holding.retainAll(still);
         books.close(still);
     }
 
@@ -511,6 +516,7 @@ public final class Engine implements Land {
         Map<Long, long[]> lies = new HashMap<>(laid);
         List<Loose> up = List.copyOf(aloft.values());
         List<Write.Piece> down = List.copyOf(landed);
+        long[] holds = holding.stream().mapToLong(v -> v).toArray();
         Bytes.Writes d = due.write(), b = books.write();
         return o -> {
             o.writeLong(w);
@@ -537,6 +543,7 @@ public final class Engine implements Land {
             for (Loose v : up) v.write(o);
             o.writeInt(down.size());
             for (Write.Piece v : down) v.write(o);
+            Bytes.longs(o, holds);
             d.to(o);
             b.to(o);
         };
@@ -557,6 +564,7 @@ public final class Engine implements Land {
         for (int n = i.readInt(); n > 0; n--) laid.put(i.readLong(), Bytes.longs(i));
         for (int n = i.readInt(); n > 0; n--) { Loose v = Loose.read(i); aloft.put(v.piece(), v); }
         for (int n = i.readInt(); n > 0; n--) landed.add(Write.Piece.read(i));
+        for (long v : Bytes.longs(i)) holding.add(v);
         due.read(i);
         books.read(i);
     }

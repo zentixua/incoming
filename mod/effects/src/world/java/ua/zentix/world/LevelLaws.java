@@ -186,6 +186,7 @@ final class LevelLaws implements Keeper {
     void give(Cause cause, long in, LongFunction<Laws.Mail> gift) {
         if (!goes) begins();
         tell();
+        if (!cause.may().falls()) journal.hear(new Line.Holds(deeds.of(cause)));
         journal.hear(new Line.Give(in, gift.apply(deeds.of(cause))));
     }
 

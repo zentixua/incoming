@@ -41,6 +41,8 @@ public sealed interface Line {
     record Rests() implements Line {}
     /** What was said ahead for that deed and has not come yet does not come: nothing of it has happened. Said again with the same deed, it has moved. */
     record Off(long deed) implements Line {}
+    /** What that deed takes away lets nothing come down, from now on. Said before anything of it is given. */
+    record Holds(long deed) implements Line {}
     /** A write of ours was done, or could not be. {@code value}: what was taken or laid, with its contents. */
     record Wrote(Write.Key key, Write.How how, Held value) implements Line {}
     /**
@@ -64,6 +66,7 @@ public sealed interface Line {
             case Wrote(Write.Key k, Write.How how, Held v) -> { o.writeByte(6); k.write(o); o.writeByte(how.ordinal()); v.write(o); }
             case Saving(long c, long t, boolean l) -> { o.writeByte(7); o.writeLong(c); o.writeLong(t); o.writeBoolean(l); }
             case Off(long d) -> { o.writeByte(9); o.writeLong(d); }
+            case Holds(long d) -> { o.writeByte(12); o.writeLong(d); }
         }
     }
 
@@ -81,6 +84,7 @@ public sealed interface Line {
             case 9 -> new Off(i.readLong());
             case 10 -> new Found(i.readLong(), i.readLong(), i.readLong());
             case 11 -> new Rests();
+            case 12 -> new Holds(i.readLong());
             default -> throw new IOException("a line of a later version");
         };
     }

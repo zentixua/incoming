@@ -91,6 +91,7 @@ public final class Voice implements Laws {
         d.at = block(at[0], at[1], at[2]);
         long in = d.due - engine.world() - 1;
         Values.G g = d.gift;
+        if (!d.cause.may("falls")) out.hear(new Line.Holds(d.number));
         if (d.bored.length > 0) out.hear(new Line.Give(Math.max(0, in - 1), Run.bored(d.number, d.bored)));
         g.put().forEach((s, kg) -> { if (kg != 0) out.hear(new Line.Give(in, Run.burst(d.number, d.at, s, kg))); });
         if (g.heat() != 0) out.hear(new Line.Give(in, Run.burst(d.number, d.at, "heat", g.heat() / TNT)));

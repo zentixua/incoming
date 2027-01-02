@@ -194,6 +194,8 @@ final class Buildings {
         List<Long> go() {
             of = IntStream.range(0, at.length).filter(i -> !firm.contains(at[i])).toArray();
             w = s.once(key(), null);
+            // who wants nothing to come down leaves hanging what has lost its hold
+            if (!s.falls(deed)) w = w.stream().filter(g -> !g.fell()).toList();
             List<Long> go = new ArrayList<>();
             for (Struck.Gone g : w) go.add(at[of[g.block()]]);
             // who has taken it himself asks nobody

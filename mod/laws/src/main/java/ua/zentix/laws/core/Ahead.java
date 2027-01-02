@@ -124,6 +124,7 @@ final class Ahead {
         @Override public boolean present(long c, long tick) { return false; }
         @Override public boolean lost(Write.Piece p, long tick) { return of.lost(p, tick); }
         @Override public boolean loose(long at, int code, long tick) { return of.loose(at, code, tick); }
+        @Override public boolean falls(long deed) { return of.falls(deed); }
         @Override public void share(List<Runnable> work) { of.share(work); }
         @Override public boolean owns(Set<Long> own, Collection<Long> more) { own.addAll(more); return true; }
 

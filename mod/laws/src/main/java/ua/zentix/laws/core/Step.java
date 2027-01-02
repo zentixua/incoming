@@ -134,6 +134,9 @@ public final class Step implements Sees {
         return keeps;
     }
 
+    /** Whether what that deed takes away lets anything come down. */
+    public boolean falls(long deed) { return of.falls(deed); }
+
     /** Whether the game had kept what this piece was made of, by now. */
     public boolean lost(Write.Piece p) { return of.lost(p, tick); }
 

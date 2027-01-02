@@ -134,7 +134,7 @@ final class Pieces {
     void rests(Rest r, Set<Long> gone, Fires fires) {
         long at = r.at();
         int c = s.at(at);
-        if (c == 0 || gone.contains(at) || At.y(at) == by.bottom || s.at(At.x(at), At.y(at) - 1, At.z(at)) != 0 || !s.kept(List.of(r.deed()), List.of(at)).isEmpty()) return;
+        if (c == 0 || !s.falls(r.deed()) || gone.contains(at) || At.y(at) == by.bottom || s.at(At.x(at), At.y(at) - 1, At.z(at)) != 0 || !s.kept(List.of(r.deed()), List.of(at)).isEmpty()) return;
         long mg = by.mg(c) - fires.out(at);
         gone.add(at);
         Buildings.over(s, r.deed(), at);
