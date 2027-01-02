@@ -4,6 +4,7 @@ apply plugin: 'java-library'
 apply plugin: 'net.neoforged.moddev'
 apply from: rootProject.file('gradle/common.gradle')
 evaluationDependsOn(':matter')
+evaluationDependsOn(':laws')
 evaluationDependsOn(':effects')
 
 group = 'ua.zentix'
@@ -13,7 +14,7 @@ base { archivesName = "zentix_${project.name}" }
 
 def matter = project(':matter').sourceSets
 def effects = project(':effects').sourceSets
-def parts = ['main', 'base', 'scene', 'destruction', 'fire', 'blast'].collect { effects[it] }
+def parts = [project(':laws').sourceSets.main] + ['main', 'base', 'scene', 'destruction', 'fire', 'blast'].collect { effects[it] }
 def libraries = files(matter.main.output, parts.collect { it.output })
 
 repositories {

@@ -3,6 +3,7 @@ paths:
   - "mod/src/devtest/java/ua/zentix/incoming/{gametest,compat,entity,nuclear,warhead,work}/**"
   - "mod/src/devtest/resources/**"
   - "mod/scripts/gen_test_structures.py"
+  - "mod/sandbox/src/main/java/ua/zentix/sandbox/TestClock.java"
 ---
 
 # GameTest and flight scenarios
@@ -76,7 +77,7 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
   settlement layouts, chunk I/O, `RuinWorkers`, then `InstantChunks.settle`), counting clocks (shared and
   `NuclearPrep.useClockForTest`) and `work.OpenLoadPace`; its 60 s wall limit only catches hangs. At 50 ms/tick,
   `nuke_prep_border`'s plan readiness otherwise follows the runner.
-- A big charge and a fall are counted on background threads in wall time while an idle GameTest server runs 100 ticks in about a millisecond: wait for
+- A big charge and a fall are counted on background threads, so how many ticks they take depends on the machine: wait for
   the end of the work, never a number of ticks (`StrikeWorld.idle()`, which waits for the falls too; for a bare charge `gametest/Charge.done`).
 - While a charge or a fall is counted (`Lanes.LAWS`) a tick of the GameTests, the libraries' too, lasts up to the game's 50 ms (`TestClock`), so a limit in ticks is the game's time there. Work on
   other threads (ruins, chunk loads) still needs `gameSpeed` or `BackgroundSettle`.

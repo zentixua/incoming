@@ -1,0 +1,29 @@
+// The engine of consequences (docs/design/laws/foundation.md): the language, the account, the laws. Pure Java: nothing is on its class path, so no name of Minecraft's or of a loader's can get in.
+// Its classes lie in the effects library's jar.
+plugins { id 'java-library' }
+
+repositories { mavenCentral() }
+// The laws themselves, taken as they stand from who proves them (tools/laws_take.sh): never edited here
+sourceSets.main.java.srcDir 'src/law/java'
+sourceSets.test.java.srcDir 'src/law/test'
+
+dependencies {
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+apply from: rootProject.file('gradle/java.gradle')
+
+// The proof, in every build: whoever gives the engine a dependency is told here
+tasks.named('compileJava') {
+    def path = configurations.compileClasspath
+    inputs.files path
+    doFirst { if (!path.empty) throw new GradleException("mod/laws compiles with nothing but the JDK; on its class path: ${path.files*.name}") }
+}
+
+// The long runs of the mark (laws/trials.sh): ./gradlew :laws:trial --args="Trials order -9 0 20"
+tasks.register('trial', JavaExec) {
+    classpath = sourceSets.test.output + sourceSets.main.output
+    mainClass = 'ua.zentix.laws.core.Trial'
+    jvmArgs '-ea', "-Xmx${System.getenv('HEAP') ?: '2g'}"
+}
