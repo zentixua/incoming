@@ -116,7 +116,24 @@ public final class SoakProbe {
             }
             idle &= StrikeWorld.get(level).idle();
         }
-        return out + " chunks=" + chunks + " holders=" + holders + " tickets=" + all + " entities=" + entities + " idle=" + idle + " sent=" + sent.sumThenReset() + " playerTicks=" + seen + " ticketTypes=" + packed(tickets) + " types=" + packed(types) + " came=" + packed(came) + " held=" + packed(HeldSizes.of(server));
+        return out + " chunks=" + chunks + " holders=" + holders + " tickets=" + all + " entities=" + entities + " idle=" + idle + " firesAway=" + away(server) + " sent=" + sent.sumThenReset() + " playerTicks=" + seen + " ticketTypes=" + packed(tickets) + " types=" + packed(types) + " came=" + packed(came) + " held=" + packed(HeldSizes.of(server));
+    }
+
+    /** Burnt and burning blocks the fires' law still holds of chunks that are not in memory: they go with their chunk. */
+    private static int away(MinecraftServer server) {
+        int away = 0;
+        for (ServerLevel level : server.getAllLevels()) {
+            var fires = ua.zentix.fire.inside.Field.of(level);
+            fires.held(); // the law is this thread's from here on
+            try {
+                Field law = ua.zentix.fire.inside.Field.class.getDeclaredField("fire");
+                law.setAccessible(true);
+                for (var c : ((ua.zentix.fire.law.Fire) law.get(fires)).cells()) if (level.getChunkSource().getChunkNow(c.x >> 4, c.z >> 4) == null) away++;
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+        return away;
     }
 
     private static String packed(Map<String, Integer> m) {

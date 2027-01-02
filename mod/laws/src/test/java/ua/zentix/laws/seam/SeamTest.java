@@ -145,4 +145,43 @@ class SeamTest {
         for (int i = 0; i < l.size(); i++) { for (int k = 0; k < 3; k++) at[k][i] = l.get(i)[k]; is.add(List.of(l.get(i)[0], l.get(i)[1], l.get(i)[2])); }
         return new Building((x, y, z) -> y < 0 ? s.facts().stuff(SOIL) : is.contains(List.of(x, y, z)) ? s.facts().stuff(BRICK) : Stuff.AIR, at[0], at[1], at[2]);
     }
+
+    /** Two charges of one moment press together: in two rooms of a wooden house they take most of it, one after the other a quarter. Whoever lists them first; and half and half in one place are the whole. */
+    @org.junit.jupiter.api.Test
+    void twoOfOneMomentPressTogether() {
+        Solvers s = Doors.with(new PlainFacts());
+        Map<List<Integer>, Integer> is = new HashMap<>();
+        for (int y = 0; y < 4; y++) for (int x = 0; x < 13; x++) for (int z = 0; z < 8; z++) {
+            boolean wall = x == 0 || x == 12 || z == 0 || z == 7 || x == 6 && !(z == 3 && y < 2), door = x == 6 && z == 0 && y < 2;
+            if (y == 3 || wall && !door) is.put(List.of(x, y, z), BOARDS);
+        }
+        List<List<Integer>> l = new ArrayList<>(is.keySet());
+        l.sort(Comparator.<List<Integer>>comparingInt(p -> p.get(1)).thenComparingInt(p -> p.get(0)).thenComparingInt(p -> p.get(2)));
+        Building b = new Building((x, y, z) -> y < 0 ? s.facts().stuff(SOIL) : s.facts().stuff(is.getOrDefault(List.of(x, y, z), AIR)), l.stream().mapToInt(p -> p.get(0)).toArray(), l.stream().mapToInt(p -> p.get(1)).toArray(), l.stream().mapToInt(p -> p.get(2)).toArray());
+        Set<Integer> both = gone(s, b, at(s, 0, 3, 3, .5), at(s, 0, 9, 4, .5)), after = gone(s, b, at(s, 0, 3, 3, .5), at(s, 20, 9, 4, .5));
+        assertTrue(both.size() > 2 * after.size(), both.size() + " together, " + after.size() + " one after the other, of " + b.size());
+        assertEquals(both, gone(s, b, at(s, 0, 9, 4, .5), at(s, 0, 3, 3, .5)));
+        assertEquals(gone(s, b, at(s, 0, 3, 3, 1)), gone(s, b, at(s, 0, 3, 3, .5), at(s, 0, 3, 3, .5)));
+    }
+    private static Struck.Burst at(Solvers s, double when, int x, int z, double kg) { return new Struck.Burst(when, x, 0, z, kg * 4.6e6, 0, kg, s.facts().substance("tnt").curve(kg), null); }
+    private static Set<Integer> gone(Solvers s, Building b, Struck.Burst... l) {
+        Struck.Work w = s.struck().begin(b, new boolean[b.size()], List.of(l));
+        assertTrue(w.on(1e9));
+        Set<Integer> g = new TreeSet<>();
+        for (Struck.Gone o : w.gone()) g.add(o.block());
+        return g;
+    }
+
+    /** A charge in a cellar lies under all that is built: its gas lifts the floor over it as if the soil around were a part of the house. */
+    @org.junit.jupiter.api.Test
+    void aChargeUnderTheLowestBlockLiftsTheFloor() {
+        Solvers s = Doors.with(new PlainFacts());
+        int[] x = new int[49], y = new int[49], z = new int[49];
+        for (int i = 0; i < 49; i++) { x[i] = i / 7; z[i] = i % 7; }
+        Building b = new Building((p, q, r) -> q == 0 && p >= 0 && p < 7 && r >= 0 && r < 7 ? s.facts().stuff(BOARDS) : q >= 0 || q >= -3 && p > 0 && p < 6 && r > 0 && r < 6 ? Stuff.AIR : s.facts().stuff(SOIL), x, y, z);
+        Struck.Work w = s.struck().begin(b, new boolean[49], List.of(new Struck.Burst(0, 3, -3, 3, 8 * 4.6e6, 0, 8, s.facts().substance("tnt").curve(8), null)));
+        assertTrue(w.on(1e9));
+        assertTrue(w.gone().size() >= 25, "of the 25 over the cellar: " + w.gone().size());
+        assertTrue(w.out().stream().allMatch(o -> o.y() <= 0), "counted as it was asked: " + w.out());
+    }
 }

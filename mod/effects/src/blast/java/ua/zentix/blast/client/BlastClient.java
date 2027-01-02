@@ -25,7 +25,6 @@ import ua.zentix.base.api.Air;
 import ua.zentix.base.api.BlockFacts;
 import ua.zentix.base.api.Material;
 import ua.zentix.base.api.Running;
-import ua.zentix.base.api.Shock;
 import ua.zentix.base.api.SiteAir;
 import ua.zentix.base.api.Trace;
 import ua.zentix.blast.law.Fireball;
@@ -40,7 +39,7 @@ import ua.zentix.scene.Scene;
 /** Shows and sounds explosions, all of it from {@link Shown.Seen}: everyone sees the same one. */
 @Mod(value = Base.ID, dist = Dist.CLIENT)
 public final class BlastClient {
-    /** Told later than this, s, it is over for ear and eye; its smoke is not. */
+    /** Told later than this, s, its flash is over, and its sound is heard only by who is still ahead of it; its smoke hangs there. */
     private static final double NEWS = .5;
 
     private record Burning(Vec3 at, double ground, long born, Fireball ball, Room room) {
@@ -104,10 +103,17 @@ public final class BlastClient {
     /** Clouds given in this world, by the tick of the blast: who walks off and comes back is told again. */
     private static final Int2LongOpenHashMap GIVEN = new Int2LongOpenHashMap();
 
+    private static long swept;
+
     private boolean again(Running.Shown<Shown.Seen> e) {
         ClientLevel level = Minecraft.getInstance().level;
         of(level);
-        GIVEN.values().removeIf(born -> born < level.getGameTime() - Shown.LASTS);
+        long now = level.getGameTime();
+        // not at each of a raid's hundreds
+        if (Math.abs(now - swept) >= 20) {
+            swept = now;
+            GIVEN.values().removeIf(born -> born < now - Shown.LASTS);
+        }
         boolean again = GIVEN.containsKey(e.id()) && GIVEN.get(e.id()) == e.born();
         GIVEN.put(e.id(), e.born());
         return again;
@@ -146,9 +152,8 @@ public final class BlastClient {
             }
             cloud.glow(glow);
         }
-        if (age >= NEWS) return;
-        heard(s, at, seed);
-        Bits.crater(s, at, seed);
+        heard(s, at, age, seed);
+        if (age < NEWS) Bits.crater(s, at, seed);
     }
 
     /** Soil goes in fewer jets while so many others burn, and this far off, m. */
@@ -226,13 +231,16 @@ public final class BlastClient {
         GIVEN.clear();
     }
 
-    private static void heard(Shown.Seen s, Vec3 at, long seed) {
+    private static void heard(Shown.Seen s, Vec3 at, double age, long seed) {
         of(Minecraft.getInstance().level);
-        double kg = s.kg();
-        // water lets little of the wave out, dull and deep (est.)
-        BlastMix.Charge c = s.water() > 0 ? new BlastMix.Charge(Math.max(100, kg), Math.max(.02 * kg, Shock.GROUND * kg * Water.vents(kg, -s.high())), .15)
-                : new BlastMix.Charge(kg, Shock.GROUND * kg, 1);
-        LATER.add(new Later(new BlastSound.Coming(c, s.away(), at, s.high(), BlastSound.porous(s.ground()), seed), at, seed));
+        List<Shown.Beat> beats = s.beats().isEmpty() ? List.of(new Shown.Beat(0, s.kg())) : s.beats();
+        for (int i = 0; i < beats.size(); i++) {
+            Shown.Beat b = beats.get(i);
+            // water lets little of the wave out, dull and deep (est.)
+            double works = s.works(b.kg()), ago = age < NEWS ? b.ago() : b.ago() + 20 * age;
+            BlastMix.Charge c = s.water() > 0 ? new BlastMix.Charge(Math.max(100, b.kg()), works, .15) : new BlastMix.Charge(b.kg(), works, 1);
+            LATER.add(new Later(new BlastSound.Coming(c, s.out(), at, s.high(), BlastSound.porous(s.ground()), ago, seed + 104_729L * i), at, seed + i));
+        }
     }
 
     static {

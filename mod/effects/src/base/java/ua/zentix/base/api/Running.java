@@ -37,7 +37,30 @@ public final class Running {
      * @param reach players within this, on the ground plan, are told, m
      */
     public static <S> Event<S> start(ServerLevel level, Type<S> type, Cause cause, Vec3 at, double reach, S state) {
-        return Events.start(level, type, cause, at, reach, state);
+        return Events.start(level, type, cause, at, Hearers.within(at, reach), state);
+    }
+
+    /** The same for an event whose listeners follow from more than how near they are. */
+    public static <S> Event<S> start(ServerLevel level, Type<S> type, Cause cause, Vec3 at, Hearers hearers, S state) {
+        return Events.start(level, type, cause, at, hearers, state);
+    }
+
+    /** Who is told of an event: asked for every player of its world when it begins and, while it goes on, twice a second. */
+    @FunctionalInterface
+    public interface Hearers {
+        /** @param told whether the player knows it already: one who walks along the edge must not get it again and again */
+        boolean tells(ServerPlayer player, boolean told);
+
+        /** A player told of an event keeps it this much beyond its reach. */
+        double LEAVES = 1.25;
+
+        /** All within {@code reach} of a place on the ground plan, m. */
+        static Hearers within(Vec3 at, double reach) {
+            return (p, told) -> {
+                double dx = p.getX() - at.x, dz = p.getZ() - at.z, far = told ? reach * LEAVES : reach;
+                return dx * dx + dz * dz <= far * far;
+            };
+        }
     }
 
     /** The server's hold of an event. */

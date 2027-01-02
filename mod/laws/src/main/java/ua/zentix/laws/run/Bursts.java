@@ -21,7 +21,7 @@ final class Bursts {
         final Front.Curve curve;
         final int reach;
         final Set<Long> chunks = new TreeSet<>(), firm = new HashSet<>(), asked = new HashSet<>();
-        final List<List<Long>> buildings = new ArrayList<>();
+        private List<List<Long>> buildings = new ArrayList<>();
         int low, high = Integer.MIN_VALUE;
         Front.Field front;
         One(Burst b) {
@@ -35,7 +35,13 @@ final class Bursts {
         /** Blocks past its reach the front looks at: round what it breaks last, and two of its largest cells. Land it had to ask for in between would cost it all again from the start, for each chunk. */
         private static int beyond(int reach) { return 6 + 2 * Integer.highestOneBit(Math.max(1, reach / ua.zentix.laws.front.OneFront.N)); }
 
+        /** A step begun anew finds the same. */
         void finds(Map<Long, List<Long>> known) {
+            record Found(List<List<Long>> buildings, int low, int high) {}
+            Found f = s.once(List.of("finds", b), () -> { looks(known); return new Found(buildings, low, high); });
+            buildings = f.buildings; low = f.low; high = f.high;
+        }
+        private void looks(Map<Long, List<Long>> known) {
             Set<Long> seen = new HashSet<>();
             int y = At.y(b.at());
             low = Math.max(by.bottom, y - reach);
@@ -86,9 +92,14 @@ final class Bursts {
             double[] off = new double[o.buildings.size()];
             double best = Struck.LINK * Math.cbrt(b.kg() * by.facts.substance(b.substance()).get("bursts") / 4.6e6), first = Double.MAX_VALUE;
             for (int k = 0; k < off.length; k++) first = Math.min(first, off[k] = s.loose(o.buildings.get(k).getFirst()) || tree(o.buildings.get(k)) ? Double.MAX_VALUE : off(b, o.buildings.get(k)));
-            for (int k = 0; k < off.length; k++) blow(b, o.front, o.buildings.get(k), o.reach, off[k] <= Math.max(best, first) && off[k] < Double.MAX_VALUE);
+            // those its gas has to do with are asked together
+            List<Long> gas = new ArrayList<>();
+            for (int k = 0; k < off.length; k++) if (off[k] <= Math.max(best, first) && off[k] < Double.MAX_VALUE) gas.addAll(o.buildings.get(k)); else blow(b, o.front, o.buildings.get(k), o.reach, false);
+            if (!gas.isEmpty()) blow(b, o.front, gas, o.reach, true);
+            loose(o);
             torn(o);
-            if (b.given()) s.move(b.deed(), Holder.GIVEN, Holder.SKY, Holder.KG, Math.round(b.kg() * 1e6));
+            // heat alone weighs nothing
+            if (b.given() && by.facts.substance(b.substance()).get("density") > 0) s.move(b.deed(), Holder.GIVEN, Holder.SKY, Holder.KG, Math.round(b.kg() * 1e6));
             s.move(b.deed(), b.given() ? Holder.GIVEN : Holder.FUEL, Holder.SKY, Holder.J, Math.round(by.joules(b) * 100));
         }
     }
@@ -96,8 +107,8 @@ final class Bursts {
     /** What may not be harmed is solid from the start: each front is asked what it takes with nobody refusing, the guards about that, and once more with what they keep, till nobody has anything new to say. */
     private void fronts(List<One> all) {
         for (List<One> open = all; !open.isEmpty(); ) {
-            Map<Object, java.util.function.Supplier<?>> ask = new LinkedHashMap<>();
-            for (One o : open) ask.put(o.key(), o::runs);
+            List<Step.Question> ask = new ArrayList<>();
+            for (One o : open) ask.add(new Step.Question(o.key(), o.reach, o::runs));
             s.work(ask);
             Map<Long, Set<Long>> places = new TreeMap<>();
             for (One o : open) { o.front = s.once(o.key(), null); places.computeIfAbsent(o.b.deed(), d -> new TreeSet<>(Hangs.ORDER)).addAll(o.takes()); }
@@ -106,13 +117,13 @@ final class Bursts {
         }
     }
 
-    /** Leaves, grass, crops, torches: nothing stands on them, so the front alone says whether they go, each when it comes there. By chunks, or a wood would be one piece of work. */
+    /** Leaves: nothing stands on them, and each is torn off or stays as the front says, when it comes there. By chunks, or a wood would be one piece of work. */
     private void torn(One o) {
         record When(long in, long chunk) {}
         Map<When, List<Long>> l = new TreeMap<>(Comparator.comparingLong(When::in).thenComparingLong(When::chunk));
         for (long at : o.takes()) {
             int c = s.at(at);
-            if (c == 0 || by.stuff(c).solid() || o.firm.contains(at)) continue;
+            if (!by.leaf(c) || o.firm.contains(at)) continue;
             l.computeIfAbsent(new When(by.ticks(o.b, Math.sqrt(sq(At.x(at) - At.x(o.b.at())) + sq(At.y(at) - At.y(o.b.at())) + sq(At.z(at) - At.z(o.b.at())))), At.chunk(at)), k -> new ArrayList<>()).add(at);
         }
         l.forEach((w, of) -> {
@@ -125,6 +136,13 @@ final class Bursts {
 
     /** It shuts no gas in. */
     private boolean tree(List<Long> l) { return Trees.is(by, s, l.stream().mapToLong(a -> a).toArray(), l.stream().mapToInt(s::at).toArray()); }
+
+    /** A lantern, a fence, a chest are in no building: the front has said itself which of them it tears off, and each goes as it gets there. */
+    private void loose(One o) {
+        Map<Long, List<Long>> when = new TreeMap<>();
+        for (long a : o.takes()) if (!o.firm.contains(a) && by.loose(s.at(a))) when.computeIfAbsent(by.ticks(o.b, Math.sqrt(sq(At.x(a) - At.x(o.b.at())) + sq(At.y(a) - At.y(o.b.at())) + sq(At.z(a) - At.z(o.b.at())))), t -> new ArrayList<>()).add(a);
+        for (List<Long> l : when.values()) blow(o.b, o.front, l, o.reach, false);
+    }
 
     private static double off(Burst b, List<Long> l) {
         int[] lo = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE}, hi = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE}, c = {At.x(b.at()), At.y(b.at()), At.z(b.at())};

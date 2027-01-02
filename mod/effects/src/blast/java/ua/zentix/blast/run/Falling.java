@@ -43,8 +43,8 @@ final class Falling implements Flyer {
             }
 
             @Override
-            public void strikes(Object key, BlockPos at, Direction face, double peak, double push, double speed) {
-                back.strikes((Loose) key, at, face, peak, push, speed);
+            public void knocks(Object key, BlockPos at, Direction face, double peak, double push, double speed) {
+                back.knocks((Loose) key, at, face, peak, push, speed);
             }
         };
     }

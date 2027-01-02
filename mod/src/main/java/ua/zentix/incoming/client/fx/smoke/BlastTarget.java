@@ -3,13 +3,12 @@ package ua.zentix.incoming.client.fx.smoke;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.nuclear.model.CraterModel;
-import ua.zentix.incoming.warhead.BreachModel;
 import ua.zentix.incoming.warhead.GroundMaterial;
 
 /**
  * What the charge hit: explosion family and target matter. Chosen from client knowledge of the site: material under
  * point ({@code S2C.Blast.material}), impact-face support from packet ({@code S2C.Blast.Support}: server breach finds
- * a slab above a void, {@link BreachModel}: path through slab / material breach radius ≤ 1, with a void beneath the
+ * a slab above a void, {@code Opening.plate}: path through slab / material breach radius ≤ 1, with a void beneath the
  * slab beyond it), and height above surface ({@code FarBlasts.overSurface}), rather than roof, road or ground labels
  * (Artem's decision, 23.10). No Minecraft: {@code FarBlasts.target} takes support from packet.
  * <ul>
@@ -173,7 +172,7 @@ public record BlastTarget(Family family, GroundMaterial material, double slab, d
 
     /**
      * Same with charge location {@code face} and inward slab face normal {@code normal} (packet support). Support
-     * means server-found contact (charge at face, {@code SlabBreach.locate}): surrounding terrain height does not
+     * means server-found contact (charge at face, {@code StruckFace}): surrounding terrain height does not
      * decide here, since client knows it coarsely at distance (a {@code FarTerrain} tile without the house puts roof
      * 5 m above ground, making breach an airburst without mass or dust; front F review 2). Airburst only without support.
      */

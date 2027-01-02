@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """A dedicated server with the mod under hours of play, and what it holds at equal moments (after a clear and a full collection).
 
-  tools/soak.py run [--hours 4] [--rounds 3] [--players 2] [--seed 1] [--no-nuke] [--keep] [--dumps 3,7]
+  tools/soak.py run [--hours 4] [--rounds 3] [--players 2] [--seed 1] [--no-nuke] [--town] [--keep] [--dumps 3,7]
   tools/soak.py table <dir>          the table of a run again
 
 One hour is `rounds` rounds of dense play (about seven minutes each, some 250 rounds of munition), a measurement after each, one 15 kt burst in every
-third, the first among them, then a restart of the server. More rounds than three: hours without a restart. Players are whole clients that draw nothing (devtest SoakPlayer) under Xvfb, about 3.2 GB each; the server answers /soak (devtest SoakProbe), which also counts the bytes sent and holds a checkerboard of claims.
+third, the first among them, then a restart of the server. More rounds than three: hours without a restart. --town: in each round a dense city of its own besides, with a player in it:
+100 missiles, a dozen flames in every second house, every second house blown out from below, and then a burst beside it (Soak.BURSTS, in turn) in place of the 15 kt above. Players are whole clients that draw nothing (devtest SoakPlayer) under Xvfb, about 3.2 GB each; the server answers /soak (devtest SoakProbe), which also counts the bytes sent and holds a checkerboard of claims.
 Everything lands in mod/run/soak: soak.jsonl, histograms <n>.histo (jcmd GC.class_histogram: compare two for who grew), server.log of each hour.
 Who holds what grew: tools/heap.sh grew, on two of --dumps (the numbers `n` of soak.jsonl). --keep: the world of the last run goes on, its rows too
 (`--keep --hours 1 --rounds 0`: only a restart and what is held after it).
@@ -105,6 +106,9 @@ class Rcon:
 class Soak:
     scenario = "soak"  # of the clients (devtest ClientScenario); tools/line.py has its own, and Gradle properties of the server beside
     beside = []
+    # round after round: kilotons, and whether a missile brings it
+    BURSTS = ((15, True), (1000, False), None, (1000, True), (15, False), None)
+    CITY = 12  # chunks from its middle to its edge
 
     def __init__(self, args):
         self.args, self.random = args, random.Random(args.seed)
@@ -137,6 +141,8 @@ class Soak:
         (SERVER / "config/spark").mkdir(parents=True, exist_ok=True)
         (SERVER / "config/spark/config.json").write_text('{"backgroundProfiler": false}')
         subprocess.check_call([sys.executable, str(ROOT / "tools/rig_config.py"), str(SERVER)])
+        if getattr(self.args, "town", False):
+            (SERVER / "config/incoming-server.toml").write_text("[nuclear]\n\tmax_yield = 1000\n")
         gradle = ["./gradlew", "--no-daemon", "--console=plain", "-q", "rigLaunch"]
         subprocess.check_call(gradle + ["-PrigRun=runServer", f"-PserverDir={SERVER.relative_to(MOD)}", "-PrigOut=soak-server"] + self.beside, cwd=MOD)
         env = dict(os.environ, INCOMING_SCENARIO=self.scenario, INCOMING_MP_PORT=str(self.port), INCOMING_CLIENT_HEAP=getattr(self.args, "client_heap", "1200m"), INCOMING_MATTER_BRICKS="64", INCOMING_SIZE="320x240")
@@ -149,6 +155,8 @@ class Soak:
             shutil.move(log, RUN / f"server-{hour - 1}.log")
         env = dict(os.environ)
         env["JAVA_TOOL_OPTIONS"] = env.get("JAVA_TOOL_OPTIONS", "") + f" -Xmx{self.args.heap} -Dincoming.soak=true"
+        if getattr(self.args, "town", False):
+            env["JAVA_TOOL_OPTIONS"] += " -Dincoming.line=true -Dincoming.bench=true"
         t = time.time()
         self.server = spawn([str(MOD / "build/rig/soak-server.sh")], RUN / "server.out", env)
         while not (log.exists() and "RCON running on" in log.read_text(errors="replace")):  # some ms after "Done": a command sent between them is refused
@@ -182,6 +190,12 @@ class Soak:
                 raise RuntimeError("players are missing: " + line)
             time.sleep(3)
         say("all players are in")
+
+    def stand_ins(self):
+        """Somebody else is there too, where one client is all the machine has room for."""
+        if self.args.town and len(self.names) == 1:
+            for i, name in enumerate(("Yankee", "Zulu")):
+                self.asked(f"bench player {name} {-14 - 3 * i} 151 -12", "done")
 
     def tell(self, name, word):
         """A line for a client; it takes one at a time."""
@@ -285,7 +299,7 @@ class Soak:
         self.strike("drone", 4, 60, 20, 0)
         self.strike("missile", 2, 60, 20, 0)
         # a player pays for a strike of his own, on a player
-        for n in self.names[1:]:
+        for n in self.names[1:] or self.names:
             self.tell(n, "/incoming salvo drone 2 20 at 180 0")
         # an approach to a player who leaves in the middle and comes back, one who dies, one who changes worlds
         c(f"incoming salvo missile 3 10 {self.names[-1]}")
@@ -297,6 +311,9 @@ class Soak:
         time.sleep(8)
         c("setblock 0 152 0 minecraft:air")
         self.fired += 20
+        if len(self.names) == 1:
+            self.tell(self.names[0], "in")
+            self.wait_players(120)
         c("kill " + self.names[0])
         time.sleep(15)
         self.tell(self.names[-1], "in")
@@ -328,6 +345,35 @@ class Soak:
             time.sleep(150)
         time.sleep(60)
 
+    def asked(self, command, answer):
+        """What is not there is not measured."""
+        if not re.search(answer, said := self.rcon(command)):
+            raise RuntimeError(f"{command}: {said}")
+        return said
+
+    def town(self, n):
+        """Each in a city of its own, out of the others' reach: a burst's ruins come back with every chunk that is read where it was."""
+        who, x = self.names[0], 16384 * (n + 1)
+        self.asked(f"line city {x} 0 {self.CITY}", "city written")
+        for effect in ("resistance", "slow_falling"):
+            self.rcon(f"effect give {who} minecraft:{effect} 900 4")
+        self.move(who, x - 90, 8)
+        time.sleep(20)
+        left = 100
+        while left:
+            left -= int(re.search(r": (\d+) rounds admitted", self.asked(f"incoming salvo missile {left} 150 at {x} 0", r": [1-9]\d* rounds admitted"))[1])
+        self.fired += 100
+        time.sleep(90)
+        for what in ("burn", "fell"):
+            self.asked(f"bench {what} {x} 0 {self.CITY // 2}", "done")
+            time.sleep(45)
+        burst = self.BURSTS[n % len(self.BURSTS)]
+        if burst:
+            kt, flies = burst
+            at = f"at {x + 16 * self.CITY + 150} 61 0 {kt} ground"
+            say(f"{kt} kt: " + self.rcon("incoming nuke " + (at + " prep 0" if flies else "now " + at)))
+        time.sleep(240)
+
     # --- measuring
 
     def client_heaps(self):
@@ -351,11 +397,14 @@ class Soak:
         c("incoming grid restore")
         self.home()
         t = time.time()
-        while time.time() - t < 420:
+        # a town comes down and burns for a quarter of an hour, and what is under way is not what gathers
+        while time.time() - t < (1200 if getattr(self.args, "town", False) else 420):
             time.sleep(10)
-            m = re.search(r"idle=(\w+)", c("soak"))
-            if time.time() - t > 100 and m and m[1] == "true":
+            now = c("soak")
+            if time.time() - t > 100 and "idle=true" in now and not (getattr(self.args, "town", False) and "Falls.all=" in now):
                 break
+        falls = re.search(r"Falls.all=(\d+)", now)
+        say(f"at rest after {time.time() - t:.0f} s, falls left: {falls[1] if falls else 0}")
         c("kill @e[type=item]")
         c("kill @e[type=experience_orb]")
         c("save-all flush")
@@ -414,19 +463,24 @@ class Soak:
             self.n, self.fired, before = len(rows), rows[-1]["fired"], rows[-1]["hour"]
         else:
             before = 0
+        self.towns = sum(row["at"] != "start" for row in rows) if before else 0
         for hour in range(before + 1, before + self.args.hours + 1):
             self.start_server(hour)
             if self.clients:
                 self.wait_players(300)
             else:
                 self.start_clients()
+            self.stand_ins()
             self.base()
             self.settle()
             self.measure(hour, "start", None)
             for i in range(self.args.rounds):
                 self.rcon("soak")
                 t = time.time()
-                self.play(nuke=not self.args.no_nuke and i % 3 == 0)
+                self.play(nuke=not self.args.no_nuke and not self.args.town and i % 3 == 0)
+                if self.args.town:
+                    self.town(self.towns)
+                    self.towns += 1
                 first = dict(p.split("=", 1) for p in self.rcon("soak").split())
                 self.settle()
                 self.measure(hour, f"round {i + 1}", first)
@@ -451,15 +505,18 @@ def main():
     a.add_argument("dir", nargs="?", default=str(RUN))
     a.add_argument("--hours", type=int, default=4)
     a.add_argument("--rounds", type=int, default=3)
-    a.add_argument("--players", type=int, default=2, choices=[2, 3, 4])
+    a.add_argument("--players", type=int, default=2, choices=[1, 2, 3, 4], help="1, with --town: 9 GB instead of 13, and two stand-ins without a client (devtest BenchProbe) beside the one")
     a.add_argument("--heap", default="4g")
     a.add_argument("--client-heap", default="2200m", help="1200m is full within an hour of play")
     a.add_argument("--seed", type=int, default=1)
     a.add_argument("--dumps", type=lambda t: [int(n) for n in t.split(",")], default=[], help="heap dumps at these measurements, by their number")
     a.add_argument("--dump-over", type=float, default=1e9, help="a heap dump at every measurement of a larger heap than this, MB")
     a.add_argument("--no-nuke", action="store_true")
+    a.add_argument("--town", action="store_true")
     a.add_argument("--keep", action="store_true")
     args = a.parse_args()
+    if args.players == 1 and not args.town:
+        a.error("--players 1 goes with --town: two stand-ins take the others' places")
     if args.what == "table":
         return table(args.dir)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))

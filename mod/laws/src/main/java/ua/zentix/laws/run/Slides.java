@@ -115,6 +115,7 @@ final class Slides {
             int c = s.at(at);
             long mg = by.mg(c), under = At.of(At.x(at), At.y(at) - 1, At.z(at));
             gone.add(at);
+            s.note(new Note(at, s.tick, g.deed, Note.Why.SLID, 0, 0, Run.bears(by.stuff(c)), 0, "", 0));
             if (g.way == null) by.loosens(s, g.deed, at, c, mg, 0, 0, 0);
             else if (g.falls()) {
                 by.loosens(s, g.deed, at, c, mg, g.way[0] * PACE, 0, g.way[1] * PACE);

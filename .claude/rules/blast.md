@@ -44,7 +44,8 @@ A charge of any origin, known only by kilograms and place: its wave, gases, harm
 - What a buried charge does not send up goes into a cave or a bunker if it cuts its way there (`Blast.inside`: a blast of its own in that room, `bombGoesIntoABunkerNearIt`). It is lit, drawn and heard there as an explosion of its own, by whoever's charge it was (`Shown.add`, `under`), since only the laws know of it. Behind three solid blocks and more the ear gets only what got away of a wave that is shut in (`Seen.away`, `BlastSound.Coming`): no shaking, no deafness on the grass over a cave.
 - Laws that fail are logged and the charge is answered as refused: they must not throw into the tick.
 - Heat goes to `Consequences` of the cause's origin, before the front starts. A library lights nothing itself.
-- Clients are told kilograms, height, water and ground, never a look: a new look needs no new packet. A late joiner gets the smoke at its age, without flash and sound.
+- Clients are told kilograms, height, water and ground, never a look: a new look needs no new packet. Who is nearer than `Outdoor.NEAR` as it goes off is told of each; everyone else, and whoever comes while the smoke stands, of what went off at one place in half a second as one, with the beats of its sound (`Shown`; `aDepotIsAFewPacketsFarOff`, `aPlaceThatNeverRestsStaysCalm`). Nobody gets both, or its smoke stands twice.
+- How far anyone is told is one law for strikes and ordinary blasts, `Exposure.reach`: as far as what gets out (`Seen.out`) is heard on a quiet night. Hills, day, rain and distance are the client's (`Outdoor`): the server asks no chunk for it. A late joiner gets the smoke at its age, without flash, and the sound only if it is still on its way to him.
 
 ## Numbers
 - Kilograms: 0.3 · power³, and never over `Charge.MOST`, 100 t, for any part of the blast; whoever adds charges together asks `Charge.held`.

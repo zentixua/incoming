@@ -90,8 +90,8 @@ public final class Collapse {
     /** What flies here is somebody else's ({@link #fly(int, float, float, float)}): he says what stands and what lies, so nothing here asks for a hold, and he is told what is struck. */
     public boolean guests;
     /** A blow on a face of what stands, of {@link #guests}: by one block of the piece, N s and Pa, at that speed, m/s. */
-    public record Strike(int block, int x, int y, int z, int dx, int dy, int dz, float push, float peak, float speed) {}
-    public final List<Strike> strikes = new ArrayList<>();
+    public record Knock(int block, int x, int y, int z, int dx, int dy, int dz, float push, float peak, float speed) {}
+    public final List<Knock> knocks = new ArrayList<>();
     /** Less is no blow, J: as {@link #struck} tells of none. */
     private static final float FELT = 500;
     /** Told why every part of a building was let go; null: nobody asks. */
@@ -933,7 +933,7 @@ public final class Collapse {
         fresh.clear();
         crumbs.clear();
         blows.clear();
-        strikes.clear();
+        knocks.clear();
         born.clear();
         gone.clear();
     }
@@ -1345,7 +1345,7 @@ public final class Collapse {
         if (blow > .05f) {
             if (!ahead) aboard = press(p, blow, change);
             else if (!hulls.isEmpty() || leans(p) || guests && felt(p, blow)) return ASKS;
-            if (guests && !ahead && felt(p, blow)) strikes(p, change);
+            if (guests && !ahead && felt(p, blow)) knocks(p, change);
         }
         float lost = p.kg * (p.speedWas.lengthSquared() - p.speed.lengthSquared()) / 2;
         boolean young = time - p.born <= .12f;
@@ -1387,24 +1387,24 @@ public final class Collapse {
     }
 
     /** What stands right before the piece, on the side the blow came from, has had it, each face its share. */
-    private void strikes(Piece p, Vector3f change) {
+    private void knocks(Piece p, Vector3f change) {
         float ax = Math.abs(change.x), ay = Math.abs(change.y), az = Math.abs(change.z), by = Math.max(ay, Math.max(ax, az));
         int dx = by == ay || by != ax ? 0 : change.x > 0 ? 1 : -1, dy = by != ay ? 0 : change.y > 0 ? 1 : -1, dz = dx != 0 || dy != 0 ? 0 : change.z > 0 ? 1 : -1;
         Vector3f c = new Vector3f(), v = new Vector3f();
         LongOpenHashSet seen = new LongOpenHashSet();
-        int first = strikes.size();
+        int first = knocks.size();
         for (int k = 0; k < p.size(); k++) {
             p.centre(k, c);
             int x = floor(c.x - .75f * dx) + x0, y = floor(c.y - .75f * dy) + y0, z = floor(c.z - .75f * dz) + z0;
             // rubble of its own is no building
             if (now.get(x, y, z) != Changed.NONE || !before.at(x, y, z).solid() || !seen.add(key(x, y, z))) continue;
             p.speedWas(c, v);
-            strikes.add(new Strike(p.block[k], x, y, z, dx, dy, dz, 0, 0, Math.abs(v.x * dx + v.y * dy + v.z * dz)));
+            knocks.add(new Knock(p.block[k], x, y, z, dx, dy, dz, 0, 0, Math.abs(v.x * dx + v.y * dy + v.z * dz)));
         }
-        int n = strikes.size() - first;
+        int n = knocks.size() - first;
         float push = p.kg * by / Math.max(1, n);
         // as the law has it of what a burst throws: the blow lasts as long as the block takes to go through its own thickness
-        strikes.subList(first, strikes.size()).replaceAll(s -> new Strike(s.block, s.x, s.y, s.z, s.dx, s.dy, s.dz, push, (float) (push * s.speed / Math.max(.05, stuff[s.block].thickness())), s.speed));
+        knocks.subList(first, knocks.size()).replaceAll(s -> new Knock(s.block, s.x, s.y, s.z, s.dx, s.dy, s.dz, push, (float) (push * s.speed / Math.max(.05, stuff[s.block].thickness())), s.speed));
     }
 
     /** Energy a piece lost in a step, at the low ones of its blocks. */

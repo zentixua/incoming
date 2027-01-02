@@ -3,7 +3,7 @@ package ua.zentix.incoming.client.fx.smoke;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.incoming.nuclear.model.DustModel;
-import ua.zentix.incoming.warhead.BreachModel;
+import ua.zentix.destruction.law.Cut;
 import ua.zentix.incoming.warhead.GroundMaterial;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -37,13 +37,13 @@ class BlastTargetTest {
     /** Slab breach - √(R² − t²) at the breach radius R (BreachGameTests); A slab that is not pierced is not a slab. */
     @Test
     void slabHoleFollowsTheBreachLaw() {
-        double r = BreachModel.Material.POOR.radius(SHAHED, BreachModel.UNTAMPED);
+        double r = Cut.POOR.depth(SHAHED, Cut.ON_FACE);
         BlastTarget t = BlastTarget.of(GroundMaterial.WOOD, false, 1, r);
         assertEquals(BlastTarget.Family.SLAB, t.family());
         assertEquals(Math.sqrt(r * r - 1), t.hole(), 1e-9);
         assertEquals(Math.PI * t.hole() * t.hole() * 1 * BlastTarget.Matter.WOOD.density, t.mass(SHAHED), 1e-6);
         // with “Grad” a meter of boards is not broken (R < 1): the support is solid, not a slab
-        assertTrue(BreachModel.Material.POOR.radius(ROCKET, BreachModel.UNTAMPED) < 1);
+        assertTrue(Cut.POOR.depth(ROCKET, Cut.ON_FACE) < 1);
         assertEquals(BlastTarget.Family.HARD, BlastTarget.of(GroundMaterial.WOOD, false, 0, 0).family());
     }
 
@@ -96,10 +96,10 @@ class BlastTargetTest {
      */
     @Test
     void spallSpeedFollowsGurney() {
-        double rw = BreachModel.Material.POOR.radius(SHAHED, BreachModel.UNTAMPED);
+        double rw = Cut.POOR.depth(SHAHED, Cut.ON_FACE);
         BlastTarget wood = BlastTarget.of(GroundMaterial.WOOD, false, 1, rw);
         assertEquals(29, wood.plugSpeed(SHAHED), 3);
-        double rs = BreachModel.Material.ROCK.radius(SHAHED, BreachModel.UNTAMPED);
+        double rs = Cut.ROCK.depth(SHAHED, Cut.ON_FACE);
         BlastTarget stone = BlastTarget.of(GroundMaterial.STONE, false, 1, rs);
         assertTrue(stone.plugSpeed(SHAHED) < wood.plugSpeed(SHAHED) / 2, "heavy stone plug slower");
         assertEquals(0, BlastTarget.of(GroundMaterial.DIRT, MISSILE, 0).plugSpeed(MISSILE));

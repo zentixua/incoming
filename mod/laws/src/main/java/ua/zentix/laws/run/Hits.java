@@ -18,8 +18,11 @@ final class Hits {
     /** Of two that take one block the earlier deed has it. */
     void dig(Mails.Dug d, int k) { dug.merge(d.at()[k], new Dig(d.deed(), d.way()[3 * k], d.way()[3 * k + 1], d.way()[3 * k + 2], d.bits()[k], d.body()), (a, b) -> b.deed < a.deed ? b : a); }
 
+    /** Gone in this tick by the hands of who says so, and by whose deed: what stood there. */
+    final Map<Long, Long> absent = new TreeMap<>(ua.zentix.laws.core.Hangs.ORDER);
+
     /** By whose doing another law takes that block, or null. */
-    Long takes(long at) { Dig d = dug.get(at); return d != null ? (Long) d.deed : taken.get(at); }
+    Long takes(long at) { Dig d = dug.get(at); if (d != null) return d.deed; Long b = absent.get(at); return b != null ? b : taken.get(at); }
 
     void blow(Mails.Blow b) { for (long at : b.at()) blows.computeIfAbsent(at, a -> Collections.newSetFromMap(new IdentityHashMap<>())).add(b); }
     void add(long at, Hit h) { on.computeIfAbsent(at, a -> new ArrayList<>()).add(h); }

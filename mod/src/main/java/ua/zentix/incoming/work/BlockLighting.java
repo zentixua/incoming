@@ -244,7 +244,8 @@ public final class BlockLighting {
                 + " borrow=" + b.borrowNext + " scan=" + b.repairChunk + "/" + b.section
                 + " save=" + b.saveNext + " revision=" + b.revision + "/" + b.fencedRevision
                 + " rootFull=" + (level.getChunkSource().getChunkNow(b.center.x, b.center.z) != null)
-                + " fence=" + (b.fence == null ? "none" : b.fence.isDone()))
+                + " fence=" + (b.fence == null ? "none" : b.fence.isDone())
+                + (b.busy == null ? "" : " neighbour held by " + b.busy.getGenerationRefCount() + " that generate"))
                 .collect(java.util.stream.Collectors.joining("; "));
     }
 
@@ -259,6 +260,9 @@ public final class BlockLighting {
         boolean fullSeen, succeeded;
         long ownNanos;
         CompletableFuture<Void> fence;
+        /** A neighbor to be saved that land being made beside it still writes into. */
+        @org.jetbrains.annotations.Nullable
+        net.minecraft.server.level.ChunkHolder busy;
         /**
          * Light engine has processed the last slice of recovery checks. The scan cursor is chunk {@code repairChunk},
          * section {@code section}, cell {@code cell} (y, z, x order); every move to another section or chunk starts
@@ -295,7 +299,7 @@ public final class BlockLighting {
                     if (lightChunk(level, new ChunkPos(p.x + x, p.z + z)) == null) return false;
             }
             if (!fullSeen) { readyNanos += System.nanoTime() - born; fullSeen = true; }
-            return !lightPending();
+            return !blocked();
         }
 
         /** Checks or a fence this batch already gave the light engine are still being processed. */
@@ -304,11 +308,11 @@ public final class BlockLighting {
         }
 
         /**
-         * Waiting for the light engine is admitted work in progress, not an area that failed to load: the queue skips it
-         * without counting it toward {@link UnitQueue#GIVE_UP_TICKS}.
+         * Waiting for the light engine or for a neighbor in use is admitted work in progress, not an area that failed to load: the
+         * queue skips it without counting it toward {@link UnitQueue#GIVE_UP_TICKS}.
          */
         @Override public boolean blocked() {
-            return lightPending();
+            return lightPending() || busy != null && !busy.isReadyForSaving();
         }
 
         @Override public boolean step(ServerLevel level) {
@@ -404,8 +408,16 @@ public final class BlockLighting {
             }
             fence.join(); // ready() checked completion; this never waits.
             if (saveNext < (repair ? 25 : 9)) {
-                ChunkPos p = saveAt(saveNext++);
+                ChunkPos p = saveAt(saveNext);
                 LevelChunk chunk = wrapped(level, p);
+                if (chunk != null && chunk.isUnsaved() && level.getChunkSource().getChunkNow(p.x, p.z) == null) {
+                    // Ores and trees of land being made beside it go into its sections on a worker: to write it down meanwhile ends the server
+                    // ("Accessing PalettedContainer from multiple threads"). Vanilla waits for the same before every save of its own.
+                    busy = level.getChunkSource().chunkMap.getVisibleChunkIfPresent(p.toLong());
+                    if (busy != null && !busy.isReadyForSaving()) return true;
+                }
+                busy = null;
+                saveNext++;
                 if (chunk != null) {
                     if (level.getChunkSource().getChunkNow(p.x, p.z) != null) {
                         // FULL: vanilla saves it when dirty; the arrays are published.

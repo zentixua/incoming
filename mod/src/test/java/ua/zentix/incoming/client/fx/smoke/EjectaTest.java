@@ -36,7 +36,7 @@ class EjectaTest {
                 assertTrue(t.clodVolume(tnt) < t.volume(tnt), m + ": in pieces - less than the entire bowl");
             }
             // slab over the void: the entire gap without dust - in pieces (there is no curtain); the small chip goes into the void behind the slab
-            double r = ua.zentix.incoming.warhead.BreachModel.Material.POOR.radius(tnt, ua.zentix.incoming.warhead.BreachModel.UNTAMPED);
+            double r = ua.zentix.destruction.law.Cut.POOR.depth(tnt, ua.zentix.destruction.law.Cut.ON_FACE);
             BlastTarget slab = BlastTarget.of(GroundMaterial.WOOD, false, 0.5, r);
             assertEquals(BlastTarget.Family.SLAB, slab.family());
             assertEquals(slab.mass(tnt), slab.clods(tnt) + slab.mass(tnt) * slab.matter().fines, 1e-9 * slab.mass(tnt));

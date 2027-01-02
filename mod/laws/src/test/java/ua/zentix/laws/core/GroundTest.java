@@ -39,7 +39,7 @@ class GroundTest {
     @Test
     void theFrontTearsLeavesAndGrass() {
         Scene s = field("leaves");
-        for (int x = 2; x <= 40; x++) { s.set(x, 0, 0, PLANT); s.set(x, 4, 3, LEAVES); }
+        for (int x = 2; x <= 40; x++) { s.set(x, 0, 0, GRASS); s.set(x, 4, 3, LEAVES); }
         s.burst(3, 0, 0, 0, 0, 19);
         Game g = play(s, Scene.laws());
         int grass = 0, leaves = 0;
@@ -78,7 +78,7 @@ class GroundTest {
         s.until = 260;
         s.box(-12, 0, -12, 24, 4, 12, SAND);
         s.box(14, 5, -3, 18, 7, 3, BOARDS);
-        for (int x = -10; x < 12; x += 3) s.set(x, 5, 4, PLANT);
+        for (int x = -10; x < 12; x += 3) s.set(x, 5, 4, GRASS);
         for (int k = 0; k < 3; k++) {
             List<Long> pit = new java.util.ArrayList<>();
             for (int x = 0; x < 4; x++) for (int z = -2; z <= 2; z++) for (int y = 1; y <= 4; y++) pit.add(At.of(x + 5 * k, y, z));

@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.TntBlock;
@@ -11,7 +12,6 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.BlockFacts;
 import ua.zentix.destruction.law.Crater;
 import ua.zentix.destruction.law.Stuff;
-import ua.zentix.laws.plain.PlainFacts;
 import ua.zentix.laws.seam.Facts;
 
 /** What the game's blocks are to the laws: by the data map, else by the guess of {@link BlockFacts}, so a block of any mod has an answer. Any thread. */
@@ -22,9 +22,10 @@ final class GameFacts implements Facts {
     private final Names names;
     private final Map<Integer, Stuff> stuffs = new ConcurrentHashMap<>();
     private final Facts.Store tnt = new Store("tnt", TNT, 100, 570);
-    private final PlainFacts substances = new PlainFacts();
+    private final Substances substances;
 
-    GameFacts(Names names) {
+    GameFacts(Names names, Substances substances) {
+        this.substances = substances;
         this.names = names;
     }
 
@@ -79,12 +80,12 @@ final class GameFacts implements Facts {
 
     @Override
     public @Nullable Substance substance(String name) {
-        return substances.substance(name);
+        return substances.of(name);
     }
 
     @Override
     public String name(int code) {
-        return names.state(code).toString();
+        return BlockStateParser.serialize(names.state(code));
     }
 
     @Override

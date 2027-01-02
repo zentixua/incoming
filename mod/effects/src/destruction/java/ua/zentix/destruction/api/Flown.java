@@ -24,6 +24,6 @@ public interface Flown {
     /** It has gone to bits there. */
     void bits(Object key, BlockPos at);
 
-    /** The piece that this block is part of has struck what stands: Pa and N s on that face, and its speed, m/s. */
-    void strikes(Object key, BlockPos at, Direction face, double peak, double push, double speed);
+    /** The piece that this block is part of has knocked against what stands: Pa and N s on that face, and its speed, m/s. */
+    void knocks(Object key, BlockPos at, Direction face, double peak, double push, double speed);
 }

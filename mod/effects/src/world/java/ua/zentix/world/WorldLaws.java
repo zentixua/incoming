@@ -2,12 +2,14 @@ package ua.zentix.world;
 
 import java.io.UncheckedIOException;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.storage.EntityStorage;
 import net.neoforged.bus.api.EventPriority;
@@ -15,6 +17,9 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.AddReloadListenerEvent;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.level.ChunkDataEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
@@ -87,6 +92,14 @@ public final class WorldLaws {
         NeoForge.EVENT_BUS.addListener((ChunkEvent.Unload e) -> {
             if (e.getChunk() instanceof LevelChunk c && e.getLevel() instanceof ServerLevel level && of(level) != null) of(level).unloaded(c);
         });
+        NeoForge.EVENT_BUS.addListener((EntityLeaveLevelEvent e) -> {
+            Entity.RemovalReason why = e.getEntity().getRemovalReason();
+            if (why != null && why.shouldDestroy() && why != Entity.RemovalReason.CHANGED_DIMENSION && e.getLevel() instanceof ServerLevel level && of(level) != null) of(level).voice.gone(e.getEntity().getUUID());
+        });
+        NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent e) -> e.addListener(new Substances.Reads()));
+        NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> {
+            if (asked) Why.register(e);
+        });
         WorkBudget.lane(Base.id("laws"), 0, new WorkBudget.Share(1, 0, false), new Lane());
     }
 
@@ -106,7 +119,7 @@ public final class WorldLaws {
         }
         LevelLaws l;
         try {
-            l = new LevelLaws(level, names -> new Run(Doors.with(new GameFacts(names)), level.getMinBuildHeight(), level.getMaxBuildHeight(), ANSWERS, flyer != null));
+            l = new LevelLaws(level, (names, substances) -> new Run(Doors.with(new GameFacts(names, substances)), level.getMinBuildHeight(), level.getMaxBuildHeight(), ANSWERS, flyer != null));
         } catch (UncheckedIOException x) {
             // what it has saved stays as it is, for a version that can read it
             Base.LOG.error("The engine of consequences is off in {}: what it has saved cannot be read", level.dimension().location(), x);
@@ -145,6 +158,38 @@ public final class WorldLaws {
     public static void off(ServerLevel level, Cause cause) {
         LevelLaws l = of(level);
         if (l != null) l.off(cause);
+    }
+
+    private static volatile boolean asked;
+
+    /** Gives the server the command {@code /why}: why a block fell or broke. In a mod's constructor; however many ask, there is one. */
+    public static void command() {
+        asked = true;
+    }
+
+    /** Who does what of a burst the engine has no law for: its light, its sound, harm, trees and soil. */
+    @FunctionalInterface
+    public interface Burst {
+        /**
+         * A charge goes off in this tick, whoever gave it. Server thread.
+         *
+         * @param substance what it is made of; "heat": nothing but heat given at once
+         * @param kg        of it; of heat as much as TNT with the same energy
+         * @param spoken    the same as the mod has said it: whom it spares ({@code "creatures"}, one body by its id) stands there alone
+         * @param given     by a mod; else it stood in the world and was struck, and is told of when that is known
+         */
+        void goesOff(ServerLevel level, BlockPos at, String substance, double kg, Cause cause, ua.zentix.laws.v1.Cause spoken, boolean given);
+    }
+
+    private static final List<Burst> BURSTS = new CopyOnWriteArrayList<>();
+
+    /** At mod construction. */
+    public static void onBurst(Burst does) {
+        BURSTS.add(does);
+    }
+
+    static void goesOff(ServerLevel level, BlockPos at, String substance, double kg, Cause cause, ua.zentix.laws.v1.Cause spoken, boolean given) {
+        for (Burst b : BURSTS) b.goesOff(level, at, substance, kg, cause, spoken, given);
     }
 
     /** Whether anything is under way in that world that can go on as it is. */

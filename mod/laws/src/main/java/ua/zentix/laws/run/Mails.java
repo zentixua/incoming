@@ -37,15 +37,15 @@ final class Mails {
             for (int x = At.x(at) - reach >> 4; x <= At.x(at) + reach >> 4; x++) for (int z = At.z(at) - reach >> 4; z <= At.z(at) + reach >> 4; z++) l.add(At.chunk(x, z));
             return l.stream().sorted().mapToLong(c -> c).toArray();
         }
-        public void write(DataOutput o) throws IOException { o.writeByte(12); o.writeLong(deed); o.writeLong(at); o.writeUTF(substance); o.writeDouble(kg); o.writeByte(way); o.writeInt(reach); o.writeBoolean(given); }
+        public void write(DataOutput o) throws IOException { o.writeByte(14); o.writeLong(deed); o.writeLong(at); o.writeUTF(substance); o.writeDouble(kg); o.writeByte(way); o.writeInt(reach); o.writeBoolean(given); }
     }
     /**
      * A burst comes to one building: what its front brings to each face that is open, at the tick at which it first gets there, and what the gas behind it is made of. {@code from}, {@code since}: where and in which tick it went off; {@code gas}: whether its gas is this building's affair ({@link ua.zentix.laws.seam.Struck#LINK}).
      * {@code peak} to {@code share}: {@link Front.Brings}, in this order, five numbers a face.
      */
-    record Blow(long deed, long from, long since, String substance, double kg, boolean gas, long[] at, byte[] face, float[] brings) implements Mail {
+    record Blow(long deed, long from, long since, String substance, double kg, boolean gas, long[] at, byte[] face, float[] brings, long[] chunks) implements Mail {
         static final int OF = 5;
-        public long[] chunks() { return Mails.chunks(at); }
+        Blow(long deed, long from, long since, String substance, double kg, boolean gas, long[] at, byte[] face, float[] brings) { this(deed, from, since, substance, kg, gas, at, face, brings, Mails.chunks(at)); }
         public void write(DataOutput o) throws IOException { o.writeByte(1); o.writeLong(deed); o.writeLong(from); o.writeLong(since); o.writeUTF(substance); o.writeDouble(kg); o.writeBoolean(gas); o.writeInt(at.length); for (int k = 0; k < at.length; k++) { o.writeLong(at[k]); o.writeByte(face[k]); for (int q = 0; q < OF; q++) o.writeFloat(brings[OF * k + q]); } }
         static Blow read(DataInput i) throws IOException {
             long d = i.readLong(), from = i.readLong(), since = i.readLong();
@@ -76,11 +76,11 @@ final class Mails {
         public void write(DataOutput o) throws IOException { o.writeByte(3); f.write(o); o.writeLong(place); o.writeLong(hit); o.writeByte(face); }
     }
     enum How { /** as a block, or beside or as an item if it cannot */ LIES, /** as an item */ ITEM, /** in bits */ BITS }
-    /** A piece that was flown outside has come to its end there. */
-    record Landed(Loose piece, long place, How how) implements Mail {
+    /** A piece that was flown outside has come to its end there. {@code as}: the block it is now: turned, or what is left of it. */
+    record Landed(Loose piece, long place, How how, int as) implements Mail {
         public long deed() { return piece.deed(); }
         public long[] chunks() { return in(place); }
-        public void write(DataOutput o) throws IOException { o.writeByte(8); piece.write(o); o.writeLong(place); o.writeByte(how.ordinal()); }
+        public void write(DataOutput o) throws IOException { o.writeByte(8); piece.write(o); o.writeLong(place); o.writeByte(how.ordinal()); o.writeInt(as); }
     }
     /** What is flown outside has struck that face, Pa and N·s, with that speed, blocks a tick. */
     record Knock(long deed, long at, byte face, double peak, double push, double speed) implements Mail {
@@ -122,7 +122,29 @@ final class Mails {
             for (long a : at) for (int x = -Slides.WIDE; x <= Slides.WIDE; x += 2 * Slides.WIDE) for (int z = -Slides.WIDE; z <= Slides.WIDE; z += 2 * Slides.WIDE) l.add(At.chunk(At.of(At.x(a) + x, 0, At.z(a) + z)));
             return l.stream().mapToLong(c -> c).toArray();
         }
-        public void write(DataOutput o) throws IOException { o.writeByte(11); o.writeLong(deed); Bytes.longs(o, at); o.writeBoolean(opened); }
+        public void write(DataOutput o) throws IOException { o.writeByte(13); o.writeLong(deed); Bytes.longs(o, at); o.writeBoolean(opened); }
+    }
+    /** So much push, N·s, on all that stands in a ball, shared by the faces that are turned to it; with no radius, on the block its middle is in. */
+    record Shove(long deed, double x, double y, double z, double r, double px, double py, double pz) implements Mail {
+        public long[] chunks() {
+            int a = (int) Math.floor(x - r) >> 4, b = (int) Math.floor(x + r) >> 4, c = (int) Math.floor(z - r) >> 4, d = (int) Math.floor(z + r) >> 4, n = 0;
+            long[] l = new long[(b - a + 1) * (d - c + 1)];
+            for (int i = a; i <= b; i++) for (int k = c; k <= d; k++) l[n++] = At.chunk(i, k);
+            Arrays.sort(l);
+            return l;
+        }
+        public void write(DataOutput o) throws IOException { o.writeByte(11); o.writeLong(deed); for (double v : new double[]{x, y, z, r, px, py, pz}) o.writeDouble(v); }
+    }
+    /** Somebody has changed blocks in this box himself, in this very tick: what hung on those that are gone is judged in his name. Both corners are in it. */
+    record Touched(long deed, long from, long to) implements Mail {
+        public long[] chunks() {
+            int n = 0, a = At.x(from) >> 4, b = At.x(to) >> 4, c = At.z(from) >> 4, d = At.z(to) >> 4;
+            long[] l = new long[(b - a + 1) * (d - c + 1)];
+            for (int i = a; i <= b; i++) for (int k = c; k <= d; k++) l[n++] = At.chunk(i, k);
+            Arrays.sort(l);
+            return l;
+        }
+        public void write(DataOutput o) throws IOException { o.writeByte(12); o.writeLong(deed); o.writeLong(from); o.writeLong(to); }
     }
     /** What lies there since the tick before: does it still lie on something? */
     record Rest(long deed, long at) implements Mail {
@@ -143,12 +165,14 @@ final class Mails {
     static Mail mail(DataInput i) throws IOException {
         return switch (i.readByte()) {
             case 0 -> new Burst(i.readLong(), i.readLong(), i.readUTF(), i.readDouble(), i.readBoolean());
-            case 12 -> new Lain(i.readLong(), i.readLong(), i.readUTF(), i.readDouble(), i.readByte(), i.readInt(), i.readBoolean());
             case 1 -> Blow.read(i);
             case 7 -> new Goes(i.readLong(), Bytes.longs(i));
             case 10 -> Dug.read(i);
-            case 11 -> new Slips(i.readLong(), Bytes.longs(i), i.readBoolean());
-            case 8 -> new Landed(Loose.read(i), i.readLong(), How.values()[i.readByte()]);
+            case 13 -> new Slips(i.readLong(), Bytes.longs(i), i.readBoolean());
+            case 14 -> new Lain(i.readLong(), i.readLong(), i.readUTF(), i.readDouble(), i.readByte(), i.readInt(), i.readBoolean());
+            case 12 -> new Touched(i.readLong(), i.readLong(), i.readLong());
+            case 11 -> new Shove(i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble());
+            case 8 -> new Landed(Loose.read(i), i.readLong(), How.values()[i.readByte()], i.readInt());
             case 9 -> new Knock(i.readLong(), i.readLong(), i.readByte(), i.readDouble(), i.readDouble(), i.readDouble());
             case 2 -> new Fly(i.readLong(), Piece.read(i), i.readInt(), i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readBoolean());
             case 3 -> new Lies((Fly) mail(i), i.readLong(), i.readLong(), i.readByte());
@@ -167,8 +191,8 @@ final class Mails {
      * @param way how fast a block leaves, blocks a tick, three numbers a block
      * @param one it goes as a part of one body, which has the number of the first block ({@link Loose#body})
      */
-    record Awake(long deed, long[] at, int[] code, long[] goes, long[] by, float[] way, boolean[] one, long until) implements Kept {
-        public long[] chunks() { return Mails.chunks(at); }
+    record Awake(long deed, long[] at, int[] code, long[] goes, long[] by, float[] way, boolean[] one, long until, long[] chunks) implements Kept {
+        Awake(long deed, long[] at, int[] code, long[] goes, long[] by, float[] way, boolean[] one, long until) { this(deed, at, code, goes, by, way, one, until, Mails.chunks(at)); }
         boolean goes(long tick) { for (long g : goes) if (g == tick) return true; return false; }
         /** The next tick after that one in which something goes; 0: none. */
         long next(long tick) { long n = 0; for (long g : goes) if (g > tick && (n == 0 || g < n)) n = g; return n; }

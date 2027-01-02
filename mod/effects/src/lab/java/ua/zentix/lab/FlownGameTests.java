@@ -60,7 +60,7 @@ public final class FlownGameTests {
             }
 
             @Override
-            public void strikes(Object key, BlockPos at, Direction face, double peak, double push, double speed) {
+            public void knocks(Object key, BlockPos at, Direction face, double peak, double push, double speed) {
                 hits.add(new Hit(at, face, push, speed));
             }
         };

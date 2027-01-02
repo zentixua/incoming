@@ -756,7 +756,7 @@ public final class Wreck {
     /** What has become of the owner's blocks since the last tick. */
     private void tells() {
         moved += run.rests.size() + run.crumbs.size();
-        for (Collapse.Strike s : run.strikes) owner.strikes(keys.get(s.block()), new BlockPos(s.x(), s.y(), s.z()), Direction.fromDelta(s.dx(), s.dy(), s.dz()), s.peak(), s.push(), s.speed());
+        for (Collapse.Knock s : run.knocks) owner.knocks(keys.get(s.block()), new BlockPos(s.x(), s.y(), s.z()), Direction.fromDelta(s.dx(), s.dy(), s.dz()), s.peak(), s.push(), s.speed());
         for (Collapse.Rest r : run.rests) {
             BlockState lies = Materials.lies(look(r.block()), r.turn(), r.block());
             look(r.block(), lies);
