@@ -1370,7 +1370,8 @@ final class Stand {
     private static final double SWAY = Double.parseDouble(System.getProperty("sway", "1.5"));
 
     /**
-     * The share of that by what swings slower than the ground does: what hangs together swings as one, once in 0.05 s times its height to three quarters, and past half a second it is pushed the less the slower it is (EN 1998-1, 4.3.3.2.2 and its spectra). So all up to 21 blocks high has it whole.
+     * The share of that by what swings slower than the ground does: what hangs together swings as one, once in 0.05 s times its height to three quarters, and past half a second it adds the less of its own the slower it is (EN 1998-1, 4.3.3.2.2 and its spectra); the
+     * ground's own push is left to it, so nobody stands the better for being ever taller. Its height is that of its weight: twice as high as its middle lies over its foot. What is no plate, as a torch or a fence, neither joins nor counts. So all up to 21 blocks high has it whole.
      */
     private double[] slow() {
         double[] less = new double[n];
@@ -1378,16 +1379,21 @@ final class Stand {
         if (!on(10)) return less;
         boolean[] seen = new boolean[n];
         int[] q = new int[n], to = {1, -1, dy, -dy, dz, -dz};
-        for (int s = 0; s < n; s++) if (here[s] && !ground[s] && !seen[s]) {
-            int t = 0, lo = y[s], hi = y[s];
+        for (int s = 0; s < n; s++) if (here[s] && !ground[s] && !slight[s] && !seen[s]) {
+            int t = 0, lo = y[s];
+            long all = 0, high = 0;
             seen[q[t++] = s] = true;
-            for (int h = 0; h < t; h++) for (int o : to) {
-                int j = there(cell[q[h]] + o);
-                if (j < 0 || ground[j] || seen[j]) continue;
-                seen[q[t++] = j] = true;
-                lo = Math.min(lo, y[j]); hi = Math.max(hi, y[j]);
+            for (int h = 0; h < t; h++) {
+                int i = q[h];
+                lo = Math.min(lo, y[i]);
+                all += kg[i];
+                high += (long) kg[i] * y[i];
+                for (int o : to) {
+                    int j = there(cell[i] + o);
+                    if (j >= 0 && !ground[j] && !slight[j] && !seen[j]) seen[q[t++] = j] = true;
+                }
             }
-            double l = Math.min(1, .5 / (.05 * Math.pow(hi - lo + 1, .75)));
+            double tall = 2. * (high - lo * all) / Math.max(1, all) + 1, l = Math.max(1 / SWAY, Math.min(1, .5 / (.05 * Math.pow(tall, .75))));
             for (int h = 0; h < t; h++) less[q[h]] = l;
         }
         return less;
@@ -1462,15 +1468,15 @@ final class Stand {
         while (true) {
             for (int k = 0; k < w; k++) for (int i = 0; i < n; i++) if (gone[i] && hi[k][i] != 0) {
                 boolean x0 = by[k].alongX;
-                int[] o = {x0 ? dz : 1, x0 ? -dz : -1, dy, -dy}, to = new int[4], far = new int[4];
+                int[] to = new int[4], far = new int[4], bent = new int[1];
                 double all = 0;
                 for (int q = 0; q < 4; q++) {
-                    int d = Break.holds(before, x[i], y[i], z[i], q > 1 ? q : x0 ? 4 + q : q, side(x0, hi[k][i]));
+                    int way = side(x0, hi[k][i]), s = (q & 1) == 0 ? 1 : -1, d = Break.holds(before, x[i], y[i], z[i], q > 1 ? q : x0 ? 4 + q : q, way, bent), on = hi[k][i] > 0 ? bent[0] : -bent[0];
                     to[q] = -1;
                     if (d <= 0) continue;
-                    // the ground takes its part and is not asked
-                    int j = there(cell[i] + d * o[q]);
-                    if (plate(j)) to[q] = j;
+                    // the ground, and what nobody asked about, takes its part and is not asked
+                    int j = at(x[i] + (x0 ? on : q < 2 ? s * d : 0), y[i] + (q > 1 ? s * d : 0), z[i] + (x0 ? q < 2 ? s * d : 0 : on));
+                    if (j >= 0 && here[j] && plate(j)) to[q] = j;
                     far[q] = d;
                     all += 1. / d;
                 }

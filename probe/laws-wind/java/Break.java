@@ -253,19 +253,21 @@ public final class Break {
         return 0;
     }
 
-    /** Blocks along {@code d} to what holds the plate this block is of against a push along {@code way}, as it is asked above; negative: a free edge is so near. */
-    static int holds(Cells cells, int x, int y, int z, int d, int way) {
+    /** Blocks along {@code d} to what holds the plate this block is of against a push along {@code way}, as it is asked above; negative: a free edge is so near. {@code bent}: how far along {@code way} it lies there, for a plate may go on over steps. */
+    static int holds(Cells cells, int x, int y, int z, int d, int way, int[] bent) {
         Stuff s = cells.at(x, y, z);
-        return s.plate() ? reach(cells, x, y, z, d, way, 1, s, s.bend() * s.thickness() * s.thickness()) : -1;
+        return s.plate() ? reach(cells, x, y, z, d, way, 1, s, s.bend() * s.thickness() * s.thickness(), bent) : -1;
     }
 
     /**
      * Blocks along {@code d} to what holds the plate; negative: to its free edge. Where the next block lies one higher or lower and touches by its edge the plate goes on there, as a roof of steps does; where it is folded, at the eaves or the ridge (three in a line, then a step; or a step, then three in a line), the fold holds it.
      */
-    private static int reach(Cells cells, int x, int y, int z, int d, int way, int layers, Stuff s, double own) {
+    private static int reach(Cells cells, int x, int y, int z, int d, int way, int layers, Stuff s, double own) { return reach(cells, x, y, z, d, way, layers, s, own, null); }
+    private static int reach(Cells cells, int x, int y, int z, int d, int way, int layers, Stuff s, double own, int[] bent) {
         int nx = DX[way], ny = DY[way], nz = DZ[way], up = 0, slope = 0, line = 0;
         if (Stand.on(4)) while (line < 2 && cells.at(x - DX[d] * (line + 1), y - DY[d] * (line + 1), z - DZ[d] * (line + 1)).plate()) line++;
         for (int k = 1; k <= SPAN; k++) {
+            if (bent != null) bent[0] = up;
             int cx = x + DX[d] * k + nx * up, cy = y + DY[d] * k + ny * up, cz = z + DZ[d] * k + nz * up;
             Stuff c = cells.at(cx, cy, cz);
             if (c.form() == Form.FIRM) return k;
@@ -283,6 +285,7 @@ public final class Break {
                         line = 0;
                         slope = on ? 1 : -1;
                         up += slope;
+                        if (bent != null) bent[0] = up;
                         cx += slope * nx; cy += slope * ny; cz += slope * nz;
                         c = cells.at(cx, cy, cz);
                     }
