@@ -88,16 +88,21 @@ public final class Step {
     public void drop(Kept k) { dropped.add(k); }
     public void move(long deed, Holder from, Holder to, int kind, long amount) { if (amount != 0) moved.add(new Moved(deed, from, to, kind, amount)); }
 
+    /** A law that answers twice for one block fails here, before anything of it is in the account. */
+    private void once(long at) { if (sets.containsKey(at)) throw new IllegalStateException("answered twice: " + At.x(at) + " " + At.y(at) + " " + At.z(at) + " in tick " + tick); }
+
     /** A block comes loose: it is a piece from now on. */
     public Write.Piece take(long deed, long at, long mg) {
+        once(at);
         Write.Piece p = new Write.Piece(at, tick);
         writes.add(new Write(tick, at, Write.What.TAKE, p, deed, at(at), mg));
         sets.put(at, 0);
         return p;
     }
     /** A block is no more. */
-    public void clear(long deed, long at, long mg) { writes.add(new Write(tick, at, Write.What.CLEAR, new Write.Piece(at, tick), deed, at(at), mg)); sets.put(at, 0); }
+    public void clear(long deed, long at, long mg) { once(at); writes.add(new Write(tick, at, Write.What.CLEAR, new Write.Piece(at, tick), deed, at(at), mg)); sets.put(at, 0); }
     public void lay(long deed, long at, Write.Piece p, int code, long mg) {
+        once(at);
         writes.add(new Write(tick, at, Write.What.LAY, p, deed, code, mg));
         sets.put(at, code);
     }

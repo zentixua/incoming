@@ -34,7 +34,14 @@ public final class Run implements Laws {
     @Override public void step(Step s) {
         // whoever does anything to a block has the whole building it is in for himself, or another step of this tick could answer for the same block
         Set<Long> touched = new TreeSet<>(Hangs.ORDER);
-        for (Mail m : s.mail) switch (m) { case Rest r -> touched.add(r.at()); case Light l -> touched.add(l.at()); case Bell b -> touched.add(b.at()); default -> { } }
+        for (Mail m : s.mail) switch (m) {
+            case Rest r -> touched.add(r.at());
+            case Light l -> touched.add(l.at());
+            case Bell b -> touched.add(b.at());
+            // it may hang together with more by now than when it was answered for
+            case Goes g -> { s.own(toSet(g.chunks())); for (long c : g.chunks()) for (Kept k : s.kept(c)) if (k instanceof Awake a && a.goes(s.tick)) for (long at : a.at()) touched.add(at); }
+            default -> { }
+        }
         Buildings.own(s, touched, this);
         Fires fires = new Fires(s, this);
         Hits hits = new Hits();
@@ -45,7 +52,7 @@ public final class Run implements Laws {
         for (Mail m : s.mail) switch (m) {
             case Burst b -> bursts.goesOff(b);
             case Blow b -> hits.blow(b);
-            case Goes g -> s.own(toSet(g.chunks()));
+            case Goes g -> { }
             case Fly f -> down.flies(f);
             case Lies l -> lies.add(l);
             case Rest r -> rests.add(r);

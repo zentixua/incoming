@@ -93,6 +93,7 @@ final class Mails {
      */
     record Awake(long deed, long[] at, int[] code, long[] goes, long[] by, float[] way, long until) implements Kept {
         public long[] chunks() { return Mails.chunks(at); }
+        boolean goes(long tick) { for (long g : goes) if (g == tick) return true; return false; }
         /** The next tick after that one in which something goes; 0: none. */
         long next(long tick) { long n = 0; for (long g : goes) if (g > tick && (n == 0 || g < n)) n = g; return n; }
         public void write(DataOutput o) throws IOException { o.writeByte(0); o.writeLong(deed); o.writeLong(until); o.writeInt(at.length); for (int k = 0; k < at.length; k++) { o.writeLong(at[k]); o.writeInt(code[k]); o.writeLong(goes[k]); if (goes[k] == 0) continue; o.writeLong(by[k]); for (int q = 0; q < 3; q++) o.writeFloat(way[3 * k + q]); } }

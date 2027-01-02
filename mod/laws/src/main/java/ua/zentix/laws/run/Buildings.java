@@ -31,9 +31,9 @@ final class Buildings {
         all.addAll(h.taken.keySet());
         Set<Long> done = new HashSet<>();
         for (long a : all) if (!done.contains(a) && by.built(s.at(a))) { List<Long> l = building(a); done.addAll(l); one(l, h); }
-        // those nobody asks anything go on by what was said before
+        // those nobody asks anything go on by what was said before. Only where it was sent: of land this step came to otherwise the tick may be over already, and the plan that lies there now carried out
         Set<Awake> on = new LinkedHashSet<>();
-        for (long c : s.own()) for (Laws.Kept k : s.kept(c)) if (k instanceof Awake a && !asked.contains(a) && Arrays.stream(a.goes()).anyMatch(g -> g == s.tick)) on.add(a);
+        for (Laws.Mail m : s.mail) if (m instanceof Goes g) for (long c : g.chunks()) for (Laws.Kept k : s.kept(c)) if (k instanceof Awake a && !asked.contains(a) && a.goes(s.tick)) on.add(a);
         on.stream().sorted(Comparator.comparing(a -> a.at()[0], Hangs.ORDER)).forEach(a -> leave(a, h));
         return gone;
     }

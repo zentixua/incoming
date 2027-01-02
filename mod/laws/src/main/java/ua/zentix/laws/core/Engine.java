@@ -177,7 +177,7 @@ public final class Engine {
         if (unfolds()) return true;
         Step s = next();
         if (s == null) return false;
-        try { laws.step(s); } catch (Missing m) { lacks(s, m); return true; } catch (RuntimeException | StackOverflowError | AssertionError e) {
+        try { laws.step(s); synchronized (this) { due.fits(s.writes); } } catch (Missing m) { lacks(s, m); return true; } catch (RuntimeException | StackOverflowError | AssertionError e) {
             // a law that fails fails for the same question again, so what came there ends there, by name, and all else goes on
             s = s.ended();
             synchronized (this) { faults++; fault = e; }
