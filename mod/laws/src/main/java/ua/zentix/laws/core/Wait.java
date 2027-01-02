@@ -56,8 +56,9 @@ final class Wait {
 
     private record Way(int place, double cost) {}
 
-    /** @param bound chunks held together by something that is answered as one */
-    void look(List<Undone> undone, Map<Long, Page> pages, Set<Long> bound) {
+    /** @param bound chunks held together by something that is answered as one
+     * @param closed by chunk, the earliest tick of what may come there and goes nowhere else from it ({@link Step#foot}) */
+    void look(List<Undone> undone, Map<Long, Page> pages, Set<Long> bound, Map<Long, Long> closed) {
         if (rule == Rule.NONE) return;
         if (rule == Rule.SLOW_IS_DONE) undone.removeIf(u -> u.range == 0);
         double[] open = new double[away + 1], stores = new double[away + 1];
@@ -91,7 +92,9 @@ final class Wait {
         }
         Map<Long, Long> s = new HashMap<>();
         number.forEach((c, i) -> s.put(c, tick(at[i])));
-        known = new Known(s, tick(at[away]), Long.MAX_VALUE);
+        long others = tick(at[away]);
+        closed.forEach((c, t) -> s.put(c, Math.min(s.getOrDefault(c, others), t + 1)));
+        known = new Known(s, others, Long.MAX_VALUE);
     }
     private static void reach(PriorityQueue<Way> q, double[] left, int n, double range) { if (range >= 0 && range > left[n]) q.add(new Way(n, left[n] = range)); }
     private static long tick(double at) { return at == Double.MAX_VALUE ? Long.MAX_VALUE : (long) Math.floor(at / SPEED); }

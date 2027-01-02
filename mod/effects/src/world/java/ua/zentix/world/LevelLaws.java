@@ -150,7 +150,7 @@ final class LevelLaws implements Keeper {
         if (journal.older > 0) Base.LOG.warn("What the engine has saved in {} is of an older version ({}) and goes aside: what was still flying or falling when the world was closed is not there any more, all else is", level.dimension().location(), journal.older);
         // the log does not say of which version it is: a record does, so there is always one before it
         if (!shelf.has("record")) journal.record();
-        deeds.keep(engine.deeds());
+        deeds.keep(engine.deeds(), engine.world());
         opened = engine.world();
         voice = new Voice(new Spoken(this, deeds), engine, of.facts, deeds.said());
         hand = new Hand(level, names, deeds, things, n -> onDisk.getOrDefault(n, 0L), this);
@@ -197,6 +197,7 @@ final class LevelLaws implements Keeper {
     void give(Cause cause, long in, LongFunction<Laws.Mail> gift) {
         if (!goes) begins();
         tell();
+        if (!cause.may().falls()) journal.hear(new Line.Holds(deeds.of(cause)));
         journal.hear(new Line.Give(in, gift.apply(deeds.of(cause))));
     }
 
@@ -288,6 +289,13 @@ final class LevelLaws implements Keeper {
         if (!goes && pays(c.getPos())) begins();
         if (goes && present.add(n)) present(n);
         if (strange.remove(n)) meets(c, n);
+        voice.came(n);
+    }
+
+    Iterable<Long> land() {
+        List<Long> all = new ArrayList<>(loaded.size());
+        for (long n : loaded) all.add(At.chunk(ChunkPos.getX(n), ChunkPos.getZ(n)));
+        return all;
     }
 
     /** With this chunk there, something owed near it can be written. */
@@ -430,7 +438,11 @@ final class LevelLaws implements Keeper {
             lately.clear();
             latelyWas.clear();
         }
-        if (!goes) return;
+        if (!goes) {
+            // only the clock goes on, for what a mod has said for a time
+            if (voice.timed()) journal.tick();
+            return;
+        }
         tell();
         long began = System.nanoTime();
         engine.eyes(level.players().stream().flatMapToInt(p -> IntStream.of(p.getBlockX(), p.getBlockZ())).toArray());
@@ -491,7 +503,7 @@ final class LevelLaws implements Keeper {
             if (!there(n)) onDisk.remove(n);
         }
         level.getChunkSource().chunkMap.worker.synchronize(true).thenRun(() -> there.forEach((n, stamp) -> journal.unsaved.saved(n, stamp, false)));
-        if (goes || !journal.unsaved.chunks().isEmpty()) journal.record();
+        if (goes || voice.timed() || !journal.unsaved.chunks().isEmpty()) journal.record();
         took(Took.RECORD, began);
     }
 

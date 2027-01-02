@@ -22,7 +22,7 @@ public final class Journal implements AutoCloseable {
         void aside(String file, int version) throws IOException;
     }
 
-    static final int VERSION = 4;
+    static final int VERSION = 8;
     private final Disk disk;
     private final Laws laws;
     public final Engine engine;
@@ -164,7 +164,7 @@ public final class Journal implements AutoCloseable {
     }
 
     private void take(Line l) {
-        open = l instanceof Line.Tick ? 0 : l instanceof Line.Give || l instanceof Line.Off || l instanceof Line.Set || l instanceof Line.Present ? open + 1 : open;
+        open = l instanceof Line.Tick ? 0 : l instanceof Line.Give || l instanceof Line.Holds || l instanceof Line.Rule || l instanceof Line.Off || l instanceof Line.Set || l instanceof Line.Present ? open + 1 : open;
         unsaved.hear(l);
         engine.hear(l);
     }
