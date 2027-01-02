@@ -16,7 +16,11 @@ public final class Blown {
     static final double HEAT = 4.6e6, AFTER = 10.4e6, CALM = 300, LOW = -.9 * 101325;
     final Near t;
     final Cells world;
+    /** The charge's block; and behind that, where it is known, its place in it, sixteenths of a block from the middle. */
     final int[] c;
+    /** So far it lies from the middle of its block, m. */
+    private final double[] aside;
+    private static double[] aside(int[] c) { return c.length < 6 ? new double[3] : new double[]{c[3] / 16., c[4] / 16., c[5] / 16.}; }
     final double kg;
     final Stand s;
     final boolean[] broken;
@@ -141,7 +145,7 @@ public final class Blown {
     Blown(Cells world, Stand s, int[] charge, double kg, double fine, boolean through, With with) { this(world, s, charge, kg, fine, through, with, false); }
     /** dry: without the gas, for the trial of what it adds (Sure). */
     Blown(Cells world, Stand s, int[] charge, double kg, double fine, boolean through, With with, boolean dry) {
-        this.with = with; wash = null;
+        this.with = with; wash = null; aside = aside(charge);
         this.fine = fine; this.s = s; this.world = world; c = charge; this.kg = kg;
         tap = TAP.get();
         wet = water(world.at(c[0], c[1], c[2]));
@@ -185,7 +189,7 @@ public final class Blown {
         for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) {
             int x = s.x[i] + D[k][0], y = s.y[i] + D[k][1], z = s.z[i] + D[k][2];
             if (broken[i] || s.ground[i] || t.at(x, y, z).solid() || y < 0) continue;
-            double dx = x - c[0], dy = y - c[1], dz = z - c[2], r = Math.max(.5, Math.sqrt(dx * dx + dy * dy + dz * dz)), p = wave.peak(r) * front.share(x - c[0], y - c[1], z - c[2], false), im = wave.impulse(r) * front.share(x - c[0], y - c[1], z - c[2], true);
+            double dx = x - c[0] - aside[0], dy = y - c[1] - aside[1], dz = z - c[2] - aside[2], r = Math.max(.5, Math.sqrt(dx * dx + dy * dy + dz * dz)), p = wave.peak(r) * front.share(x - c[0], y - c[1], z - c[2], false), im = wave.impulse(r) * front.share(x - c[0], y - c[1], z - c[2], true);
             part[6 * i + k] = whole(Math.min(1, im / wave.impulse(r)), 1e3);
             if (p < 100) continue;
             double cos = cos(dx, dy, dz, k);
@@ -213,7 +217,7 @@ public final class Blown {
             if (with == null) air.sleeps();
             hand = with == null ? hand(far > 0 ? last : 0, longest(house)) : Double.MAX_VALUE;
             if (RIM) air.from(c[0] + .5, c[1] + .5, c[2] + .5);
-            Straight to = new Straight(kg, (x, y, z) -> solid(x + c[0], y + c[1], z + c[2]), with != null ? null : (x, y, z) -> { int i = s.at(x + c[0], y + c[1], z + c[2]); return i < 0 || s.ground[i] ? null : s.stuff[i]; });
+            Straight to = new Straight(kg, c.length < 6 ? Straight.NONE : Arrays.copyOfRange(c, 3, 6), (x, y, z) -> solid(x + c[0], y + c[1], z + c[2]), with != null ? null : (x, y, z) -> { int i = s.at(x + c[0], y + c[1], z + c[2]); return i < 0 || s.ground[i] ? null : s.stuff[i]; });
             throwsOut(to);
             air.give(to, c[0], c[1], c[2], kg * HEAT, kg, air.fuel());
             given = kg * HEAT;
@@ -239,7 +243,7 @@ public final class Blown {
 
     /** The same of a building to which the wave alone comes, however long it presses: the air round it is worked as above, and what sets it going is the wave from without in place of a charge within. */
     Blown(Cells world, Stand s, Wash w, double fine, boolean through) {
-        with = null; wash = w; wet = false; this.fine = fine; this.s = s; this.world = world; c = w.charge; kg = 0;
+        with = null; wash = w; wet = false; aside = new double[3]; this.fine = fine; this.s = s; this.world = world; c = w.charge; kg = 0;
         tap = TAP.get();
         int n = s.n;
         broken = new boolean[n];

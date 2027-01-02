@@ -28,7 +28,10 @@ final class Straight {
 
     static double far(double kg) { return Math.cbrt(3 * kg / (4 * Math.PI * Air.RHO0)); }
 
-    Straight(double kg, Gas.Land solid, Gives gives) {
+    Straight(double kg, Gas.Land solid, Gives gives) { this(kg, NONE, solid, gives); }
+    static final int[] NONE = new int[3];
+    /** {@code in}: where in its block the charge lies, sixteenths of it from the middle. */
+    Straight(double kg, int[] in, Gas.Land solid, Gives gives) {
         double far = far(kg), flight = 0;
         OneFront.Wave w = OneFront.Wave.tnt(kg);
         for (double x = .05; x < far; x += .1) flight += .1 / Shock.front(w.peak(x));
@@ -37,17 +40,18 @@ final class Straight {
         for (int k = 0; k < 3; k++) for (int s = -1; s <= 1; s += 2) for (int a = 1 - LINES; a < LINES; a += 2) for (int b = 1 - LINES; b < LINES; b += 2) {
             int[] d = {k == 0 ? s * LINES : a, k == 1 ? s * LINES : k == 0 ? a : b, k == 2 ? s * LINES : b};
             double l = Math.sqrt((double) LINES * LINES + a * a + b * b), of = WHOLE / (l * l * l), gone = 0;
-            int[] is = {0, 0, 0}, n = {0, 0, 0};
+            int[] is = {0, 0, 0}, n = {0, 0, 0}, to16 = new int[3];
             while (true) {
-                // the nearest border of the block: (2 n + 1) / (2 |d|) of the line, compared in whole numbers; two at once only where two ways are alike
+                // the nearest border of the block, compared in whole numbers of sixteenths; two at once only where two ways are alike
+                for (int q = 0; q < 3; q++) to16[q] = 16 * n[q] + 8 - Integer.signum(d[q]) * in[q];
                 int first = 0;
-                for (int q = 1; q < 3; q++) if ((long) (2 * n[q] + 1) * Math.abs(d[first]) < (long) (2 * n[first] + 1) * Math.abs(d[q])) first = q;
-                double r = (2 * n[first] + 1) * l / (2. * Math.abs(d[first]));
+                for (int q = 1; q < 3; q++) if ((long) to16[q] * Math.abs(d[first]) < (long) to16[first] * Math.abs(d[q])) first = q;
+                double r = to16[first] * l / (16. * Math.abs(d[first]));
                 boolean ends = r >= far;
                 int[] next = is.clone();
                 int ways = 0;
                 if (!ends) {
-                    for (int q = 0; q < 3; q++) if ((long) (2 * n[q] + 1) * Math.abs(d[first]) == (long) (2 * n[first] + 1) * Math.abs(d[q])) { ways |= 1 << q; next[q] += Integer.signum(d[q]); }
+                    for (int q = 0; q < 3; q++) if ((long) to16[q] * Math.abs(d[first]) == (long) to16[first] * Math.abs(d[q])) { ways |= 1 << q; next[q] += Integer.signum(d[q]); }
                     ends = !free(next, r, kg, flight, solid, gives);
                     // past an edge: one of the two beside it has to be open
                     if (!ends && Integer.bitCount(ways) > 1) {
