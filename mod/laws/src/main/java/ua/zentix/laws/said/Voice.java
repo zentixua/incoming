@@ -184,6 +184,15 @@ public final class Voice implements Laws {
         });
     }
 
+    /** Not of the language: a charge so deep in that ground has gone off by another way than this engine's, and its shake goes to all that stands there. TNT, kg; m. */
+    public void heave(Place at, Cause by, double kg, double depth, ua.zentix.destruction.law.GroundShock.Medium in) {
+        here(at);
+        known(by);
+        if (!by.may("blocks")) return;
+        long n = named(Gift.at(at, 0, by), 0).number;
+        out.soon(() -> { if (!by.may("falls")) out.hear(new Line.Holds(n)); out.hear(new Line.Give(0, Run.heave(n, block(at.x(), at.y(), at.z()), kg, depth, in))); });
+    }
+
     void end(Doing d) {
         out.soon(() -> {
             if (d.over) return;

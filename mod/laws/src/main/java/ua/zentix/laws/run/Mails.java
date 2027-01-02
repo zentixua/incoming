@@ -105,6 +105,13 @@ final class Mails {
         public long[] chunks() { return Mails.chunks(at); }
         public void write(DataOutput o) throws IOException { o.writeByte(16); o.writeLong(deed); Bytes.longs(o, at); o.writeDouble(g); o.writeByte(way); o.writeDouble(beat); o.writeDouble(seconds); }
     }
+    /** A charge goes off shut in so deep in that ground and sends its shake through it, and nothing else: whoever gives it does the rest. TNT, kg; m. */
+    record Heave(long deed, long at, double kg, double depth, ua.zentix.destruction.law.GroundShock.Medium in) implements Mail {
+        public long[] chunks() { return in(at); }
+        private static long[] in(long at) { return new long[]{At.chunk(at)}; }
+        public void write(DataOutput o) throws IOException { o.writeByte(18); o.writeLong(deed); o.writeLong(at); o.writeDouble(kg); o.writeDouble(depth); o.writeByte(in.ordinal()); }
+        ua.zentix.destruction.law.GroundShock.Source source() { return new ua.zentix.destruction.law.GroundShock.Source(kg, depth, in); }
+    }
     /** These blocks of the land come off and fall. */
     record Shed(long deed, long[] at) implements Mail {
         public long[] chunks() { return Mails.chunks(at); }
@@ -154,6 +161,7 @@ final class Mails {
             case 7 -> new Goes(i.readLong(), Bytes.longs(i));
             case 13 -> Ruled.read(i);
             case 14 -> new Judge(i.readLong(), i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble());
+            case 18 -> new Heave(i.readLong(), i.readLong(), i.readDouble(), i.readDouble(), ua.zentix.destruction.law.GroundShock.Medium.values()[i.readByte()]);
             case 17 -> new Shed(i.readLong(), Bytes.longs(i));
             case 16 -> new Tremor(i.readLong(), Bytes.longs(i), i.readDouble(), i.readByte(), i.readDouble(), i.readDouble());
             case 15 -> new Sweep(i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readUTF(), i.readLong());

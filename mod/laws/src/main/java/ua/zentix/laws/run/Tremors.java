@@ -16,15 +16,19 @@ final class Tremors {
     static final double SPALLS = 4;
     private final Step s;
     private final Run by;
-    private final long at;
     private final int x, y, z;
     /** Null: the charge has nothing to do with the ground. */
     final GroundShock.Source source;
 
-    Tremors(Step s, Run by, Burst b, double tnt) {
-        this.s = s; this.by = by; at = b.at(); x = At.x(at); y = At.y(at); z = At.z(at);
-        source = s.once(List.of("ground", b), () -> new Object[]{lies(tnt)})[0] instanceof GroundShock.Source g ? g : null;
+    Tremors(Step s, Run by, Burst b, double tnt) { this(s, by, b.at(), null, b, tnt); }
+    Tremors(Step s, Run by, Heave h) { this(s, by, h.at(), h.source(), h, h.kg()); }
+    private Tremors(Step s, Run by, long at, GroundShock.Source is, Laws.Mail of, double tnt) {
+        this.s = s; this.by = by; x = At.x(at); y = At.y(at); z = At.z(at);
+        source = is != null ? is : s.once(List.of("ground", of), () -> new Object[]{lies(tnt)})[0] instanceof GroundShock.Source g ? g : null;
     }
+
+    /** Blocks within which it asks anything of what stands. */
+    static int reach(GroundShock.Source of) { int r = 0; while (GroundShock.standing(of, r + 1).peakVelocityMps() >= HARMLESS) r++; return r; }
 
     private boolean land(int a, int b, int c) { if (b < by.bottom) return true; if (b >= by.top) return false; Stuff u = by.stuff(s.at(a, b, c)); return u.solid() && u.natural(); }
     /** Rock bears bending, soil hardly any. */

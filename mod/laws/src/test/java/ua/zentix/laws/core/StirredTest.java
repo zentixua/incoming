@@ -21,8 +21,12 @@ class StirredTest {
         In(Scene s) { s.until = 400; s.back = 10; g = new Game(s, Game.Ways.PLAIN, Scene.laws(), new Engine(Scene.laws()), new Drive()); out = new SpokenTest.Out(g); laws = g.voice = new Voice(out, g.engine, new PlainFacts(), List.of()); }
         void ticks(int n) { for (; n > 0; n--) SpokenTest.tick(g); }
         void balanced() { for (long v : g.engine.audit()) assertEquals(0, v); }
-        /** Of these blocks, how many are gone from where they stood. */
-        long gone(Set<Long> of) { return of.stream().filter(a -> g.at(a).code() == 0).count(); }
+        /** Of these blocks, how many have left their place, whatever fell into it since: pieces drop straight down here. */
+        long gone(Set<Long> of) {
+            Set<Long> went = new HashSet<>();
+            for (String k : g.history.keySet()) { String[] w = k.split(" "); if (w[4].equals("TAKE") || w[4].equals("CLEAR")) went.add(At.of(Integer.parseInt(w[1]), Integer.parseInt(w[2]), Integer.parseInt(w[3]))); }
+            return of.stream().filter(went::contains).count();
+        }
     }
     private static Scene houses() {
         Scene s = new Scene("two houses");
@@ -89,11 +93,29 @@ class StirredTest {
     @Test
     void aChargeInTheGroundShakesWhatStandsOnIt() {
         assertEquals(0, ground(19, PlainFacts.ROCK, PlainFacts.BRICK)[0]);
-        assertTrue(ground(100, PlainFacts.ROCK, PlainFacts.BRICK)[0] > 20);
+        assertTrue(ground(100, PlainFacts.ROCK, PlainFacts.BRICK)[0] > 88);
         assertEquals(0, ground(100, PlainFacts.ROCK, PlainFacts.BOARDS)[0]);
         assertEquals(0, ground(100, PlainFacts.SOIL, PlainFacts.BRICK)[0]);
         long[] great = ground(2000, PlainFacts.ROCK, PlainFacts.BRICK);
-        assertTrue(great[0] > 20 && great[1] > 30, Arrays.toString(great));
+        assertTrue(great[0] > 88 && great[1] > 30, Arrays.toString(great));
+    }
+    /** One whose burst goes another way sends the same shake and takes nothing else: two tonnes 11 under a brick house in rock. */
+    @Test
+    void aChargeThatBurstsElsewhereShakesAllTheSame() {
+        Scene s = new Scene("heave");
+        s.land(-64, -64, 79, 79);
+        s.box(-12, 0, -12, 20, 12, 20, PlainFacts.ROCK);
+        s.house(0, 13, 0, 9, 9, 1, PlainFacts.BRICK, PlainFacts.BOARDS);
+        Set<Long> house = blocks(s, 0, 13, 8);
+        In in = new In(s);
+        in.ticks(3);
+        ((Voice) in.laws).heave(Place.of("world", null, 4.5, 2.5, 4.5), BY, 2000, 10, ua.zentix.destruction.law.GroundShock.Medium.ROCK);
+        in.ticks(60);
+        assertTrue(in.gone(house) > house.size() / 2);
+        Set<Long> land = blocks(s, -12, 0, 20);
+        land.removeAll(house);
+        assertEquals(0, in.gone(land));
+        in.balanced();
     }
     /** Lost of the house, and of the land. */
     private static long[] ground(double kg, int what, int wall) {

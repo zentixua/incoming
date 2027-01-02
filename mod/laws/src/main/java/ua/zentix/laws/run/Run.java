@@ -35,6 +35,8 @@ public final class Run implements Laws {
     public Run(Solvers solvers, int bottom, int top, Answers answers, boolean outside) { this.outside = outside; this.answers = answers; this.solvers = solvers; this.facts = solvers.facts(); this.bottom = bottom; this.top = top; }
 
     public static Mail burst(long deed, long at, String substance, double kg) { return new Burst(deed, at, substance, kg, true); }
+    /** See {@link Heave}: for a charge whose burst goes another way than {@link #burst}, which sends its own shake. */
+    public static Mail heave(long deed, long at, double kg, double depth, ua.zentix.destruction.law.GroundShock.Medium in) { return new Heave(deed, at, kg, depth, in); }
     public static Mail light(long deed, long at) { return new Light(deed, at); }
 
     /** A charge has crushed these blocks where it touched them: they are in bits. To be given for the tick before its burst, whose front then finds the hole. Land among them goes too. */
@@ -99,10 +101,12 @@ public final class Run implements Laws {
         List<Rest> rests = new ArrayList<>();
         List<Lies> lies = new ArrayList<>();
         List<Burst> off = new ArrayList<>();
+        List<Heave> heaves = new ArrayList<>();
         List<Landed> landed = new ArrayList<>();
         List<Sweep> sweeps = new ArrayList<>();
         for (Mail m : s.mail) switch (m) {
             case Burst b -> off.add(b);
+            case Heave h -> heaves.add(h);
             case Blow b -> hits.blow(b);
             case Goes g -> { }
             case Touched t -> { }
@@ -122,6 +126,7 @@ public final class Run implements Laws {
             default -> throw new IllegalStateException(m.toString());
         }
         bursts.goOff(off);
+        bursts.heave(heaves);
         // who comes first to one place: by the piece, never by where in the world it is
         lies.sort(Comparator.<Lies>comparingLong(l -> l.f().piece().tick()).thenComparing(l -> l.f().piece().at(), Hangs.ORDER));
         for (Lies l : lies) down.meets(l);
@@ -288,6 +293,7 @@ public final class Run implements Laws {
     @Override public double range(Mail m) {
         return switch (m) {
             case Burst b -> reach(b) + thrown(FASTEST);
+            case Heave h -> Tremors.reach(h.source()) + thrown(FASTEST);
             case Blow b -> thrown(FASTEST);
             case Knock k -> thrown(k.speed());
             case Bored b -> thrown(FASTEST);
@@ -308,9 +314,9 @@ public final class Run implements Laws {
     /** How far a piece of that speed can come. What is flown outside comes back as something said, like a player's doing: nobody waits for it. */
     private double thrown(double v) { return outside ? 1 : 2 + v / G * Math.sqrt(v * v + 2 * G * HIGH); }
 
-    @Override public boolean said(Mail m) { return m instanceof Burst b && b.given() || m instanceof Bored || m instanceof Shove || m instanceof Sweep; }
+    @Override public boolean said(Mail m) { return m instanceof Burst b && b.given() || m instanceof Heave || m instanceof Bored || m instanceof Shove || m instanceof Sweep; }
 
-    @Override public int ahead(Mail m) { return m instanceof Burst b ? reach(b) : m instanceof Blow || m instanceof Tremor || m instanceof Shed || m instanceof Goes || m instanceof Bored || m instanceof Shove ? 0 : -1; }
+    @Override public int ahead(Mail m) { return m instanceof Burst b ? reach(b) : m instanceof Heave h ? Tremors.reach(h.source()) : m instanceof Blow || m instanceof Tremor || m instanceof Shed || m instanceof Goes || m instanceof Bored || m instanceof Shove ? 0 : -1; }
 
     @Override public double head(Mail m) {
         return !(m instanceof Burst b) || !b.given() ? 0 : heads.computeIfAbsent(new Charge(b), c -> {
