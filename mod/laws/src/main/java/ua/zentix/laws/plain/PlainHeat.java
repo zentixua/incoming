@@ -28,13 +28,13 @@ public final class PlainHeat implements Heat {
             double then = since + seconds;
             // by the age and not by steps, so that two halves give the whole
             long lost = Math.min(all, Math.round(all * Math.min(1, then / WHOLE)));
-            if (lost > had) gives.add(new Gives(w.x(), w.y(), w.z(), (lost - had) / 1e6 * PlainFacts.WOOD, Map.of("soot", (lost - had) / 1e6 * .01), 3));
+            if (lost > had) gives.add(new Gives(w.x(), w.y(), w.z(), (lost - had) / 1e6 * PlainFacts.WOOD, new TreeMap<>(Map.of("soot", (lost - had) / 1e6 * .01)), 3));
             if (since < UP && then >= UP && wood(place.code(w.x(), w.y() + 1, w.z()), facts) > 0 && found.stream().noneMatch(o -> o.x() == w.x() && o.y() == w.y() + 1 && o.z() == w.z())) {
                 int c = place.code(w.x(), w.y() + 1, w.z());
-                now.add(new Warm(w.x(), w.y() + 1, w.z(), c, 0, Map.of(), then - UP));
+                now.add(new Warm(w.x(), w.y() + 1, w.z(), c, 0, new TreeMap<>(), then - UP));
             }
             if (lost == all) turned.add(new Turned(w.x(), w.y(), w.z(), w.code(), facts.turned(w.code(), "burnt")));
-            else { Map<String, Long> l = new TreeMap<>(w.lost()); l.put("wood", lost); now.add(new Warm(w.x(), w.y(), w.z(), w.code(), w.joules(), l, then)); }
+            else { TreeMap<String, Long> l = new TreeMap<>(w.lost()); l.put("wood", lost); now.add(new Warm(w.x(), w.y(), w.z(), w.code(), w.joules(), l, then)); }
         }
         return new Answer(now, turned, gives);
     }

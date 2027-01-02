@@ -71,7 +71,7 @@ public final class Run implements Laws {
     /** What so many mg of that block give as they burn. */
     double joules(int c, long mg) {
         double j = 0, kg = 0;
-        for (var e : new TreeMap<>(facts.holds(c)).entrySet()) { double b = facts.substance(e.getKey()) == null ? 0 : facts.substance(e.getKey()).get("burns"); kg += e.getValue(); if (b > 0) j += b * e.getValue(); }
+        for (var e : facts.holds(c).entrySet()) { double b = facts.substance(e.getKey()) == null ? 0 : facts.substance(e.getKey()).get("burns"); kg += e.getValue(); if (b > 0) j += b * e.getValue(); }
         return kg == 0 ? 0 : mg / 1e6 * j / kg;
     }
     double joules(Burst b) { return b.kg() * facts.substance(b.substance()).get("bursts"); }
@@ -82,7 +82,12 @@ public final class Run implements Laws {
     private final Map<Charge, Integer> reaches = new ConcurrentHashMap<>();
     private final Map<Charge, Double> heads = new ConcurrentHashMap<>();
     Front.Curve curve(Burst b) { return curve(new Charge(b)); }
-    private Front.Curve curve(Charge c) { return facts.substance(c.substance).curve(c.kg); }
+    private Front.Curve curve(Charge c) {
+        Facts.Substance s = facts.substance(c.substance);
+        Front.Curve v = s == null ? null : s.curve(c.kg);
+        if (v == null) throw new IllegalArgumentException("does not burst: " + c);
+        return v;
+    }
     int reach(Burst b) { return reach(new Charge(b)); }
     private int reach(Charge b) { return reaches.computeIfAbsent(b, c -> solvers.front().reach(curve(c))); }
 

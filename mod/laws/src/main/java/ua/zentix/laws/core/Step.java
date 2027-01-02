@@ -26,6 +26,13 @@ public final class Step {
 
     Step(Engine of, long tick, Set<Long> own, List<Mail> mail) { this.of = of; this.tick = tick; this.own = own; this.mail = mail; }
 
+    /** The same step with nothing done, when its law has failed: what flew there is over. */
+    Step ended() {
+        Step s = new Step(of, tick, own, mail);
+        for (Mail m : mail) for (int k = 0; k < Holder.KINDS; k++) s.move(m.deed(), Holder.PIECES, Holder.GAME, k, of.laws.has(m, k));
+        return s;
+    }
+
     public int at(int x, int y, int z) {
         // whoever asks goes from block to block, mostly within one chunk
         if (near == null || x >> 4 != nearX || z >> 4 != nearZ) { near = land(At.chunk(x >> 4, z >> 4)); nearX = x >> 4; nearZ = z >> 4; }

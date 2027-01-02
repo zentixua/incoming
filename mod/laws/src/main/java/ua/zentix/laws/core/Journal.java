@@ -84,7 +84,7 @@ public final class Journal implements AutoCloseable {
     public void sure() {
         synchronized (jobs) {
             long all = put;
-            while (done < all) try { jobs.wait(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new IllegalStateException("interrupted before the log was written", e); }
+            while (done < all && failed == null) try { jobs.wait(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new IllegalStateException("interrupted before the log was written", e); }
             if (failed != null) throw new IllegalStateException("the log cannot be written", failed);
         }
         try { disk.sure(); } catch (IOException e) { throw new UncheckedIOException(e); }
@@ -98,8 +98,7 @@ public final class Journal implements AutoCloseable {
 
     /** Ends its thread; what was heard is written first. */
     @Override public void close() {
-        sure();
-        synchronized (jobs) { closed = true; jobs.notifyAll(); }
+        try { sure(); } finally { synchronized (jobs) { closed = true; jobs.notifyAll(); } }
         try { pen.join(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
     }
 
@@ -111,7 +110,7 @@ public final class Journal implements AutoCloseable {
             try {
                 int n = i.readInt(), sum = i.readInt();
                 long number = i.readLong();
-                if (n < 0 || at + 16 + n > log.length || sum(log, at + 8, n + 8) != sum) return at;
+                if (n < 0 || n > log.length - at - 16 || sum(log, at + 8, n + 8) != sum) return at;
                 byte[] b = Arrays.copyOfRange(log, at + 16, at + 16 + n);
                 at += 16 + n;
                 if (number <= line) continue;
@@ -129,6 +128,8 @@ public final class Journal implements AutoCloseable {
 
     public void hear(Line l) {
         if (bare && l instanceof Line.Land) { engine.hear(l); return; }
+        // what no law can work is refused here, before it is written down for good
+        if (l instanceof Line.Give(long in, Laws.Mail m)) { laws.range(m); laws.head(m); }
         long number = ++line;
         put(() -> {
             byte[] b = Bytes.of(o -> { o.writeLong(number); l.write(laws, o); });
@@ -156,9 +157,11 @@ public final class Journal implements AutoCloseable {
     /** All that runs, whole, in place of the log up to now. On the disk after {@link #sure()}. */
     public void record() {
         if (engine.idle()) unsaved.tidy();
-        byte[] all = Bytes.of(o -> { o.writeInt(VERSION); o.writeLong(line); o.writeInt(open); unsaved.write(o); engine.write(o); });
+        long number = line;
+        int said = open;
+        Bytes.Writes u = unsaved.write(), e = engine.write();
         put(() -> {
-            byte[] b = Bytes.packed(all);
+            byte[] b = Bytes.packed(Bytes.of(o -> { o.writeInt(VERSION); o.writeLong(number); o.writeInt(said); u.to(o); e.to(o); }));
             recorded = b.length;
             disk.replace("record", b);
             disk.replace("log", new byte[0]);

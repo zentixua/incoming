@@ -29,9 +29,13 @@ public final class Books {
 
     public int deeds() { return of.size(); }
 
-    void write(DataOutput o) throws IOException {
-        o.writeInt(of.size());
-        for (var e : of.entrySet()) { o.writeLong(e.getKey()); for (long v : e.getValue()) o.writeLong(v); }
+    Bytes.Writes write() {
+        Map<Long, long[]> now = new TreeMap<>();
+        of.forEach((d, b) -> now.put(d, b.clone()));
+        return o -> {
+            o.writeInt(now.size());
+            for (var e : now.entrySet()) { o.writeLong(e.getKey()); for (long v : e.getValue()) o.writeLong(v); }
+        };
     }
 
     void read(DataInput i) throws IOException {

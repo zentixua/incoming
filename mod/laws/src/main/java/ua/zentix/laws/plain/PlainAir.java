@@ -5,6 +5,7 @@ import ua.zentix.laws.seam.Struck;
 
 import java.util.List;
 import java.util.Map;
+import java.util.SortedMap;
 import java.util.TreeMap;
 
 /** One piece of air for the whole box, shut. What is given stays in it. */
@@ -27,7 +28,7 @@ public final class PlainAir implements Air {
             @Override public double warmth(int p) { return p < 0 || room == 0 ? CALM : CALM + heat / (RHO * size * CV); }
             @Override public double kg(int p, String s) { return p < 0 ? 0 : has.getOrDefault(s, 0.); }
             @Override public double size(int p) { return p < 0 ? 0 : room; }
-            @Override public double give(int p, double joules, Map<String, Double> kg) {
+            @Override public double give(int p, double joules, SortedMap<String, Double> kg) {
                 if (p < 0) return 0;
                 double j = Math.max(joules, -heat);
                 heat += j;

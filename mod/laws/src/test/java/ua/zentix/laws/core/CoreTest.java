@@ -58,4 +58,49 @@ class CoreTest {
         for (int k = 0; k < 4; k++) { try { if (Runs.end(Trials.mixed(s, k, Wait.Rule.NONE, 20, 20, true)).against(want) != null) seen++; } catch (RuntimeException e) { seen++; } }
         assertTrue(seen > 0);
     }
+
+    /** Pieces fell on land nobody had made; when the game makes it there is a hill where they lie, and nobody says so. */
+    @Test
+    void landMadeLateMayBeFull() {
+        Scene s = Attack.scene("edge", 0, 0, 0);
+        Game g = new Game(s, new Game.Ways(1, 5, 5, .05, .03, 1 << 30, false), Scene.laws(), Trials.engine(Wait.Rule.ALL, 1), new Drive());
+        g.hills = 4;
+        Runs.mixed(g, new Random(1), 20);
+        Runs.End e = Runs.end(g);
+        assertTrue(e.whole(), () -> "" + e.count());
+        assertTrue(g.history.values().stream().anyMatch(v -> v.startsWith("GONE")), "nothing came to land on the hill");
+    }
+
+    /** The disk still has the save before the last when the lights go out, though the land was handed over anew meanwhile. */
+    @Test
+    void anOlderCopyOnTheDiskIsBroughtForward() {
+        Unsaved u = new Unsaved();
+        long at = At.of(3, 5, 7), chunk = At.chunk(at);
+        Ground land = new Sections(0, new int[][]{new int[4096]});
+        u.hear(new Line.Land(chunk, 5, null, land));
+        u.hear(new Line.Set(at, 0, new Held(4, null), 5));
+        u.hear(new Line.Saving(chunk, 6));
+        u.hear(new Line.Land(chunk, 6, null, land));
+        assertEquals(java.util.List.of(new Unsaved.Op(at, new Held(4, null), false)), u.forward(chunk, 5).ops());
+        assertTrue(u.forward(chunk, 6).ops().isEmpty());
+        u.hear(new Line.Land(chunk, 6, new byte[]{1}, land));
+        assertArrayEquals(new byte[]{1}, u.forward(chunk, 5).whole());
+        u.saved(chunk, 6);
+        assertNull(u.forward(chunk, 5));
+    }
+
+    /** A mod may fill a chunk in one tick. It took minutes when each block made the page anew. */
+    @Test
+    void aChunkFilledInOneTickIsOneChange() {
+        Laws l = Scene.laws();
+        Engine e = new Engine(l);
+        long c = At.chunk(0, 0);
+        e.hear(new Line.Land(c, 0, null, new Sections(0, new int[][]{null})));
+        while (e.work()) { }
+        for (int i = 0; i < 4096; i++) e.hear(new Line.Set(At.out(c, 2048 << 8 | i), 0, new Held(4, null), 0));
+        e.hear(new Line.Tick());
+        for (int i = 0; i < 4096; i++) e.hear(new Line.Set(At.out(c, 2048 << 8 | i), 4, Held.NOTHING, 0));
+        e.hear(new Line.Tick());
+        assertEquals(2, e.world());
+    }
 }

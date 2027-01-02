@@ -1,6 +1,6 @@
 package ua.zentix.laws.seam;
 
-import java.util.Map;
+import java.util.SortedMap;
 
 /** Gas in rooms and caves: pressure, warmth, what is in it, and how it goes through openings. The open has no state, it is a border. */
 public interface Air {
@@ -24,8 +24,8 @@ public interface Air {
         double kg(int piece, String substance);
         /** m³ */
         double size(int piece);
-        /** Below 0 takes, at most what there is. What was really moved: J first, then kg. */
-        double give(int piece, double joules, Map<String, Double> kg);
+        /** Below 0 takes, at most what there is. The J that were really moved. */
+        double give(int piece, double joules, SortedMap<String, Double> kg);
         /** Blocks there have come or gone. What is pressed out of a filled place goes to the pieces beside it. */
         void changed(Shut shut, int x, int y, int z);
         void on(double seconds);

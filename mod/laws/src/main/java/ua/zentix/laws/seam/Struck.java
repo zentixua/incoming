@@ -10,7 +10,10 @@ import java.util.List;
 public interface Struck {
     /** Something that comes to the building, {@code when} seconds after it was found. */
     sealed interface Came { double when(); }
-    /** A burst, near or far: where its charge is, in the building's numbers. {@code when}: of the burst itself. {@code burns}: J that come after it as its gas finds air. */
+    /**
+     * A burst, near or far: where its charge is, in the building's numbers. {@code when}: of the burst itself. {@code burns}: J that come after it as its gas finds air. {@code field}: asked in the building's numbers too, and only what it
+     * {@code brings} to faces of the building's own blocks that were open when the front ran: that is kept with the building and saved, the field itself is not.
+     */
     record Burst(double when, int x, int y, int z, double joules, double burns, double kg, Front.Curve curve, Front.Field field) implements Came {}
     /** A blow by something that flew. */
     record Hit(double when, int block, int face, double peak, double push) implements Came {}

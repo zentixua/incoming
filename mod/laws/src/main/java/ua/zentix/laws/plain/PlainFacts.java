@@ -8,6 +8,8 @@ import ua.zentix.laws.seam.Front;
 
 import java.util.List;
 import java.util.Map;
+import java.util.SortedMap;
+import java.util.TreeMap;
 
 /** Ten blocks of a made-up world out of today's own materials. */
 public final class PlainFacts implements Facts {
@@ -19,7 +21,7 @@ public final class PlainFacts implements Facts {
     private static Stuff of(Material m) { return Stuff.of(m, 1).even(); }
 
     @Override public Stuff stuff(int code) { return STUFF.get(code); }
-    @Override public Map<String, Double> holds(int code) { return code == AIR ? Map.of() : Map.of(code == BOARDS || code == LOG ? "wood" : code == STORE ? "tnt" : NAMES.get(code), stuff(code).mass()); }
+    @Override public SortedMap<String, Double> holds(int code) { return code == AIR ? new TreeMap<>() : new TreeMap<>(Map.of(code == BOARDS || code == LOG ? "wood" : code == STORE ? "tnt" : NAMES.get(code), stuff(code).mass())); }
     @Override public int turned(int code, String how) { return how.equals("burnt") && (code == BOARDS || code == LOG) ? AIR : code; }
     @Override public Store store(int code) { return code == STORE ? new Store("tnt", 5, 100, 570) : null; }
     @Override public String name(int code) { return NAMES.get(code); }

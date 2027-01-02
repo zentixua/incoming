@@ -71,15 +71,14 @@ final class Page {
         return false;
     }
 
-    Page with(long moment, int in, int code, Laws laws) { return with(moment, new int[]{in}, new int[]{code}, laws); }
-
-    /** All the changes of one moment at once. */
-    Page with(long moment, int[] in, int[] code, Laws laws) {
-        TreeMap<Integer, Integer> now = new TreeMap<>();
+    /** All the changes of one moment at once: code by place. */
+    Page with(long moment, Map<Integer, Integer> to, Laws laws) {
         int a = count(moment), b = count(moment + 1);
+        TreeMap<Integer, Integer> now = new TreeMap<>();
         for (int k = a; k < b; k++) now.put(where[k], what[k]);
+        now.putAll(to);
         Seen s = seen;
-        for (int k = 0; k < in.length; k++) { now.put(in[k], code[k]); s = s.and(in[k], code[k], laws); }
+        for (var e : to.entrySet()) s = s.and(e.getKey(), e.getValue(), laws);
         int m = now.size(), n = when.length - (b - a) + m, k = a;
         long[] w = new long[n];
         int[] p = new int[n], q = new int[n];

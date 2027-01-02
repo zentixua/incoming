@@ -71,7 +71,7 @@ class SeamTest {
             @Override public double warmth(int x, int y, int z) { return 288; }
             @Override public double wind(int axis) { return 0; }
         };
-        List<Heat.Warm> lit = List.of(new Heat.Warm(0, 0, 0, LOG, 0, Map.of(), 0));
+        List<Heat.Warm> lit = List.of(new Heat.Warm(0, 0, 0, LOG, 0, new TreeMap<>(), 0));
         Heat.Answer whole = s.heat().on(lit, p, s.facts(), 4), half = s.heat().on(s.heat().on(lit, p, s.facts(), 1.5).now(), p, s.facts(), 2.5);
         assertEquals(whole.now(), half.now());
         assertFalse(whole.now().isEmpty());

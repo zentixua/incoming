@@ -3,7 +3,7 @@ package ua.zentix.laws.seam;
 import ua.zentix.destruction.law.Cells;
 
 import java.util.List;
-import java.util.Map;
+import java.util.SortedMap;
 
 /**
  * Warmth and turning: what is hot warms what is beside it, and what is warm enough and has what it needs becomes something else. A slow law: it goes in steps whose length follows from the age of the fire alone, and can be asked at any
@@ -17,7 +17,7 @@ public interface Heat {
      * @param lost   mg that are gone of it already, by substance
      * @param since  s since it took fire, or below 0: it does not burn
      */
-    record Warm(int x, int y, int z, int code, double joules, Map<String, Long> lost, double since) {}
+    record Warm(int x, int y, int z, int code, double joules, SortedMap<String, Long> lost, double since) {}
 
     /** The place of a fire. */
     interface Place {
@@ -44,5 +44,5 @@ public interface Heat {
     record Answer(List<Warm> now, List<Turned> turned, List<Gives> gives) {}
     record Turned(int x, int y, int z, int was, int now) {}
     /** Into the air over or beside that block, kg by substance, oxygen that was used below 0. {@code speed}: m/s upward, of the flame's top. */
-    record Gives(int x, int y, int z, double joules, Map<String, Double> kg, double speed) {}
+    record Gives(int x, int y, int z, double joules, SortedMap<String, Double> kg, double speed) {}
 }
