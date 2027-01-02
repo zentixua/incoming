@@ -40,7 +40,7 @@ public final class FarTold {
     static final int SQUARE = 5;
     private static final int SIDE = 1 << SQUARE;
     private static final int EVERY = 20;
-    /** Played less than this, ticks: they have no far picture of this world that could be out of date. */
+    /** Played less than this, ticks: they have no far picture of this world that could be out of date, unless the server gives them one ({@link VoxyLods#givenLand}). */
     private static final int NEW = 1200;
 
     /** By burst ({@link #key}): squares a player's far picture has as they are now. */
@@ -138,7 +138,7 @@ public final class FarTold {
         for (NuclearWorld.Settling s : world.settling(level)) unsettled.add(s.detonation());
         for (ServerPlayer p : eyes) {
             Told told = p.getData(ModAttachments.FAR_TOLD);
-            boolean fresh = !here.containsKey(p.getUUID()) && p.getStats().getValue(Stats.CUSTOM.get(Stats.PLAY_TIME)) < NEW;
+            boolean fresh = !here.containsKey(p.getUUID()) && p.getStats().getValue(Stats.CUSTOM.get(Stats.PLAY_TIME)) < NEW && !VoxyLods.givenLand(p);
             Here h = here.computeIfAbsent(p.getUUID(), k -> new Here());
             // what is on its way to them may still be lost if they leave now
             boolean calm = h.todo.isEmpty() && h.later.isEmpty() && VoxyLods.hasAll(p) && FarLods.get(level).owesNothing(p.getUUID()), still = calm && h.calm;

@@ -7,6 +7,7 @@ import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -513,6 +514,16 @@ public final class VoxyLods {
     /** The player's client has Voxy. Server thread. */
     public static boolean shows(ServerPlayer player) {
         return get(player.server).viewers.containsKey(player.getUUID());
+    }
+
+    private static final ResourceLocation LSS_SESSION = ResourceLocation.fromNamespaceAndPath("lss", "session_config");
+
+    /**
+     * LOD Server Support fills this player's far picture with land they have never been near, as it lies on the server's disk: struck land whose ruins are not written yet stands whole there.
+     * Its channel is on the connection only where both sides have it.
+     */
+    public static boolean givenLand(ServerPlayer player) {
+        return player.connection != null && player.connection.getConnection().channel() != null && player.connection.hasChannel(LSS_SESSION);
     }
 
     /** Nothing waits to be sent to this player's far picture. Server thread. */

@@ -6,10 +6,12 @@ import it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
+import net.minecraft.network.ConnectionProtocol;
 import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
@@ -25,6 +27,7 @@ import net.neoforged.fml.util.ObfuscationReflectionHelper;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.network.registration.ChannelAttributes;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.compat.DhUpdates;
 import ua.zentix.incoming.compat.FarPicture;
@@ -178,6 +181,20 @@ public final class SuddenFarGameTests {
             });
         }
 
+        /** Never here before, on a line with LOD Server Support at both ends. */
+        void given(GameTestHelper h) {
+            player.getStats().setValue(player, Stats.CUSTOM.get(Stats.PLAY_TIME), 0);
+            EmbeddedChannel line = new EmbeddedChannel();
+            Connection connection = new Connection(PacketFlow.SERVERBOUND);
+            ObfuscationReflectionHelper.setPrivateValue(Connection.class, connection, line, "channel");
+            ChannelAttributes.getOrCreateCommonChannels(connection, ConnectionProtocol.PLAY).add(ResourceLocation.fromNamespaceAndPath("lss", "session_config"));
+            player.connection = new ServerGamePacketListenerImpl(level.getServer(), connection, player, CommonListenerCookie.createInitial(player.getGameProfile(), false)) {
+                @Override
+                public void send(Packet<?> packet, @Nullable PacketSendListener listener) {}
+            };
+            StrikeGameTests.afterTest(h, line::finishAndReleaseAll);
+        }
+
         void in() {
             byId.put(player.getUUID(), player);
             level.players().add(player);
@@ -200,8 +217,18 @@ public final class SuddenFarGameTests {
     /** Struck while nobody was there and written to the disk since: who comes later is told of it, and once. */
     @GameTest(template = "range", timeoutTicks = 6000, batch = "nuke_sudden_far_later", skyAccess = true, manualOnly = true)
     public static void whoComesLaterIsTold(GameTestHelper h) {
+        later(h, 35000, false);
+    }
+
+    /** One new to the world, whom LOD Server Support gives the land as it lay on the disk before the ruins: told as well, or the city stands whole for them alone. */
+    @GameTest(template = "range", timeoutTicks = 6000, batch = "nuke_sudden_far_new", skyAccess = true, manualOnly = true)
+    public static void whoIsNewAndGivenTheLandIsTold(GameTestHelper h) {
+        later(h, 41000, true);
+    }
+
+    private static void later(GameTestHelper h, int away, boolean fresh) {
         ServerLevel level = h.getLevel();
-        ChunkPos t = PrepUnloadGameTests.site(h, 35000);
+        ChunkPos t = PrepUnloadGameTests.site(h, away);
         for (ChunkPos c : ChunkPos.rangeClosed(t, LAND).toList()) RegionFiles.write(level, c, ChunkSerializer.write(level, RuinSettleGameTests.fixture(level, c, GROUND)));
         List<ChunkPos> looked = ChunkPos.rangeClosed(t, LOOKED).toList();
         Vec3 burst = new Vec3(t.getMiddleBlockX() + .5, GROUND + 1, t.getMiddleBlockZ() + .5);
@@ -209,6 +236,7 @@ public final class SuddenFarGameTests {
         Detonation d = new Detonation(events.nextId(), burst, GROUND + 1, 1, true, level.getGameTime() - 2000, 0, 0, 20_000, 7, .25f, false, Detonation.OLD_WAVE);
         events.add(d, level);
         Came came = new Came(h, t);
+        if (fresh) came.given(h);
         int[] stage = {0};
         long[] paced = {0}, since = {0};
         h.onEachTick(() -> {

@@ -53,6 +53,10 @@ class Line(soak.Soak):
         p.write_text(p.read_text() + f"\nlevel-type=minecraft\\:flat\ngenerator-settings={GROUND}\n")
         # up to 1 Mt; a new server allows 100 kt
         (soak.SERVER / "defaultconfigs").mkdir(exist_ok=True)
+        # the clients draw nothing, and smoke solved on the processor takes each 2 GB
+        for name in self.names:
+            (soak.RUN / name / "config").mkdir(parents=True, exist_ok=True)
+            (soak.RUN / name / "config/zentix_effects-client.toml").write_text('smoke_quality = "OFF"\n')
         (soak.SERVER / "defaultconfigs/incoming-server.toml").write_text("[nuclear]\nmax_yield = 1000\n" + (f'wave_speed = {self.line.wave}\n[scale]\nscale_preset = "CUSTOM"\n' if self.line.wave else ""))
 
     def client_env(self, name):
@@ -77,6 +81,8 @@ class Line(soak.Soak):
         for n in late:
             (soak.RUN / n).mkdir(parents=True, exist_ok=True)
             (soak.RUN / n / "soak.txt").write_text("out")
+        # from the first packet on: what else sends (LOD Server Support) measures the line too, and one that turned slow before the burst is no slow line
+        self.shape(self.line.takes[0][1])
         self.start_clients([n for n in self.names if n not in late])
         self.rcon("gamemode spectator @a")
         for n, (kt, who) in enumerate(self.line.takes):
@@ -89,6 +95,7 @@ class Line(soak.Soak):
 
     def take(self, n, kt, who):
         x, z = self.at(n), 0
+        self.shape(who)
         for i, (name, (where, *_)) in enumerate(zip(self.names, who)):
             if where.startswith("new@"):
                 continue
@@ -98,8 +105,6 @@ class Line(soak.Soak):
         time.sleep(self.line.settle)
         if self.line.far_picture:
             self.tops(x, z, f"houses-{n + 1}.txt")
-        self.shape(who)
-        time.sleep(5)
         launched = time.time()
         if kt == "raid":
             self.rcon("soak")
@@ -134,8 +139,10 @@ class Line(soak.Soak):
             do()
         while time.time() * 1000 < marks["burst"] + self.line.seconds * 1000:
             time.sleep(1)
+        for name, client in zip(self.names, self.clients):
+            if client.poll() is not None:
+                raise RuntimeError(f"the game of {name} ended by itself, not by the server (short of memory?): {soak.RUN / (name + '.out')}")
         marks |= {"end": int(time.time() * 1000), "ticks": self.rcon("soak"), "online": self.rcon("list")}
-        self.shape([("", 0, 0)] * len(who))
         for name in self.names:
             shutil.copy(soak.SERVER / f"line-{name}.jsonl", soak.RUN)
         (soak.RUN / f"take-{n + 1}.json").write_text(json.dumps(marks))
@@ -198,14 +205,14 @@ def table(d, take):
         print(f"  {name}: " + ", ".join(f"{k} {n} = {b / 2**20:.1f} MB" for k, (n, b) in top), file=sys.stderr)
 
 
-    far_picture(d, take, marks)
+    if (d / f"ruins-{take.stem.split('-')[1]}.txt").exists():
+        far_picture(d, take, marks)
+        burnt_land(d, take, marks)
 
 
 def far_picture(d, take, marks):
     """By player: of all houses of the city, how many had lost 3 blocks of height in the far picture by a time. A player who never saw the city is taken for one who knows it from before."""
     n = take.stem.split("-")[1]
-    if not (d / f"ruins-{n}.txt").exists():
-        return
     read = lambda f: {(x, z): (top, due) for x, z, top, due in (map(int, r.split()) for r in open(d / f))}  # noqa: E731
     ruins = read(f"ruins-{n}.txt")
     wave = {c: due / 20 for c, (_, due) in ruins.items()}
@@ -216,7 +223,7 @@ def far_picture(d, take, marks):
     for name, (where, mbit, trip) in zip(marks["names"], marks["who"]):
         fell, again, ahead, last = {}, 0, 0, {}
         for row in open(d / f"picture-{name}.txt"):
-            t, x, z, top = row.split()
+            t, x, z, top, *_ = row.split()
             c, at = (int(x), int(z)), (int(t) - marks["burst"]) / 1000
             if c not in houses or at >= (marks["end"] - marks["burst"]) / 1000:
                 continue
@@ -236,6 +243,25 @@ def far_picture(d, take, marks):
         late = sorted(at - wave[c] for c, at in fell.items())
         of = lambda q: f"{late[int(len(late) * q)]:.1f}" if late else "-"  # noqa: E731
         print(f"| {where} {line_of(mbit, trip)} | {by(15)} | {by(30)} | {by(60)} | {len(fell)} | {again} | {of(.5)} / {of(.95)} | {ahead} | {len(last)} | {sum(houses[c] - t < 3 <= houses[c] - ruins[c][0] for c, t in last.items())} |")
+
+
+def burnt_land(d, take, marks):
+    """Land round the city, by rings: what share of the chunks each player's far picture knows has lost half of its grass and more, at the end."""
+    at = Line.at(int(take.stem.split("-")[1]) - 1) >> 4
+    rings = [(r, r + 32) for r in range(56, 248, 32)]
+    print("\n| player | " + " | ".join(f"{a * 16}-{b * 16} m: known, burnt" for a, b in rings) + " |")
+    print("|" + "---|" * (len(rings) + 1))
+    for name, (where, mbit, trip) in zip(marks["names"], marks["who"]):
+        last = {}
+        for row in open(d / f"picture-{name}.txt"):
+            t, x, z, *of = row.split()
+            if len(of) == 2 and int(t) <= marks["end"]:
+                last[int(x), int(z)] = int(of[1])
+        cells = []
+        for a, b in rings:
+            own = [g for (x, z), g in last.items() if a <= max(abs(x - at), abs(z)) < b]
+            cells.append(f"{len(own)}, {100 * sum(g < 128 for g in own) / len(own):.0f} %" if own else "-")
+        print(f"| {where} {line_of(mbit, trip)} | " + " | ".join(cells) + " |")
 
 
 def take(text):
