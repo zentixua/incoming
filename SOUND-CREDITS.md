@@ -15,6 +15,7 @@ CC BY recordings are used with attribution. Thanks to the authors.
 | Bertsz | <https://freesound.org/s/524307/> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | modified |
 | burning-mir | <https://freesound.org/s/155142/> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | modified |
 | Christian Morton, U.S. Army | <https://www.dvidshub.net/video/902897> | [Public domain](https://commons.wikimedia.org/wiki/Template:PD-USGov) | modified |
+| Christian Morton, U.S. Army | <https://www.dvidshub.net/video/975591> | [Public domain](https://commons.wikimedia.org/wiki/Template:PD-USGov) | modified |
 | craigsmith | <https://freesound.org/s/437910/> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | modified |
 | craigsmith | <https://freesound.org/s/437917/> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | modified |
 | craigsmith | <https://freesound.org/s/438346/> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | modified |
@@ -61,7 +62,6 @@ CC BY recordings are used with attribution. Thanks to the authors.
 | musicace17 | <https://freesound.org/s/486551/> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | modified |
 | NenadSimic | <https://freesound.org/s/149966/> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | modified |
 | NeoSpica | <https://freesound.org/s/426174/> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | modified |
-| Nicholas Chopp, U.S. Army | <https://www.dvidshub.net/video/847363> | [Public domain](https://commons.wikimedia.org/wiki/Template:PD-USGov) | modified |
 | nick121087 | <https://freesound.org/s/232244/> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | modified |
 | nicotep | <https://freesound.org/s/547900/> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | modified |
 | Nox_Sound | <https://freesound.org/s/550342/> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | modified |

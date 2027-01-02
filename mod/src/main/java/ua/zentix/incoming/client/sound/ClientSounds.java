@@ -1,6 +1,7 @@
 package ua.zentix.incoming.client.sound;
 
 import ua.zentix.base.api.Trace;
+import ua.zentix.incoming.client.LeftWorld;
 import ua.zentix.scene.sound.OwnSources;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -41,6 +42,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.DoubleFunction;
 import java.util.stream.Stream;
 import ua.zentix.scene.sound.SoundTrace;
 
@@ -56,6 +58,10 @@ import ua.zentix.scene.sound.SoundTrace;
  * layers play (hold an OpenAL channel), at most {@link VoiceBudget#CAP} simultaneously.
  */
 public final class ClientSounds {
+    static {
+        LeftWorld.session(ClientSounds::reset);
+    }
+
     /** Nuke channels: four fire-roar loops, wind feeding the fire, tinnitus, two sirens. A front's own ten ({@code NukeSounds.Schedule}) last seconds and come out of the world's reserve, as do the ground's before it ({@code TremorSounds}: five loops, a push, at most 14 crumbs in a mine). */
     static final int NUKE = 4 + 1 + 1 + 2;
     /** What the mod plays beside the shared mix ({@link Ear}). */
@@ -447,12 +453,14 @@ public final class ClientSounds {
      * Along the path air absorbs highs; an intervening hill or house muffles ({@link SoundFilters}).
      */
     public static void atEar(SoundEvent event, Vec3 source, float volume, float pitch) {
-        start(shot(event, source, volume, pitch));
+        start(shot(event, source, volume, pitch, Ear::farAir));
     }
 
-    /** A launch, like {@link #atEar(SoundEvent, Vec3, float, float)}: near by it is over its file ({@link Loud}), {@code volume} up to {@link Loudness#LIFT}. */
+    /** A launch, like {@link #atEar(SoundEvent, Vec3, float, float)}: near by it is over its file ({@link Loud}), {@code volume} up to {@link Loudness#LIFT}.
+     *  Its recordings are near ones with no air in them, so the path takes their highs down to the filter's own end (40 dB,
+     *  about 1.2 km): {@link Ear#farAir} stops at 12 dB, for recordings already muffled. */
     static void launch(SoundEvent event, Vec3 source, float volume, float pitch) {
-        Shot s = shot(event, source, volume, pitch);
+        Shot s = shot(event, source, volume, pitch, SoundFilters::air);
         s.most = Loudness.LIFT;
         start(s);
     }
@@ -462,10 +470,10 @@ public final class ClientSounds {
         Minecraft.getInstance().getSoundManager().play(sound);
     }
 
-    private static Shot shot(SoundEvent event, Vec3 source, float volume, float pitch) {
+    private static Shot shot(SoundEvent event, Vec3 source, float volume, float pitch, DoubleFunction<Float> air) {
         Vec3 ear = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         float open = SoundFilters.open(ear, source.add(0, 1.5, 0));
-        float highs = Ear.farAir(ear.distanceTo(source)) * SoundFilters.blockedHighs(open);
+        float highs = air.apply(ear.distanceTo(source)) * SoundFilters.blockedHighs(open);
         return new Shot(event.getLocation(), volume, pitch, Ear.toward(ear, source), SoundFilters.blockedGain(open), highs);
     }
 

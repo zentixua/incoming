@@ -5,6 +5,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.util.RandomSource;
 import org.joml.FrustumIntersection;
 import ua.zentix.base.api.Air;
+import ua.zentix.incoming.client.LeftWorld;
 import ua.zentix.incoming.client.fx.ClientAir;
 import ua.zentix.incoming.client.fx.layer.FxFrame;
 import ua.zentix.incoming.client.fx.layer.FxQuads;
@@ -23,6 +24,10 @@ import java.util.Arrays;
  */
 public final class FxPool {
     public static final FxPool INSTANCE = new FxPool();
+
+    static {
+        LeftWorld.session(INSTANCE::clear);
+    }
 
     final RandomSource random = RandomSource.create();
     private final FxParticle[] parts = new FxParticle[FxBudget.total()];
