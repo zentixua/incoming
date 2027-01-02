@@ -58,7 +58,11 @@ public final class Run implements Laws {
     /** Blocks between these corners, both included, were changed in this tick by whoever says so: what those bore that are gone is judged. What he has put there stands until something comes to it. */
     public static Mail touched(long deed, long from, long to) { return new Touched(deed, from, to); }
     /** The same of these blocks alone, which another law or the game has taken in this tick. */
-    public static Mail took(long deed, long[] at) { return new Took(deed, at); }
+    public static Mail took(long deed, long[] at, boolean slow) { return new Took(deed, at, slow); }
+    /** Ticks: what comes to one building bit by bit, rubble and fire, is one question for so many (G): in each tick a tower would be asked anew. Counted by the world's clock, so that all of it meets. */
+    public static final int EVERY = 10;
+    /** From that tick to the next such question. */
+    public static long next(long tick) { return EVERY - Math.floorMod(tick, EVERY); }
     /** So much of its strength each of these blocks of one chunk has left, 0 to 1, by what it is: to be heard as a {@link Line.Rule}. */
     public static Mail weak(long deed, long[] at, int[] code, float[] left) { return new Weak(deed, at, code, left); }
     /** Whether these still bear what they have to: after a {@link #weak} that says something new. */
@@ -227,14 +231,22 @@ public final class Run implements Laws {
 
     private void took(Step s, Took t, Hits hits) {
         s.own(toSet(t.chunks()));
+        // blocks beside those of a building that will remember them
+        Set<Long> later = new TreeSet<>(Hangs.ORDER);
         for (long at : t.at()) {
             long d = t.deed();
+            Awake up = t.slow() ? of(s, at) : null;
+            if (up != null && up.until() > s.tick + EVERY) {
+                for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) { long b = At.of(At.x(at) + dx, At.y(at) + dy, At.z(at) + dz); if (dx * dx + dy * dy + dz * dz <= 2 && At.y(b) >= bottom && At.y(b) < top && built(s.at(b)) && !s.loose(b)) later.add(b); }
+                continue;
+            }
             if (d == 0) { Awake a = of(s, at); if (a == null || !a.shaken()) continue; d = a.deed(); }
             int was = s.was(at);
             if (was == 0 || was == s.at(at) || built(s.at(at))) continue;
             hits.absent.merge(at, d, Math::min);
             hits.lost.add(at);
         }
+        if (!later.isEmpty()) s.send(next(s.tick), new Asks(t.deed(), later.stream().mapToLong(a -> a).toArray(), new long[0]));
     }
     /** The building that is awake and had that block till now. */
     static Awake of(Step s, long at) {
@@ -300,7 +312,7 @@ public final class Run implements Laws {
     long ticks(Burst b, double r) { return Math.max(b.given() ? 1 : (long) Math.ceil(r / 20), Math.max(1, (long) Math.ceil(solvers.front().arrives(curve(b), r) * 20))); }
 
     @Override public boolean parts(int was, int now) { return built(was) && !built(now); }
-    @Override public Mail gone(long[] at) { return new Took(0, at); }
+    @Override public Mail gone(long[] at) { return new Took(0, at, false); }
 
     @Override public long mg(int c) { return c == 0 ? 0 : Math.round(stuff(c).mass() * 1e6); }
     /** Land carries nothing from one end to the other: only what is built does. */

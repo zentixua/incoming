@@ -119,10 +119,10 @@ final class Mails {
         }
         public void write(DataOutput o) throws IOException { o.writeByte(12); o.writeLong(deed); o.writeLong(from); o.writeLong(to); }
     }
-    /** These blocks went without a burst: another law or somebody's hands took them. What hung on them is judged in that name; with no deed, in the name of whoever keeps the building they were of awake, and if nobody does, it is as found. */
-    record Took(long deed, long[] at) implements Mail {
+    /** These blocks went without a burst: another law or somebody's hands took them. What hung on them is judged in that name; with no deed, in the name of whoever keeps the building they were of awake, and if nobody does, it is as found. {@code slow}: they go one after another for minutes, as by a fire: a building that is awake knows what it has lost, and is asked for all of half a second together. */
+    record Took(long deed, long[] at, boolean slow) implements Mail {
         public long[] chunks() { return Mails.chunks(at); }
-        public void write(DataOutput o) throws IOException { o.writeByte(16); o.writeLong(deed); Bytes.longs(o, at); }
+        public void write(DataOutput o) throws IOException { o.writeByte(16); o.writeLong(deed); Bytes.longs(o, at); o.writeBoolean(slow); }
     }
     /** These blocks have more to bear than before, or bear less: do they still? {@code fresh}: what has come to lie on them since anybody looked. */
     record Asks(long deed, long[] at, long[] fresh) implements Mail {
@@ -159,7 +159,7 @@ final class Mails {
             case 13 -> Ruled.read(i);
             case 14 -> new Judge(i.readLong(), i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble());
             case 15 -> new Sweep(i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readUTF(), i.readLong());
-            case 16 -> new Took(i.readLong(), Bytes.longs(i));
+            case 16 -> new Took(i.readLong(), Bytes.longs(i), i.readBoolean());
             case 17 -> new Asks(i.readLong(), Bytes.longs(i), Bytes.longs(i));
             case 18 -> Weak.read(i);
             case 12 -> new Touched(i.readLong(), i.readLong(), i.readLong());

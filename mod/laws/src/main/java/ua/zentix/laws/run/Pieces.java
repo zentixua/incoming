@@ -153,7 +153,7 @@ final class Pieces {
         if (by.outside) s.let(new Loose(r.deed(), p, c, mg, 0, 0, 0)); else again(r.deed(), p, c, mg, at);
     }
 
-    /** What has come to lie weighs on what bears it. A heap comes down over a second or two and one building is asked once for what came in half a second (G): a fall of a tower would else ask it in each tick. */
+    /** What has come to lie weighs on what bears it; what came in half a second is one question ({@link Run#EVERY}). */
     private void bears(Rest r, int c, Set<Long> gone) {
         if (c == 0 || !r.fresh() || !s.falls(r.deed()) || gone.contains(r.at()) || !s.loose(r.at())) return;
         long b = Loads.bears(s, by, r.at());
@@ -162,9 +162,8 @@ final class Pieces {
         // a building with a plan is not asked about the rest of the land
         Awake of = Run.of(s, b);
         if (by.outside && of != null) s.foot(a, Run.toSet(of.chunks()));
-        s.send(EVERY - s.tick % EVERY, a);
+        s.send(Run.next(s.tick), a);
     }
-    private static final int EVERY = 10;
 
     /** From rest, from there. */
     private void again(long deed, Write.Piece p, int code, long mg, long from) {

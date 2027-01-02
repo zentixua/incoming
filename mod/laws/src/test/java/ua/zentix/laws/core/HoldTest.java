@@ -45,7 +45,7 @@ class HoldTest {
         long[] mine = {At.of(0, 1, 0), At.of(0, 1, 2), At.of(6, 1, 0), At.of(6, 1, 2)};
         for (long a : mine) sets(g, a, 0);
         for (int x = 20; x <= 26; x += 6) for (int z : new int[]{0, 2}) sets(g, At.of(x, 1, z), 0);
-        g.journal.hear(new Line.Give(0, Run.took(DEED, mine)));
+        g.journal.hear(new Line.Give(0, Run.took(DEED, mine, false)));
         over(g);
         assertEquals(21, took(g, 3));
         assertTrue(g.history.keySet().stream().noneMatch(k -> Integer.parseInt(k.split(" ")[1]) >= 20), () -> "" + g.history);
@@ -61,13 +61,24 @@ class HoldTest {
             for (int t = 5; t < 120; t += 4) s.burst(t, 0, 50, 0, 50, .1);
             Game g = game(s);
             ticks(g, 3);
-            if (shaken) { sets(g, At.of(3, 4, 1), 0); g.journal.hear(new Line.Give(0, Run.took(DEED, new long[]{At.of(3, 4, 1)}))); }
+            if (shaken) { sets(g, At.of(3, 4, 1), 0); g.journal.hear(new Line.Give(0, Run.took(DEED, new long[]{At.of(3, 4, 1)}, false))); }
             ticks(g, 20);
             assertEquals(0, took(g, 3));
             for (long a : new long[]{At.of(0, 1, 0), At.of(0, 1, 2), At.of(6, 1, 0), At.of(6, 1, 2)}) sets(g, a, 0);
             over(g);
             assertEquals(shaken ? 21 : 0, took(g, 3));
         }
+    }
+
+    /** A fire takes one post after the other: a house that is awake remembers each, and all together are too many. */
+    @Test
+    void whatBurnsThroughOneByOneIsAddedUp() {
+        Game g = game(table(BOARDS));
+        ticks(g, 3);
+        long[] posts = {At.of(0, 1, 0), At.of(0, 1, 2), At.of(6, 1, 0), At.of(6, 1, 2)};
+        for (long a : posts) { sets(g, a, 0); g.journal.hear(new Line.Give(0, Run.took(DEED, new long[]{a}, true))); ticks(g, 3); }
+        over(g);
+        assertEquals(21, took(g, 3));
     }
 
     /** What fire has left of the posts: most of it bears, a trace does not; the same number said of another block means nothing; and it is known after a stop. */
@@ -121,7 +132,7 @@ class HoldTest {
             Game g = new Game(s, Game.Ways.PLAIN, Scene.outside(), new Engine(Scene.outside()), new Drive());
             ticks(g, 3);
             sets(g, At.of(31, 0, 0), 0);
-            g.journal.hear(new Line.Give(0, Run.took(DEED, new long[]{At.of(31, 0, 0)})));
+            g.journal.hear(new Line.Give(0, Run.took(DEED, new long[]{At.of(31, 0, 0)}, false)));
             ticks(g, 3);
             List<Loose> up = g.engine.aloft();
             assertEquals(3 * high, up.stream().filter(l -> l.code() == STONE).count());

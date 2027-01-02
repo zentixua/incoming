@@ -210,8 +210,7 @@ public final class Destruction {
         if (!cause.may().breaks() || !Materials.of(level.getBlockState(at)).solid()) return;
         Support by = Support.of(level);
         if (by == null) DestructionMod.falls().weakened(level, at, left, cause);
-        else if (left > 0) by.weakened(level, at, left, cause);
-        else by.took(level, List.of(at), cause);
+        else by.weakened(level, at, left, cause);
     }
 
     /** A wave far away, where only glass gives way: windows go as it comes to them, over some ticks, from the middle outwards. What {@code field} answers false for is left. */

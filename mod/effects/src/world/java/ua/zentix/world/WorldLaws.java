@@ -41,8 +41,8 @@ import ua.zentix.laws.run.Run;
 /** The engine of consequences in the worlds of a server: where it is given something, and where the game's events reach it. */
 @Mod(Base.ID)
 public final class WorldLaws {
-    /** The one switch between today's way and the engine, for whoever develops it: {@code -Dzentix.laws=true}. */
-    public static final boolean ON = Boolean.getBoolean("zentix.laws");
+    /** The one switch between today's way and the engine, for whoever develops it: {@code -Dzentix.law=new}; {@code -Dzentix.laws=true} has the engine there with nothing given to it but by tests. */
+    public static final boolean ON = Boolean.getBoolean("zentix.laws") || "new".equals(System.getProperty("zentix.law"));
 
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, Base.ID);
     private static final Supplier<AttachmentType<Of>> LAWS = ATTACHMENTS.register("laws", () -> AttachmentType.builder(() -> new Of()).build());
@@ -152,13 +152,15 @@ public final class WorldLaws {
     /** These blocks go in this tick without a burst: another law has taken them, or what it does is over by the end of the tick. What they bore is judged then, in that name; a place where the same block stands on is none. */
     public static void took(ServerLevel level, Collection<BlockPos> at, Cause cause) {
         LevelLaws l = of(level);
-        if (l != null) l.hold.took(at, cause);
+        if (l != null) l.hold.took(at, cause, false);
     }
 
-    /** Heat or water has left that block this share of its strength, 0 to 1. It is kept for as long as the block stands. */
+    /** Heat or water has left that block this share of its strength, 0 to 1; at 0 it goes in this tick. It is kept for as long as the block stands. */
     public static void weakened(ServerLevel level, BlockPos at, float left, Cause cause) {
         LevelLaws l = of(level);
-        if (l != null) l.hold.weakened(at, left, cause);
+        if (l == null) return;
+        if (left > 0) l.hold.weakened(at, left, cause);
+        else l.hold.took(List.of(at), cause, true);
     }
 
     /** What was said ahead in the name of that cause and has not gone off yet does not. Said again with the same cause, it has moved. */

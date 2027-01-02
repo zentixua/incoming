@@ -13,7 +13,7 @@ public interface Support {
     /** These went in this tick, or go before it is over: what they bore is judged in the name of the cause. */
     void took(ServerLevel level, Collection<BlockPos> at, Cause cause);
 
-    /** That block has this share of its strength left, above 0. */
+    /** That block has this share of its strength left; 0: it goes before the tick is over. */
     void weakened(ServerLevel level, BlockPos at, float left, Cause cause);
 
     /** In that world; null: nobody but the law here. */

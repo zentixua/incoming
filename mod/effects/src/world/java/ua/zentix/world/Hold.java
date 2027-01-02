@@ -24,8 +24,8 @@ import ua.zentix.laws.run.Run;
 final class Hold {
     /** Of its strength: with more than this left nothing gives way, so nobody is asked (the margin with which things stand, as today's falls have it). The engine knows it all the same, for a blow that comes. */
     private static final float ASKS = .75f;
-    /** Ticks: what weakens in this time is one question, or a burning house would be asked about in each. And how often it is looked through for blocks that are others now. */
-    private static final int EVERY = 10, TIDY = 1200;
+    /** Ticks: how often it is looked through for blocks that are others now. */
+    private static final int TIDY = 1200;
 
     /** By place, the block it was and its share. */
     private record Left(int code, float share) {}
@@ -35,7 +35,7 @@ final class Hold {
     private final Deeds deeds;
     private final LevelLaws of;
     /** By who did it; the first in a tick first. */
-    private final Map<Cause, Set<Long>> taken = new LinkedHashMap<>(), asked = new LinkedHashMap<>();
+    private final Map<Cause, Set<Long>> taken = new LinkedHashMap<>(), burnt = new LinkedHashMap<>(), asked = new LinkedHashMap<>();
     private final Map<Long, Map<Long, Left>> weak = new HashMap<>();
     /** Chunks whose rule says something else than {@link #weak}, and whose doing it was. */
     private final Map<Long, Cause> news = new TreeMap<>();
@@ -60,12 +60,13 @@ final class Hold {
         return new BlockPos(At.x(at), At.y(at), At.z(at));
     }
 
-    void took(Collection<BlockPos> at, Cause cause) {
+    /** @param slow bit by bit, as by a fire */
+    void took(Collection<BlockPos> at, Cause cause, boolean slow) {
         // who wants nothing to come down has nothing judged
         if (at.isEmpty() || !cause.may().breaks()) return;
         for (BlockPos p : at) {
             long n = at(p);
-            if (cause.may().falls()) taken.computeIfAbsent(cause, c -> new TreeSet<>()).add(n);
+            if (cause.may().falls()) (slow ? burnt : taken).computeIfAbsent(cause, c -> new TreeSet<>()).add(n);
             Map<Long, Left> here = weak.get(At.chunk(n));
             if (here != null && here.remove(n) != null) news.put(At.chunk(n), cause);
         }
@@ -86,12 +87,14 @@ final class Hold {
     /** At the end of a tick, before the engine hears that it is over. */
     void tick() {
         if (++ticks % TIDY == 0) tidy();
-        if (!taken.isEmpty() || !asked.isEmpty()) {
-            Map<Cause, Set<Long>> gone = new LinkedHashMap<>(taken), ask = new LinkedHashMap<>(asked);
+        if (!taken.isEmpty() || !burnt.isEmpty() || !asked.isEmpty()) {
+            Map<Cause, Set<Long>> gone = new LinkedHashMap<>(taken), slow = new LinkedHashMap<>(burnt), ask = new LinkedHashMap<>(asked);
             taken.clear();
+            burnt.clear();
             asked.clear();
-            gone.forEach((c, l) -> of.hear(new Line.Give(0, Run.took(deeds.of(c), array(l)))));
-            long in = Math.floorMod(-(of.engine.world() + 1), EVERY);
+            gone.forEach((c, l) -> of.hear(new Line.Give(0, Run.took(deeds.of(c), array(l), false))));
+            slow.forEach((c, l) -> of.hear(new Line.Give(0, Run.took(deeds.of(c), array(l), true))));
+            long in = Run.next(of.engine.world() + 1);
             ask.forEach((c, l) -> of.hear(new Line.Give(in, Run.asks(deeds.of(c), array(l)))));
         }
         if (of.goes()) rules();
