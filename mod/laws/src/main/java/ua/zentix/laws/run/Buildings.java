@@ -213,11 +213,13 @@ final class Buildings {
         private void round(Set<Long> chunks) {
             int[] lo = {Integer.MAX_VALUE, Integer.MAX_VALUE}, hi = {Integer.MIN_VALUE, Integer.MIN_VALUE};
             for (long a : at) { lo[0] = Math.min(lo[0], At.x(a)); hi[0] = Math.max(hi[0], At.x(a)); lo[1] = Math.min(lo[1], At.z(a)); hi[1] = Math.max(hi[1], At.z(a)); }
-            int edge = 3, n = (int) burst.stream().filter(Blow::gas).count();
+            int edge = 3, low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
+            for (long a : at) { low = Math.min(low, At.y(a)); high = Math.max(high, At.y(a)); }
             add(chunks, lo[0] - edge, lo[1] - edge, hi[0] + edge, hi[1] + edge);
-            // the air of a charge among them, and several fronts of one moment are run anew
+            // the front of each charge among them is run anew as far as they go, by cells that stand out over that by an eighth; and the air it can fill round itself
             for (Blow b : burst) if (b.gas()) {
-                int x = At.x(b.from()), z = At.z(b.from()), far = Math.max(Math.max(x - lo[0], hi[0] - x), Math.max(z - lo[1], hi[1] - z)) + 3, air = 8 + (int) Math.ceil(Math.cbrt(b.kg())), r = n > 1 ? Math.max(air, Math.min(62, far)) : air;
+                int x = At.x(b.from()), y = At.y(b.from()), z = At.z(b.from()), far = Math.max(Math.max(Math.max(x - lo[0], hi[0] - x), Math.max(z - lo[1], hi[1] - z)), Math.max(y + 1 - low, high + 1 - y)) + 2;
+                int air = 8 + (int) Math.ceil(Math.cbrt(b.kg())), r = Math.max(far + far / 8 + 4, 3 + (int) Math.ceil(6 * Math.cbrt(b.kg())));
                 add(chunks, x - r, z - r, x + r, z + r);
                 add(chunks, lo[0] - air, lo[1] - air, hi[0] + air, hi[1] + air);
             }
