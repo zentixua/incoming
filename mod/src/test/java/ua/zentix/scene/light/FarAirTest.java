@@ -20,6 +20,9 @@ class FarAirTest {
     private boolean shadows;
     private boolean rough;
     private double crest = 3000;
+    /** How high the eye is over the plain, and the plain over the sea, m; whether the plain is water, which gives back the horizon. */
+    private double eye = 60, stands = 10;
+    private boolean water;
     /** Places whose direction could not be worked out. */
     private int lost;
     /** Of the usual field of view. */
@@ -29,23 +32,23 @@ class FarAirTest {
 
     private static double[] horizon(double x, double z) { double sun = Math.max(x / Math.hypot(x, z), 0); return new double[]{.3 + .4 * sun, .4 + .1 * sun, .5 - .1 * sun}; }
 
-    /** A frame of the eye 60 m up, looking {@code yaw} degrees round from east, {@code up} over the level, 70 by 40 degrees wide. */
+    /** A frame of the eye {@link #eye} m up, looking {@code yaw} degrees round from east, {@code up} over the level, 70 by 40 degrees wide. */
     private void frame(FarAir air, double yaw, double up, double seconds) { frame(air, yaw, up, seconds, 1); }
 
     private void frame(FarAir air, double yaw, double up, double seconds, double open) {
-        air.begin(.05, .9987, 0);
+        air.begin(.05, .9987, 0, stands + eye);
         for (double v = up - 20 * wide; v < up + 20 * wide; v += .5 * wide) for (double h = yaw - 35 * wide; h < yaw + 35 * wide; h += .7 * wide) {
             double a = Math.toRadians(h), e = Math.toRadians(v), x = Math.cos(e) * Math.cos(a), y = Math.sin(e), z = Math.cos(e) * Math.sin(a); double[] far = horizon(x, z);
-            double d = y < -.0005 ? 60 / -y : 1e9; if (d > ends) d = 1e9; if (hills > 0 && d > crest && y < (rough ? Math.max(Math.sin(h / 4), -1) : 1) * hills / crest) d = crest;
+            double d = y < -.0005 ? eye / -y : 1e9; if (d > ends) d = 1e9; if (hills > 0 && d > crest && y < (rough ? Math.max(Math.sin(h / 4), -1) : 1) * hills / crest) d = crest;
             if (d < 1e6) {
-                double left = Math.exp(-thick * d * FarAir.along(y * d / low)), lit = open * (shadows && Math.sin(d / 310 + h / 4) > 0 ? .45 : 1) * (.85 + .3 * Math.abs(Math.sin(h * 31 + v * 17)));
+                double left = water ? 1 - Math.pow(1 - Math.min(-y + .1, 1), 5) : Math.exp(-thick * Math.exp((60 - eye) / low) * d * FarAir.along(y * d / low)), lit = open * (shadows && Math.sin(d / 310 + h / 4) > 0 ? .45 : 1) * (.85 + .3 * Math.abs(Math.sin(h * 31 + v * 17)));
                 air.land(x, y, z, d, (float) (land[0] * lit * left + (haze != null ? haze[0] : far[0]) * open * (1 - left)), (float) (land[1] * lit * left + (haze != null ? haze[1] : far[1]) * open * (1 - left)), (float) (land[2] * lit * left + (haze != null ? haze[2] : far[2]) * open * (1 - left)), open); continue;
             }
             double lift = bright * Math.exp(-Math.max(v, 0) / 25); boolean white = cloud > 0 && Math.sin(h * 13 + v * 7) > .8;
             air.add(x, y, z, white ? cloud : (float) (far[0] * lift), white ? 1.5f * cloud : (float) (far[1] * lift), white ? .5f * cloud : (float) (far[2] * lift));
         }
         for (int i = 0; i < lost; i++) { air.add(Double.NaN, Double.NaN, Double.NaN, .5f, .5f, .5f); air.land(Double.NaN, Double.NaN, Double.NaN, 500, .5f, .5f, .5f, open); }
-        air.end(open, seconds); air.landed(seconds, 0);
+        air.end(open, seconds); air.landed(seconds);
     }
 
     private static double[] at(FarAir air, int way) {
@@ -94,7 +97,7 @@ class FarAirTest {
 
     @Test
     void nothingKnownIsOurOwnAir() {
-        FarAir air = new FarAir(); for (int i = 0; i < 50; i++) { air.begin(0, 1, 0); air.end(1, .1); air.go(OWN, 1, .1, OURS); }
+        FarAir air = new FarAir(); for (int i = 0; i < 50; i++) { air.begin(0, 1, 0, 60); air.end(1, .1); air.go(OWN, 1, .1, OURS); }
         for (int k = 0; k < 3; k++) assertEquals(OWN[k], at(air, 5)[k], 1e-6);
     }
 
@@ -114,16 +117,19 @@ class FarAirTest {
     void theSunsDiscIsLeftOut() {
         FarAir air = new FarAir();
         for (int i = 0; i < 40; i++) {
-            air.begin(1, 0, 0);
+            air.begin(1, 0, 0, 60);
             for (double v = -1; v < 5; v += .5) for (double h = -11; h < 11; h += .5) { double a = Math.toRadians(h), e = Math.toRadians(v), x = Math.cos(e) * Math.cos(a); float l = h * h + v * v < 49 ? 1 : .2f; air.add(x, Math.sin(e), Math.cos(e) * Math.sin(a), l, l, l); }
             air.end(1, .1); air.go(OWN, 1, .1, OURS);
         }
         assertEquals(.2, at(air, 0)[0], .01);
     }
 
-    /** What is left of a dark thing on the plain {@code off} m away, by what was read; the plain is 60 m under the eye. */
-    private static double left(FarAir air, double off) { return Math.exp(-(OURS + air.more()) * off * FarAir.along(-60 * air.high())); }
-    private double left(double off) { return Math.exp(-thick * off * FarAir.along(-60 / low)); }
+    /** What is left of a dark thing {@code off} m away and {@code up} m over the eye, by what was read; of one on the plain; and by the air as it is, {@link #thick} 60 m over the plain. */
+    private double left(FarAir air, double off, double up) {
+        float[] a = {(float) OURS, 0, 0, 1 / 1200f}; air.thicken(a, stands + eye, 1); return Math.exp(-off * (a[0] * FarAir.along(up * a[3]) + a[2]));
+    }
+    private double left(FarAir air, double off) { return left(air, off, -eye); }
+    private double left(double off) { return Math.exp(-thick * Math.exp((60 - eye) / low) * off * FarAir.along(-eye / low)); }
 
     /** What stands beside the land stands in its air: thin and thick, with the clouds' shadows on the land or without, by day and by night. */
     @Test
@@ -140,7 +146,7 @@ class FarAirTest {
         for (double is : new double[]{45, 600}) {
             FarAir air = new FarAir(); thick = 3e-4; low = is; hills = 250; rough = true; crest = 1500; for (int i = 0; i < 300; i++) step(air, 0, 1);
             double high = 1 / air.high(); assertTrue(is < 100 ? high < 130 : high > 130, is + " read as " + high);
-            double crestLeft = Math.exp(-thick * 1500 * FarAir.along(200 / low)); assertEquals(crestLeft, Math.exp(-(OURS + air.more()) * 1500 * FarAir.along(200 * air.high())), .15, "before a crest");
+            double crestLeft = Math.exp(-thick * 1500 * FarAir.along(200 / low)); assertEquals(crestLeft, left(air, 1500, 200), .15, "before a crest");
         }
     }
 
@@ -168,12 +174,35 @@ class FarAirTest {
         assertTrue(most < .12, "goes by " + most);
     }
 
+    /** An eye that rises, at once or in a climb that looks at the sky, leaves the low air on the land: smoke under it was gone for good. */
+    @Test
+    void lowAirStaysOnTheLandUnderAnEyeThatRises() {
+        for (double is : new double[]{12, 25, 45}) for (boolean climbs : new boolean[]{false, true}) {
+            FarAir air = new FarAir(); low = is; eye = 20; thick = 8e-4 * Math.exp(-60 / low); shadows = true; look(air, 0, 0, 300);
+            if (climbs) for (; eye < 250; eye += .8) look(air, 0, 35, 1); eye = 250;
+            for (int i = 0; i < 5; i++) { look(air, 0, -5, i * 20); assertEquals(left(1500), left(air, 1500), .15, is + (climbs ? " climbed, " : " at once, ") + i); }
+        }
+    }
+
+    /** One reading serves every eye: a camera far over the player sees the same air from its own height. */
+    @Test
+    void anotherEyeSeesTheSameAirFromItsOwnHeight() {
+        FarAir air = new FarAir(); low = 45; eye = 22; thick = 8e-4 * Math.exp(-60 / low); shadows = true; look(air, 0, 0, 300);
+        for (double at : new double[]{22, 80, 150, 250, 1000, 3000}) { eye = at; assertEquals(left(500), left(air, 500), .1, "from " + at); }
+    }
+
+    /** Water seen flat gives back the horizon, more with distance, as land in haze does: an open sea in clear air is no fog, and a coast in haze beyond it still tells. */
+    @Test
+    void waterIsNoHaze() {
+        for (double at : new double[]{10, 30, 60, 120}) { FarAir air = new FarAir(); water = true; stands = -.1; eye = at; look(air, 0, 0, 300); assertEquals(Math.exp(-OURS * 3000), left(air, 3000), .03, "from " + at); }
+    }
+
     /** Binoculars on a far strike for minutes, while the day goes on: only far land is seen, all of one colour, and the smoke must not come out of its air. */
     @Test
     void binocularsKeepTheAirThatWasKnown() {
         FarAir air = new FarAir(); thick = 4.8e-4; shadows = true; look(air, 0, 0, 300); double was = left(air, 2000);
         wide = .08; for (int i = 0; i < 1500; i++) step(air, 0, 1 - i * 2e-4);
-        assertEquals(was, left(air, 2000), .15);
+        assertEquals(was, left(air, 2000), .2, "what is not seen again is forgotten in ten minutes, a quarter of them here");
     }
 
     /** On a card the smoke kept the game's fog colour for good: a few directions that were no numbers had passed for known sky. */

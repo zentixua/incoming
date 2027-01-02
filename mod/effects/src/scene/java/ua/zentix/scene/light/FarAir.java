@@ -26,7 +26,7 @@ final class FarAir {
     private final double[] read = new double[3 * WAYS], known = new double[WAYS], shown = new double[3 * WAYS];
     private boolean begun;
     private final LandAir land = new LandAir();
-    private double ours = 5e-5, more, high, share;
+    private double ours = 5e-5, more, high, level, share;
     private final double[] hue = {1, 1, 1};
     private double lit;
 
@@ -40,11 +40,11 @@ final class FarAir {
     /** Mean of an air that thins to a third in a height of 1, on a way that rises by {@code u}: {@code along} of the shaders. */
     static double along(double u) { return Math.abs(u) < 1e-4 ? 1 : (1 - Math.exp(-Math.max(u, -40))) / Math.max(u, -40); }
 
-    void reset() { Arrays.fill(known, 0); Arrays.fill(read, 0); begun = false; lit = 0; land.reset(); more = high = share = 0; Arrays.fill(hue, 1); }
+    void reset() { Arrays.fill(known, 0); Arrays.fill(read, 0); begun = false; lit = 0; land.reset(); more = high = level = share = 0; Arrays.fill(hue, 1); }
 
-    /** A frame begins; the sun, and the moon opposite it. */
-    void begin(double x, double y, double z) {
-        sunX = x; sunY = y; sunZ = z; Arrays.fill(skies, 0); land.begin();
+    /** A frame begins; the sun, and the moon opposite it; {@code up}: the eye's height over the sea, m. */
+    void begin(double x, double y, double z, double up) {
+        sunX = x; sunY = y; sunZ = z; Arrays.fill(skies, 0); land.begin(up);
     }
 
     /** One place of its sky: the direction (unit) and linear light. */
@@ -62,8 +62,8 @@ final class FarAir {
         land.add(off, y * off, r / light, g / light, b / light, read[3 * w], read[3 * w + 1], read[3 * w + 2]);
     }
 
-    /** All of the land is told; {@code up}: the eye's height, m. */
-    void landed(double seconds, double up) { land.end(seconds, up, ours); }
+    /** All of the land is told. */
+    void landed(double seconds) { land.end(seconds, ours); }
 
     /** All of the frame is told. {@code light}: of the open sky then, which every reading is a share of; {@code seconds} since the last. */
     void end(double light, double seconds) {
@@ -106,7 +106,8 @@ final class FarAir {
             for (int k = 0; k < 3; k++) { double to = c[k] / sum, now = begun ? shown[3 * w + k] : own[k] / light; shown[3 * w + k] = now + (to - now) * a; }
         }
         double b = begun && anew ? 1 : 1 - Math.exp(-seconds / SLOW), extra = Math.max(land.thick() - ours, 0);
-        more += (extra * Math.exp(land.low() * land.high()) - more) * b; high += (land.high() - high) * b; share += (extra / (extra + ours) - share) * b; for (int k = 0; k < 3; k++) hue[k] += (land.hue(k) - hue[k]) * b;
+        // what stands over the land goes over, never what is at the eye: that changes by powers of e with the eye's height, and smoke under an eye that had risen was gone
+        if (more < 1e-9) { high = land.high(); level = land.level(); } more += (extra - more) * b; high += (land.high() - high) * b; level += (land.level() - level) * b; share += (extra / (extra + ours) - share) * b; for (int k = 0; k < 3; k++) hue[k] += (land.hue(k) - hue[k]) * b;
         begun = true;
     }
 
@@ -122,16 +123,28 @@ final class FarAir {
         return by;
     }
 
-    /** How much thicker than ours the air is at the eye, 1/m; 1 / the height it thins in, 1/m; how much of the air over the land is the pack's. */
-    double more() { return more; }
+    /** 1 / the height the pack's air thins in, 1/m; how much of the air over the land is the pack's. */
     double high() { return high; }
     double share() { return share; }
+
+    /**
+     * Our air and the pack's as one that thins with height, for an eye {@code up} m over the sea: as thick as both at the eye and at the land, and between them by one law. Told by the pack's height alone what is left of ours
+     * at a high eye grew below it as the pack's does, by powers of e, and hid all.
+     *
+     * @param air  of ours: haze, clean, weather, 1/m, and 1/height of haze; what our haze loses to the pack's low air counts as even, by what of it lies before a cloud some 1.3 km up (est.)
+     * @param part of the pack's thickness that is taken
+     */
+    void thicken(float[] air, double up, double part) {
+        double k = share, own = air[0], left = own * (1 - k), over = up - level, pack = more * part * Math.exp(Math.min(-over * high, 1)), eye = left + pack, w = (left * air[3] + pack * high) / Math.max(eye, 1e-12);
+        if (over > 1) w = Math.log((left * Math.exp(Math.min(over * air[3], 40)) + more * part) / Math.max(eye, 1e-12)) / over;
+        air[0] = (float) eye; air[2] += (float) (.6 * own * k); air[3] = (float) w;
+    }
 
     String describe() {
         StringBuilder s = new StringBuilder("known");
         for (double k : known) s.append(String.format(java.util.Locale.ROOT, " %.1f", k));
         float[] m = new float[3]; light(1, m);
-        s.append(String.format(java.util.Locale.ROOT, "; light %.3f %.3f %.3f of the open sky, of that by land %.2f %.2f %.2f; %.6f 1/m more than ours at the eye, %.6f on the land, a third of it %.0f m higher", m[0], m[1], m[2], hue[0], hue[1], hue[2], more, land.thick(), 1 / Math.max(high, 1e-6)));
+        s.append(String.format(java.util.Locale.ROOT, "; light %.3f %.3f %.3f of the open sky, of that by land %.2f %.2f %.2f; %.6f 1/m more than ours on the land, %.6f in all, %.0f m over the sea, a third of it %.0f m higher", m[0], m[1], m[2], hue[0], hue[1], hue[2], more, land.thick(), level, 1 / Math.max(high, 1e-6)));
         return s.toString();
     }
 

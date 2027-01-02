@@ -265,7 +265,7 @@ public final class NukePall {
         f.skyLight.set(SKY.sky[0], SKY.sky[1], SKY.sky[2]);
         f.sunLight.set(SKY.sun[0], SKY.sun[1], SKY.sun[2]);
         // airlight: the sky vanilla draws behind distant matter, without its sun, moon and stars (pall.glsl: pallAirLightOf); it dims with the sky under the flash
-        float[] fog = ua.zentix.incoming.client.fx.layer.FxLayer.fogColor(), far = ua.zentix.scene.light.PackAir.far(level, partial, fog, x, z);
+        float[] fog = ua.zentix.incoming.client.fx.layer.FxLayer.fogColor(), far = ua.zentix.scene.light.PackAir.far(level, partial, fog, x, z, false);
         float shownDay = (float) PallLight.display(NukeLight.daylight());
         float[] up = far == fog ? SKY.shown : far;      // a pack paints a sky of its own, and only its horizon is known
         f.airSky.set(up[0] * shownDay, up[1] * shownDay, up[2] * shownDay);
