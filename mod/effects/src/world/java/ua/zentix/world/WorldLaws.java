@@ -132,23 +132,6 @@ public final class WorldLaws {
         things.zentix$lies(l.things);
     }
 
-    /**
-     * A charge goes off there in so many ticks. What follows comes later, never within this call; said ahead, it is worked out ahead.
-     *
-     * @param substance what it is made of
-     */
-    public static void burst(ServerLevel level, BlockPos at, String substance, double kg, Cause cause, int in) {
-        LevelLaws l = of(level);
-        if (l == null) throw new IllegalStateException("the engine is off");
-        l.give(cause, in, deed -> Run.burst(deed, At.of(at.getX(), at.getY(), at.getZ()), substance, kg));
-    }
-
-    /** What was said ahead in the name of that cause and has not gone off yet does not. Said again with the same cause, it has moved. */
-    public static void off(ServerLevel level, Cause cause) {
-        LevelLaws l = of(level);
-        if (l != null) l.off(cause);
-    }
-
     private static volatile boolean asked;
 
     /** Gives the server the command {@code /why}: why a block fell or broke. In a mod's constructor; however many ask, there is one. */
@@ -185,6 +168,12 @@ public final class WorldLaws {
     public static boolean goes(ServerLevel level) {
         LevelLaws l = of(level);
         return l != null && l.goes();
+    }
+
+    /** For whoever looks why it does not end: what the engine is at, and what it waits for. */
+    public static String doing(ServerLevel level) {
+        LevelLaws l = of(level);
+        return l == null ? "off" : l.engine.doing();
     }
 
     /** What is due in all worlds, within the one budget of a tick. */

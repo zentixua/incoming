@@ -50,7 +50,13 @@ public final class Doors {
     public static final class TheFront implements Front {
         @Override public int reach(Curve c) { return OneFront.reach(wave(c), true); }
 
-        @Override public double arrives(Curve c, double r) { return new Way(c).arrives(r); }
+        /** Whoever asks asks for every distance of one charge, one after the other. */
+        @Override public double arrives(Curve c, double r) {
+            Way w = last;
+            if (w == null || !(w.c == c || w.c instanceof Tnt a && c instanceof Tnt b && a.kg == b.kg)) last = w = new Way(c);
+            synchronized (w) { return w.arrives(r); }
+        }
+        private volatile Way last;
 
         /** The way out from a charge, a tenth of a block after the other: each face of a field asks how long the front takes to it. */
         private static final class Way {
@@ -159,6 +165,8 @@ public final class Doors {
             boolean[] gone = before.clone();
             return new Work() {
                 private final List<Gone> went = new ArrayList<>();
+                /** By block: how far it has bent, and since when. */
+                private final double[] bends = new double[n], since = new double[n];
                 private double last, until;
                 private int next;
                 /** What it has become is asked for before anything else comes. */
@@ -192,7 +200,9 @@ public final class Doors {
                 }
 
                 private void ask(double now, boolean[] taken, List<Solid.Press> press) {
+                    Cells found = left(0);
                     Solid.Answer a = solid.ask(b, gone.clone(), taken, press);
+                    for (Solid.Press p : press) if (a.goes()[p.block()] == Solid.Goes.STANDS && !gone[p.block()] && !taken[p.block()]) bends(found, p.block(), b.x()[p.block()], b.y()[p.block()], b.z()[p.block()], p.face(), p.peak(), p.push(), now);
                     for (int i = 0; i < n; i++) {
                         if (taken[i]) { gone[i] = true; continue; }
                         if (gone[i] || a.goes()[i] == Solid.Goes.STANDS) continue;
@@ -200,6 +210,14 @@ public final class Doors {
                         went.add(new Gone(i, now, a.goes()[i] == Solid.Goes.FALLS, a.vx()[i], a.vy()[i], a.vz()[i]));
                     }
                     last = Math.max(last, now);
+                }
+
+                /** That face has had so much: how far its block has bent by it. One that goes all the same is not told of ({@link #bent}). */
+                private void bends(Cells in, int i, int x, int y, int z, int face, double peak, double push, double when) {
+                    // as the laws themselves: less is no push on a wall
+                    if (peak < 300 || push <= 0) return;
+                    double share = Math.min(.99, Break.strain(Break.press(in, x, y, z, peak, push, face ^ 1)));
+                    if (share >= SEEN && share > bends[i]) { bends[i] = share; since[i] = when; }
                 }
 
                 private void front(Burst u) {
@@ -237,6 +255,7 @@ public final class Doors {
                     java.util.Map<Long, Integer> index = new java.util.HashMap<>();
                     for (int k = 0; k < of.length; k++) index.put(key(x[k], y[k], z[k]), k);
                     double when = l.getFirst().when();
+                    double pushed = 0;
                     for (Blown.Gone g : w.answer()) {
                         int k = index.get(key(g.x(), g.y(), g.z())), i = of[k];
                         double[] v = new double[3];
@@ -246,9 +265,11 @@ public final class Doors {
                             for (int q = 0; q < 3; q++) v[q] = all == 0 ? 0 : v[q] / all * w.pace[k];
                         }
                         gone[i] = true;
+                        if (!g.fell()) pushed = Math.max(pushed, g.when());
                         went.add(new Gone(i, when + g.when(), g.fell(), v[0], v[1], v[2]));
                         last = Math.max(last, when + g.when());
                     }
+                    for (int k = 0; k < of.length; k++) if (!gone[of[k]]) for (int q = 0; q < 6; q++) bends(now, of[k], x[k], y[k], z[k], q, w.most[6 * k + q], w.had[6 * k + q], when + pushed);
                 }
 
                 /** To the law all under 0 is ground. A charge in a cellar under the building lies lower than its lowest block: all of it is counted from the charge then. */
@@ -276,17 +297,22 @@ public final class Doors {
                     List<Blown.Gone> l = w.answer();
                     java.util.Map<Long, Integer> index = new java.util.HashMap<>();
                     for (int k = 0; k < of.length; k++) index.put(key(x[k], y[k], z[k]), k);
+                    double pushed = 0;
                     for (Blown.Gone g : l) {
                         int k = index.get(key(g.x(), g.y(), g.z())), i = of[k];
                         double[] v = g.fell() ? new double[3] : w.speed(k);
                         gone[i] = true;
+                        if (!g.fell()) pushed = Math.max(pushed, g.when());
                         went.add(new Gone(i, u.when() + g.when(), g.fell(), v[0], v[1], v[2]));
                         last = Math.max(last, u.when() + g.when());
                     }
+                    // the most it was asked with: what sucks it afterwards takes the push back, and not what it has bent
+                    for (int k = 0; k < of.length; k++) if (!gone[of[k]]) for (int q = 0; q < 6; q++) bends(now, of[k], x[k], y[k], z[k], q, w.under[6 * k + q], w.bore[6 * k + q], u.when() + pushed);
                 }
 
                 @Override public List<Gone> gone() { return went.stream().filter(g -> g.when() < until).sorted(Comparator.comparingDouble(Gone::when).thenComparingInt(Gone::block)).toList(); }
                 @Override public double rests() { return last; }
+                @Override public List<Bent> bent() { return IntStream.range(0, n).filter(i -> bends[i] > 0 && since[i] < until && !gone[i]).mapToObj(i -> new Bent(i, since[i], bends[i])).toList(); }
             };
         }
         private static long key(int x, int y, int z) { return (long) (x + 100_000) << 40 | (long) (y + 100_000) << 20 | z + 100_000; }

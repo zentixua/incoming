@@ -7,6 +7,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.client.LeftWorld;
 import ua.zentix.incoming.net.C2S;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.target.Sightings;
@@ -21,6 +22,10 @@ import java.util.List;
  * entity smoothly between replies; older sightings stay at their last seen position.
  */
 public final class MapPlayers {
+    static {
+        LeftWorld.session(MapPlayers::reset);
+    }
+
     /**
      * Marker: name (player username, also the remote target), position, type, friendly flag and seconds since seen (0 now).
      */

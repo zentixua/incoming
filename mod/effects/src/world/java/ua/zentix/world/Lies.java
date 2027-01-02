@@ -21,5 +21,8 @@ public interface Lies {
     /** What the game's own object is given to hold it, for no event is there. */
     interface Holder {
         void zentix$lies(@Nullable Lies by);
+
+        /** Whether the game knows that nothing lies there and does not read its save when it comes back. Server thread. */
+        boolean zentix$unread(long chunk);
     }
 }

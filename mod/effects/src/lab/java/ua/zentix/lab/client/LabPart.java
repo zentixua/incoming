@@ -6,16 +6,19 @@ import java.util.TreeSet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
+import ua.zentix.blast.run.Bursts;
 import ua.zentix.fire.Fires;
 import ua.zentix.lab.LabScene;
 import ua.zentix.sandbox.Command;
 import ua.zentix.sandbox.Sandbox;
 import ua.zentix.sandbox.SandboxPart;
 import ua.zentix.scene.Scene;
+import ua.zentix.world.WorldLaws;
 
 /**
  * The parts' scenes in the sandbox: {@code lab <scene> [cam]} plays a {@link LabScene} at a new place, seen from the scene's own eye, with {@code cam}
- * from the sandbox's camera; time: from its start.
+ * from the sandbox's camera; time: from its start. {@code law old|new}: whose word it is from now on what a burst takes of what is built ({@link Bursts#on}), for the same scene by both ways in one game; the
+ * engine must be there: {@code ORG_GRADLE_PROJECT_law=new tools/sandbox.sh start}.
  */
 @SandboxPart.Here
 public final class LabPart implements SandboxPart {
@@ -36,7 +39,18 @@ public final class LabPart implements SandboxPart {
     }
 
     @Override
+    public Set<String> actions() {
+        return Set.of("law");
+    }
+
+    @Override
     public void check(Command c) {
+        if (c.verb().equals("law")) {
+            c.need(1, 1);
+            c.oneOf(0, "old", "new");
+            if (!WorldLaws.ON && !"new".equals(System.getProperty("zentix.law"))) throw new IllegalArgumentException("no engine in this game: ORG_GRADLE_PROJECT_law=new tools/sandbox.sh start");
+            return;
+        }
         c.need(1, 2);
         if (c.args().size() > 1) c.oneOf(1, "cam");
         if (!LabScene.ALL.containsKey(c.args().getFirst()))
@@ -45,6 +59,10 @@ public final class LabPart implements SandboxPart {
 
     @Override
     public void run(Command c, Sandbox box) {
+        if (c.verb().equals("law")) {
+            box.onServer(server -> Bursts.on = c.args().getFirst().equals("new"));
+            return;
+        }
         LabScene scene = LabScene.ALL.get(c.args().getFirst());
         box.sameAir();
         box.freshSite(STEP);

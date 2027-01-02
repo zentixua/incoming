@@ -62,6 +62,15 @@ public final class EventsCheck {
         Events.ended(level, id);
     }
 
+    /** One piece of news in a packet: of which event or chunk, and its bytes. */
+    public record News(long of, byte[] what) {}
+
+    /** The news of that kind in a packet, in their order; none: it is another packet. */
+    public static java.util.List<News> news(Object packet, Running.News of) {
+        if (!(packet instanceof ClientboundCustomPayloadPacket p) || !(p.payload() instanceof Events.Page page)) return java.util.List.of();
+        return page.items().stream().filter(i -> i.news().equals(of.id())).map(i -> new News(i.of(), i.what())).toList();
+    }
+
     /** What a packet of ours says, in words: {@code +id} an event begins, {@code -id} it ends, {@code name:of=bytes} a piece of news, each page in brackets; "" for any other. */
     public static String says(net.minecraft.network.protocol.common.custom.CustomPacketPayload p) {
         return switch (p) {
