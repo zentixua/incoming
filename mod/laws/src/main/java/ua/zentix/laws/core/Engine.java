@@ -64,7 +64,15 @@ public final class Engine implements Land {
 
     // ---- what the world tells ----
 
-    public synchronized void hear(Line line) {
+    public void hear(Line line) {
+        speaks.incrementAndGet();
+        try { hears(line); } finally { speaks.decrementAndGet(); }
+    }
+    /** The world's thread is at the door: a lock asks nobody in turn, and workers that go through thousands of chunks would keep it out for a tenth of a second and more. */
+    private final java.util.concurrent.atomic.AtomicInteger speaks = new java.util.concurrent.atomic.AtomicInteger();
+    private void lets() { while (speaks.get() > 0 && !Thread.holdsLock(this)) Thread.onSpinWait(); }
+
+    private synchronized void hears(Line line) {
         long z = System.nanoTime(), now = world + 1;
         switch (line) {
             case Line.Give(long in, Mail m) -> { Write.Piece p = laws.lands(m); if (p != null && aloft.remove(p) == null) landed.add(p); post(now + in, m); wait.told(now + in); }
@@ -94,6 +102,7 @@ public final class Engine implements Land {
     private void change(long tick, long at, int to) {
         laid.computeIfPresent(at, (k, l) -> then(l, new long[]{Page.game(tick), 0}));
         if (!pages.containsKey(At.chunk(at))) return;
+        if (!laws.bare(to)) grown(List.of(At.chunk(at)));
         if (tick > world) { now.computeIfAbsent(At.chunk(at), c -> new HashMap<>()).put(At.in(at), to); return; }
         // the log is played again, and the step that asked for this write comes after it
         told.add(At.chunk(at));
@@ -120,6 +129,7 @@ public final class Engine implements Land {
     private boolean unfolds() {
         long chunk;
         Ground g;
+        lets();
         synchronized (this) {
             var e = fresh.entrySet().stream().filter(f -> !looking.contains(f.getKey())).findFirst().orElse(null);
             if (e == null) return false;
@@ -128,6 +138,7 @@ public final class Engine implements Land {
             looking.add(chunk);
         }
         Page.Seen seen = Page.Seen.of(g, laws);
+        lets();
         synchronized (this) {
             looking.remove(chunk);
             // let go of meanwhile
@@ -236,13 +247,14 @@ public final class Engine implements Land {
     }
 
     private final Parts line = new Parts();
-    @Override public synchronized void later(Step s, List<Runnable> work, double[] weight, java.util.function.Supplier<Throwable> end) { line.add(s, work, weight, end); notifyAll(); throw Parts.Later.IT; }
+    @Override public synchronized void later(Step s, List<Runnable> work, double[] weight, java.util.function.Supplier<Throwable> end) { feet(s); line.add(s, work, weight, end); notifyAll(); throw Parts.Later.IT; }
     /** Who looks on, x and z of each: what is near them is worked first. It changes when something is known and never what. */
     public void eyes(int[] at) { line.eyes = at; }
 
     /** Works one of the dear questions. */
     private boolean answers() {
         Parts.Part p;
+        lets();
         synchronized (this) { p = line.next(); }
         if (p == null) return false;
         p.run.run();
@@ -283,12 +295,14 @@ public final class Engine implements Land {
         Runnable part = parts.poll();
         if (part != null) { part.run(); return true; }
         if (unfolds()) return true;
+        lets();
         // what can be asked is asked first, or the line would not know what is in it
         Step s = next();
         if (s == null) return answers() || !late && ahead.work();
         // not under the lock: the world's thread would wait while hundreds of bursts are read through
         sort(s.mail);
         try { laws.step(s); synchronized (this) { due.fits(s.writes); } } catch (Parts.Later l) { return true; } catch (Missing m) { lacks(s, m); return true; } catch (RuntimeException | StackOverflowError | AssertionError e) { fails(s, e); return true; }
+        lets();
         done(s);
         return true;
     }
@@ -316,7 +330,29 @@ public final class Engine implements Land {
         return s;
     }
 
+    /** What is known of how far something can come. Not in the record: after a start it is as if nobody had said so, which is only too careful. */
+    private final Map<Mail, long[]> feet = new IdentityHashMap<>();
+    @Override public synchronized boolean footed(Mail m) { return feet.containsKey(m); }
+    private void feet(Step s) {
+        if (s.feet.isEmpty()) return;
+        feet.putAll(s.feet);
+        // the step saw the land as it was then, and the world may be seconds further
+        Set<Long> since = new HashSet<>();
+        for (Change c : recent) if (c.tick >= s.tick && !laws.bare(c.now)) since.add(At.chunk(c.at));
+        grown(since);
+        stale = true;
+        jobs.again();
+    }
+    /** The game has set something there: a building may reach farther than it did. */
+    private void grown(Collection<Long> chunks) {
+        if (feet.isEmpty() || chunks.isEmpty()) return;
+        Set<Long> near = new HashSet<>();
+        for (long c : chunks) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) near.add(At.chunk(At.cx(c) + x, At.cz(c) + z));
+        feet.values().removeIf(f -> { for (long c : f) if (near.contains(c)) return true; return false; });
+    }
+
     private synchronized void lacks(Step s, Missing m) {
+        feet(s);
         jobs.lacks(s, m);
         vain++;
         // with what lies round it, for whoever needs this needs that next, and what is read shortens the wait
@@ -331,6 +367,8 @@ public final class Engine implements Land {
         t.keySet().removeAll(s.own);
         if (t.isEmpty()) mail.remove(s.tick);
         jobs.done(s);
+        feet(s);
+        for (Mail m : s.mail) feet.remove(m);
         byChunk(s).forEach((c, m) -> { told.add(c); pages.compute(c, (k, p) -> p.with(Page.ours(s.tick), m, laws)); });
         for (Write w : s.writes) if (w.what() == Write.What.LAY) laid.merge(w.at(), new long[]{Page.ours(s.tick), w.code()}, Engine::then);
         for (Kept k : s.dropped) for (long c : k.chunks()) kept.computeIfPresent(c, (x, l) -> { List<Kept> n = new ArrayList<>(l); n.remove(k); return n.isEmpty() ? null : n; });
@@ -357,6 +395,17 @@ public final class Engine implements Land {
     private boolean worth() { return jobs.busy == 0 || System.nanoTime() - looked > 10 * cost; }
     private long looked, cost;
 
+    /** Whether it stays where it was said to stay: unless a store lies there, for that reaches farther. With the chunks of what is a building's still, for the building is asked as it was found. */
+    private boolean shuts(Mail m, long tick, Map<Long, Long> closed) {
+        long[] f = feet.get(m);
+        if (f == null) return false;
+        Set<Long> all = new HashSet<>();
+        for (long c : f) { all.add(c); for (Kept k : kept.getOrDefault(c, List.of())) for (long d : k.chunks()) all.add(d); }
+        for (long c : all) { Page p = pages.get(c); if (p == null || p.seen.stores() > 0) return false; }
+        for (long c : all) closed.merge(c, tick, Math::min);
+        return true;
+    }
+
     private void look() {
         long z = System.nanoTime();
         looks++;
@@ -365,11 +414,17 @@ public final class Engine implements Land {
         if (moved) wait.land(pages.keySet());
         moved = false;
         List<Wait.Undone> l = new ArrayList<>();
-        for (var t : mail.entrySet()) for (var c : t.getValue().entrySet()) { double r = 0, h = 0; for (Mail m : c.getValue()) { r = Math.max(r, laws.range(m)); h = Math.max(h, laws.head(m)); } l.add(new Wait.Undone(c.getKey(), t.getKey(), r, h)); }
+        Map<Long, Long> closed = new HashMap<>();
+        Map<Mail, Boolean> shut = new IdentityHashMap<>();
+        for (var t : mail.entrySet()) for (var c : t.getValue().entrySet()) {
+            double r = -1, h = 0;
+            for (Mail m : c.getValue()) if (!shut.computeIfAbsent(m, k -> shuts(k, t.getKey(), closed))) { r = Math.max(r, laws.range(m)); h = Math.max(h, laws.head(m)); }
+            if (r >= 0) l.add(new Wait.Undone(c.getKey(), t.getKey(), r, h));
+        }
         Set<Long> bound = new HashSet<>();
         for (var k : kept.entrySet()) for (Kept v : k.getValue()) if (v.chunks().length > 1) bound.add(k.getKey());
         for (var t : mail.values()) for (List<Mail> v : t.values()) for (Mail m : v) if (m.chunks().length > 1) for (long c : m.chunks()) bound.add(c);
-        wait.look(l, pages, bound);
+        wait.look(l, pages, bound, closed);
         looked = System.nanoTime();
         cost = looked - z;
     }
@@ -412,6 +467,7 @@ public final class Engine implements Land {
         pages.entrySet().removeIf(e -> { if (due.holds(Set.of(e.getKey()))) return false; past += e.getValue().added(laws); return true; });
         now.clear();
         fresh.clear();
+        feet.clear();
         moved = true;
         due.forget();
         Set<Long> still = due.deeds();
