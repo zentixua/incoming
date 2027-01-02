@@ -12,3 +12,5 @@ unset BUILT
 ./street/run.sh .5; BUILT=1 ./run.sh Open build/tnt-0-.5.txt > results/street-open.txt
 ./game/run.sh
 ./run.sh Shade > results/shade.txt
+# today's planner, a sudden burst over a dense city, its own bench
+(cd ../../mod && ./gradlew --daemon runGameTestServer -PgametestOnly=nuke_city_lag) 2>&1 | grep "CITYLAG\|Ruin cost" | sed 's/.*\/\]: //' | awk '/Ruin|burst/ || /CITYLAG [0-9]/ && NR % 8 == 1' > results/today-sudden.txt

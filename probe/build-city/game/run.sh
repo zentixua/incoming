@@ -3,7 +3,7 @@
 set -e
 cd "$(dirname "$0")/.."; H=$PWD; M=../../mod; T=$M/src/devtest/java/ua/zentix/incoming/nuclear/world/CityTodayGameTests.java
 ./run.sh Beside out $H/build/houses.txt
-trap 'rm -f '$T EXIT
+trap 'rm -f '$T EXIT; trap 'exit 130' INT TERM HUP
 sed "s|@FILE@|$H/build/houses.txt|" game/CityTodayGameTests.java > $T
 (cd $M && ./gradlew --daemon runGameTestServer -PgametestOnly=build_city_today) > build/game.log 2>&1 || { tail -40 build/game.log; exit 1; }
 grep -o 'CITYTODAY;.*' build/game.log | sed 's/^CITYTODAY;//' > build/today.txt

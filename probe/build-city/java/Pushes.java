@@ -4,7 +4,7 @@ import swift.Sweep;
 
 import java.util.*;
 
-/** M5: one peak, a longer and longer push; and a short one beside the law as TNT has it ({@link Blown}, charges so far off that no gas is worked). */
+/** M5: one peak, a longer and longer push; and a short one beside the law as TNT has it ({@link Blown}, its gas with it; without: {@link Diff}). */
 final class Pushes {
     public static void main(String[] a) {
         City.Kind[] kinds = City.kinds();

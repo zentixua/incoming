@@ -28,11 +28,19 @@ final class Street {
             int x = (int) Math.round(v[0] - (far ? .5 : 0)), y = (int) v[1], z = (int) Math.round(v[2] - .5);
             Sweep.Box b = f.sweep.box(x - 2, z - 2, x + 2, z + 2, (i, j, l, d) -> {});
             double p = b == null ? f.sweep.share(x, y, z, false) : b.share(x, y, z, false), i = b == null ? f.sweep.share(x, y, z, true) : b.share(x, y, z, true), pe = v[3] / o[3], ie = v[4] / o[4];
+            // a gauge before a wall reads the wave thrown back: the front's has to be taken as Blow takes it on a face, till it clears over half the house's width
+            boolean before = false;
+            for (int q = 1; q < 4; q++) before |= c.at(x + q, y, z) == Stuffs.FIRM;
+            if (before && c.at(x, y, z) != Stuffs.FIRM) {
+                double open = w.peak(Math.hypot(x + away, z)), all = w.impulse(Math.hypot(x + away, z)), pk = p * open, im = i * all, cos = (x + away) / Math.hypot(x + away, z), on = Break.onFace(pk, cos);
+                p = on / open;
+                i = (im + (on - pk) * Math.min(2 * im / pk, 18 / ua.zentix.base.api.Shock.front(pk)) / 2) / all;
+            }
             n++;
             if (p / pe < 1.5 && pe / p < 1.5) in++;
             if (i / ie < 1.5 && ie / i < 1.5) inI++;
             sumP += Math.log(p / pe); sumI += Math.log(i / ie);
-            System.out.printf(Locale.ROOT, "%5.1f %4.1f %4.1f | %.2f %.2f %.2f | %.2f %.2f %.2f%n", v[0], v[1], v[2], pe, p, p / pe, ie, i, i / ie);
+            System.out.printf(Locale.ROOT, "%5.1f %4.1f %4.1f | %.2f %.2f %.2f | %.2f %.2f %.2f%s%n", v[0], v[1], v[2], pe, p, p / pe, ie, i, i / ie, before ? "  before a wall" : "");
         }
         System.out.printf(Locale.ROOT, "within 1.5 times: peak %d, push %d of %d; in the mean the front has %.2f of the peak, %.2f of the push%n", in, inI, n, Math.exp(sumP / n), Math.exp(sumI / n));
     }

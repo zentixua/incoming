@@ -65,6 +65,7 @@ final class Blow {
             for (int y = tall - 2; y > 0; y--) { int i = x * sx + y * sy + z; if (what[i].solid()) under = true; else if (under && what[i].form() == Stuff.Form.VOID) air[i] = 1; }
         }
         int[] narrow = new int[what.length];
+        boolean[] door = new boolean[what.length];
         for (int i = 0; i < air.length; i++) if (air[i] == 1) {
             int best = 0, most = 2;
             for (int k : new int[]{0, 4, 2}) {
@@ -95,9 +96,9 @@ final class Blow {
             v[r] = n;
         }
         for (int i = 0; i < air.length; i++) if (air[i] == 1) {
-            if (narrow[i] > 0 && room[i] == 0) { int s = step(narrow[i] - 1), p = room[i - s], r = room[i + s]; way(p, r, p == 0 ? i - s : i + s, p == 0 ? narrow[i] - 1 : narrow[i] - 1 ^ 1); room[i] = p != 0 ? p : r; v[room[i]]++; }
+            if (narrow[i] > 0 && room[i] == 0) { int s = step(narrow[i] - 1), p = room[i - s], r = room[i + s]; door[i] = true; way(p, r, p == 0 ? i - s : i + s, p == 0 ? narrow[i] - 1 : narrow[i] - 1 ^ 1); room[i] = p != 0 ? p : r; v[room[i]]++; }
         }
-        for (int i = 0; i < air.length; i++) if (air[i] == 1 && room[i] > 0) for (int j = 0; j < 6; j++) { int o = i + step(j); if (air[o] == 1 ? j % 2 == 0 && room[o] != room[i] && room[o] > 0 && narrow[i] == 0 && narrow[o] == 0 : what[o].form() == Stuff.Form.VOID) way(room[i], room[o], o, j ^ 1); }
+        for (int i = 0; i < air.length; i++) if (air[i] == 1 && room[i] > 0 && !door[i]) for (int j = 0; j < 6; j++) { int o = i + step(j); if (air[o] == 1 ? j % 2 == 0 && room[o] != room[i] && room[o] > 0 && narrow[i] == 0 && narrow[o] == 0 : what[o].form() == Stuff.Form.VOID) way(room[i], room[o], o, j ^ 1); }
         volume = v;
         over = new double[rooms + 1];
     }
@@ -120,6 +121,9 @@ final class Blow {
         rooms();
         int n = 0, cells = what.length;
         // plates: a block and a way through it, from air to air
+        // what stands deeper than a plate along x or z, a floor by its edge, a wall end on: no push breaks it that way, and all of it goes on to the building. A block, and the way the push on its open face goes
+        int thick = 0;
+        int[] mass = new int[1024], on = new int[1024];
         int[] at = new int[1024], from = new int[1024], to = new int[1024], dir = new int[1024];
         for (int i = 0; i < cells; i++) {
             if (!in(i) || what[i].form() == Stuff.Form.VOID) continue;
@@ -127,8 +131,13 @@ final class Blow {
                 int s = step(k), p = i, q = i, deep = 1;
                 while (deep <= Break.DEEP && in(p + s) && what[p + s].form() != Stuff.Form.VOID) { p += s; deep++; }
                 while (deep <= Break.DEEP && in(q - s) && what[q - s].form() != Stuff.Form.VOID) { q -= s; deep++; }
-                if (deep > Break.DEEP || what[p + s].solid() || what[q - s].solid()) continue;
-                // only the outermost blocks are pressed on; a plate goes through its whole thickness
+                if (deep > Break.DEEP || what[p + s].solid() || what[q - s].solid()) {
+                    if (k != 2) for (int e = 0; e < 2; e++) if (what[e == 0 ? i - s : i + s].form() == Stuff.Form.VOID) {
+                        if (thick == mass.length) { mass = Arrays.copyOf(mass, 2 * thick); on = Arrays.copyOf(on, 2 * thick); }
+                        mass[thick] = i; on[thick++] = k + e;
+                    }
+                    continue;
+                }
                 if (n == at.length) { at = Arrays.copyOf(at, 2 * n); from = Arrays.copyOf(from, 2 * n); to = Arrays.copyOf(to, 2 * n); dir = Arrays.copyOf(dir, 2 * n); }
                 at[n] = i; from[n] = q - s; to[n] = p + s; dir[n++] = k;
             }
@@ -138,8 +147,8 @@ final class Blow {
         boolean[] known = new boolean[cells];
         double nearest = Math.max(1, Math.hypot(first, Math.max(0, oy - high()))), u0 = Shock.front(wave.peak(nearest)), cx = h.x() + (w - 2) / 2. - ox, cz = h.z() + (d - 2) / 2. - oz, high = h.high(), longest = 0, most = 0;
         double wideX = Math.min(FACE, Math.max(.5, Math.min((d - 2) / 2., high))), wideZ = Math.min(FACE, Math.max(.5, Math.min((w - 2) / 2., high)));
-        for (int k = 0; k < n + ways; k++) for (int e = 0; e < 2; e++) {
-            int c = k < n ? e == 0 ? from[k] : to[k] : by[k - n];
+        for (int k = 0; k < n + ways + thick; k++) for (int e = 0; e < 2; e++) {
+            int c = k < n ? e == 0 ? from[k] : to[k] : k < n + ways ? by[k - n] : mass[k - n - ways] - step(on[k - n - ways]);
             if (known[c] || room[c] != 0 && !INDOORS) continue;
             known[c] = true;
             double x = h.x() + c / sx - 1 - ox, y = c / d % tall - 1 - oy, z = h.z() + c % d - 1 - oz, r = Math.max(1, Math.sqrt(x * x + y * y + z * z)), p = wave.peak(r) * box.share((int) x + ox, (int) y + oy, (int) z + oz, false), im = wave.impulse(r) * box.share((int) x + ox, (int) y + oy, (int) z + oz, true);
@@ -150,10 +159,12 @@ final class Blow {
         }
         Faces f = new Faces(2 * n), g = new Faces(2 * Math.max(8, ways));
         for (int k = 0; k < n; k++) { face(f, 2 * k, from[k], dir[k], peak, lasts, comes, ox, oz, wideX, wideZ, u0); face(f, 2 * k + 1, to[k], dir[k] ^ 1, peak, lasts, comes, ox, oz, wideX, wideZ, u0); }
+        Faces m = new Faces(Math.max(1, thick));
+        for (int k = 0; k < thick; k++) face(m, k, mass[k] - step(on[k]), on[k], peak, lasts, comes, ox, oz, wideX, wideZ, u0);
         int set = 0;
         // what no push of this wave can take is not asked again until a wall beside it has gone: the greatest peak there is, for the whole phase
         boolean[] never = new boolean[2 * n], near = new boolean[2 * n], looked = new boolean[2 * n];
-        double least = most + 1.3 * Shock.dynamic(most);
+        double least = Break.onFace(most, 1) + Shock.dynamic(most);
         float[] had = new float[2 * n], top = new float[2 * n], ask = new float[2 * n], pace = new float[cells], gap = new float[cells], fx = new float[cells], fz = new float[cells], bx = new float[cells], bz = new float[cells];
         byte[] gone = new byte[cells];
         double now = 0, round = (Math.max(w, d) + 4 * Math.max(wideX, wideZ)) / u0, side = Math.sqrt(2 / RHO);
@@ -196,6 +207,12 @@ final class Blow {
                 // how far it has come grows with the square of the push
                 ask[o] = (float) (had[o] * (s <= 0 ? 3 : Math.min(3, Math.max(1.03, .9 / Math.sqrt(s)))));
             }
+            if (now < round) for (int k = 0; k < thick; k++) {
+                int i = mass[k];
+                if (gone[i] != 0) continue;
+                double p = m.at(k, mid, over) * ((on[k] & 1) == 0 ? 1 : -1);
+                if (on[k] < 2) { bx[i] += p * dt; if (Math.abs(p) > Math.abs(fx[i])) fx[i] = (float) p; } else { bz[i] += p * dt; if (Math.abs(p) > Math.abs(fz[i])) fz[i] = (float) p; }
+            }
             int c = 0;
             for (int i = 0; i < cells; i++) if (gone[i] == 1) { gap[i] += pace[i] * dt; if (gap[i] >= (what[i].form() == Stuff.Form.PANE ? .02 : .25)) went[c++] = i; }
             boolean walls = false;
@@ -222,12 +239,12 @@ final class Blow {
                 if (y != to[k]) { to[k] = y; near(peak, lasts, comes, y, -s); face(f, 2 * k + 1, y, dir[k] ^ 1, peak, lasts, comes, ox, oz, wideX, wideZ, u0); }
             }
             if (c > 0) {
-                int m = 0;
+                int left = 0;
                 for (int k = 0; k < n; k++) if (gone[at[k]] < 2) {
-                    if (m != k) { at[m] = at[k]; from[m] = from[k]; to[m] = to[k]; dir[m] = dir[k]; for (int e = 0; e < 2; e++) { int x = 2 * k + e, y = 2 * m + e; f.copy(x, y); had[y] = had[x]; top[y] = top[x]; ask[y] = ask[x]; never[y] = never[x]; near[y] = near[x]; looked[y] = looked[x]; } }
-                    m++;
+                    if (left != k) { at[left] = at[k]; from[left] = from[k]; to[left] = to[k]; dir[left] = dir[k]; for (int e = 0; e < 2; e++) { int x = 2 * k + e, y = 2 * left + e; f.copy(x, y); had[y] = had[x]; top[y] = top[x]; ask[y] = ask[x]; never[y] = never[x]; near[y] = near[x]; looked[y] = looked[x]; } }
+                    left++;
                 }
-                n = m;
+                n = left;
             }
             while (2 * ways > g.room.length) g.more();
             for (; set < ways; set++) { if (room[by[set]] == 0) near(peak, lasts, comes, by[set], -step(in[set])); face(g, set, by[set], in[set], peak, lasts, comes, ox, oz, wideX, wideZ, u0); }

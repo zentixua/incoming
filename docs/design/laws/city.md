@@ -1,5 +1,7 @@
 # A whole city under one great burst
 
+> **Being run again.** A fresh reader found that the push on floors by their edge and on walls end on never reached the building, and that the street gauges before a wall were compared with an unreflected wave. Both are mended in the code; the numbers below and in `results/` are from before. With the mend M3 is 5 of 11, and the new ruin is heavier from 5 psi on.
+
 For those who write the code. The trial is `probe/build-city`, outside the game; its mark was written before any run ([MARK.md](../../../probe/build-city/MARK.md)). Everything is in-game: blocks, houses of blocks, a made-up town. **P** measured here, **R** reasoned, **G** guess. Laws: commit f7cf58494 of `claude/laws-lead`; `Stand` and `Break` are the same on cdd733443. Machine: a cloud virtual machine, 4 threads, 15 GB, Java 21, no card.
 
 ## 1. Answer
