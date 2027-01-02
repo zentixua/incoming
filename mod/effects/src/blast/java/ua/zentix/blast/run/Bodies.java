@@ -3,56 +3,168 @@ package ua.zentix.blast.run;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.vehicle.AbstractMinecart;
+import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.EventHooks;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.BlockWriter;
-import ua.zentix.blast.law.Blast;
+import ua.zentix.base.api.WorkBudget;
+import ua.zentix.blast.BlastMod;
 import ua.zentix.blast.law.Harm;
+import ua.zentix.blast.law.Reach;
 import ua.zentix.blast.law.Water;
 import ua.zentix.destruction.law.Cells;
 
-/** Living bodies in a wave. Hurt through the game's own {@code hurt}: armour, enchantments, shields and difficulty keep their part. */
+/**
+ * Who stands in the way of a burst: what comes to each ({@link Reach}, {@link Gases}) goes through the one table ({@link Harm}) into the game's damage and motion. Hurt through the game's own {@code hurt}: armour, enchantments, shields and
+ * difficulty keep their part. One burst is one harm to a body: what the gas adds after the front is the difference.
+ */
 final class Bodies {
     /** Health of the body the law speaks of, a player's: a boss loses as much of its own as a player would, not a share of it. */
     private static final double HEALTH = 20;
+    /** presentation: what is thrown along the ground leaves it a little, or the game holds it there. */
+    private static final double LIFT = .4;
 
     private Bodies() {}
 
-    /** @param power of the game's explosion that is as strong */
-    static void harm(ServerLevel level, Author a, Vec3 at, double power, Blast blast, Collection<? extends Entity> bodies) {
-        Explosion x = a.x;
-        for (Entity b : bodies) {
-            if (b.isRemoved() || b.level() != level || a.spares(b)) continue;
-            double bx = b.getX(), bz = b.getZ(), peak = 0, impulse = 0, open = 0;
-            // what reaches the least hidden part of it: feet, middle, eyes
-            for (double y : new double[]{b.getY() + .1, b.getY(.5), b.getEyeY()}) {
-                double p = blast.wave.peakAt(bx, y, bz);
-                if (p <= peak) continue;
-                peak = p;
-                impulse = blast.wave.impulseAt(bx, y, bz);
-                open = blast.wave.shareAt(bx, y, bz);
-            }
-            if (peak <= 0) continue;
-            boolean alive = b instanceof LivingEntity;
-            double share = Harm.share(peak, impulse, b.getBbWidth(), .25 + .5 * level.random.nextDouble());
-            double near = 1 - Math.min(1, b.position().distanceTo(at) / (2 * power));
-            // past death the game's own amount, for those who have more health than a player
-            double game = near > 0 ? (near * near + near) * 7 * power + 1 : 0, hurt = !alive ? game * open : share < 1 ? HEALTH * share : Math.max(HEALTH, game);
-            hurt(a, b, hurt);
-            double v = Harm.push(peak, impulse, b.getBbWidth()) / 20 * a.push(b) * (1 - firm(b));
-            if (v < .01) continue;
-            Vec3 way = b.getBoundingBox().getCenter().subtract(at);
-            way = new Vec3(way.x, Math.max(way.y, 0) + .4 * Math.sqrt(way.x * way.x + way.z * way.z), way.z);
-            if (way.lengthSqr() < 1e-6) way = new Vec3(0, 1, 0);
-            push(level, x, b, way.normalize().scale(v));
+    /** One body and what one burst has done to it. */
+    static final class Struck {
+        final Entity body;
+        /** 0..1, the same for all of it. */
+        final double luck;
+        /** By the front; and the harm it was given for it, as the table had it. */
+        Harm.Felt felt = Harm.Felt.NOTHING;
+        double given;
+        /** It stands behind something: what the front did is still being worked. */
+        boolean waits;
+
+        Struck(Entity body, double luck) {
+            this.body = body;
+            this.luck = luck;
         }
+    }
+
+    /** One burst and how it hurts. {@code power}: of the game's explosion that is as strong. */
+    record Burst(ServerLevel level, Author author, Vec3 at, double power) {}
+
+    static Struck struck(ServerLevel level, Entity b) {
+        return new Struck(b, .25 + .5 * level.random.nextDouble());
+    }
+
+    /** As far as any body is asked for: the front hurts nobody past it, the game moves nothing. */
+    static double far(double kg, double power) {
+        return Math.max(Reach.far(kg), 2 * power);
+    }
+
+    private static double[] heights(Entity b) {
+        return new double[]{b.getY() + .1, b.getY(.5), b.getEyeY()};
+    }
+
+    /**
+     * What the front does. Who has nothing in his way has it at once; who stands behind something, when the front has been worked through it, a tick later as a rule.
+     *
+     * @param land   as it is now, {@code shot}: the same to be read on any thread, asked for only if it is needed
+     * @param beside told once a tick until it is true
+     */
+    static List<Struck> harm(Burst x, double[] from, Cells land, Supplier<Cells> shot, Collection<? extends Entity> bodies, List<BooleanSupplier> beside) {
+        List<Struck> all = new ArrayList<>(), shaded = new ArrayList<>();
+        Reach open = Reach.open(land, from[0], from[1], from[2], from[3]);
+        for (Entity b : bodies) {
+            if (b.isRemoved() || b.level() != x.level || x.author.spares(b)) continue;
+            Struck s = struck(x.level, b);
+            all.add(s);
+            double d = Math.sqrt(b.distanceToSqr(from[0], from[1], from[2]));
+            if (d > open.far + b.getBbHeight()) continue;
+            double[] h = heights(b);
+            if (open.clear(b.getX(), h[0], b.getZ())) strike(x, s, open.at(b.getX(), h, b.getZ(), b.getBbWidth()));
+            else shaded.add(s);
+        }
+        if (shaded.isEmpty()) return all;
+        Cells copy = shot.get();
+        record Place(double x, double[] heights, double z, double width) {}
+        List<Place> places = new ArrayList<>();
+        for (Struck s : shaded) {
+            s.waits = true;
+            places.add(new Place(s.body.getX(), heights(s.body), s.body.getZ(), s.body.getBbWidth()));
+        }
+        CompletableFuture<List<Reach.Comes>> front = WorkBudget.background("blast", () -> {
+            List<double[]> at = new ArrayList<>();
+            for (Place p : places) for (double y : p.heights) at.add(new double[]{p.x, y, p.z});
+            Reach r = Reach.of(copy, from[0], from[1], from[2], from[3], at);
+            List<Reach.Comes> l = new ArrayList<>();
+            for (Place p : places) l.add(r.at(p.x, p.heights, p.z, p.width));
+            return l;
+        });
+        beside.add(() -> {
+            if (!front.isDone()) return false;
+            for (Struck s : shaded) s.waits = false;
+            try {
+                List<Reach.Comes> l = front.join();
+                for (int i = 0; i < l.size(); i++) strike(x, shaded.get(i), l.get(i));
+            } catch (CompletionException | CancellationException e) {
+                BlastMod.LOG.error("The front of a burst at {} could not be worked: who stands behind something there is not hurt", x.at, e);
+            }
+            return true;
+        });
+        return all;
+    }
+
+    private static void strike(Burst x, Struck s, @Nullable Reach.Comes c) {
+        Entity b = s.body;
+        if (c == null || b.isRemoved() || b.level() != x.level) return;
+        double near = 1 - Math.min(1, b.position().distanceTo(x.at) / (2 * x.power));
+        // past death the game's own amount, for those who have more health than a player
+        double game = near > 0 ? (near * near + near) * 7 * x.power + 1 : 0, share = Harm.share(c.felt(), s.luck);
+        s.felt = c.felt();
+        s.given = !(b instanceof LivingEntity) ? game * c.share() : share < 1 ? HEALTH * share : Math.max(HEALTH, game);
+        hurt(x.author, b, s.given);
+        double v = c.push() / 20 * x.author.push(b) * (1 - firm(b));
+        if (v < .01) return;
+        Vec3 way = b.getBoundingBox().getCenter().subtract(x.at);
+        way = new Vec3(way.x, Math.max(way.y, 0) + LIFT * Math.sqrt(way.x * way.x + way.z * way.z), way.z);
+        if (way.lengthSqr() < 1e-6) way = new Vec3(0, 1, 0);
+        push(x.level, x.author.x, b, way.normalize().scale(v));
+    }
+
+    private static double health(Harm.Felt f, double luck) {
+        return HEALTH * Harm.share(f, luck);
+    }
+
+    /** What the gas did to one of them after the front. {@code v}: m/s it gave. */
+    static void gas(ServerLevel level, Author a, Struck s, Harm.Felt gas, double[] v) {
+        Entity b = s.body;
+        if (b.isRemoved() || b.level() != level) return;
+        if (b instanceof LivingEntity && !a.sets()) {
+            if (b.fireImmune()) gas = new Harm.Felt(gas.chest(), gas.thrown(), gas.meets(), 0);
+            double all = health(s.felt.and(gas), s.luck);
+            // while it still feels the front the game itself takes only what is more than that
+            if (all > s.given + .5) hurt(a, b, b.invulnerableTime > 10 ? all : all - s.given);
+        }
+        double by = a.push(b) * (1 - firm(b)) / 20;
+        Vec3 way = new Vec3(v[0], Math.max(v[1], LIFT * .5 * Math.sqrt(v[0] * v[0] + v[2] * v[2])), v[2]).scale(by);
+        if (way.lengthSqr() > 4e-4) push(level, a.x, b, way);
+    }
+
+    /** How the wind takes it, {@link Harm#DRAG}: a boat and a cart by their own size and weight (est.), what lies about goes with the wind. */
+    static double drag(Entity b) {
+        if (b instanceof LivingEntity) return Harm.drag(b.getBbWidth());
+        if (b instanceof Boat) return .5 * .8 / 100;
+        if (b instanceof AbstractMinecart) return .5 / 250;
+        return b instanceof ItemEntity ? .5 * .06 / .5 : .5 / 20;
     }
 
     private static double firm(Entity b) {

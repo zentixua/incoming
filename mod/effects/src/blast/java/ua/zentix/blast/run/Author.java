@@ -56,6 +56,11 @@ final class Author {
         return HURTS.get(rules.getClass()) ? rules.getEntityDamageAmount(x, body) : (float) ours;
     }
 
+    /** Whether the harm is a number of the author's own, given once. */
+    boolean sets() {
+        return HURTS.get(rules.getClass());
+    }
+
     double push(Entity body) {
         return rules.getKnockbackMultiplier(body);
     }

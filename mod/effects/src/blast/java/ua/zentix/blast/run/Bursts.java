@@ -32,6 +32,7 @@ import ua.zentix.blast.law.Worn;
 import ua.zentix.destruction.api.Destruction;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Ruin;
+import ua.zentix.destruction.law.Stream;
 
 /**
  * What bursts take of all that is built, by the law that works front, air and solid together ({@link Ruin}). One burst reaches bodies, lights and sounds when it goes off, by {@link Blast}; its blocks follow as soon as the law
@@ -96,6 +97,7 @@ public final class Bursts {
     private static final int KEPT = 20;
 
     private final Blasts blasts;
+    private final Gases gases;
     private final ServerLevel level;
     final Fuses fuses;
     private List<One> fresh = new ArrayList<>();
@@ -104,7 +106,8 @@ public final class Bursts {
     /** The last questions that were answered, for tests. */
     public final List<Told> told = new ArrayList<>();
 
-    Bursts(Blasts blasts, ServerLevel level) {
+    Bursts(Blasts blasts, ServerLevel level, Gases gases) {
+        this.gases = gases;
         this.blasts = blasts;
         this.level = level;
         fuses = new Fuses(level);
@@ -311,6 +314,8 @@ public final class Bursts {
         /** By burst: the ground it digs under something built. */
         private final Map<One, Blast> under = new HashMap<>();
         private final LongOpenHashSet taken = new LongOpenHashSet();
+        /** What has gone and when, for those the gas comes to. */
+        private final List<Stream.Opens> walls = new ArrayList<>();
         private final List<Late> late = new ArrayList<>();
 
         Ask(List<One> of) {
@@ -372,6 +377,7 @@ public final class Bursts {
                     question = asked.join();
                 } catch (CompletionException | CancellationException e) {
                     BlastMod.LOG.error("The law of bursts could not be asked at {}: what is built there stays as it stands", of.getFirst().at, e);
+                    gases.known(of.stream().map(One::w).toList(), of.stream().mapToDouble(this::at).toArray(), List.of());
                     for (One o : of) done(o);
                     over = true;
                     return;
@@ -424,6 +430,7 @@ public final class Bursts {
             Map<One, Blast> by = new HashMap<>();
             for (Question.Part part : l) {
                 for (Ruin.Gone g : part.gone()) {
+                    walls.add(new Stream.Opens(g.x(), g.y(), g.z(), g.seconds()));
                     long p = BlockPos.asLong(g.x(), g.y(), g.z());
                     taken.add(p);
                     late.add(new Late(part.far(), Math.max(0, (part.at() - began) / 1e9 - g.seconds())));
@@ -454,6 +461,7 @@ public final class Bursts {
         /** The ground under what went goes too; whoever waits for a burst's last block is told when all its parts have left the world. */
         private void ends() {
             over = true;
+            gases.known(of.stream().map(One::w).toList(), of.stream().mapToDouble(this::at).toArray(), walls);
             Question.Land land = question.land;
             for (One o : of) {
                 Blast b = under.get(o);
