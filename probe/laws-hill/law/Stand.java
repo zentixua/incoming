@@ -747,7 +747,7 @@ final class Stand {
         double[] rack = push == null ? null : new double[n];
         // what its foot does not bear, and from which height
         int c = 0;
-        int[] bad = new int[16], floor = new int[16], rim = new int[16], edge = new int[16];
+        int[] bad = new int[16], floor = new int[16], rim = new int[16], edge = new int[16], rim2 = new int[16], edge2 = new int[16];
         int[][] runs = push == null ? null : runs(push.alongX);
         boolean[] land = land();
         byte[] leans = new byte[n];
@@ -895,6 +895,9 @@ final class Stand {
                     boolean x = Math.abs(leansX) >= Math.abs(leansZ), own1 = tight <= 1 && side <= Math.max(1, MARGIN * wasU[i]);
                     rim = mark(rim, c, !own1 ? 0 : x ? leansX > 0 ? 1 : -1 : leansZ > 0 ? 2 : -2);
                     edge = mark(edge, c, x ? leansX > 0 ? hx[i] : lx[i] : leansZ > 0 ? hz[i] : lz[i]);
+                    // leaning alike both ways it is asked both ways: a building has no north
+                    rim2 = mark(rim2, c, own1 && Math.abs(leansX) == Math.abs(leansZ) ? leansZ > 0 ? 2 : -2 : 0);
+                    edge2 = mark(edge2, c, leansZ > 0 ? hz[i] : lz[i]);
                 }
             }
         }
@@ -915,8 +918,8 @@ final class Stand {
                 seen[j] = f0 + 1;
                 all[many1++] = j;
             }
-            boolean arm = breaks(all, many1, rim[f0], edge[f0]);
-            for (int k = 0; k < many1; k++) if (!arm || beyond(all[k], rim[f0], edge[f0])) { goes[all[k]] = true; q[t++] = all[k]; } else eased[all[k]] = true;
+            boolean one = breaks(all, many1, rim[f0], edge[f0]), two = breaks(all, many1, rim2[f0], edge2[f0]);
+            for (int k = 0; k < many1; k++) if (!one && !two || one && beyond(all[k], rim[f0], edge[f0]) || two && beyond(all[k], rim2[f0], edge2[f0])) { goes[all[k]] = true; q[t++] = all[k]; } else eased[all[k]] = true;
         }
         pick = q;
         return t;
