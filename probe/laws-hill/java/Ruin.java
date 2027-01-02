@@ -117,7 +117,7 @@ final class Ruin {
             for (int q = 0; q < 16; q++) {
                 int x, z;
                 // half of them near the charge, half by the house
-                do { boolean by = where.size() % 2 == 0; x = by ? s.c[0] + r.nextInt(7) - 3 : r.nextInt(21) - 4; z = by ? s.c[2] + r.nextInt(7) - 3 : r.nextInt(17) - 4; } while (x == s.c[0] && z == s.c[2] && q % 4 != 2 || x >= 0 && x <= 12 && z >= 0 && z <= 8);
+                do { boolean by = where.size() % 2 == 0 && !s.where.equals("inside"); x = by ? s.c[0] + r.nextInt(7) - 3 : r.nextInt(21) - 4; z = by ? s.c[2] + r.nextInt(7) - 3 : r.nextInt(17) - 4; } while (x == s.c[0] && z == s.c[2] && q % 4 != 2 || x >= 0 && x <= 12 && z >= 0 && z <= 8);
                 int top = F + 30;
                 while (!s.t.at(x, top, z).natural()) top--;
                 boolean put = q % 4 < 2;
