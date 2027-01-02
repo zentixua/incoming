@@ -5,10 +5,10 @@ Incoming, a mod for Minecraft 1.21.1 (NeoForge), GPL-3.0-only. Source: https://g
 Jolt Physics and sable-companion, whose own sources are named below. The commit it was built from is in META-INF/MANIFEST.MF.
 The classes keep their names, nothing is obfuscated or encrypted. All weapons, targets and damage exist only in the game world.
 
-ZentixUA is the author and game designer of Incoming: the idea, the physics concept, the direction of the architecture, and the
-choice of how everything looks and sounds. ZentixUA also playtests every major version and decides what goes into it. The mod is
-developed with the use of AI: code and texts are written with Claude Code and Codex under the author's direction. Screenshots and
-clips are taken in the game.
+ZentixUA is the author and designer of Incoming. The idea, the physics concept, the direction of the architecture and the choice
+of how everything looks and sounds are ZentixUA's. ZentixUA plays and tests every major version and decides what goes into it. The
+mod is developed with the use of AI (the code and texts are written with Claude Code and Codex under the author's direction).
+Screenshots are taken in the game.
 
 Jars inside (META-INF/jarjar, NeoForge's Jar-in-Jar)
   zentix_matter    smoke and dust, our library, source in the same repository (mod/matter)

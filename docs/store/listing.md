@@ -40,7 +40,7 @@ bash .github/scripts/store_body.sh docs/store/curseforge.md docs/store/curseforg
 | Mod id | `incoming` |
 | Required dependencies | None |
 
-The page texts say who the author is and how AI is used, in the words of the README ("License and credits"), approved by the author. Modrinth's own field
+The page texts say who the author is and how AI is used, in the words the author approved (the README, "License and credits", has them in the third person). Modrinth's own field
 "Contains AI-generated content" is set as well: for code, page text, and assets drawn by scripts. Verify the saved value in the author's account before submission.
 
 ## Optional dependencies and sides
