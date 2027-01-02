@@ -288,6 +288,7 @@ public final class Fire {
         for (Cell c : active) if (!c.dead) by.accept(c.by);
         for (Halls.Hall h : halls.all) if (h.by >= 0) by.accept(h.by);
         for (Halls.Air a : halls.saved.values()) if (a.by() >= 0) by.accept(a.by());
+        for (Gift g : gifts) by.accept(g.by);
     }
 
     public Cell at(int x, int y, int z) {
@@ -396,7 +397,7 @@ public final class Fire {
     /** A burst's front goes over it, so many Pa. Its flames are gone; where it had burnt for a while its coals light it again within a minute, and one that had just caught is out. */
     public void front(int x, int y, int z, double peak) {
         Cell c = cells.get(Place.key(x, y, z));
-        if (c == null || peak < TEARS || c.stage != Cell.Stage.BURNS || c.stuff == Stuff.POOL) return;
+        if (c == null || peak < TEARS || c.stage != Cell.Stage.BURNS || c.stuff == Stuff.POOL || c.fuel <= 0) return;
         c.stage = Cell.Stage.SMOULDERS;
         c.heat = Math.min(c.heat, .99);
         c.cover = c.outer = 0;
@@ -419,19 +420,40 @@ public final class Fire {
         else passed += joules;
     }
 
+    /** K the air of a room comes to at most by a burst: what is over goes to the pieces beside it, and what the whole hall does not hold has gone out with the gas. */
+    private static final double HOTTEST = 1500;
+
     private void take(Gift g) {
         for (int k = 0; k < 7; k++) {
             int[] s = k == 0 ? new int[3] : SIDES[k - 1];
-            Halls.Hall h = halls.at(Place.key(Place.x(g.at) + s[0], Place.y(g.at) + s[1], Place.z(g.at) + s[2]));
+            long at = Place.key(Place.x(g.at) + s[0], Place.y(g.at) + s[1], Place.z(g.at) + s[2]);
+            Halls.Hall h = halls.at(at);
             if (h == null) continue;
-            int p = h.piece.get(Place.key(Place.x(g.at) + s[0], Place.y(g.at) + s[1], Place.z(g.at) + s[2]));
-            double burns = Math.min(g.oxygen, .95 * h.air.kg[Draft.O2][p]);
-            h.air.kg[Draft.O2][p] -= burns;
-            h.air.kg[Draft.STEAM][p] += burns;
-            h.air.put(p, Draft.SOOT, g.soot);
-            h.air.heat(p, g.joules + burns * PER_OXYGEN);
+            Draft a = h.air;
+            int p = h.piece.get(at);
+            double burns = Math.min(g.oxygen, .95 * a.kg[Draft.O2][p]), left = g.joules + burns * PER_OXYGEN;
+            a.kg[Draft.O2][p] -= burns;
+            a.kg[Draft.STEAM][p] += burns;
+            a.put(p, Draft.SOOT, g.soot);
             if (h.by < 0) h.by = g.by;
-            given += g.joules + burns * PER_OXYGEN;
+            given += left;
+            // from piece to piece outwards
+            boolean[] seen = new boolean[h.n];
+            Ints next = new Ints();
+            next.add(p);
+            seen[p] = true;
+            for (int i = 0; i < next.size() && left > 0; i++) {
+                int q = next.get(i);
+                left -= a.blow(q, left, HOTTEST);
+                for (int l = 0; left > 0 && l < a.links; l++) {
+                    int o = a.from[l] == q ? a.to[l] : a.to[l] == q ? a.from[l] : -1;
+                    if (o < 0 || seen[o]) continue;
+                    seen[o] = true;
+                    next.add(o);
+                }
+            }
+            passed += left;
+            given -= left;
             return;
         }
         passed += g.joules;
@@ -1015,7 +1037,7 @@ public final class Fire {
         c.wet = Math.max(0, c.wet - dt * .004);
         if (c.dead) return;
         // a flame grows for minutes: how it looks is asked in every other step
-        if (c.stage != Cell.Stage.BURNS || (changes.step() & 1) == 0 || c.shown == 0) tell(c);
+        if (c.stage != Cell.Stage.BURNS || (changes.step() & 1) == 0 || c.shown == 0 || quiet(c)) tell(c);
         living |= c.stage == Cell.Stage.BURNS || c.ember > 0;
     }
 
@@ -1163,6 +1185,9 @@ public final class Fire {
             c.coals = Math.min(1, c.coals + dt / BEDS);
             if (moment(c) && (c.fuel <= 0 || f.chars < NEVER && Math.max(c.cover, c.outer) >= 1 && c.air > .5 && most < (f.kg >= THICK ? LAST : .7 * LAST))) {
                 spent(c);
+            } else if (c.fuel <= 0) {
+                // it only waits for its moment
+                c.chokes = 0;
             } else if (c.wet >= .7) {
                 // put out: what is left of it still holds, and can burn again when it is dry
                 c.stage = Cell.Stage.WHOLE;
@@ -1655,6 +1680,7 @@ public final class Fire {
         if (chance(c, 2) < c.stuff.stays) {
             c.stage = Cell.Stage.BURNT;
             c.charred = 1;
+            c.coals = 0;
             c.near = null;
         } else {
             go(c);

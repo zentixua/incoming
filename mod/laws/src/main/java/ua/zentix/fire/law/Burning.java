@@ -51,7 +51,7 @@ public final class Burning implements Heat {
         One o = new One(place, facts, seed);
         try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(saved))) {
             return o.read(in) ? o : null;
-        } catch (IOException | IndexOutOfBoundsException e) { // cut short, or not one of ours
+        } catch (IOException | IndexOutOfBoundsException | NegativeArraySizeException e) { // cut short, or not one of ours
             return null;
         }
     }

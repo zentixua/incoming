@@ -100,7 +100,7 @@ public final class Burnt {
             LongArrayList warm = new LongArrayList();
             int i = 0;
             for (Cell.Saved c : cells) {
-                boolean all = c.stage() == Cell.Stage.BURNS || c.heat() > .05 || c.deep() > 5 || c.coals() > 0;
+                boolean all = c.stage() == Cell.Stage.BURNS || c.heat() > .05 || c.deep() > 5 || c.coals() != 0;
                 Cause cause = c.by() < from.size() ? from.get(c.by()) : null;
                 int by = causes.indexOf(cause);
                 if (by < 0) {

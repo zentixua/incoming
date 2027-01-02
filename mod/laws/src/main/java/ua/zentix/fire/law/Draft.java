@@ -100,6 +100,20 @@ public final class Draft {
     public double share(int kind, int i) { return i < 0 ? kind == O2 ? OXYGEN : 0 : kg[kind][i] / mass[i]; }
 
     public void heat(int i, double joules) { heat[i] += joules; given += joules; }
+    /**
+     * J that come so quickly that the air has made room for itself before anything else happens: it is as much warmer, at the yard's pressure, and what has no room has gone out with that heat. Up to so many K.
+     *
+     * @return J that it took
+     */
+    double blow(int i, double joules, double hottest) {
+        double k = warmth(i), full = CP * P0 * volume[i] / R;
+        if (k >= hottest) return 0;
+        double takes = Math.min(joules, full * StrictMath.log(hottest / k)), stays = StrictMath.exp(-takes / full);
+        given += takes; outJ += takes; outKg += mass[i] * (1 - stays);
+        mass[i] *= stays;
+        for (int j = 0; j < KINDS; j++) { out[j] += kg[j][i] * (1 - stays); kg[j][i] *= stays; }
+        return takes;
+    }
     /** Kilograms that come from matter into the air, or go: as warm as the air there, so what they bring of heat comes with them and is named. */
     public void put(int i, int kind, double much) {
         double e = much * R / (GAMMA - 1) * warmth(i);
@@ -170,6 +184,8 @@ public final class Draft {
     /** The same a little at a time, by {@link #work}; nothing may be given until that is done. */
     void begin(double dt) {
         span = left = h = dt;
+        // nothing gives more than most of what it has, whoever asked for it
+        for (int i = 0; i < n; i++) if (!(heat[i] > -.8 * energy[i])) { outJ += heat[i] + .8 * energy[i]; heat[i] = -.8 * energy[i]; }
         all = Arrays.copyOf(heat, n);
         round = -1;
     }

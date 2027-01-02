@@ -181,6 +181,27 @@ class FireTest {
         assertTrue(oxygen[1] < oxygen[0] - .002, oxygen[0] + ", with the burst " + oxygen[1]);
     }
 
+    /** However great the burst and wherever in the burning house, its air stays air and the step ends. */
+    @Test
+    void aGreatBurstInABurningHouseIsSurvivedByItsAir() {
+        for (double kg : new double[]{6, 20, 100, 500}) for (int[] at : new int[][]{{3, 2, 5}, {3, 3, 5}, {11, 2, 2}, {4, 6, 4}}) {
+            Yard y = new Yard().house(0, 0);
+            y.start(7);
+            y.spark();
+            for (int t = 0; t < 60; t++) y.fire.step(1);
+            for (int k = 0; k < 3; k++) y.fire.gas(at[0], at[1], at[2], 4.6e6 * kg, .79 * kg, .05 * kg, 0);
+            for (int t = 0; t < 20; t++) {
+                y.fire.begin(1);
+                int parts = 0;
+                while (!y.fire.work()) assertTrue(++parts < 20_000, kg + " kg: a step without an end");
+                for (Halls.Hall h : y.fire.halls().all) for (int p = 0; p < h.n; p++) {
+                    double k = h.air.warmth(p);
+                    assertTrue(k > 200 && k < 3000 && h.air.mass[p] > 0, kg + " kg, after " + t + " s: " + k + " K");
+                }
+            }
+        }
+    }
+
     /** What ends under water is told as put out, what burns out is not: the one steams. */
     @Test
     void whatWaterEndsLooksWet() {

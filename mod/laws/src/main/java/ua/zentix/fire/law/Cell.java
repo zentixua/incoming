@@ -122,7 +122,7 @@ public final class Cell {
     }
 
     public Saved saved() {
-        return new Saved(x, y, z, stuff, alive, stage, (float) heat, (float) fuel, (float) charred, (float) soot, (float) wet, (float) ember, by, (float) cover, (float) outer, (float) deep, (float) coals);
+        return new Saved(x, y, z, stuff, alive, stage, (float) heat, (float) fuel, (float) charred, (float) soot, (float) wet, (float) ember, by, (float) cover, (float) outer, (float) deep, (float) (blown > 0 ? -coals : coals));
     }
 
     static Cell of(Saved s) {
@@ -138,7 +138,9 @@ public final class Cell {
         c.cover = s.cover;
         c.outer = s.outer;
         c.deep = s.deep;
-        c.coals = s.coals;
+        // below 0: a front tore its flames off, and its coals are about to light it again
+        c.coals = Math.abs(s.coals);
+        if (s.coals < 0) c.blown = 1e-9;
         return c;
     }
 

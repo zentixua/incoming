@@ -355,13 +355,16 @@ public final class Field implements Place, Fire.Told {
 
     /** What a burst does to fires that burn already: its front tears their flames off where it comes straight to them, and its gas is in the air of a room that burns. */
     private void burst(Vec3 at, double kg, Cause cause) {
-        if (fire.idle()) return;
         mine();
+        if (fire.idle()) return;
         fresh();
+        // one look for those that stand together: a town has ten thousand flames, and a salvo comes at once
+        Map<Long, Boolean> seen = new HashMap<>();
         for (Cell c : fire.alight()) {
             Vec3 middle = new Vec3(c.x + .5, c.y + .5, c.z + .5);
             double peak = Shock.peak(Math.sqrt(middle.distanceToSqr(at)), kg);
-            if (c.gone() || peak < Fire.TEARS || !sees(at, middle, new BlockPos(c.x, c.y, c.z))) continue;
+            if (c.gone() || c.stage() != Cell.Stage.BURNS || peak < Fire.TEARS) continue;
+            if (!seen.computeIfAbsent(BlockPos.asLong(c.x >> 1, c.y >> 1, c.z >> 1), k -> sees(at, middle, new BlockPos(c.x, c.y, c.z)))) continue;
             fire.front(c.x, c.y, c.z, peak);
         }
         BlockPos in = BlockPos.containing(at);
