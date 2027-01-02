@@ -1,0 +1,2 @@
+4 houses, 50 kg every 2.00 s, link 4: 1 events, 542 of 1648 lost, 2.8 s (bare ground, air, fronts, faces, a charge coming, the solid: 0.4, 0.7, 0.1, 0.6, 0.7, 0.1)
+8 houses, 50 kg every 2.00 s, link 4: 1 events, 1129 of 3296 lost, 5.4 s (bare ground, air, fronts, faces, a charge coming, the solid: 0.0, 0.9, 0.2, 1.3, 2.5, 0.2)

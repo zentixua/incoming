@@ -1,0 +1,13 @@
+a quarter of the step against half: 0.3 % of charge in the mean of 12 live scenes, 2.6 the worst
+  wooden house, ground floor and 7]              live  0.0 % | 249/250 381/385 422/424 472/472 473/473 509/509 510/510 510/510
+  wooden house, ground floor and 1]              live  2.6 % | 169/158 306/288 267/270 333/334 510/510 510/510 510/510 510/510
+  wooden house, upper floor and -4]              live  0.6 % | 149/154 175/176 184/184 202/203 220/220 238/234 288/288 319/320
+  brick house, ground floor and 6]               live  0.0 % | 22/22 38/39 58/58 83/83 107/106 129/130 156/157 171/171
+  brick house, ground floor and 4]               live  0.0 % | 23/24 33/33 49/49 70/70 102/102 136/136 174/174 220/222
+  brick house, upper floor and -2]               live  0.0 % | 15/15 23/23 36/36 61/61 95/99 145/146 170/170 194/198
+  stone tower, ground floor and 3]               live  0.0 % | 150/150 196/195 1037/1037 1037/1037 1037/1037 1037/1037 1037/1037 1037/1037
+  stone tower, ground floor and 1]               live  0.0 % | 92/91 148/158 1021/1021 1037/1037 1037/1037 1037/1037 1037/1037 1034/1034
+  stone tower, upper floor and -4]               live  0.1 % | 113/114 143/145 186/185 891/890 966/969 1011/1011 1037/1037 1037/1037
+  flats, ground floor and 9]                     live  0.3 % | 13/13 24/24 43/45 243/238 396/396 461/462 926/924 972/972
+  flats, ground floor and 7]                     live  0.0 % | 15/15 26/26 57/58 99/100 395/396 442/442 513/513 579/579
+  flats, upper floor and -3]                     live  0.0 % | 14/14 25/26 46/47 65/65 103/103 139/140 172/178 219/219

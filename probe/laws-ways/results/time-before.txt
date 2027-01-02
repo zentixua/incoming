@@ -1,0 +1,7 @@
+open ground                  7.8 ms (7.5 to 7.9)
+open ground, 64              13.6 ms (13.4 to 13.7)
+house 9 x 4 x 9 in the open  23.2 ms (23.1 to 23.4)
+tunnel 3 wide under rock     33.2 ms (32.8 to 34.0)
+street 7 wide                28.1 ms (28.0 to 28.3)
+grid of tunnels              39.2 ms (38.8 to 39.7)
+town of houses 12 high, 1 t  62.6 ms (62.2 to 63.7)
