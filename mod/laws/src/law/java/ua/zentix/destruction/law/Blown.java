@@ -41,7 +41,9 @@ public final class Blown {
     /** How much of the first blow comes to a face: so much of the open's gas came with it, and is taken off. Where none comes, in a vault beside the burst, there is nothing to take off. */
     private final double[] part, struck, hits;
     final double[] had, most, owed, bore, under;
-    private final double[] asked, pace, gap;
+    private final double[] asked, gap;
+    /** m/s each block goes by now: how fast it leaves. */
+    final double[] pace;
     /** What a wall bears at a face however long it is pressed, Pa, 0 while nobody has asked; the motion it has under the push it has now, N s; and all that has come to the face, N s and Pa, for the building's own question. */
     private final double[] holds, moves, all, high;
     /**
