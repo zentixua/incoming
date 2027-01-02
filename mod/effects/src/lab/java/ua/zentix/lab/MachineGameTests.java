@@ -72,7 +72,7 @@ public final class MachineGameTests {
     enum How { BUILT, STANDS, MOVES }
 
     /** One machine with a place of its own. Create's classes are named in {@link Made} alone. */
-    private static final class Rig {
+    static final class Rig {
         final ServerLevel level;
         final Kind kind;
         final How how;
@@ -147,6 +147,7 @@ public final class MachineGameTests {
                     put(c.offset(1, 1, 2), "create:controls[facing=west]");
                     put(c.offset(9, 1, 2), "create:controls[facing=east]");
                     put(c.offset(2, 1, 2), "create:red_seat");
+                    put(c.offset(8, 2, -1), "create:mechanical_drill[facing=north]");
                     chest = c.offset(3, 1, 3);
                 }
                 case LIFT -> {
@@ -231,13 +232,18 @@ public final class MachineGameTests {
         }
 
         void burst() {
-            Vec3 at = Vec3.atLowerCornerOf(zero).add(at());
+            burst(at());
+        }
+
+        /** {@code own}: in its frame. */
+        void burst(Vec3 own) {
+            Vec3 at = Vec3.atLowerCornerOf(zero).add(own);
             had = blocks.size();
             made0 = (int) blocks.values().stream().filter(s -> s.is(Blocks.OAK_PLANKS)).count();
             if (made != null) {
                 Contraptions.Moving m = made.moving(level);
                 had = made.count();
-                at = Contraptions.pose(m, at()).at();
+                at = Contraptions.pose(m, own).at();
                 speed = Contraptions.pose(m, new Vec3(.5, 8.5, .5)).speed().length();
                 askew = Math.toDegrees(Math.atan2(Contraptions.pose(m, Vec3.ZERO).axes()[3], Contraptions.pose(m, Vec3.ZERO).axes()[0]));
             }
@@ -558,7 +564,7 @@ public final class MachineGameTests {
         } else if (t instanceof net.minecraft.nbt.ListTag l) l.forEach(x -> things(all, x));
     }
 
-    private static List<Contraptions.Gone> take(Rig r, List<BlockPos> go) {
+    static List<Contraptions.Gone> take(Rig r, List<BlockPos> go) {
         return Contraptions.loses(r.level, ua.zentix.base.api.BlockWriter.of(r.level, Cause.of(Base.id("lab_machine"), null, null, WorldRules.ALL)), r.made.moving(r.level), go);
     }
 
@@ -635,5 +641,22 @@ public final class MachineGameTests {
             System.out.printf("LAB machine ticks %s: longest %.1f, %.1f, %.1f ms, middle %.1f%n", r, t.getLast() / 1e3, t.get(t.size() - 2) / 1e3, t.get(t.size() - 3) / 1e3, t.get(t.size() / 2) / 1e3);
         });
         run.thenExecute(() -> paced = false).thenSucceed();
+    }
+
+    /** A charge under the floor by the wheels takes them, and the train leaves the rails. */
+    @GameTest(template = "pad", batch = "machine_under", timeoutTicks = 4000)
+    public static void machineTrainStruckAtItsWheelsDerails(GameTestHelper test) {
+        if (none(test)) return;
+        List<Rig> all = new ArrayList<>();
+        double[] kg = {8, 8, 19, 40};
+        for (int i = 0; i < 4; i++) all.add(new Rig(test.getLevel(), Kind.TRAIN, i == 0 ? How.STANDS : How.MOVES, kg[i], true, new BlockPos(26000, 150, 3000 + 200 * i)));
+        int[] tick = {0};
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(all.stream().allMatch(Rig::ready), "the places are loading")).thenIdle(5).thenExecute(() -> all.forEach(Rig::build)).thenExecuteFor(25, () -> {
+            tick[0]++;
+            all.forEach(r -> r.assemble(tick[0]));
+        }).thenExecuteFor(10, () -> all.forEach(Rig::drive)).thenExecute(() -> all.forEach(r -> r.burst(new Vec3(8.5, .5, -1.5)))).thenIdle(5).thenWaitUntil(() -> test.assertTrue(ua.zentix.blast.run.Blasts.ALL.aboard(test.getLevel()) == 0, "the law is at it")).thenExecute(() -> {
+            for (Rig r : all) System.out.printf("LAB machine at the wheels, %s: %d of %d lost, state %d, wheels %s%n", r, r.had - r.left(), r.had, r.made.derailed(), r.made.all().contains(new BlockPos(8, 0, 0)));
+            for (Rig r : all) test.assertTrue(r.made.derailed() == 1 && (r.kg < 19 || !r.made.all().contains(new BlockPos(8, 0, 0))), r + " runs on");
+        }).thenSucceed();
     }
 }
