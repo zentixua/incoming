@@ -822,14 +822,23 @@ final class Stand {
         return through;
     }
 
-    /** Lone posts that get more than they bear, tall as they are; what has come anew comes at once and counts twice, as in the reach. How many. */
+    /** Lone posts and strips of wall that get more than they bear, tall as they are; what has come anew comes at once and counts twice, as in the reach. A strip bears as one: what one of its blocks has too much the next takes. How many. */
     private int posts() {
         long[] now = loads();
         int c = 0;
         int[] go = new int[n];
-        for (int i = 0; i < n; i++) if (here[i] && !slight[i] && !earth[i] && post(cell[i]) != 0 && now[i] > MARGIN * bore[i]) {
-            double load = now[i] * G * (now[i] > WORSE * bore[i] ? 2 : 1);
-            if (load > cm[i] * 10. * crush[i] * slender(i)) go[c++] = i;
+        for (int axis = 0; axis < 2; axis++) {
+            int o = axis == 0 ? 1 : dz;
+            for (int i = 0; i < n; i++) {
+                if (!here[i] || slight[i] || earth[i] || solidAt(cell[i] - o)) continue;
+                int l = strip(cell[i], o);
+                // a lone post is a strip both ways
+                if (l == 0 || l == 1 && axis == 1) continue;
+                long load = 0, found = 0;
+                double bears = 0;
+                for (int k = 0; k < l; k++) { int q = there(cell[i] + k * o); load += now[q]; found += bore[q]; bears += cm[q] * 10. * crush[q] * slender(q, o); }
+                if (load > MARGIN * found && load * G * (load > WORSE * found ? 2 : 1) > bears) for (int k = 0; k < l; k++) go[c++] = there(cell[i] + k * o);
+            }
         }
         return take(go, c);
     }
@@ -1143,18 +1152,23 @@ final class Stand {
     }
 
     /**
-     * A lone post, with nothing beside it that stands on the same floor, is no wall: the taller it is for its thickness the less it bears before it bends out (1 / (1 + (h / 16 t)^2), the shape of Rankine's rule and near the reductions of Eurocode 6 for a load a
-     * little off its middle; est.). In the building as found it bears what it bore.
+     * A lone post or a strip of wall, with nothing across it that stands on the same floor: the taller it is for its thickness the less it bears before it bends out (1 / (1 + (h / 16 t)^2), the shape of Rankine's rule and near the reductions of
+     * Eurocode 6 for a little off its middle; est.). In the building as found it bears what it bore.
      */
-    private double slender(int i) {
-        if (slight[i] || post(cell[i]) == 0) return 1;
+    private double slender(int i, int o) {
         int high = 1;
-        for (int c = cell[i] + dy; post(c) != 0; c += dy) high++;
-        for (int c = cell[i] - dy; post(c) != 0 && !rests[grid[c + dy]]; c -= dy) high++;
+        for (int c = cell[i] + dy; free(c, o); c += dy) high++;
+        for (int c = cell[i] - dy; free(c, o) && !rests[grid[c + dy]]; c -= dy) high++;
         double by = high / (16. * Math.max(.1, cm[i] / 100.));
         return 1 / (1 + by * by);
     }
-    private int post(int c) { int i = there(c); return i < 0 || slight[i] || earth[i] || solidAt(c + 1) || solidAt(c - 1) || solidAt(c + dz) || solidAt(c - dz) ? 0 : 1; }
+    /** How long the strip is that begins there and goes that way; 0: something holds it across, and it is none. */
+    private int strip(int c, int o) {
+        int l = 0;
+        for (; solidAt(c); c += o, l++) { int i = there(c); if (slight[i] || earth[i] || solidAt(c + 1 + dz - o) || solidAt(c - 1 - dz + o)) return 0; }
+        return l;
+    }
+    private boolean free(int c, int o) { if (!solidAt(c)) return false; while (solidAt(c - o)) c -= o; return strip(c, o) > 0; }
 
     /** Something bears it from below. */
     private boolean stands(int i) {
