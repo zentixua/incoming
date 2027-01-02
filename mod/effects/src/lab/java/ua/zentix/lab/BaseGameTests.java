@@ -605,12 +605,11 @@ public final class BaseGameTests {
         List<String> heard = new ArrayList<>(), late = new ArrayList<>();
         Vec3 at = Own.listener(t, "hears", heard).position();
         Vents gas = Vents.open(level, cause(), at, 50);
-        Reservoir cave = new Reservoir(at, new Vec3(-1, 0, 0), 5800, 9, 3, 500, 75);
         boolean[] told = new boolean[1];
         for (int i = 1; i <= 160; i++) {
             int tick = i;
             t.runAfterDelay(i, () -> {
-                if (tick > 2) gas.now(1, cave.on(.05));
+                if (tick > 2) gas.now(1, breath(at, tick / 20.));
                 if (tick == 20) Own.listener(t, "late", late);
                 if (tick == 32) told[0] = !late.isEmpty() && late.getFirst().startsWith("+");
             });
@@ -625,6 +624,12 @@ public final class BaseGameTests {
             t.assertTrue(told[0] && late.size() < heard.size(), "who came late: " + late.size() + " of " + heard.size());
             t.succeed();
         });
+    }
+
+    /** A cave of 5800 m³ with a mouth of 9: 3 t a second that are out in two seconds, then back in, slower. */
+    private static Vent breath(Vec3 at, double s) {
+        double kg = s < 2 ? 3000 * Math.cos(s * Math.PI / 4) : -400 * (1 - Math.exp(2 * (2 - s))) * Math.exp(.5 * (2 - s));
+        return new Vent(at, new Vec3(-1, 0, 0), 9, 3, kg, Math.abs(kg) / (kg > 0 ? 1.5 : 7.7), kg > 0 ? 1200 : 288);
     }
 
     @GameTest(template = "pad")
