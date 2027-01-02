@@ -88,3 +88,11 @@ Underside of the cap: .67 of the way from burst to top, .57-.75 in most (M); the
 Sources: DNA 1251 (Hawthorne 1979) I and II, Teapot project 9.4, Jodoin 1994 (all DTIC, on archive.org); Glasstone 1964 (table 2.12, 2.14-2.16:
 1 Mt at 2, 4, 6, 10, 14 miles by .3, .75, 1.4, 3.8, 6.3 min: slower than the 1977 table the mod uses). Yields and heights of Flathead, Dakota, Nectar,
 Nagasaki, Bluestone, Totsk and Joe-4 are from memory. No picture of about 100 kt was found.
+
+## The model's law against Glasstone 1977, 1 Mt in the air (2 January)
+| | book | model |
+|---|---|---|
+| top at 30 s, 1 min, 2.5 min | 4.8, 8, 16 km (2.12, "rough averages, large deviations") | risen 6.2, 9.6, 14.1 km from the burst; 8.6, 12, 16.5 over the ground |
+| ball at 10 s | 1.74 km across, glowing part (2.05); 2.2 in the Army's FM 8-9 | the whole cloud 2.9 km wide |
+| glow ends | 50 to 60 s | 50 to 55 s |
+So the model rises 10 to 20 % faster in the first minute and is wide at 10 s. The measured clouds above give 8.7 km at 60 s, between the two. To be looked at before the port; not changed now.
