@@ -56,8 +56,9 @@ Damage still happens, and SAM and nuclear effects remain visible.
 ## Network, files and data
 
 Incoming opens no network connection of its own: no statistics, no update check, no downloads. The server and the players'
-games exchange its data only over the game's own connection. With Voxy, your game also tells the server you play on how
-busy its processor is, in percent, so that far terrain comes no faster than your computer takes it in.
+games exchange its data only over the game's own connection. Your game tells the server you play on whether it has
+Voxy and Sodium, and with Voxy how much of the processor it uses, in percent, so that far terrain comes no faster than your
+computer takes it in.
 
 On disk it writes only these:
 
@@ -67,7 +68,8 @@ On disk it writes only these:
 - with LOD Server Support, the far terrain of the map in `incoming/lss-terrain/`, in a folder named after the server's address or the
   world. It never leaves your computer and can be deleted: run `/lss clearcache` too, or the map stays empty where the server has sent
   its terrain already;
-- while you watch a Flashback replay, one temporary file, which goes when the replay is closed;
-- once, in a world or game of the old Airstrike mod: a copy of its settings under the new name, and its world data renamed.
+- while you watch a Flashback replay with Voxy, temporary files, which go when the replay is closed;
+- once, in a world or game of the old Airstrike mod: a copy of its settings under the new name, and its world data renamed; in a
+  world of Incoming up to 3.15, one data file renamed.
 
 What the jar holds, which parts of other mods it hooks into and which switches it has: `META-INF/CONTENTS.txt` inside it.

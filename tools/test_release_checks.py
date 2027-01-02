@@ -133,6 +133,8 @@ class OpenContentsTests(unittest.TestCase):
                            ("ua/A.class", self.compiled(strings=["zentix.physics"], method=("java/lang/System", "getProperty"))),
                            ("ua/A.class", self.compiled(method=("java/lang/Integer", "getInteger"))),  # a name that cannot be told
                            ("ua/A.class", self.compiled(method=("java/nio/file/Files", "writeString"))),
+                           ("ua/A.class", self.compiled(method=("java/lang/reflect/Field", "trySetAccessible"))), ("ua/A.class", b"\x00\x06getenv\x01"),
+                           ("ua/A.class", self.compiled(method=("net/minecraft/nbt/NbtIo", "writeCompressed"))),
                            ("ua/A.class", b"java/net/InetSocketAddress"), ("ua/zentix/incoming/net/ChunkLine.class", b"java/net/InetSocketAddress java/net/Socket"),
                            ("META-INF/jolt/other.class", b""),
                            ("META-INF/jolt/SHA256SUMS.txt", "0" * 64 + "  linux64/x.so\n")):

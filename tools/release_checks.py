@@ -43,11 +43,11 @@ def bundled(jar, expected):
 
 
 # What META-INF/CONTENTS.txt says the mod does not do: names from the constants of a class file
-CLOSED = re.compile(rb"java/net/http/|java/net/(?:\w*Socket|\w*URLConnection|InetAddress)|java/nio/channels/\w*SocketChannel|java/lang/Process"
+CLOSED = re.compile(rb"java/net/http/|java/net/(?:\w*Socket|\w*URLConnection|InetAddress)|java/nio/channels/(?:\w*SocketChannel|DatagramChannel)|net/minecraft/util/HttpUtil|java/lang/Process"
                     rb"|java/io/ObjectInputStream|sun/misc/Unsafe|java/lang/instrument/|javax/script/|java/util/Base64"
-                    rb"|io/netty/bootstrap/|(?<![A-Za-z])(?:define(?:Hidden)?Class|openStream|openConnection)(?![A-Za-z])")
+                    rb"|io/netty/bootstrap/|(?<![A-Za-z])(?:getenv|getContent|define(?:Hidden)?Class|openStream|openConnection)(?![A-Za-z])")
 # Private members by reflection: only those of other mods, by the class that opens them, each named in CONTENTS.txt; the game's go through an access transformer
-PRIVATE = re.compile(rb"setAccessible|ObfuscationReflectionHelper|privateLookupIn")
+PRIVATE = re.compile(rb"[sS]etAccessible|ObfuscationReflectionHelper|privateLookupIn")
 PRIVATE_OF_MODS = {
     "ua/zentix/scene/view/VoxyDepth": ("pipeline",),
     "ua/zentix/scene/sound/SoundFilters": ("directFilter0",),
@@ -59,8 +59,8 @@ PRIVATE_OF_MODS = {
 SWITCHES = {("java/lang/System", "getProperty"), ("java/lang/Boolean", "getBoolean"), ("java/lang/Integer", "getInteger"), ("java/lang/Long", "getLong")}
 OUR_SWITCH = re.compile(r"(?:incoming|matter|zentix)\.\w+(?:\.\w+)*")
 # Who writes files, each told under "Files written" of CONTENTS.txt: settings and worlds of the old mod, the map's far terrain, a replay's temporary file, the physics library
-WRITES = re.compile(rb"java/io/(?:File(?:OutputStream|Writer)|RandomAccessFile)|java/nio/channels/FileChannel|java/nio/file/Files")
-WRITING = re.compile(r"write\w*|copy|move|create\w*|delete\w*|newOutputStream|newBufferedWriter|newByteChannel|open|<init>")
+WRITES = re.compile(rb"java/io/(?:File(?:OutputStream|Writer)|RandomAccessFile)|java/nio/channels/FileChannel|java/nio/file/Files|net/minecraft/nbt/NbtIo|com/mojang/blaze3d/platform/NativeImage|java/io/File")
+WRITING = re.compile(r"write\w*|copy|move|create\w*|delete\w*|newOutputStream|newBufferedWriter|newByteChannel|renameTo|mkdirs?|open")
 WRITERS = {"ua/zentix/incoming/legacy/OldNamespace", "ua/zentix/incoming/client/map/LssTerrain", "ua/zentix/incoming/client/replay/FarFile", "ua/zentix/destruction/run/Physics"}
 # Asks whether a player's line has an address of a network, and opens nothing: the name of the address alone, there alone
 ADDRESS, ADDRESS_ASKED = re.compile(rb"java/net/(?:Inet)?SocketAddress"), "ua/zentix/incoming/net/ChunkLine.class"
@@ -119,15 +119,19 @@ def writes(name, data):
         return
     pool = constants(data)
     for c in pool.values():
-        if isinstance(c, tuple) and c[0] == 10 and WRITES.fullmatch(pool[pool[c[1]][1]].encode()) and WRITING.fullmatch(pool[pool[c[2]][1]]):
-            raise ValueError(f"writes files ({pool[pool[c[1]][1]]}.{pool[pool[c[2]][1]]}) and is not one of WRITERS")
+        if not isinstance(c, tuple) or c[0] != 10:
+            continue
+        owner, method = pool[pool[c[1]][1]], pool[pool[c[2]][1]]
+        made = method == "<init>" and not owner.endswith(("/File", "/NativeImage"))  # these two are only names and pictures until written
+        if WRITES.fullmatch(owner.encode()) and (made or WRITING.fullmatch(method)):
+            raise ValueError(f"writes files ({owner}.{method}) and is not one of WRITERS")
 
 
 def private_members(name, data, told):
     """A class opens those private members of other mods that stand here under its name and in CONTENTS.txt, and no more."""
     members = PRIVATE_OF_MODS.get(name.removesuffix(".class").partition("$")[0], ())
     pool = constants(data)
-    opened = sum(1 for _ in calls(data, pool, {(owner, "setAccessible") for owner in
+    opened = sum(1 for _ in calls(data, pool, {(owner, name) for name in ("setAccessible", "trySetAccessible") for owner in
                  ("java/lang/reflect/Field", "java/lang/reflect/Method", "java/lang/reflect/Constructor", "java/lang/reflect/AccessibleObject")}))
     here = [m for m in members if m in pool.values()]
     if not members or opened != len(here) or b"ObfuscationReflectionHelper" in data or b"privateLookupIn" in data:

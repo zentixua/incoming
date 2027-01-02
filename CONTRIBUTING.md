@@ -15,7 +15,7 @@ cd incoming/mod
 ```
 
 This builds the jar in `mod/build/libs` and runs the unit tests. A released version is built from its tag:
-`--branch v<version>` instead of `main`. Two builds of the same commit made the same way give the same file, byte for byte. Then, from `mod/`:
+`--branch v<version>` instead of `main`. Two fresh builds of the same commit give the same file, byte for byte. Then, from `mod/`:
 
 ```sh
 ./gradlew runClient -PhotSwap     # the game with the mod; edited classes go in without a restart

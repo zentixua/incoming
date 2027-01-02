@@ -81,7 +81,7 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   off in a plank roof; a brick or stone wall stops every body, which goes off in the wall. What the body went through
   breaks with the blast. This holds for every block by its material, whatever the building.
 - **Inside a room** the hot gases of the explosion keep pushing on every wall until they escape through windows and
-  doors. A Shahed that flies into a closed room  blows the whole room out.
+  doors. A Shahed that flies into a closed room blows the whole room out.
   A room is the air around the charge under a roof or a ceiling, a cave or a bunker as much as a house: an empty
   window or door is a vent, not open air, so a room whose windows are already gone still holds the gases long enough.
   A very large or very high hall or cave holds the gases for less time, and the smoke of a fire too; under a roof more than about 60 blocks up, the air counts as open.
