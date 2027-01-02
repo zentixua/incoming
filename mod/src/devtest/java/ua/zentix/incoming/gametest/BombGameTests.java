@@ -269,4 +269,31 @@ public final class BombGameTests {
             h.assertTrue(h.getBlockState(new BlockPos(32, 20, 32)).isAir(), "crater did not reach the cavity");
         });
     }
+
+    /** A house of bricks on the rock over a deep charge, off its axis: with the engine (-Pengine) the shake brings it down, and the rock under it stays; without it the house stands, as the ground does. */
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "bomb_shakes", skyAccess = true, manualOnly = true)
+    public static void deepChargeShakesTheHouseOverIt(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        rock(h, new BlockPos(16, 1, 16), new BlockPos(47, 28, 47));
+        int all = 0;
+        for (BlockPos p : BlockPos.betweenClosed(37, 29, 28, 45, 32, 36)) {
+            boolean wall = p.getX() == 37 || p.getX() == 45 || p.getZ() == 28 || p.getZ() == 36;
+            if (p.getY() < 32 && (!wall || p.getX() == 41 && p.getZ() == 28 && p.getY() < 31)) continue;
+            h.setBlock(p, p.getY() == 32 ? Blocks.OAK_PLANKS : Blocks.BRICKS);
+            all++;
+        }
+        int stood = all;
+        Vec3 charge = Vec3.atCenterOf(h.absolutePos(new BlockPos(32, 8, 32)));
+        generateNow(level, charge, 3);
+        Warheads.bunker(level, charge, charge.add(0, 20, 0), null, null);
+        boolean engine = ua.zentix.world.LawsOf.level(level) != null;
+        h.runAfterDelay(80, () -> h.succeedWhen(() -> {
+            h.assertTrue(StrikeWorld.get(level).idle() && !ua.zentix.world.WorldLaws.goes(level), "demolition work is underway");
+            int stand = 0;
+            for (BlockPos p : BlockPos.betweenClosed(37, 29, 28, 45, 32, 36)) if (!h.getBlockState(p).isAir()) stand++;
+            Incoming.LOG.info("BOMBSHAKE engine {}: {} of {} stand", engine, stand, stood);
+            h.assertTrue(engine ? stand < stood * 3 / 4 : stand == stood, stand + " of " + stood + " stand, engine " + engine);
+            h.assertTrue(h.getBlockState(new BlockPos(41, 28, 32)).is(Blocks.STONE), "the rock under the house is gone");
+        }));
+    }
 }

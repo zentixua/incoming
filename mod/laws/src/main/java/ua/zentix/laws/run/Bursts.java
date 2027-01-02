@@ -42,7 +42,7 @@ final class Bursts {
         return l;
     }
 
-    /** Charges whose shake alone is ours. */
+    /** Charges whose shake of what is built alone is ours; what they do to the rock whoever gives them does. */
     void heave(List<Heave> l) {
         for (Heave h : l) {
             int reach = Tremors.reach(h.source());
@@ -128,7 +128,10 @@ final class Bursts {
             // those its gas has to do with are asked together
             List<Long> gas = new ArrayList<>();
             Tremors under = new Tremors(s, by, b, b.kg() * by.facts.substance(b.substance()).get("bursts") / ua.zentix.destruction.law.Doors.TNT);
-            if (under.source != null) ground(b.deed(), b.at(), r -> by.ticks(b, r), under, o.buildings);
+            if (under.source != null) {
+                ground(b.deed(), b.at(), r -> by.ticks(b, r), under, o.buildings);
+                under.sheds().forEach((r, rock) -> s.send(by.ticks(b, r), new Shed(b.deed(), rock.stream().mapToLong(a -> a).toArray())));
+            }
             for (int k = 0; k < off.length; k++) if (off[k] <= Math.max(best, first) && off[k] < Double.MAX_VALUE) gas.addAll(o.buildings.get(k)); else blow(b, o.front, o.buildings.get(k), o.reach, false);
             if (!gas.isEmpty()) blow(b, o.front, gas, o.reach, true);
             loose(o);
@@ -166,7 +169,6 @@ final class Bursts {
             if (this.by.outside) s.foot(t, whole(l));
             s.send(ticks.applyAsLong(near), t);
         }
-        by.sheds().forEach((r, l) -> s.send(ticks.applyAsLong(r), new Shed(deed, l.stream().mapToLong(a -> a).toArray())));
     }
 
     private final Map<List<Long>, Set<Long>> wholes = new IdentityHashMap<>();
