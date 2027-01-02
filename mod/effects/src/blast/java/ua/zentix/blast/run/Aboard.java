@@ -40,17 +40,24 @@ import ua.zentix.destruction.law.Together;
  * comes apart as the gas takes it. By then its mod may have made several craft of it, each in a plot of its own: they are followed.
  */
 final class Aboard {
-    /** The developer's switch between today's way and the new law: -Dzentix.law=new. */
-    static final boolean ON = "new".equals(System.getProperty("zentix.law"));
-
     /** kg: above it today's way answers. At 200 a hull of 500 blocks took 2 to 5 s of a worker, at 2400 77 s and 840 MB (4 cores). */
     static final double MOST = 500;
 
-    /** As it was at the burst. {@code gone}: what has left it before front and gas come: knocked out by the body, cut by touch. */
-    record Hull(SubLevelAccess sub, UUID id, BlockWindow window, BoundingBox box, Craft.Pose pose, List<BlockPos> gone) {}
+    /** As it was at the burst. {@code gone}: what has left it before front and gas come: knocked out by the body, cut by touch. {@code at}: the block of its frame the charge is in. */
+    record Hull(SubLevelAccess sub, UUID id, BlockWindow window, BoundingBox box, Craft.Pose pose, List<BlockPos> gone, BlockPos at) {
+        /** Whether the law would be asked the same of it: the same blocks, the charge in the same place among them. How it lies in the world has little to say. */
+        boolean same(Hull o) {
+            if (!id.equals(o.id) || !at.equals(o.at) || !box.equals(o.box)) return false;
+            for (BlockPos p : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) if (window.at(p.getX(), p.getY(), p.getZ()) != o.window.at(p.getX(), p.getY(), p.getZ())) return false;
+            return true;
+        }
+    }
+
+    /** A block that goes, s after the burst. */
+    private record Lost(BlockPos at, double when) {}
 
     /** What the law has come to: blocks lost of each craft, by time; what each block has passed on. */
-    private record Known(List<List<BlockPos>> lost, List<float[]> pressed, boolean over) {}
+    private record Known(List<List<Lost>> lost, List<float[]> pressed, boolean over) {}
 
     /** What has become of a craft: itself, and what has split off it. Its blocks lie as they did, by {@code away} from where they were. */
     private static final class Part {
@@ -71,7 +78,8 @@ final class Aboard {
 
     private static final class One {
         final Hull hull;
-        final List<Part> parts = new ArrayList<>();
+        /** Replaced once, if the burst was asked about before it came ({@link #claim}). */
+        List<Part> parts = new ArrayList<>();
         /** Craft near it that are none of its parts: looked at once. */
         final Set<UUID> others = new HashSet<>();
         List<int[]> blocks;
@@ -89,6 +97,11 @@ final class Aboard {
     private final List<One> all = new ArrayList<>();
     private final CompletableFuture<Void> work;
     private volatile Known known;
+    private volatile boolean dropped;
+    private final double kg;
+    private boolean claimed;
+    /** The burst, {@link System#nanoTime}: what goes later in it is not seen before. */
+    private long moment;
 
     /** Any thread. @param land the world as it was */
     Aboard(ServerLevel level, List<Hull> hulls, Cells land, Blast burst) {
@@ -103,7 +116,8 @@ final class Aboard {
             crafts.add(new Together.Craft((x, y, z) -> !b.isInside(x, y, z) || !holes.isEmpty() && holes.contains(new BlockPos(x, y, z)) ? Stuff.AIR : even(even, Matter.of(h.window.at(x, y, z))), b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ(),
                     Stance.of(new double[]{p.point().x, p.point().y, p.point().z}, new double[]{p.at().x - ox, p.at().y - low, p.at().z - oz}, p.axes(), new double[]{p.speed().x, p.speed().y, p.speed().z}, new double[]{p.spin().x, p.spin().y, p.spin().z})));
         }
-        double kg = burst.out, x = burst.x - ox, y = burst.y - low, z = burst.z - oz;
+        kg = burst.out;
+        double x = burst.x - ox, y = burst.y - low, z = burst.z - oz;
         work = WorkBudget.background("craft", () -> {
             Together t = Together.begin((a, b, c) -> even(even, known(land.at(a + ox, b + low, c + oz))), List.of(), crafts, x, y, z, kg);
             for (int k = 0; k < all.size(); k++) {
@@ -120,16 +134,16 @@ final class Aboard {
             });
             boolean over = false;
             long told = System.nanoTime();
-            while (!over) {
+            while (!over && !dropped) {
                 aside();
                 over = t.on(Math.nextUp(t.now()));
                 long now = System.nanoTime();
                 if (!over && now - told < TELLS) continue;
                 told = now;
-                List<List<BlockPos>> lost = new ArrayList<>();
+                List<List<Lost>> lost = new ArrayList<>();
                 List<float[]> pressed = new ArrayList<>();
                 for (int k = 0; k < all.size(); k++) {
-                    lost.add(t.craft(k).stream().map(w -> new BlockPos(w.x(), w.y(), w.z())).toList());
+                    lost.add(t.craft(k).stream().map(w -> new Lost(new BlockPos(w.x(), w.y(), w.z()), w.when())).toList());
                     pressed.add(t.pressed(k));
                 }
                 known = new Known(lost, pressed, over);
@@ -173,8 +187,29 @@ final class Aboard {
         return s == Stuff.UNKNOWN ? Stuff.AIR : s;
     }
 
+    /** Whether it has been asked the same: then its answer is that burst's. */
+    boolean same(List<Hull> hulls, double kg) {
+        if (Math.abs(this.kg - kg) > .05 * kg || hulls.size() != all.size()) return false;
+        for (int i = 0; i < all.size(); i++) if (!all.get(i).hull.same(hulls.get(i))) return false;
+        return true;
+    }
+
+    /** The burst has come: craft lie where they lie now. False: another has it, or it was let go. */
+    synchronized boolean claim(List<Hull> now) {
+        if (claimed || dropped) return false;
+        claimed = true;
+        for (int i = 0; i < all.size(); i++) all.get(i).parts = new ArrayList<>(List.of(new Part(now.get(i).sub, now.get(i).id, now.get(i).window, BlockPos.ZERO, now.get(i).pose)));
+        return true;
+    }
+
+    /** Nobody will ask for it any more; one that is claimed goes on. */
+    synchronized void drop() {
+        dropped = !claimed;
+    }
+
     /** Once a tick, server thread; true: over. */
     boolean step(ServerLevel level, Blasts.Waiting w) {
+        if (moment == 0) moment = System.nanoTime();
         boolean done = work.isDone();
         if (done && work.isCompletedExceptionally()) {
             // what went by touch has gone all the same
@@ -188,17 +223,16 @@ final class Aboard {
         Known k = known;
         // what went by touch does not wait for the law
         for (int i = 0; i < all.size(); i++) go(level, w, all.get(i), k == null ? List.of() : k.lost.get(i), k == null ? null : k.pressed.get(i));
-        return k == null ? done : k.over;
+        return k == null ? done : k.over && all.stream().allMatch(o -> o.went == k.lost.get(all.indexOf(o)).size());
     }
 
-    private void go(ServerLevel level, Blasts.Waiting w, One o, List<BlockPos> lost, float @Nullable [] pressed) {
+    private void go(ServerLevel level, Blasts.Waiting w, One o, List<Lost> lost, float @Nullable [] pressed) {
         split(level, o);
         if (pressed != null && w.order() != null) push(level, o, pressed);
         if (!w.breaks()) return;
         Set<BlockPos> now = new LinkedHashSet<>(o.begun ? List.of() : o.hull.gone);
         o.begun = true;
-        now.addAll(lost.subList(o.went, lost.size()));
-        o.went = lost.size();
+        for (double until = (System.nanoTime() - moment) / 1e9 + TICK; o.went < lost.size() && lost.get(o.went).when <= until; o.went++) now.add(lost.get(o.went).at);
         if (now.isEmpty()) return;
         for (Part p : o.parts) {
             List<BlockPos> blocks = new ArrayList<>();

@@ -26,6 +26,8 @@ import ua.zentix.blast.api.Detonation;
 public final class CraftGameTests {
     private static final boolean LAW = "new".equals(System.getProperty("zentix.law"));
 
+    private static final long START = System.nanoTime();
+
     private CraftGameTests() {}
 
     private static void fill(ServerLevel level, BlockPos a, BlockPos b, Block of) {
@@ -64,9 +66,13 @@ public final class CraftGameTests {
         }
     }
 
+    private static Detonation charge(Vec3 at, double kg) {
+        return Detonation.of(at, kg, Cause.of(Base.id("lab_craft"), null, null, WorldRules.ALL));
+    }
+
     private static int[] planks(ServerLevel level, Vec3 round) {
         int n = 0, parts = 0;
-        for (SubLevelAccess s : Craft.near(level, round, round.x > 5000 ? 200 : 60)) {
+        for (SubLevelAccess s : Craft.near(level, round, round.x > 5000 ? 200 : 110)) {
             int m = BlastGameTests.planks(level, s);
             n += m;
             if (m > 0) parts++;
@@ -76,19 +82,25 @@ public final class CraftGameTests {
 
     /** @param in the charge in the craft's frame, from its least corner */
     private static void burst(GameTestHelper test, int place, String name, double turned, Vec3 speed, Vec3 in, double kg, int least, int most) {
-        burst(test, place, name, turned, speed, in, kg, least, most, 1);
+        burst(test, place, name, turned, speed, in, kg, least, most, 1, 0);
     }
 
-    private static void burst(GameTestHelper test, int place, String name, double turned, Vec3 speed, Vec3 in, double kg, int least, int most, int parts) {
+    /** @param ahead ticks before it at which it is said; then it goes when it should */
+    private static void burst(GameTestHelper test, int place, String name, double turned, Vec3 speed, Vec3 in, double kg, int least, int most, int parts, int ahead) {
         if (Own.noCraft(test)) return;
+        // today's way asks nothing ahead
+        if (ahead > 0 && !LAW) {
+            test.succeed();
+            return;
+        }
         ServerLevel level = test.getLevel();
         BlockPos c = new BlockPos(1000 + place * 400, 200, 3000);
         for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) level.setChunkForced((c.getX() >> 4) + x, (c.getZ() >> 4) + z, true);
         int[] t = {0};
         long[] at0 = {0};
         List<String> told = new ArrayList<>();
-        int[] had = {0};
-        test.startSequence().thenWaitUntil(() -> test.assertTrue(level.isPositionEntityTicking(c), "the place is loading")).thenIdle(5).thenExecute(() -> {
+        int[] had = {0}, first = {0};
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(level.isPositionEntityTicking(c) && (ahead == 0 || System.nanoTime() - START > 12_000_000_000L), "the place is loading, or the laws are still being compiled")).thenIdle(5).thenExecute(() -> {
             if (parts == 1) ship(level, c);
             else twin(level, c);
             var server = level.getServer();
@@ -97,16 +109,25 @@ public final class CraftGameTests {
             SubLevelAccess s = Craft.near(level, Vec3.atCenterOf(c), 20).getFirst();
             Body.set(s, Vec3.atCenterOf(c), turned, speed);
         }).thenIdle(2).thenExecute(() -> {
+            if (ahead == 0) return;
             SubLevelAccess s = Craft.near(level, Vec3.atCenterOf(c), 20).getFirst();
+            var box = Craft.plotBox(s);
+            charge(Craft.toWorld(level, new Vec3(box.minX() + in.x, box.minY() + in.y, box.minZ() + in.z)), kg).ahead(level, name, ahead);
+            at0[0] = System.nanoTime();
+        }).thenIdle(1)
+        // the server's ticks may run faster than the clock here
+        .thenWaitUntil(() -> test.assertTrue(System.nanoTime() - at0[0] > 50_000_000L * ahead, "it is not due")).thenExecute(() -> {
+            SubLevelAccess s = Craft.near(level, Vec3.atCenterOf(c), 90).getFirst();
             var box = Craft.plotBox(s);
             Vec3 at = Craft.toWorld(level, new Vec3(box.minX() + in.x, box.minY() + in.y, box.minZ() + in.z));
             had[0] = planks(level, at)[0];
             told.add("was " + had[0]);
-            Detonation.of(at, kg, Cause.of(Base.id("lab_craft"), null, null, WorldRules.ALL)).go(level);
+            charge(at, kg).go(level);
             t[0] = 1;
             at0[0] = System.nanoTime();
         }).thenExecuteFor(60, () -> {
             int[] n = planks(level, Vec3.atCenterOf(c));
+            if (n[0] < had[0] - 1 && first[0] == 0) first[0] = (int) ((System.nanoTime() - at0[0]) / 1_000_000);
             String now = n[0] + " in " + n[1];
             if (told.size() < 2 || !told.getLast().endsWith(now)) told.add("tick " + t[0] + ", " + (System.nanoTime() - at0[0]) / 1_000_000 + " ms: " + now);
             t[0]++;
@@ -114,6 +135,7 @@ public final class CraftGameTests {
             System.out.println("LAB craft " + name + ": " + String.join("; ", told));
             int[] n = planks(level, Vec3.atCenterOf(c));
             test.assertTrue(!LAW || had[0] - n[0] >= least && had[0] - n[0] <= most, name + " lost " + (had[0] - n[0]));
+            test.assertTrue(!LAW || ahead == 0 || first[0] < 250, name + ": the first went after " + first[0] + " ms");
             test.assertTrue(n[1] >= parts, name + " is in " + n[1]);
         }).thenSucceed();
     }
@@ -145,7 +167,7 @@ public final class CraftGameTests {
 
     @GameTest(template = "pad", batch = "craft_two", timeoutTicks = 1200)
     public static void craftBreaksInTwoAndGoesOnBreaking(GameTestHelper test) {
-        burst(test, 5, "in two, 15 m/s", 20, new Vec3(12, 0, 9), new Vec3(10.5, 2.8, 3.5), 8, 20, 300, 2);
+        burst(test, 5, "in two, 15 m/s", 20, new Vec3(12, 0, 9), new Vec3(10.5, 2.8, 3.5), 8, 20, 300, 2, 0);
     }
 
     @GameTest(template = "pad", batch = "craft_struck", timeoutTicks = 1200)
@@ -205,5 +227,15 @@ public final class CraftGameTests {
     public static void craftBurstByItsEndWallInFlight(GameTestHelper test) {
         // the hull is a block further when the charge's turn comes: it is one from the wall then
         burst(test, 7, "in by the end wall, 20 m/s", 0, new Vec3(-20, 2, 0), new Vec3(10.5, 2.5, 3.5), 1, 90, 300);
+    }
+
+    @GameTest(template = "pad", batch = "craft_said", timeoutTicks = 12000)
+    public static void craftBurstSaidAheadComesOnTime(GameTestHelper test) {
+        burst(test, 8, "in, 12 m/s, said two seconds ahead", 20, new Vec3(10, 6, 4), new Vec3(5.5, 2.5, 3.5), 1, 90, 260, 1, 40);
+    }
+
+    @GameTest(template = "pad", batch = "craft_said_beside", timeoutTicks = 12000)
+    public static void craftBurstBesideSaidAhead(GameTestHelper test) {
+        burst(test, 9, "beside, 40 kg, said two seconds ahead", 40, new Vec3(0, 8, 0), new Vec3(5.5, -3, 3.5), 40, 20, 498, 1, 40);
     }
 }

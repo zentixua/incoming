@@ -162,6 +162,13 @@ public final class Bursts {
         });
         for (Said s : said) ahead(g, s.who, List.of(s.what), s.due);
         said.clear();
+        boarded.removeIf(b -> {
+            if (now < b.due) return false;
+            b.asked.thenAccept(a -> {
+                if (a != null) a.drop();
+            });
+            return true;
+        });
         early.removeIf(e -> {
             if (now < e.due + KEPT) return false;
             e.drop();
@@ -171,9 +178,48 @@ public final class Bursts {
 
     /** {@link Detonation#ahead}. */
     void ahead(Object who, Detonation d, Vec3 at, int ticks) {
-        // one that goes in deep asks for more land, one on a craft for the craft
+        aboard(who, d, at, ticks);
+        // one that goes in deep asks for more land, one on a craft was for the craft alone
         if (d.deep() > 0 || !Craft.near(level, at, 1).isEmpty()) return;
         said.add(new Said(who, new Fore(at, d.kg(), d), level.getServer().getTickCount() + ticks));
+    }
+
+    /** A burst near craft, asked of them: who said it, until when it is kept. */
+    private record Boarded(Object who, int due, CompletableFuture<@Nullable Aboard> asked) {}
+
+    private final List<Boarded> boarded = new ArrayList<>();
+
+    /** Asks what it will do to the craft round it, as they lie now: whoever flies at one aims at it where it is, so the place in its frame is right though the craft flies on. */
+    private void aboard(Object who, Detonation d, Vec3 at, int ticks) {
+        Crafts crafts = Crafts.round(level, at, d.kg(), d.pierced(), Blast.CRATER);
+        if (crafts == null) return;
+        crafts.early = aboard();
+        int due = level.getServer().getTickCount() + ticks + KEPT;
+        BoundingBox box = new BoundingBox(BlockPos.containing(at)).inflatedBy(Wave.FURTHEST + 2);
+        BlockWindow left = BlockWindow.shot(level, box);
+        LongOpenHashSet holes = new LongOpenHashSet();
+        for (BlockPos p : d.pierced()) holes.add(p.asLong());
+        List<Boarded> mine = boarded.stream().filter(b -> b.who.equals(who)).toList();
+        boarded.add(new Boarded(who, due, WorkBudget.background("craft", () -> {
+            Blast b = Blasts.count(d, at, d.kg(), Blast.CRATER, left, holes.isEmpty() ? left : BlockWindow.without(left, holes), holes, box, Worn.NONE, true);
+            boolean known = !crafts.ask(b, new Sections(left, box), d.way());
+            b.free();
+            // what it said before stands if it is still the same, else it is let go
+            if (!known) for (Boarded o : mine) o.asked.thenAccept(a -> {
+                if (a != null) a.drop();
+            });
+            return known ? null : crafts.aboard();
+        })));
+    }
+
+    /** All that was asked of craft before its burst and is begun. */
+    List<Aboard> aboard() {
+        List<Aboard> l = new ArrayList<>();
+        for (Boarded b : boarded) {
+            Aboard a = b.asked.isDone() && !b.asked.isCompletedExceptionally() ? b.asked.join() : null;
+            if (a != null) l.add(a);
+        }
+        return l;
     }
 
     private record Said(Object who, Fore what, int due) {}

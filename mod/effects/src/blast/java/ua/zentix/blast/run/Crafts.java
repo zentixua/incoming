@@ -60,7 +60,7 @@ final class Crafts {
             this.box = box;
             this.pierced = pierced;
             this.from = from;
-            pose = Aboard.ON ? Craft.pose(level, sub, new Vec3(box.minX() + .5 * box.getXSpan(), box.minY() + .5 * box.getYSpan(), box.minZ() + .5 * box.getZSpan())) : null;
+            pose = Bursts.on ? Craft.pose(level, sub, new Vec3(box.minX() + .5 * box.getXSpan(), box.minY() + .5 * box.getYSpan(), box.minZ() + .5 * box.getZSpan())) : null;
             bounds = sub.boundingBox().toMojang();
             to = Craft.toPlot(sub, from);
             ex = Craft.toPlot(sub, from.add(1, 0, 0)).subtract(to);
@@ -103,12 +103,21 @@ final class Crafts {
 
     /** What the laws do to each; any thread, once the charge has been counted over the world. {@code cells}: the world's; {@code way}: the body came by it. */
     void count(Blast world, Cells cells, Vec3 way) {
+        ask(world, cells, way, true);
+    }
+
+    /** The same before it comes: nothing goes, and {@link #aboard} is to be kept for the burst. False: that was asked already. */
+    boolean ask(Blast world, Cells cells, Vec3 way) {
+        return ask(world, cells, way, false);
+    }
+
+    private boolean ask(Blast world, Cells cells, Vec3 way, boolean comes) {
         // under water nothing reaches them
-        if (Aboard.ON && world.working <= 0) return;
-        if (Aboard.ON && world.out <= Aboard.MOST) {
+        if (Bursts.on && world.working <= 0) return false;
+        if (Bursts.on && world.out <= Aboard.MOST) {
             // in a hangar under the ground it is the blast in there
             Blast at = world.inside instanceof Blast in && hulls.stream().anyMatch(h -> within(h, in) > within(h, world)) ? in : world;
-            aboard = new Aboard(level, hulls.stream().map(h -> {
+            List<Aboard.Hull> now = hulls.stream().map(h -> {
                 Cells own = (x, y, z) -> h.box.isInside(x, y, z) && !h.pierced.contains(new BlockPos(x, y, z)) ? Matter.of(h.window.at(x, y, z)) : Stuff.AIR;
                 h.at = h.to.add(h.turned(new Vec3(at.x, at.y, at.z).subtract(h.from)));
                 List<BlockPos> gone = new ArrayList<>(h.pierced);
@@ -119,13 +128,26 @@ final class Crafts {
                     Opening.contact(own, h.at.x, h.at.y, h.at.z, into.getStepX(), into.getStepY(), into.getStepZ(), 0, at.out, crater, cut);
                     for (int i = 0; i < cut.size; i++) gone.add(new BlockPos(cut.x[i], cut.y[i], cut.z[i]));
                 }
-                return new Aboard.Hull(h.sub, h.id, h.window, h.box, h.pose, gone);
-            }).toList(), cells, at);
-            return;
+                return new Aboard.Hull(h.sub, h.id, h.window, h.box, h.pose, gone, BlockPos.containing(h.at));
+            }).toList();
+            for (Aboard a : early) if (a.same(now, at.out) && (!comes || a.claim(now))) {
+                if (comes) aboard = a;
+                return false;
+            }
+            aboard = new Aboard(level, now, cells, at);
+            return true;
         }
-        count(world, way);
+        if (comes) count(world, way);
+        return false;
     }
-    private @Nullable Aboard aboard;
+    private volatile @Nullable Aboard aboard;
+    /** What was asked about these bursts before they came. */
+    List<Aboard> early = List.of();
+
+    /** For a burst that is still to come: what this has begun, for {@link #early} of the burst itself; null: it was begun before, or there is nothing to ask. */
+    @Nullable Aboard aboard() {
+        return aboard;
+    }
 
     /** kg that get to it from there. */
     private static double within(Hull h, Blast b) {

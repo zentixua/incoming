@@ -138,6 +138,8 @@ public final class Blasts {
         final List<BooleanSupplier> beside = new ArrayList<>();
         /** Charges asked for in this tick. */
         List<Waiting> asked = new ArrayList<>();
+        /** The craft round those, by the new law: as they lay when it was asked. */
+        final Map<Waiting, Crafts> crafts = new IdentityHashMap<>();
         CompletableFuture<?> last = CompletableFuture.completedFuture(null);
         final List<Emptying> emptying = new ArrayList<>();
         final Long2LongOpenHashMap until = new Long2LongOpenHashMap();
@@ -232,7 +234,7 @@ public final class Blasts {
         WorkBudget.lane(Base.id("blast"), ORDER, SHARE, new Turn());
         // after the mods, which may ask for their last charges, before destruction
         bus.addListener(EventPriority.LOW, (ServerStoppingEvent e) -> finish());
-        if (Aboard.ON) Aboard.listen(bus);
+        if (Bursts.on) Aboard.listen(bus);
         bus.addListener(EventPriority.LOWEST, (EntityJoinLevelEvent e) -> {
             if (Bursts.on && e.getLevel() instanceof ServerLevel level) going(level).bursts.fuses.joins(e.getEntity());
         });
@@ -247,7 +249,7 @@ public final class Blasts {
         bus.addListener(EventPriority.LOW, (DataMapsUpdatedEvent e) -> Matter.forget());
         bus.addListener((ServerAboutToStartEvent e) -> WorkBudget.background("blast", () -> {
             Blast.warm();
-            if (Aboard.ON && ModList.get().isLoaded("sable")) Aboard.warm();
+            if (Bursts.on && ModList.get().isLoaded("sable")) Aboard.warm();
             if (Bursts.on) Ruin.warm(System.nanoTime() + WARM);
             return null;
         }));
@@ -267,7 +269,11 @@ public final class Blasts {
 
     /** A charge of this tick: those of one tick are all counted over the world as it stands at its end, and only then break it. */
     void ask(ServerLevel level, Waiting w) {
-        going(level).asked.add(w);
+        Going g = going(level);
+        g.asked.add(w);
+        // where craft lie now, when the charge's place is right: at the tick's end a fast one is a block further
+        Crafts crafts = Bursts.on ? Crafts.round(level, w.at, w.kg, w.order.what.pierced(), w.crater()) : null;
+        if (crafts != null) g.crafts.put(w, crafts);
     }
 
     private Going going(ServerLevel level) {
@@ -404,6 +410,7 @@ public final class Blasts {
             }
         }
         Crafts crafts = Crafts.round(level, at, w.kg, List.of(), w.crater());
+        if (crafts != null) crafts.early = g.bursts.aboard();
         if (w.kg > BIG || crafts != null) {
             beside(level, w, at, w.kg, null, crafts, g);
             return;
@@ -559,7 +566,8 @@ public final class Blasts {
                 BlockWindow pierced = holes.isEmpty() ? left : BlockWindow.without(left, holes);
                 Shown.Seen seen = seen(pierced, (a, b, c) -> Matter.of(pierced.at(a, b, c)), at, w.kg);
                 CompletableFuture<Blast> answer = new CompletableFuture<>();
-                Crafts crafts = Crafts.round(level, at, w.kg, d.pierced(), w.crater());
+                Crafts crafts = Bursts.on ? g.crafts.remove(w) : Crafts.round(level, at, w.kg, d.pierced(), w.crater());
+                if (crafts != null) crafts.early = g.bursts.aboard();
                 all.add(new Counted(w, left, seen, crafts, answer));
                 laws.add(() -> WorkBudget.background("blast", () -> {
                     Blast big = count(d, at, w.kg, w.crater(), left, pierced, holes, within, cracks, crafts != null);
@@ -687,6 +695,7 @@ public final class Blasts {
         BoundingBox box = new BoundingBox(BlockPos.containing(at)).inflatedBy(Wave.FURTHEST + 2);
         BlockWindow left = BlockWindow.without(BlockWindow.shot(level, box), g.taken());
         Crafts crafts = known != null ? known : Crafts.round(level, at, kg, List.of(), w.crater());
+        if (crafts != null) crafts.early = g.bursts.aboard();
         Cells cracks = g.cracks(level, at, waiting(level) > 0);
         Shown.Seen seen = seen(left, (a, b, c) -> Matter.of(left.at(a, b, c)), at, kg);
         CompletableFuture<Blast> laws = WorkBudget.background("blast", () -> {
