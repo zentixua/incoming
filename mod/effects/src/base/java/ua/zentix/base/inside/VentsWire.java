@@ -52,7 +52,7 @@ public final class VentsWire {
             }
             for (double p : new double[]{v.way().x, v.way().y, v.way().z}) b.writeByte((int) Math.round(p * 127));
         }
-        for (double a : new double[]{v.area(), v.wide(), v.kg(), v.speed(), v.kelvin(), s.fades()}) b.writeShort(Float.floatToFloat16((float) Math.clamp(a, -65504, a == Double.POSITIVE_INFINITY ? a : 65504)));
+        for (double a : new double[]{v.area(), v.wide(), v.kg(), v.kelvin(), s.fades()}) b.writeShort(Float.floatToFloat16((float) Math.clamp(a, -65504, a == Double.POSITIVE_INFINITY ? a : 65504)));
     }
 
     private static Vents.@Nullable Said read(FriendlyByteBuf b, IntFunction<Vents.@Nullable Said> known, long now) {
@@ -67,7 +67,7 @@ public final class VentsWire {
             at = s.vent().at();
             way = s.vent().way();
         }
-        return new Vents.Said(key >>> 1, new Vent(at, way, half(b), half(b), half(b), half(b), half(b)), half(b), now);
+        return new Vents.Said(key >>> 1, new Vent(at, way, half(b), half(b), half(b), half(b)), half(b), now);
     }
 
     private static double place(FriendlyByteBuf b) {

@@ -28,6 +28,9 @@ import ua.zentix.base.api.sound.BlastPulse;
 import ua.zentix.base.api.sound.Exposure;
 import ua.zentix.base.api.sound.Outdoor;
 import ua.zentix.base.api.sound.Propagation;
+import ua.zentix.destruction.api.Destruction;
+import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Stuff;
 import ua.zentix.scene.Scene;
 import ua.zentix.scene.sound.BlastEchoes;
 import ua.zentix.scene.sound.Ear;
@@ -118,7 +121,7 @@ public final class BlastSound {
         SoundEvent[] events = {NEAR, MID, FAR};
         // into the mix before they play: the very first tick's volume already counts this blast
         Mix.Blast blast = Ear.blast();
-        float open = SoundFilters.open(ear, pos.add(0, 1.5, 0)), gain = SoundFilters.blockedGain(open), highs = Ear.farAir(d) * SoundFilters.blockedHighs(open);
+        float open = open(ear, pos.add(0, 1.5, 0), c), gain = SoundFilters.blockedGain(open), highs = Ear.farAir(d) * SoundFilters.blockedHighs(open);
         for (int i = 0; i < 3; i++) {
             if (volumes[i] < Ear.AUDIBLE) continue;
             Mix.Layer layer = Ear.layer(events[i], volumes[i], pitch, seed, Mix.Kind.VIEW);
@@ -163,6 +166,39 @@ public final class BlastSound {
         Ear.play(blast, shots, pos, pitch, true);
         if (echoes != null) echoes.arrive(ear, BlastMix.uncapped(loudness - BlastMix.FAR_LUFS), pitch);
         return loudness;
+    }
+
+    /** So much rock or masonry on the straight way to the ear, blocks, and only what got away of the wave comes to it (est.). */
+    private static final int THICK = 3;
+    /** What the walls of a house do not stand, Pa: brick goes at 2 to 3 psi, boards sooner (Glasstone and Dolan 1977, table 5.145; est.). */
+    private static final double WALLS = 20_000;
+
+    /**
+     * The open way to the ear. Walls it has broken muffle nothing, though the law may take them out of the world only after the wave has come by: a house with TNT in it was heard as through its whole walls, without its
+     * crack.
+     */
+    private static float open(Vec3 ear, Vec3 at, BlastMix.Charge c) {
+        float open = SoundFilters.open(ear, at);
+        ClientLevel level = Minecraft.getInstance().level;
+        if (open >= 1 || level == null) return open;
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        double d = past((x, y, z) -> Destruction.stuff(level.getBlockState(p.set(x, y, z))), at, ear, c.works());
+        return d > 0 ? SoundFilters.open(ear, at.lerp(ear, Math.min(1, d / ear.distanceTo(at)))) : open;
+    }
+
+    /** How far on its way {@code works} kg have broken every wall, m; 0: more stands there than walls. */
+    static double past(Cells cells, Vec3 from, Vec3 to, double works) {
+        double far = from.distanceTo(to), d = .25;
+        int solid = 0;
+        BlockPos was = null;
+        for (; d < far && Shock.peak(d, works) > WALLS; d += .25) {
+            BlockPos p = BlockPos.containing(from.lerp(to, d / far));
+            if (p.equals(was)) continue;
+            was = p;
+            Stuff s = cells.at(p.getX(), p.getY(), p.getZ());
+            if (s.solid() && (s.form() == Stuff.Form.FIRM || ++solid >= THICK)) return 0;
+        }
+        return d;
     }
 
     /** The wave is at the ear now, farther than {@link Outdoor#NEAR}, by {@code way}; what came of it. */
@@ -241,8 +277,6 @@ public final class BlastSound {
 
     /** A blast on its way to the ear, wherever that goes meanwhile. */
     static final class Coming {
-        /** So much rock or masonry on the straight way to the ear, m, and only what got away of the wave comes to it (est.). */
-        private static final int THICK = 3;
         /** Of a charge shut in rock the ground passes on so much, dull (est.): a thud nearby, no blow on the ears. */
         private static final double THUD = 1e-4;
         private final BlastMix.Charge charge;

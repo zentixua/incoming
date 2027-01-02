@@ -15,7 +15,18 @@ class RoarTest {
 
     private static Roar.Source at(double x, double z, double area, double wide, double speed, double kelvin) {
         Vec3 p = new Vec3(x, 0, z);
-        return new Roar.Source(p, new Vent(p, new Vec3(-1, 0, 0), area, wide, 1, speed, kelvin));
+        return new Roar.Source(p, blows(p, area, wide, speed, kelvin));
+    }
+
+    /** An opening whose stream is so fast. */
+    private static Vent blows(Vec3 at, double area, double wide, double speed, double kelvin) {
+        double low = 0, high = 1e6;
+        for (int i = 0; i < 80; i++) {
+            double kg = (low + high) / 2;
+            if (new Vent(at, new Vec3(-1, 0, 0), area, wide, kg, kelvin).speed() < speed) low = kg;
+            else high = kg;
+        }
+        return new Vent(at, new Vec3(-1, 0, 0), area, wide, high, kelvin);
     }
 
     private static double lufs(Roar.Source... s) {
@@ -33,6 +44,17 @@ class RoarTest {
         assertTrue(gale <= Loudness.CEILING_LUFS + Loudness.LIFT_DB && gale > Loudness.GAME_ZOMBIE_LUFS, "" + gale);
         assertTrue(strong > Loudness.GAME_COW_LUFS, "" + strong);
         assertTrue(breath < -55, "" + breath);
+    }
+
+    /** It sinks into the background and does not stop there: with each twentieth of its speed it loses a few decibels at most, until nothing is left. */
+    @Test
+    void itsEndIsNoDoorThatShuts() {
+        double was = lufs(at(30, 0, 9, 3, 200, 400));
+        for (double v = 190; was > -85; v *= .95) {
+            double is = lufs(at(30, 0, 9, 3, v, 400));
+            assertTrue(is < was && was - is < 2.5, v + " m/s: " + was + ", " + is);
+            was = is;
+        }
     }
 
     /** Only what is about as fast as sound or faster is full of little shocks. */

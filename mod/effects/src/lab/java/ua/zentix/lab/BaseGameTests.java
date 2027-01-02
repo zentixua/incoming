@@ -627,7 +627,7 @@ public final class BaseGameTests {
     /** A cave of 5800 m³ with a mouth of 9: 3 t a second that are out in two seconds, then back in, slower. */
     private static Vent breath(Vec3 at, double s) {
         double kg = s < 2 ? 3000 * Math.cos(s * Math.PI / 4) : -400 * (1 - Math.exp(2 * (2 - s))) * Math.exp(.5 * (2 - s));
-        return new Vent(at, new Vec3(-1, 0, 0), 9, 3, kg, Math.abs(kg) / (kg > 0 ? 1.5 : 7.7), kg > 0 ? 1200 : 288);
+        return new Vent(at, new Vec3(-1, 0, 0), 9, 3, kg, kg > 0 ? 1200 : 288);
     }
 
     @GameTest(template = "pad")

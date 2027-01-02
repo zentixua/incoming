@@ -247,6 +247,28 @@ class SoundAssetsTest {
         }
     }
 
+    /** And it dies away: cut and faded out while it still rolled, it ended as if a door were shut, sooner for a small charge, which plays it nearly twice as fast. */
+    @Test
+    void aBlastDiesAway() throws IOException {
+        JsonObject json = JsonParser.parseReader(new InputStreamReader(open("/assets/zentix_effects/sounds.json"), StandardCharsets.UTF_8)).getAsJsonObject();
+        for (String p : List.of("explosion.near", "explosion.mid", "explosion.far", "explosion.low")) {
+            for (JsonElement s : json.getAsJsonObject(p).getAsJsonArray("sounds")) {
+                String name = s.getAsJsonObject().get("name").getAsString();
+                float[][] pcm = new float[1][];
+                int quarter = Envelope.read(open("/assets/zentix_effects/sounds/" + name.substring("zentix_effects:".length()) + ".ogg"), pcm) / 4;
+                double was = 0;
+                for (int q = 0; q == 0 || was > -50; q++) {
+                    assertTrue((q + 1) * quarter <= pcm[0].length, name + " ends at " + was + " dB");
+                    double e = 0;
+                    for (int i = q * quarter; i < (q + 1) * quarter; i++) e += pcm[0][i] * pcm[0][i];
+                    double is = 10 * Math.log10(e / quarter + 1e-15);
+                    assertTrue(q == 0 || was - is < 8.5, String.format(java.util.Locale.ROOT, "%s: %.1f dB less within a quarter of a second at %.2f s", name, was - is, q / 4.));
+                    was = is;
+                }
+            }
+        }
+    }
+
     @Test
     void everyEventHasMonoFiles() throws IOException {
         JsonObject json = JsonParser.parseReader(new InputStreamReader(open(ASSETS + "sounds.json"), StandardCharsets.UTF_8)).getAsJsonObject();

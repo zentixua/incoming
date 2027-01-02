@@ -19,6 +19,7 @@
                                             (loudness changed, Freesound recordings unavailable)
   uv run tools/build_sounds.py --resink  → let the built explosion files of MANY recordings sink after the hit
                                             (sink() changed, Freesound recordings unavailable)
+  uv run tools/build_sounds.py --redie   → let the built explosion files die away at their end (made before die(); once)
   uv run tools/build_sounds.py --measure  → write only source-sound spectra and loudness (SOURCES_AT) from built
                                             files to Spectra.java
   uv run tools/build_sounds.py --previews drone → no Freesound login (cloud): previews instead of originals
@@ -1114,6 +1115,32 @@ def sink(x):
     return out
 
 
+# How fast the last of an explosion dies, dB a second, and its highs by so much faster an octave over 250 Hz: a little quicker than the quickest of the recordings by themselves,
+# so a tail never stands over the roll it grows from (est.)
+DIE_DB_S, DIE_OCTAVE = 14.0, 3.0
+
+
+def die(x, cut):
+    """Its roll dies away where the recording was cut and faded out `cut` s before its end, 25 dB over nothing: played faster for a small charge that fade was a door being shut. From there on goes the roll itself, as noise
+    of the spectrum of its last second, each octave sinking on by DIE_DB_S. What was before stays as it was, sample for sample."""
+    at, cross, n = len(x) - int((cut + 0.05) * SR), int(0.25 * SR), int(4.5 * SR)
+    last = x[max(0, at - SR):at]
+    psd = np.abs(np.fft.rfft(last * np.hanning(len(last)))) ** 2
+    have, want = np.fft.rfftfreq(len(last), 1 / SR), np.fft.rfftfreq(n, 1 / SR)
+    psd = np.convolve(psd, np.hanning(9) / np.hanning(9).sum(), "same")
+    noise = np.sqrt(np.interp(want, have, psd)) * np.exp(2j * np.pi * np.random.default_rng(len(x)).random(len(want)))
+    t, octave, tail = np.arange(n) / SR, np.log2(np.maximum(want, 1e-3) / 250), np.zeros(n)
+    for k in range(-3, 7):
+        near = np.clip(octave - k, 0 if k == -3 else -1, 0 if k == 6 else 1)
+        tail += np.fft.irfft(noise * np.cos(near * np.pi / 2) ** 2, n) * 10 ** (-(DIE_DB_S + DIE_OCTAVE * max(0, k)) * t / 20)
+    # as loud as the roll where it takes over
+    tail *= rms(x[at - cross:at]) / rms(tail[:cross])
+    # independent sounds cross by power
+    over = np.linspace(0, np.pi / 2, cross)
+    tail[:cross] = tail[:cross] * np.sin(over) + x[at:at + cross] * np.cos(over)
+    return fade(np.concatenate([x[:at], tail]), 0, 0.5)
+
+
 def level(sigs, lufs, meter=None):
     """All perspective variants share one loudness: client mixes perspectives by distance (BlastMix), treating each as constant.
     A variant falling short of it (master's limiter is at most 6 dB deep, dense's 13) fails the build: choose another recording or lower perspective loudness."""
@@ -1138,6 +1165,9 @@ def hit(crack, low):
     return x
 
 
+LOW_FADE, MID_FADE, FAR_FADE = 1.0, 0.6, 0.8
+
+
 def lows():
     """The low hits."""
     # "underfoot": ground/air hit below 200 Hz from real large blasts (70 t in a quarry, rock blast in a quarry one
@@ -1153,7 +1183,7 @@ def lows():
         thump = np.sin(2 * np.pi * (50 * t - 3.75 * t * t)) * np.exp(-t / 0.4) * np.minimum(1, t / 0.002)
         rumble = F(rng.standard_normal(n), lo=20, hi=160) * np.exp(-t / 1.2)
         x = mix((s, 1.0), (thump, 0.8), (rumble, 0.4))
-        subs.append(master(fade(x, 0, 1.0), SUB_DB, meter=low_level))
+        subs.append(master(fade(x, 0, LOW_FADE), SUB_DB, meter=low_level))
     return subs
 
 
@@ -1177,9 +1207,11 @@ def blasts():
         if fid in MANY:
             x = sink(x)
         # mid distance (hundreds of meters): unchanged recording, impact and slope/house/forest echo
-        mid.append(roll(master(trim_tail(gate_hiss(x), -50, 0.6), -13.5), MID_LUFS, fid in MANY))
+        mid.append(roll(master(trim_tail(gate_hiss(x), -50, MID_FADE), -13.5), MID_LUFS, fid in MANY))
         # far (about a kilometer): same explosion through air, highs attenuated by ISO 9613-1
-        far.append(roll(master(trim_tail(gate_hiss(air(x, 1000)), -50, 0.8), -15.0), FAR_LUFS, fid in MANY))
+        far.append(roll(master(trim_tail(gate_hiss(air(x, 1000)), -50, FAR_FADE), -15.0), FAR_LUFS, fid in MANY))
+    near, subs = [die(x, LOW_FADE) for x in near], [die(x, LOW_FADE) for x in subs]
+    mid, far = [die(x, MID_FADE) for x in mid], [die(x, FAR_FADE) for x in far]
     variants("blast.near", "subtitles.incoming.blast", "blast_near", level(near, NEAR_LUFS), level=0.2)
     variants("blast.mid", "subtitles.incoming.blast", "blast_mid", level(mid, MID_LUFS), level=0.2)
     variants("blast.far", "subtitles.incoming.blast", "blast_far", level(far, FAR_LUFS), level=0.2)
@@ -1841,6 +1873,13 @@ def resink():
         write(name, level([master(sink(built(name)), SUB_DB, meter=low_level)], SUB_DB, low_level)[0], level=0.2)
 
 
+def redie():
+    """Let the built explosion files die away (without Freesound recordings): the same die() as during building, once."""
+    for view, n, cut in (("near", len(BLASTS), LOW_FADE), ("mid", len(BLASTS), MID_FADE), ("far", len(BLASTS), FAR_FADE), ("sub", len(LOWS), LOW_FADE)):
+        for i in range(1, n + 1):
+            write(f"blast_{view}_{i}", die(built(f"blast_{view}_{i}"), cut), level=0.2)
+
+
 if __name__ == "__main__":
     PARTS = (drone, shahed_238, missile, kh_101, launch, bomber, blasts, fire, rumble, gas, bunker, sirens, nuke, ringing, after, misc, sam, landing, rocket, loiter, grid,
              sonic)
@@ -1851,6 +1890,9 @@ if __name__ == "__main__":
         sys.exit(0)
     if args == ["--relevel"]:
         relevel()
+        sys.exit(0)
+    if args == ["--redie"]:
+        redie()
         sys.exit(0)
     if args == ["--resink"]:
         resink()

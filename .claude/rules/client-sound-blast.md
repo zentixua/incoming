@@ -13,6 +13,7 @@ Laws of other sounds, OpenAL and filters: `client-sound.md`; the recordings: `cl
 - One sound of a charge, whoever brings it: `BlastMix.Charge` (kilograms, what works in the air, how sharp the first jump is: under water it is a dull roll) goes to
   `BlastSound`. Ordinary explosions call it from `BlastClient` (`BlastSound.Coming`), strikes from `BlastEffects` and `FarBlasts` through `BlastSounds.charge`; only a bomb's
   own events (entry, vent, collapse) have recordings of Incoming. Deafness and the ducking of motors are Incoming's: it gives the scene its hearing (`Ear.loud`, `SoundFilters.Hearing`).
+- Walls the wave breaks muffle nothing (`BlastSound.past`), though the world still shows them as it comes by: else a house loses 15 dB of its crack.
 - One front at every range: near (`BlastEffects.Timeline`), far (`FarBlasts`) and echo (`BlastSound.echoes`) wait for
   `FarBlasts.arrivalTicks` (`ChemicalFront`) from the explosion point, not d/343 from 1.5 m up (the 640 m edge lagged
   18–130 ms). A roll evicted past `FarBlasts.CAP` waits in `FarBlasts.SOUNDS`. Bomb events use one voice per range:
