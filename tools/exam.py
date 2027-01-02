@@ -13,6 +13,7 @@
 
 A scene is built on flat ground of its own, a thousand blocks from the next, and watched until two seconds pass without a change (devtest exam/Scenes). Bands: exam/bands.json, each with its reason, and exam/cases.json (the
 twenty and the real cases, written before any law was run on them). `worse than today` is beyond the worst of today's own runs by a margin of its own (WORSE below), and only where today is in its band or has none.
+`new` is the developer's switch the engine is chosen by (-Plaw=new, blast/run/Bursts): what it does not do yet goes the old way there too.
 --jobs over 1 is for outcomes alone: times are then not told. About 5 GB of memory a job, no card. Everything lands in mod/run/exam/<label>.
 """
 import argparse
@@ -55,7 +56,7 @@ def server(where, chosen, way, repeat, extra=()):
     subprocess.check_call(["./gradlew", "--daemon", "--console=plain", "-q", "rigLaunch", "-PworldMods", "-PrigRun=runServer", f"-PserverDir={world.relative_to(soak.MOD)}", f"-PrigOut={name}"], cwd=soak.MOD, stdout=open(where / "gradle.out", "a"), stderr=subprocess.STDOUT)
     env = dict(os.environ)
     (where / "chosen.txt").write_text(chosen)
-    flags = ["-Xms5g", "-Xmx5g", "-Dincoming.bench=true", f"-Dincoming.exam={chosen}", f"-Dincoming.exam.out={where / 'scenes.jsonl'}", f"-Dincoming.exam.repeat={repeat}", f"-Dincoming.exam.way={way}", *extra]
+    flags = ["-Xms5g", "-Xmx5g", "-Dincoming.bench=true", f"-Dincoming.exam={chosen}", f"-Dincoming.exam.out={where / 'scenes.jsonl'}", f"-Dincoming.exam.repeat={repeat}", *(["-Dzentix.law=new"] if way == "new" else []), *extra]
     env["JAVA_TOOL_OPTIONS"] = env.get("JAVA_TOOL_OPTIONS", "") + " " + " ".join(f"'{f}'" if re.search(r"[|()*\s]", f) else f for f in flags)
     return soak.spawn([str(soak.MOD / f"build/rig/{name}.sh")], where / "server.out", env)
 
