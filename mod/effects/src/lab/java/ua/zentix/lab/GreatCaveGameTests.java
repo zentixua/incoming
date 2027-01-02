@@ -98,7 +98,7 @@ public final class GreatCaveGameTests {
             for (BlockPos p : BlockPos.betweenClosed(a, a.offset(4, 1, 4))) Fires.light(level, p.immutable(), Cause.of(Base.id("lab_cave"), null, null, WorldRules.ALL));
             long worst = 0;
             double smoke = 0;
-            for (int i = 0; i < 24; i++) {
+            for (int i = 0; i < 260; i++) {
                 long t0 = System.nanoTime();
                 Field.of(level).hurry(.5, false);
                 worst = Math.max(worst, System.nanoTime() - t0);

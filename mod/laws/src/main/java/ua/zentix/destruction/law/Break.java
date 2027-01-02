@@ -128,7 +128,7 @@ public final class Break {
         if (s.form() == Form.FIRM || !(peak > 0) || !(impulse > 0)) return pack(false, way, 1 - s.cover(), 1 - s.cover(), 0);
         double cos = gas ? 1 : wx * DX[way] + wy * DY[way] + wz * DZ[way];
         double p = gas ? peak : onFace(peak, cos), i = impulse * p / peak;
-        double weak = uneven(x, y, z), resist, mass = s.mass(), limit;
+        double weak = s.uneven() ? uneven(x, y, z) : 1, resist, mass = s.mass(), limit;
 
         if (s.form() == Form.LOOSE || s.form() == Form.CROWN) {
             resist = s.bend() * weak;

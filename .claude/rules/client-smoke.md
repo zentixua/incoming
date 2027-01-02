@@ -42,7 +42,7 @@ smoke thinner than an engine's cell, the `FarBlasts` event, strikes the client d
   born its motion age ago, silent, in the server's world air of its moment (wind, stability, humidity; local site under
   that wind), over the ground the server measured before the crater (`StrikeClouds.surface`, `overSurface` columns,
   `DustTop.top`). Resent builds share `BUILD_NANOS` a tick, nearest first, each waiting up to `CHUNK_WAIT` for its chunk; the
-  engine gives their past unseen (`matter.md`, Time).
+  engine gives their past unseen (`matter-time.md`).
 - `FarTerrain.dust` shares one weakly world-owned cell cache across strikes, before every `TerrainTiles` backend (LSS,
   Voxy, DH): loaded columns for a tick, distant for a second, absent heights included; loading chunks or a rewind
   invalidates at once. Cache values must not hold the weak world key.

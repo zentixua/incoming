@@ -52,6 +52,8 @@ public final class Cell {
     double glows, fresh, spent, breathes, chokes;
     /** Whose fire fills its room; rooms beside it have to be looked for. */
     int byRoom = -1;
+    /** The step it was lit in. */
+    long lit = -1;
     boolean seek;
     /** No flame stands beside its own. */
     boolean alone;
@@ -96,10 +98,15 @@ public final class Cell {
     }
 
     /** All that has to be kept of a cell. */
-    public record Saved(int x, int y, int z, Stuff stuff, boolean alive, Stage stage, float heat, float fuel, float charred, float soot, float wet, float ember, int by) {}
+    public record Saved(int x, int y, int z, Stuff stuff, boolean alive, Stage stage, float heat, float fuel, float charred, float soot, float wet, float ember, int by, float cover, float outer, float deep) {
+        /** As the older law has it, and a save of before. */
+        public Saved(int x, int y, int z, Stuff stuff, boolean alive, Stage stage, float heat, float fuel, float charred, float soot, float wet, float ember, int by) {
+            this(x, y, z, stuff, alive, stage, heat, fuel, charred, soot, wet, ember, by, -1, 0, 0);
+        }
+    }
 
     public Saved saved() {
-        return new Saved(x, y, z, stuff, alive, stage, (float) heat, (float) fuel, (float) charred, (float) soot, (float) wet, (float) ember, by);
+        return new Saved(x, y, z, stuff, alive, stage, (float) heat, (float) fuel, (float) charred, (float) soot, (float) wet, (float) ember, by, (float) cover, (float) outer, (float) deep);
     }
 
     static Cell of(Saved s) {
@@ -112,6 +119,9 @@ public final class Cell {
         c.wet = s.wet;
         c.ember = s.ember;
         c.by = s.by;
+        c.cover = s.cover;
+        c.outer = s.outer;
+        c.deep = s.deep;
         return c;
     }
 
@@ -138,7 +148,8 @@ public final class Cell {
     /** Share of its strength left; the core of a charred log still holds something. */
     public double strength() {
         double least = stuff == Stuff.LOG ? .4 : .2;
-        return stage == Stage.BURNT ? least : 1 - (1 - least) * rise(0, 1, 1 - fuel);
+        // under the law of warmth a log may stop burning with most of it whole under its char, and bears by that
+        return stage == Stage.BURNT && cover < 0 ? least : 1 - (1 - least) * rise(0, 1, 1 - fuel);
     }
 
     /** 0..1: how black its face is. */

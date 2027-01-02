@@ -16,9 +16,9 @@ import ua.zentix.base.api.Roofs;
  * The air under roofs that a fire has to do with: each run of it that hangs together is a {@link Hall}, cut into pieces a block high, by cubes of 8 and at narrow places, whose air {@link Draft} moves. Air with no roof over it,
  * and at the edge of one, is the yard: it has no state. When blocks round a hall change it is read anew, and its air goes over place by place.
  */
-final class Halls {
+public final class Halls {
     /** Air further off than this many blocks of it is the yard's: named, and its price known. */
-    static final int MOST = 60_000;
+    static final int MOST = 26_000;
     /** A piece of fewer blocks goes to one beside it: the quickest stream through the smallest piece says how long a step is. */
     private static final int SMALL = 16;
     /** A passage one wide is an opening and no room where it is no longer than this. */
@@ -133,11 +133,12 @@ final class Halls {
     }
 
     boolean any() {
-        return !all.isEmpty();
+        return !all.isEmpty() || !saved.isEmpty();
     }
 
     void clear() {
         for (Hall h : all) h.gone = true;
+        saved.clear();
         all.clear();
         halls.clear();
         roofs.clear();
@@ -192,6 +193,11 @@ final class Halls {
         for (int i = 0; i < h.cells.size(); i++) halls.remove(h.cells.getLong(i), h);
     }
 
+    /** Something round the last one sought was not in memory. */
+    boolean blind() {
+        return blind;
+    }
+
     /** The hall of a place of air, read if nobody has yet; null: it is out of doors. */
     @Nullable Hall seek(long at) {
         Hall was = halls.get(at);
@@ -200,6 +206,7 @@ final class Halls {
         Stuff s = place.at(x, y, z);
         blind = false;
         high = Integer.MIN_VALUE;
+        if (Boolean.getBoolean("fire.why") && s != null && !walls(s)) System.out.printf("SEEK %d %d %d %s up %d inside %b top %d blind %b%n", x, y, z, s, roofs.over(x, y, z), inside(x, y, z), place.top(x, z), blind);
         if (s == null || walls(s) || s == Stuff.WATER || !inside(x, y, z)) return null;
         Hall h = new Hall();
         h.read = changes.step();
@@ -334,6 +341,7 @@ final class Halls {
         join(h, part, narrow);
         for (int i = 0; i < all; i++) at.put(h.cells.getLong(i), part[i]);
         takes(h);
+        if (!saved.isEmpty()) wakes(h);
     }
 
     private boolean wall(int x, int y, int z) {
@@ -411,6 +419,47 @@ final class Halls {
         h.side.add(side);
     }
 
+    /** The air of a piece as a save has it: its first place, how many it had, and all it holds ({@link #NUMBERS}). */
+    public record Air(long first, int size, double[] holds) {}
+
+    private static final int NUMBERS = Draft.KINDS + 4;
+    /** Read from a save, until its hall is found. */
+    final Long2ObjectOpenHashMap<Air> saved = new Long2ObjectOpenHashMap<>();
+
+    List<Air> airs() {
+        List<Air> l = new ArrayList<>(saved.values());
+        for (Hall h : all) {
+            long[] first = new long[h.n];
+            for (int i = h.cells.size() - 1; i >= 0; i--) first[h.piece.get(h.cells.getLong(i))] = h.cells.getLong(i);
+            for (int p = 0; p < h.n; p++) {
+                double[] d = new double[NUMBERS];
+                for (int k = 0; k < Draft.KINDS; k++) d[k] = h.air.kg[k][p];
+                d[Draft.KINDS] = h.air.mass[p];
+                d[Draft.KINDS + 1] = h.air.energy[p];
+                d[Draft.KINDS + 2] = h.wall[p];
+                d[Draft.KINDS + 3] = h.by;
+                l.add(new Air(first[p], h.size[p], d));
+            }
+        }
+        return l;
+    }
+
+    /** What a save had of the pieces that are found again by their first place. */
+    private void wakes(Hall h) {
+        for (int i = h.cells.size() - 1; i >= 0 && !saved.isEmpty(); i--) {
+            Air a = saved.get(h.cells.getLong(i));
+            if (a == null || a.holds.length != NUMBERS) continue;
+            saved.remove(a.first);
+            int p = h.piece.get(a.first);
+            double k = h.size[p] / (double) a.size;
+            for (int j = 0; j < Draft.KINDS; j++) h.air.kg[j][p] = a.holds[j] * k;
+            h.air.mass[p] = a.holds[Draft.KINDS] * k;
+            h.air.energy[p] = a.holds[Draft.KINDS + 1] * k;
+            h.wall[p] = a.holds[Draft.KINDS + 2];
+            h.by = (int) a.holds[Draft.KINDS + 3];
+        }
+    }
+
     /** Each place brings the air it had; where a block stood until now the yard's comes in. */
     private void takes(Hall h) {
         Draft to = h.air;
@@ -457,7 +506,7 @@ final class Halls {
             boolean any = false;
             for (int p = 0; p < h.n; p++) {
                 soot[p] = h.air.kg[Draft.SOOT][p] / h.size[p];
-                any |= soot[p] > THICK;
+                any |= soot[p] > SEEN;
             }
             if (!any) continue;
             Smoke s = new Smoke(h.x0, h.y0, h.z0, h.x1, h.y1, h.z1, h.piece, soot);
@@ -468,6 +517,8 @@ final class Halls {
 
     /** kg of soot in a m³ from which air is smoke to whoever breathes it: one sees some 5 m through it (7600 m²/kg). */
     static final double THICK = 8e-5;
+    /** And from which it is seen at all: some 20 m through it. */
+    private static final double SEEN = THICK / 4;
     /** What is told of smoke just so thick, and at most: past .15 it chokes ({@code Harm}). */
     private static final double CHOKES = .16, MOST_TOLD = 1.2;
 
@@ -482,7 +533,7 @@ final class Halls {
             double up = y - by - .5;
             int o = s.piece.get(Place.key(bx, by + (up > 0 ? 1 : -1), bz));
             double k = o < 0 ? 0 : Math.abs(up), soot = s.soot[p] * (1 - k) + (o < 0 ? 0 : s.soot[o] * k);
-            return soot > THICK ? Math.min(MOST_TOLD, soot / THICK * CHOKES) : 0;
+            return soot > SEEN ? Math.min(MOST_TOLD, soot / THICK * CHOKES) : 0;
         }
         return 0;
     }

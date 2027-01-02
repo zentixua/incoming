@@ -26,6 +26,9 @@ public final class Draft {
     /** What a step may leave owing, of the greatest heat given to a piece: it stands as pressure and is settled in the next step, for nothing is lost by it. */
     private static final double CLOSE = Double.parseDouble(System.getProperty("CLOSE", "1e-2"));
 
+    /** What the wind's gusts change of air by an opening to the yard, m³ a second and m² each way: a fortieth of its speed (one side open, Warren 1977). Cold smoke goes by nothing else. */
+    public double gusts = .025;
+
     /** The world's warmth, K. */
     public double world = 293;
 
@@ -314,6 +317,11 @@ public final class Draft {
             // warm air under cooler changes places with it: as much room one way as the other, so no pressure knows of it (Epstein 1988 for a hole in a floor)
             if (flat[l] && b >= 0 && rb > ra * 1.0001) {
                 double v = .1 * StrictMath.pow(wide[l], 1.25) * Math.sqrt(2 * GRAV * (rb - ra) / (ra + rb)) * h;
+                go += v; come += v; ea += v * P0 * CP / R; eb += v * P0 * CP / R;
+            }
+            if (b < 0 && !flat[l]) {
+                // beside a stream that is stronger they are nothing
+                double v = Math.max(0, gusts * wide[l] * (top[l] - bottom[l]) * h - Math.max(go, come));
                 go += v; come += v; ea += v * P0 * CP / R; eb += v * P0 * CP / R;
             }
             flow(a, b, go, ea); flow(b, a, come, eb);

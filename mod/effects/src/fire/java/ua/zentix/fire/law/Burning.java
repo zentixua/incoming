@@ -120,6 +120,8 @@ public final class Burning extends AnyFire {
     private static final double LEAST_FROM = num("LF", 300);
     /** W/m² of glowing char with air enough (some 3 mm of it an hour; est.). */
     private static final double CHAR = num("CHAR", 5e3);
+    /** Seconds in which smoke of a room has laid a good half of itself on its walls (est.: some minutes to an hour). */
+    private static final double LAYS = 900;
     /** Of a whole flame what the smallest gives to what it touches. */
     private static final double EDGE = num("EDGE", .6);
     /** A hall whose walls burn away loses a block in each step: it is read anew no oftener than so many seconds. */
@@ -134,6 +136,8 @@ public final class Burning extends AnyFire {
      * ({@code time.md}, rule 5: for heat given bare the show lasts as long as what it lit still catches new matter).
      */
     private static final double GROWS = num("GROWS", .12), GROWN = num("GROWN", .03), LATELY = num("LATELY", 30);
+    /** So much of the way to its flame a second, and a block is on that way: others stand warm beside a fire for good. */
+    private static final double RISES = num("RISES", 1 / 600.);
     /** What falls burning off a block that burnt through: up to so much of the heat that lights a block, by its chance. Game number: a fire on a roof comes down into the house. */
     private static final double BRAND = 1.6;
     /** Seconds between two looks at rooms, at the glow and at what stands round a flame: all change slowly. */
@@ -230,6 +234,7 @@ public final class Burning extends AnyFire {
     public void acting(IntConsumer by) {
         for (Cell c : active) if (!c.dead) by.accept(c.by);
         for (Halls.Hall h : halls.all) if (h.by >= 0) by.accept(h.by);
+        for (Halls.Air h : halls.saved.values()) if (h.holds()[h.holds().length - 1] >= 0) by.accept((int) h.holds()[h.holds().length - 1]);
     }
 
     @Override
@@ -284,6 +289,7 @@ public final class Burning extends AnyFire {
         if ((sides & YARD) != 0) c.outer = Math.max(CAUGHT, c.outer);
         c.air = 1;
         c.seek = true;
+        c.lit = changes.step();
         // what goes on burning when air comes back is nothing new
         if (c.fuel > .999) caught.addTo(Place.key(c.x >> 2, c.y >> 2, c.z >> 2), 1);
         wake(c);
@@ -448,6 +454,8 @@ public final class Burning extends AnyFire {
         burning.clear();
         burns.clear();
         lets.clear();
+        // nothing burns: what caught here before is no part of the next fire
+        if (alight.isEmpty()) caught.clear();
         double less = Math.exp(-dt / LATELY);
         for (var e = caught.long2DoubleEntrySet().fastIterator(); e.hasNext(); ) {
             var at = e.next();
@@ -462,6 +470,16 @@ public final class Burning extends AnyFire {
         work = what;
         next = kept = 0;
         count = what == Work.HALLS ? halls.all.size() : what == Work.GATHER ? burning.size() : what == Work.GLOW ? glows.size() : active.size();
+    }
+
+    @Override
+    public List<Halls.Air> airs() {
+        return halls.airs();
+    }
+
+    @Override
+    public void put(Halls.Air air) {
+        halls.saved.put(air.first(), air);
     }
 
     private final Long2DoubleOpenHashMap burners = new Long2DoubleOpenHashMap();
@@ -555,7 +573,8 @@ public final class Burning extends AnyFire {
             case TOUCH -> {
                 for (int end = Math.min(count, next + UNIT); next < end; next++) {
                     Cell c = active.get(next);
-                    if (c.dead || c.stage != Cell.Stage.BURNS || !place.ready(c.x, c.z)) continue;
+                    // one lit while the step is under way begins with the next, however far this one has come
+                    if (c.dead || c.stage != Cell.Stage.BURNS || c.lit == changes.step() || !place.ready(c.x, c.z)) continue;
                     burning.add(c);
                     burns.addTo(Place.key(c.x >> 2, c.y >> 2, c.z >> 2), 1);
                     touch(c);
@@ -716,6 +735,8 @@ public final class Burning extends AnyFire {
             b.way[n++] = way;
         }
         b.catches = n;
+        // a room it stands in may not have been readable when it caught, or has been built since
+        if (b.outer > 0) b.seek = true;
         b.beside = beside;
     }
 
@@ -960,6 +981,7 @@ public final class Burning extends AnyFire {
         c.via = 0;
         if (c.heat < .2 && in == 0) c.side = 0;
         c.on = ((via & ROOM) != 0 ? comes : 0) + (room ? Math.max(0, c.got + .9 * SIGMA * Math.pow(Math.min(k, 900), 4)) : 0);
+        if (flame && c.lit == changes.step()) return;
         if (flame) {
             double pace = c.pace, outer = (via & YARD) != 0 ? comes : 0;
             int yards = Math.max(0, c.free - c.within);
@@ -967,7 +989,7 @@ public final class Burning extends AnyFire {
             if (yards == 0 && c.outer > 0) {
                 c.cover = Math.max(c.cover, c.outer);
                 c.outer = 0;
-            } else if (c.within == 0 && c.cover > 0) {
+            } else if (c.within == 0 && c.cover > 0 && !c.seek) {
                 c.outer = Math.max(c.cover, c.outer);
                 c.cover = 0;
             }
@@ -975,8 +997,10 @@ public final class Burning extends AnyFire {
                 if (yards > 0) c.outer = Math.max(CAUGHT, c.outer);
                 if (c.within > 0) c.cover = Math.max(CAUGHT, c.cover);
             }
-            if (c.cover > 0 && c.cover < 1) c.cover = Math.min(1, c.cover + dt * creeps(f, c.on));
-            if (c.outer > 0 && c.outer < 1) c.outer = Math.min(1, c.outer + dt * creeps(f, outer));
+            // where it can light nothing more, nobody waits for it: it grows by the day as well
+            double grows = c.near != null && c.catches == 0 ? pace : 1;
+            if (c.cover > 0 && c.cover < 1) c.cover = Math.min(1, c.cover + dt * grows * creeps(f, c.on));
+            if (c.outer > 0 && c.outer < 1) c.outer = Math.min(1, c.outer + dt * grows * creeps(f, outer));
             // a flame warms its own wood; one that has no air left does not
             c.deep += dt * INTO * (Math.max(k, 900 * Math.min(1, 2 * c.air)) - world() - c.deep) / HOLDS;
             double yard = yards * gives(c, f, OWN, outer, c.outer) * dt;
@@ -1034,7 +1058,10 @@ public final class Burning extends AnyFire {
             c.deep = (c.deep + to / HOLDS) * Math.exp(-dt * PASSES / HOLDS);
             net -= to / dt;
         }
-        c.heat = Math.max(0, c.heat + dt * net / (skin * lights));
+        double rises = net / (skin * lights);
+        c.heat = Math.max(0, c.heat + dt * rises);
+        // what a flame is still warming toward its own counts as caught: else the day would take the flame first
+        if (in > 0 && f.kg > 0 && open && c.fuel > .999 && c.heat > .2 && rises > RISES) caught.addTo(Place.key(c.x >> 2, c.y >> 2, c.z >> 2), dt / LATELY);
         if (c.stuff == Stuff.GLASS) {
             if (c.heat > 1) go(c);
             return;
@@ -1100,9 +1127,14 @@ public final class Burning extends AnyFire {
             if (!b.seek || b.dead) continue;
             b.seek = false;
             for (int[] s : SIDES) halls.seek(Place.key(b.x + s[0], b.y + s[1], b.z + s[2]));
+            b.seek = halls.blind();
         }
         for (long p : pools) halls.seek(p);
         for (long p : burners.keySet()) halls.seek(p);
+        // rooms of a save in which nothing burns any more: shut, and hot still
+        for (long p : halls.saved.keySet().toLongArray()) {
+            if (place.ready(Place.x(p), Place.z(p)) && halls.seek(p) == null) halls.saved.remove(p);
+        }
         halls.sweep();
     }
 
@@ -1135,9 +1167,16 @@ public final class Burning extends AnyFire {
         much = new double[m]; hold = new double[m];
     }
 
+    /** As warm as air would have to be for a flame in it to live as one does over matter that takes {@code on} W/m² from round it: what keeps the gas coming keeps the flame in poorer air (est.: a share of the way to what shines so). */
+    private static double lives(double k, double on) {
+        return k + LIVES * Math.max(0, Math.sqrt(Math.sqrt(on / SIGMA)) - k);
+    }
+
+    private static final double LIVES = .75;
+
     /** kg of oxygen a kg of air needs at least for a flame: the less the warmer it is. */
     private static double least(double k) {
-        return Math.max(.02, .13 - .11 * Math.clamp((k - LEAST_FROM) / 600, 0, 1));
+        return Math.max(.025, .13 - .11 * Math.clamp((k - LEAST_FROM) / 600, 0, 1));
     }
 
     /** One hall through the step: what burns in it takes its air and gives heat, gas and soot at one place; walls and matter take of the heat; then the air moves. */
@@ -1155,9 +1194,18 @@ public final class Burning extends AnyFire {
         for (int i = 0; i < faces; i++) {
             Cell c = h.cell[i];
             if (c == null || c.dead) h.cell[i] = c = cells.get(h.face.getLong(i));
-            if (c == null || c.stage != Cell.Stage.BURNS || c.cover <= 0) continue;
+            if (c == null || c.stage != Cell.Stage.BURNS) continue;
+            if (c.lit == changes.step()) {
+                any = true;
+                continue;
+            }
+            // also one whose flame is known to stand outside alone: it may yet come through
+            any = true;
+            if (c.cover <= 0) continue;
             int p = h.of.getInt(i);
-            need[p] += gives(c, FUELS[c.stuff.ordinal()], OWN, c.on, c.cover) * dt / PER_OXYGEN;
+            double takes = gives(c, FUELS[c.stuff.ordinal()], OWN, c.on, c.cover) * dt / PER_OXYGEN;
+            need[p] += takes;
+            flux[p] += takes * c.on;
             wide[p]++;
             any = true;
             if (c.fuel > most && told.spreads(c.by)) {
@@ -1178,7 +1226,7 @@ public final class Burning extends AnyFire {
         if (any) h.by = by;
         // a piece gives what it has over the least, and no more than its share
         for (int p = 0; p < n; p++) {
-            double has = a.kg[Draft.O2][p] - least(a.warmth(p)) * a.mass[p];
+            double has = a.kg[Draft.O2][p] - least(lives(a.warmth(p), need[p] > 0 ? flux[p] / need[p] : 0)) * a.mass[p];
             hold[p] = need[p] <= 0 ? has > 0 ? 1 : 0 : Math.clamp(.6 * has / need[p], 0, 1);
         }
         double watts = 0;
@@ -1186,7 +1234,7 @@ public final class Burning extends AnyFire {
         feet.clear();
         for (int i = 0; i < faces; i++) {
             Cell c = h.cell[i];
-            if (c == null || c.stage != Cell.Stage.BURNS || c.cover <= 0) continue;
+            if (c == null || c.stage != Cell.Stage.BURNS || c.cover <= 0 || c.lit == changes.step()) continue;
             int p = h.of.getInt(i);
             Fuel f = FUELS[c.stuff.ordinal()];
             // without air its own flame warms it no more, but the room still drives gas out of it
@@ -1230,7 +1278,7 @@ public final class Burning extends AnyFire {
         for (int p = 0; p < n; p++) {
             double gas = a.kg[Draft.FUEL][p];
             if (gas < 1e-9) continue;
-            double k = a.warmth(p), has = a.kg[Draft.O2][p] - least(k) * a.mass[p];
+            double k = a.warmth(p), has = a.kg[Draft.O2][p] - least(lives(k, need[p] > 0 ? flux[p] / need[p] : 0)) * a.mass[p];
             if (has <= 0 || k < 750 && wide[p] == 0) continue;
             double burns = Math.min(gas * 15e6, .6 * has * PER_OXYGEN) * (1 - Math.exp(-dt));
             a.kg[Draft.FUEL][p] -= burns / 15e6;
@@ -1252,7 +1300,10 @@ public final class Burning extends AnyFire {
         }
         // light of the flames goes to what stands round them in the next step's warming: it is kept by the walls until then
         for (int p = 0; p < n; p++) h.light[p] = sight[p] / dt;
+        a.gusts = .025 * Math.max(1, Math.hypot(windX, windZ));
         a.on(dt);
+        // soot lays itself on walls
+        for (int p = 0; p < n; p++) a.kg[Draft.SOOT][p] *= Math.exp(-dt / LAYS);
         if (h.by >= 0) windows(h);
         boolean cold = !any;
         for (int p = 0; p < n && cold; p++) cold = a.warmth(p) < a.world + 20 && h.wall[p] < 20 && a.kg[Draft.SOOT][p] < Halls.THICK / 2 * h.size[p] && a.kg[Draft.FUEL][p] < .002 * a.mass[p];
@@ -1272,10 +1323,16 @@ public final class Burning extends AnyFire {
             double gives = .6 * SIGMA * (Math.pow(k, 4) - Math.pow(world(), 4)) + ROOM_AIR * (k - world());
             long at = h.mouth.getLong(i);
             int x = Place.x(at), y = Place.y(at), z = Place.z(at);
-            // the top of the opening alone: a door is one
-            if (h.piece.containsKey(Place.key(x - SIDES[side][0], y + 1, z - SIDES[side][2]))) continue;
+            // the wall stands over the opening itself, which is the yard's where no roof is before it; the top of the opening alone: a door is one
+            Stuff over = known.at(x, y + 1, z);
+            if (over == null || !Halls.walls(over)) {
+                x -= SIDES[side][0];
+                z -= SIDES[side][2];
+                over = known.at(x, y + 1, z);
+                if (over == null || !Halls.walls(over)) continue;
+            }
             for (int up = 1; up <= OVER_IT.length; up++) {
-                Cell o = cell(known, x - SIDES[side][0], y + up, z - SIDES[side][2]);
+                Cell o = cell(known, x, y + up, z);
                 if (o == null || o.stage == Cell.Stage.BURNT) continue;
                 o.in += gives * OVER_IT[up - 1] / TOUCHES;
                 o.via |= YARD;

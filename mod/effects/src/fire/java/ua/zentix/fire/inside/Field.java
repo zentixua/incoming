@@ -52,10 +52,12 @@ import ua.zentix.base.api.Trace;
 import ua.zentix.base.api.Unopened;
 import ua.zentix.base.api.Wind;
 import ua.zentix.base.api.WorkBudget;
+import ua.zentix.base.api.WorldClock;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.fire.law.Cell;
 import ua.zentix.fire.law.AnyFire;
 import ua.zentix.fire.law.Fire;
+import ua.zentix.fire.law.Halls;
 import ua.zentix.fire.law.Marks;
 import ua.zentix.fire.law.Place;
 import ua.zentix.fire.law.Stuff;
@@ -65,9 +67,6 @@ import ua.zentix.fire.law.Stuff;
  * and whoever needs an answer of it at once takes it back first ({@link #mine}).
  */
 public final class Field implements Place, Fire.Told {
-    /** Ticks between two steps; the longest step, s: a server that is behind burns slower, it never skips. */
-    private static final int EVERY = 10;
-    private static final double LONGEST = 1.2;
     /** Heat on a surface that does what a touching flame does in a second, J/m² (game number: near the 30 kW/m² that light wood in seconds). */
     private static final double TOUCH = 40e3;
     /** The fires of nobody: read from a save that names a cause no more. */
@@ -728,7 +727,13 @@ public final class Field implements Place, Fire.Told {
         chunkAt = c.getPos().toLong();
         for (Cell.Saved s : read.cells())
             fire.put(new Cell.Saved(c.getPos().getBlockX(s.x()), s.y(), c.getPos().getBlockZ(s.z()), s.stuff(), s.alive(), s.stage(), s.heat(), s.fuel(), s.charred(), s.soot(), s.wet(), s.ember(),
-                    s.by() < by.length ? by[s.by()] : 0));
+                    s.by() < by.length ? by[s.by()] : 0, s.cover(), s.outer(), s.deep()));
+        for (Halls.Air air : read.airs()) {
+            double[] holds = air.holds().clone();
+            int last = holds.length - 1, who = (int) holds[last];
+            if (who >= 0) holds[last] = who < by.length ? by[who] : 0;
+            fire.put(new Halls.Air(air.first(), air.size(), holds));
+        }
         for (Cell.Saved s : read.cells()) {
             Cell cell = fire.at(c.getPos().getBlockX(s.x()), s.y(), c.getPos().getBlockZ(s.z()));
             if (cell == null) continue;
@@ -749,6 +754,7 @@ public final class Field implements Place, Fire.Told {
         }
         // those beside it cannot be changed now
         for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) anew(new ChunkPos(c.getPos().x + x, c.getPos().z + z));
+        aired.remove(c);
         if (!c.hasData(Burnt.TYPE)) return;
         leaving = true;
         for (Cell x : new ArrayList<>(c.getData(Burnt.TYPE).cells.values())) {
@@ -777,7 +783,7 @@ public final class Field implements Place, Fire.Told {
         asked = tick;
         if (beside.serve()) return true;
         if (beside.runs()) {
-            if (beside.waits(EVERY)) {
+            if (beside.waits(fire.every())) {
                 // a step is due by now and no thread is to spare: this one is done here, bit by bit
                 mine();
                 here = true;
@@ -788,7 +794,7 @@ public final class Field implements Place, Fire.Told {
         }
         if (fire.busy()) {
             // taken back in every tick, it may never have got a thread
-            here |= beside.waits(EVERY);
+            here |= beside.waits(fire.every());
             if (!here && beside.serve()) return true;
             if (!here && !hurries) {
                 beside.start(fire);
@@ -811,9 +817,9 @@ public final class Field implements Place, Fire.Told {
             return !due.isEmpty();
         }
         long now = level.getGameTime();
-        if (now - last < EVERY && now >= last && outs.isEmpty()) return false;
+        if (now - last < fire.every() && now >= last && outs.isEmpty()) return false;
         forget();
-        double dt = Math.min(LONGEST, (now - last) / 20.);
+        double dt = Math.min(fire.longest(), (now - last) / 20.);
         last = now;
         if (dt <= 0 && outs.isEmpty()) return false;
         if (fire.idle() && outs.isEmpty()) {
@@ -835,11 +841,13 @@ public final class Field implements Place, Fire.Told {
     }
 
     private void begin(double dt) {
+        if (Boolean.getBoolean("fire.why")) { double h = 0, v = 0, d = 0, e = 0; int n = 0; for (Cell c : fire.cells()) { Cell.Saved q = c.saved(); h += q.heat(); v += q.cover() + q.outer(); d += q.deep(); n++; } for (Halls.Air a : fire.airs()) e += a.holds()[5]; System.out.printf("WHY %d cells %d active %d heat %.6f cover %.6f deep %.4f air %.1f by %s%n", steps, n, fire.active().size(), h, v, d, e, fire.alight().isEmpty() ? "-" : "" + fire.alight().get(0).by()); }
         marks.clear();
         for (long key : gone.keySet()) marks.add(key);
         Wind wind = Wind.at(level).low();
         fire.windX = wind.x() * wind.speed();
         fire.windZ = wind.z() * wind.speed();
+        fire.day = WorldClock.pace(level);
         fire.rain = level.isRaining() && level.dimensionType().hasSkyLight();
         beside.next();
         here = false;
@@ -847,9 +855,32 @@ public final class Field implements Place, Fire.Told {
         fire.begin(dt);
     }
 
+    /** Steps between two looks at the air of rooms for the save: a save has it at most so much older than the fire itself. */
+    private static final int AIRS = 5;
+    private int steps;
+    private Set<LevelChunk> aired = new HashSet<>();
+
+    /** Each chunk keeps the air of the rooms that begin in it. */
+    private void airs() {
+        Map<LevelChunk, List<Halls.Air>> by = new HashMap<>();
+        for (Halls.Air a : fire.airs()) {
+            LevelChunk in = chunk(Place.x(a.first()), Place.z(a.first()));
+            if (in != null) by.computeIfAbsent(in, k -> new ArrayList<>()).add(a);
+        }
+        for (LevelChunk c : aired) if (!by.containsKey(c) && c.hasData(Burnt.TYPE)) c.getData(Burnt.TYPE).airs = List.of();
+        by.forEach((c, l) -> {
+            Burnt b = c.getData(Burnt.TYPE);
+            b.airs = l;
+            b.causes = causes;
+            c.setUnsaved(true);
+        });
+        aired = by.keySet();
+    }
+
     /** What the step did goes into the world. */
     private void finish() {
         beside.rest();
+        if (steps++ % AIRS == 0) airs();
         // a protected place that caught goes out at once and never burns again
         Int2ObjectOpenHashMap<List<BlockPos>> ask = new Int2ObjectOpenHashMap<>();
         for (Cell c : news) if (c.stage() == Cell.Stage.BURNS && c.stuff != Stuff.POOL && !said.containsKey(BlockPos.asLong(c.x, c.y, c.z))) ask.computeIfAbsent(c.by(), k -> new ArrayList<>()).add(new BlockPos(c.x, c.y, c.z));
@@ -1016,12 +1047,12 @@ public final class Field implements Place, Fire.Told {
         mine();
         fresh();
         hurries = !aside;
-        for (double t = 0; t < seconds; t += EVERY / 20.) {
+        for (double t = 0; t < seconds; t += fire.every() / 20.) {
             while (beside.runs() || fire.busy() || ends || !tells.isEmpty() || !due.isEmpty()) {
                 unit();
                 beside.await();
             }
-            begin(EVERY / 20.);
+            begin(fire.every() / 20.);
         }
         hurries = false;
     }

@@ -26,6 +26,9 @@ use judgment where they do not fit, and fix a rule that forces pointless work in
 connected, and a neighbour found broken at the end costs the most. The whole is seen by tests for code and behaviour, by a measured run for
 speed, by the cycle of skill `look` for a picture, a sound, the interface and motion. A small change with a plain outcome needs no cycle.
 
+**No needless caution** (Artem's word). A check, a limit or a ban has to cost less than the mistake it guards against; "what if" is no reason. A mistake that is easy
+to see and undo is mended when it happens. A limit in code is set by a measurement. Careful only with what cannot be undone: players' worlds, deleting, publishing, access, Artem's name.
+
 **The loop.** The game runs from the sources and stays open; a change goes into it and is looked at within seconds.
 ```sh
 cd mod && ./gradlew runClient -PhotSwap -PquickPlay=<save>   # by hand; edited classes: the IDE's "reload changed classes"
@@ -129,7 +132,7 @@ The whole workshop, so look here before making anything of your own, a script fo
 
 ## Layout
 `mod/` (ModDevGradle 2, NeoForge 21.1.264, Parchment, Java 21): `src/main` the mod, `matter/` and `effects/` the libraries (nested jars:
-`libraries.md`), `explosions/` and `fires/` the mods over them, `sandbox/` (knows no mod), `src/strikeLab` our strikes in the engine's lab,
+`libraries.md`), `laws/` the engine of consequences (pure Java, in the effects jar: `laws.md`), `explosions/` and `fires/` the mods over them, `sandbox/` (knows no mod), `src/strikeLab` our strikes in the engine's lab,
 `src/devtest` GameTest, scenarios and the hands of the dev client (not in the jar), `src/test` unit tests, `run/` launch folders (ignored).
 Other mods in runs are Gradle dependencies (`otherMods` in `build.gradle`). Artem's playing instance is never changed. Scripts, CI: `tools.md`.
 Python with numpy and the like runs as `uv run tools/<script>.py`. Versions: release `X.Y.Z`, then `X.Y.Z-dev`, tests `X.Y.Z-rc.N`, with `+<commit>`;
@@ -237,8 +240,8 @@ Each names its files in `paths:`; open the one that covers what you edit.
   (tick budget).
 - Nuclear: `nuclear.md` (server), `nuclear-client.md`, `nuclear-world.md` (ruins, zone behind the wave), `nuclear-flash.md`, `nuclear-shadows.md`, `nuclear-settle.md`, `ground-tremor.md`, `ruins-ahead.md`, `wave-falls.md`, `fallout.md`,
   `grid.md` (blackout).
-- What breaks and burns: `blast.md`, `destruction.md`, `falls-drawn.md`, `fire.md`.
+- What breaks and burns: `blast.md`, `destruction.md`, `falls-drawn.md`, `fire.md`, `laws.md` (the engine that is to take their place).
 - World and neighbours: `server-chunks.md`, `sable.md`, `dh.md`, `voxy.md`, `replay.md`.
 - Picture: `client.md`, `client-fx.md`, `client-fx-passes.md`, `client-views.md`, `client-bloom.md`, `client-heat.md`, `client-plume.md`, `client-blast-fx.md`,
-  `client-blast-cloud.md`, `client-smoke.md`, `client-tubes.md`, `matter.md` (smoke, dust, haze), `matter-picture.md`, `matter-bricks.md`, `matter-blocks.md`, `client-glsl.md`, `client-models.md`.
+  `client-blast-cloud.md`, `client-smoke.md`, `client-tubes.md`, `matter.md` (smoke, dust, haze), `matter-time.md`, `matter-picture.md`, `matter-bricks.md`, `matter-blocks.md`, `client-glsl.md`, `client-models.md`.
 - Sound: `client-sound.md`, `client-sound-blast.md`, `client-sound-assets.md`, `client-hearing.md`.

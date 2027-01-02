@@ -6,9 +6,12 @@ plugins {
 }
 apply from: rootProject.file('gradle/library.gradle')
 evaluationDependsOn(':matter')
+evaluationDependsOn(':laws')
 evaluationDependsOn(':sandbox')
 
 def matter = project(':matter').sourceSets
+// the engine of consequences: every part sees it, it sees none
+def laws = project(':laws').sourceSets
 def sandbox = project(':sandbox').sourceSets
 def parts = [
     base: [],                               // facts, cause, writer, budget, clocks, air: Minecraft and NeoForge only
@@ -20,6 +23,8 @@ def parts = [
 parts.each { part, uses ->
     def set = sourceSets.create(part)
     neoForge.addModdingDependenciesTo(set)
+    set.compileClasspath += laws.main.output
+    set.runtimeClasspath += laws.main.output
     uses.each {
         set.compileClasspath += sourceSets[it].output
         set.runtimeClasspath += sourceSets[it].output
@@ -29,7 +34,7 @@ parts.each { part, uses ->
         set.runtimeClasspath += matter.main.output
     }
 }
-def all = files(parts.keySet().collect { sourceSets[it].output })
+def all = files(laws.main.output, parts.keySet().collect { sourceSets[it].output })
 sourceSets {
     // main has no code: the mod's metadata, and every part in the jar
     main { runtimeClasspath += all + matter.main.output }
@@ -38,9 +43,10 @@ sourceSets {
         compileClasspath += all + matter.main.output + sandbox.main.output
         runtimeClasspath += sourceSets.main.output + all + matter.main.output + sandbox.main.output
     }
+    // the reference buildings are the engine's (mod/laws/src/test)
     test {
-        compileClasspath += all + matter.main.output
-        runtimeClasspath += all + matter.main.output
+        compileClasspath += all + matter.main.output + laws.test.output
+        runtimeClasspath += all + matter.main.output + laws.test.output
     }
 }
 neoForge.addModdingDependenciesTo(sourceSets.lab)
@@ -106,6 +112,7 @@ dependencies {
     machines.each { name, artifact -> add("jolt_$name", "$group:jolt-jni-$artifact:$jolt:ReleaseSp") }
 }
 test {
+    systemProperty 'zentix.fire', (project.findProperty('fireLaw') ?: '').toString()
     systemProperty 'jolt.version', jolt
     systemProperty 'jolt', layout.buildDirectory.dir('jolt').get().asFile.path
     maxHeapSize = '2g'
@@ -116,7 +123,10 @@ neoForge {
     mods {
         zentix_matter { sourceSet(matter.main) }
         zentix_sandbox { sourceSet(sandbox.main) }
-        zentix_effects { (['main', 'lab'] + parts.keySet()).each { sourceSet(sourceSets[it]) } }
+        zentix_effects {
+            sourceSet(laws.main)
+            (['main', 'lab'] + parts.keySet()).each { sourceSet(sourceSets[it]) }
+        }
     }
     // Names of their own: `gradlew runGameTestServer` runs in every project that has it
     runs {
@@ -129,7 +139,10 @@ neoForge {
             systemProperty 'lab.builds', System.getenv('LAB_BUILDS') ?: ''
             // tests by name and how often each: lab/Repeats.java
             systemProperty 'lab.only', (project.findProperty('partsOnly') ?: '').toString()
+            systemProperty 'fire.why', System.getenv('FIRE_WHY') ?: ''
             systemProperty 'lab.repeat', (project.findProperty('partsRepeat') ?: '1').toString()
+            // which law burns until the new one has taken over (fire/law/AnyFire): -PfireLaw=new
+            systemProperty 'zentix.fire', (project.findProperty('fireLaw') ?: '').toString()
         }
         // cost of falls in the game loop: lab/Bench.java
         partsServer {
@@ -142,6 +155,7 @@ neoForge {
             ['city', 'cellar', 'heaps', 'pile', 'lit', 'game', 'burnt', 'mine', 'blaze', 'kept'].each { if (System.getenv("LAB_${it.toUpperCase()}")) systemProperty "lab.$it", System.getenv("LAB_${it.toUpperCase()}") }
             if (System.getenv('LAB_WHY')) systemProperty 'zentix.falls.why', 'true'
             systemProperty 'lab.fires', System.getenv('LAB_FIRES') ?: ''
+            systemProperty 'zentix.fire', (project.findProperty('fireLaw') ?: '').toString()
             // huge falls and what they leave: lab/Heavy.java
             systemProperty 'lab.heavy', System.getenv('LAB_HEAVY') ?: ''
             systemProperty 'lab.after', System.getenv('LAB_AFTER') ?: '300'

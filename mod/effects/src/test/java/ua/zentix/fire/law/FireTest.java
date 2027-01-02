@@ -501,16 +501,46 @@ class FireTest {
         assertEquals(Cell.Stage.BURNS, c.stage(), "dry again, it burns again");
     }
 
+    /** Every creature asks in every tick whether its head is in smoke: in a hall that costs about what it does in a room, though the hall has ten times as many places. */
+    @Test
+    void aHallIsAskedForItsSmokeAsFastAsARoom() {
+        double room = asked(14, 14, 10), hall = asked(50, 50, 8);
+        assertTrue(hall < 3 * room, hall + " ns in a hall, " + room + " in a room");
+    }
+
+    /** Nanoseconds a question takes, the least of several rounds, asked all over the room right under its roof. */
+    private static double asked(int wide, int deep, int high) {
+        AnyFire f = burning(wide, deep, high, new HashSet<>());
+        for (double t = 0; t < 10; t += Yard.STEP) f.step(Yard.STEP);
+        double least = Double.MAX_VALUE;
+        int n = 20_000;
+        for (int round = 0; round < 8; round++) {
+            int in = 0;
+            long since = System.nanoTime();
+            for (int i = 0; i < n; i++) if (f.smoke(.5 + i * 7 % wide, high - .1, .5 + i * 13 % deep) > 0) in++;
+            least = Math.min(least, (System.nanoTime() - since) / (double) n);
+            assertEquals(n, in);
+        }
+        assertEquals(0, f.smoke(-.5, high - .1, 1.5));
+        assertEquals(0, f.smoke(1.5, high + .5, 1.5));
+        return least;
+    }
+
+    /** 50 logs on fire in the middle of a closed room. */
+    private static AnyFire burning(int wide, int deep, int high, Set<Long> logs) {
+        for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) for (int y = 0; y < 2; y++) logs.add(Place.key(wide / 2 - 2 + x, y, deep / 2 - 2 + z));
+        AnyFire f = AnyFire.of((x, y, z) -> logs.contains(Place.key(x, y, z)) ? Stuff.LOG : x >= 0 && x < wide && z >= 0 && z < deep && y >= 0 && y < high ? Stuff.AIR : Stuff.STONE, c -> logs.remove(Place.key(c.x, c.y, c.z)), 1);
+        for (long k : logs) f.light(Place.x(k), Place.y(k), Place.z(k), 0);
+        return f;
+    }
+
     /** Smoke under the roof of a hall, in a corner far from 50 burning logs: how hot, and none at the floor. */
     private static double smokeOf(int wide, int deep) {
         return smokeOf(wide, deep, 10);
     }
 
     private static double smokeOf(int wide, int deep, int high) {
-        Set<Long> logs = new HashSet<>();
-        for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) for (int y = 0; y < 2; y++) logs.add(Place.key(wide / 2 - 2 + x, y, deep / 2 - 2 + z));
-        AnyFire f = AnyFire.of((x, y, z) -> logs.contains(Place.key(x, y, z)) ? Stuff.LOG : x >= 0 && x < wide && z >= 0 && z < deep && y >= 0 && y < high ? Stuff.AIR : Stuff.STONE, c -> logs.remove(Place.key(c.x, c.y, c.z)), 1);
-        for (long k : logs) f.light(Place.x(k), Place.y(k), Place.z(k), 0);
+        AnyFire f = burning(wide, deep, high, new HashSet<>());
         double most = 0;
         for (double t = 0; t < 14; t += Yard.STEP) {
             f.step(Yard.STEP);

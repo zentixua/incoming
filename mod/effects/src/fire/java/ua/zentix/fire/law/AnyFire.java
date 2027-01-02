@@ -77,4 +77,20 @@ public abstract class AnyFire {
     public abstract boolean lives();
 
     public abstract boolean work();
+
+    /** The air of its rooms, for a save, between two steps. */
+    public List<Halls.Air> airs() {
+        return List.of();
+    }
+
+    public void put(Halls.Air air) {}
+
+    /** Ticks between two steps, and the longest of them, s. */
+    public int every() {
+        return 10;
+    }
+
+    public double longest() {
+        return 1.2;
+    }
 }

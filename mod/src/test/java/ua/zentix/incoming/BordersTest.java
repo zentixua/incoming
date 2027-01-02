@@ -30,7 +30,7 @@ class BordersTest {
     @Test
     void aLibraryKnowsNoWeaponAndNoModThatUsesIt() throws IOException {
         TreeSet<String> found = new TreeSet<>();
-        for (Path root : Stream.concat(Stream.of(Path.of("matter/src/main"), part("main")), PARTS.stream().map(BordersTest::part)).toList())
+        for (Path root : Stream.concat(Stream.of(Path.of("matter/src/main"), Path.of("laws/src/main"), part("main")), PARTS.stream().map(BordersTest::part)).toList())
             // "incoming" the ordinary word too: "arriving" says the same and needs no judgement
             found.addAll(finds(root, f -> true, "(?i)incoming|shahed|lancet|missile|icbm|warhead|nuke|nuclear|weapon|strike|rocket"));
         assertEquals(Set.of("matter/FarTops.java: missile", "destruction/run/Collapse.java: strike"), found, "words");
