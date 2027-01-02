@@ -37,8 +37,8 @@ import ua.zentix.destruction.law.Ruin;
  * What bursts take of all that is built, by the law that works front, air and solid together ({@link Ruin}). One burst reaches bodies, lights and sounds when it goes off, by {@link Blast}; its blocks follow as soon as the law
  * has answered, and what is built near a player is answered first. Nothing waits in a tick.
  * <p>
- * Bursts handed over in one tick are one question: they are worked together over one copy of the land. A later one within reach of one that is not answered yet waits for that answer, for it finds what the first has left. So
- * what goes follows from the bursts and their ticks, and not from how busy the machine is. Soil and rock, and what grows or lies about by itself, are no buildings: of them {@link Blast} says what goes, as it did.
+ * Bursts handed over in one tick are one question: they are worked together over one copy of the land. A later one within reach of one that is not answered yet waits for that answer, for it finds what the first has left; and
+ * all that wait for the same answer are then one question again, each at its own moment: a chain of a thousand TNT is a few questions, not one for each of its ticks. Soil and rock, and what grows or lies about by itself, are no buildings: of them {@link Blast} says what goes, as it did.
  */
 public final class Bursts {
     /** The developer's switch between the two ways, and the only place that asks for it: {@code -Dzentix.law=new}. Until the new one has passed, the old one is what a player gets. */
@@ -47,7 +47,7 @@ public final class Bursts {
     private static final double PUSHED = .5;
 
     /** @param today what the burst does by {@link Blast}: the blocks of it that are no building, and how those fly that both take */
-    record One(Blasts.Waiting w, Vec3 at, Blast today, List<Ruin.Charge> charges, int reach, Runnable gone) {}
+    record One(Blasts.Waiting w, Vec3 at, Blast today, List<Ruin.Charge> charges, int reach, Runnable gone, int tick, long moment) {}
 
     /** For tests and the log: what was asked, how much of it was built, what the law takes, s on its threads and s by the clock until the last answer. */
     public record Told(List<Ruin.Charge> charges, LongOpenHashSet built, LongOpenHashSet taken, double first, double last, List<Late> parts, boolean ahead) {}
@@ -90,6 +90,8 @@ public final class Bursts {
         }
     }
 
+    private static final Comparator<One> ORDER = Comparator.comparingInt(One::tick).thenComparingDouble(o -> o.at.y).thenComparingDouble(o -> o.at.x).thenComparingDouble(o -> o.at.z);
+
     /** Ticks an answer is kept after its burst should have come. */
     private static final int KEPT = 20;
 
@@ -115,7 +117,7 @@ public final class Bursts {
 
     /** One that has gone off in this tick. {@code gone}: told when the last block it takes has left the world. */
     void add(Blasts.Waiting w, Vec3 at, Blast today, BlockWindow window, Runnable gone) {
-        fresh.add(new One(w, at, today, charges(at, today, (x, y, z) -> Matter.of(window.at(x, y, z)), w.order() == null ? List.of() : w.order().what().pierced()), Ruin.reach(today.out), gone));
+        fresh.add(new One(w, at, today, charges(at, today, (x, y, z) -> Matter.of(window.at(x, y, z)), w.order() == null ? List.of() : w.order().what().pierced()), Ruin.reach(today.out), gone, level.getServer().getTickCount(), System.nanoTime()));
     }
 
     private static List<Ruin.Charge> charges(Vec3 at, Blast today, Cells cells, List<BlockPos> pierced) {
@@ -153,6 +155,7 @@ public final class Bursts {
             // whoever came before it in its reach has to have been answered
             if (running.stream().anyMatch(a::meets) || waiting.subList(0, i).stream().anyMatch(a::meets)) continue;
             waiting.remove(i--);
+            takes(a);
             a.begin(g);
             running.add(a);
         }
@@ -167,6 +170,18 @@ public final class Bursts {
             e.drop();
             return true;
         });
+    }
+
+    /** All that wait for nothing else than this one, and meet it, go with it. */
+    private void takes(Ask a) {
+        for (int i = 0; i < waiting.size(); i++) {
+            Ask b = waiting.get(i);
+            if (!b.meets(a) || running.stream().anyMatch(b::meets) || waiting.subList(0, i).stream().anyMatch(b::meets)) continue;
+            waiting.remove(i);
+            a.takes(b);
+            // who did not meet it before may now
+            i = -1;
+        }
     }
 
     /** {@link Detonation#ahead}. */
@@ -278,12 +293,13 @@ public final class Bursts {
         return a.distanceToSqr(b) <= far * far;
     }
 
-    /** Bursts of one tick that may meet, from their moment until the last of what they take is on its way. */
+    /** Bursts of one tick that may meet, and later ones that had to wait together, from their moment until the last of what they take is on its way. */
     private final class Ask {
         final List<One> of;
         private BlockWindow.Shot shot;
         private BlockWindow left;
-        private final long began = System.nanoTime();
+        /** The moment of the first of them. */
+        private final long began;
         private double first, last;
         private CompletableFuture<Question> asked;
         /** Once it has been taken up; {@code index}: by burst, where in its own list a place stands. */
@@ -298,8 +314,19 @@ public final class Bursts {
         private final List<Late> late = new ArrayList<>();
 
         Ask(List<One> of) {
-            of.sort(Comparator.comparingDouble((One o) -> o.at.y).thenComparingDouble(o -> o.at.x).thenComparingDouble(o -> o.at.z));
+            of.sort(ORDER);
             this.of = of;
+            began = of.getFirst().moment;
+        }
+
+        void takes(Ask later) {
+            of.addAll(later.of);
+            of.sort(ORDER);
+        }
+
+        /** s after the first of them, by the world's own clock. */
+        private double at(One o) {
+            return (o.tick - of.getFirst().tick) * .05;
         }
 
         boolean meets(Ask a) {
@@ -321,7 +348,7 @@ public final class Bursts {
             List<Early> before = List.copyOf(early);
             asked = WorkBudget.background("blast", () -> {
                 List<Ruin.Charge> c = new ArrayList<>();
-                for (One o : of) c.addAll(o.charges);
+                for (One o : of) for (Ruin.Charge q : o.charges) c.add(new Ruin.Charge(q.x(), q.y(), q.z(), q.kg(), q.hole(), at(o)));
                 LongOpenHashSet touched = new LongOpenHashSet();
                 for (One o : of) touched.addAll(LongArrayList.wrap(o.today.place, o.today.size));
                 Question.Land l = new Question.Land(Question.Land.read(left, box), cracks, c, touched);
@@ -375,6 +402,9 @@ public final class Bursts {
                 under.put(o, b);
                 fly.put(o, new float[][]{o.today.vx.clone(), o.today.vy.clone(), o.today.vz.clone()});
                 dust.put(o, o.today.crushed.clone());
+                float since = (float) at(o);
+                for (int i = 0; i < o.today.size; i++) o.today.seconds[i] += since;
+                for (int i = 0; i < b.size; i++) b.seconds[i] += since;
                 o.today.keep(p -> !land.isBuilt(p) && !land.isBuilt(land.top(p)) && asItWas(p));
                 goes(o, o.today, true);
             }

@@ -17,7 +17,7 @@ import ua.zentix.destruction.law.Ruin;
 import ua.zentix.destruction.law.Stuff;
 
 /**
- * Charges of one moment and the land round them, asked of the law of bursts ({@link Ruin}). It is named by nothing but what its answer hangs on ({@link Land#same}), so one that was asked while the fuse still burned is the answer
+ * Charges of one moment or several and the land round them, asked of the law of bursts ({@link Ruin}). It is named by nothing but what its answer hangs on ({@link Land#same}), so one that was asked while the fuse still burned is the answer
  * of the burst itself if the land is the same then. Made off the server's thread.
  */
 final class Question {
@@ -102,6 +102,10 @@ final class Question {
             return ahead ? 2 : far <= Crew.NEAR ? 0 : 1;
         }
 
+        boolean waits() {
+            return work.waits();
+        }
+
         /** The moment its own clock shows: the earlier, the more it is behind. */
         long behind() {
             return moment + (long) (work.now() * 1e9);
@@ -120,6 +124,7 @@ final class Question {
                 all.addAll(a.gone());
                 says(new Part(all, a.bent(), far, System.nanoTime()), true);
             } catch (Throwable e) {
+                work.fails();
                 BlastMod.LOG.error("The law of bursts has failed at {}: what it has not said yet there stays as it stands", land.charges.getFirst(), e);
                 says(new Part(List.of(), List.of(), far, System.nanoTime()), true);
             }

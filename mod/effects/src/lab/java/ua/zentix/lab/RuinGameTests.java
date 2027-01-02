@@ -205,7 +205,7 @@ public final class RuinGameTests {
                 List<Ruin.Charge> c = List.of(new Ruin.Charge(o.getX() + 4, o.getY() + 1, o.getZ() + 5, w, List.of()));
                 Ruin r = Ruin.of(land, Ruin.built(land, c, new int[]{o.getX() - 30, o.getY(), o.getZ() - 30, o.getX() + 46, o.getY() + 30, o.getZ() + 40}, Set.of()), c);
                 long s = System.nanoTime();
-                for (int i = 0; i < r.events(); i++) for (Ruin.Gone g : r.work(i).gone()) door.add(new BlockPos(g.x(), g.y(), g.z()).subtract(o));
+                for (Ruin.Answer a : r.work()) for (Ruin.Gone g : a.gone()) door.add(new BlockPos(g.x(), g.y(), g.z()).subtract(o));
                 Base.LOG.info("RUIN door, {} {} kg: {} blocks, by itself {}; {} ms", brick ? "brick" : "wood", w, door.size(), itself.size(), (System.nanoTime() - s) / 1000000);
                 if (itself.isEmpty() || !door.equals(itself)) wrong.add((brick ? "brick " : "wood ") + w + " kg: " + door.size() + " for " + itself.size());
             }
@@ -274,6 +274,43 @@ public final class RuinGameTests {
             List<Bursts.Late> all = told.stream().flatMap(t -> t.parts().stream()).toList();
             Base.LOG.info("RUIN hundred: {} questions, {} built blocks, {} taken; what stands there known after {} s; near the player {}; all {}; the longest tick {} ms", told.size(), told.stream().mapToInt(t -> t.built().size()).sum(),
                     told.stream().mapToInt(t -> t.taken().size()).sum(), told.getFirst().first(), late(all.stream().filter(l -> l.far() <= 64).toList()), late(all), most[0] / 1_000_000);
+        });
+    }
+
+    /** A chain, a charge a tick along a street: all that have to wait are one question, each at its own moment, and what goes is what it names. */
+    @GameTest(template = "pad", batch = "ruin_chain", timeoutTicks = 3000)
+    public static void chainIsAFewQuestions(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        switched(test);
+        List<Bursts.Told> told = Blasts.ALL.bursts(level).told;
+        BlockPos o = land(test, 150);
+        Put put = (x, y, z, b) -> level.setBlock(o.offset(x, y, z), b.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        put.house(0, 0, 0, 10, 8, 2, Blocks.BRICKS, Blocks.OAK_PLANKS);
+        put.house(16, 0, 0, 10, 8, 2, Blocks.OAK_PLANKS, Blocks.OAK_PLANKS);
+        Map<BlockPos, BlockState> was = new HashMap<>();
+        for (BlockPos p : BlockPos.betweenClosed(o, o.offset(26, 8, 8))) if (!level.getBlockState(p).isAir()) was.put(p.immutable(), level.getBlockState(p));
+        Set<BlockPos> left = new HashSet<>();
+        test.onEachTick(() -> was.forEach((p, s) -> {
+            if (level.getBlockState(p) != s) left.add(p);
+        }));
+        boolean[] fired = {false};
+        for (int i = 0; i < 24; i++) {
+            int k = i;
+            test.runAfterDelay(20 + i, () -> {
+                if (k == 0) told.clear();
+                fired[0] = true;
+                Detonation.of(Vec3.atBottomCenterOf(o.offset(1 + k, 0, -3)).add(0, .5, 0), 4, Cause.of(Base.id("lab_ruin"), null, null, WorldRules.ALL)).go(level);
+            });
+        }
+        int[] still = {0};
+        test.succeedWhen(() -> {
+            if (!fired[0] || told.isEmpty() || Blasts.ALL.bursts(level).busy() || Destruction.falls(level, o, 64)) still[0] = 0;
+            test.assertTrue(++still[0] > 40, "still at work: " + told.size());
+            Set<BlockPos> named = new HashSet<>();
+            for (Bursts.Told t : told) for (long l : t.taken()) named.add(BlockPos.of(l));
+            int charges = told.stream().mapToInt(t -> t.charges().size()).sum();
+            if (still[0] == 41) Base.LOG.info("RUIN chain: {} charges in {} questions of {}; {} of {} blocks named, {} gone; the last answer {} s after its first burst", charges, told.size(), told.stream().map(t -> t.charges().size()).toList(), named.size(), was.size(), left.size(), told.stream().mapToDouble(Bursts.Told::last).max().orElse(0));
+            test.assertTrue(charges == 24 && told.size() <= 6 && !named.isEmpty() && named.equals(left), charges + " charges in " + told.size() + " questions, " + named.size() + " named, " + left.size() + " gone");
         });
     }
 

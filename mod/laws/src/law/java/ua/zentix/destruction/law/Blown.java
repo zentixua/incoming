@@ -474,6 +474,4 @@ public final class Blown {
         for (int k = 0; k < 3; k++) v[k] = all == 0 ? 0 : v[k] / all * pace[i];
         return v;
     }
-
-    void cut(int i) { gives[i] = true; gap[i] = .25; }
 }
