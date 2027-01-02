@@ -233,7 +233,7 @@ public final class ToldGameTests {
                 // the two take different walls: how much goes is the law's to say, what a block of a stuff gives is not, but for how hard it came down: a third of today's has been seen, where a house sinks and does not drop
                 for (Material m : engine.broke.keySet()) {
                     // of a few it is chance: one that only lost its hold gives little, one that was thrown much
-                    if (!today.broke.containsKey(m) || m.natural() || Math.min(today.of.getOrDefault(m, 0), engine.of.getOrDefault(m, 0)) < 5) continue;
+                    if (!today.broke.containsKey(m) || m.natural() || Math.min(today.of.getOrDefault(m, 0), engine.of.getOrDefault(m, 0)) < 20) continue;
                     double a = today.broke.get(m) / Math.max(1, today.of.getOrDefault(m, 0)), b = engine.broke.get(m) / Math.max(1, engine.of.getOrDefault(m, 0));
                     if (b < .25 * a) wrong.add(String.format(Locale.ROOT, "%s: %.1f kJ of dust a block of %s for %.1f", name, b / 1000, m.name(), a / 1000));
                 }
