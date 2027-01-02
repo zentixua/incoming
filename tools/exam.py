@@ -5,14 +5,14 @@
   tools/exam.py run --full               all of it: at night
   tools/exam.py run fire burst           all scenes of these parts (burst, solid, fire, craft, world, weapon, city), or scenes by a regular expression: 'tnt-.*' r1
       [--way old|new|both] [--repeat 3] [--label name] [--jobs 1] [--no-build]
-  tools/exam.py cut [--way old]          the same scenes cut short: the server stopped in order, and killed right after a save, at several ticks; started again, and held to the same bands
+  tools/exam.py cut [--way old]          scenes cut short: the server stopped in order, and killed right after a save, at several ticks; started again, and held to the same bands
   tools/exam.py hour [--minutes 60]      a server with two players and everything going on: bursts at home, strikes, fires, mending, sleep, leaving and joining in the middle, a restart; what each round left
   tools/exam.py table <label> [<label>]  the tables of a run again; of two: what the second has worse than the first
   tools/exam.py today <label>            keeps a run as what is today: mod/src/devtest/resources/exam/today.json (from --repeat 3 or more)
   tools/exam.py list                     every scene with its bands
 
 A scene is built on flat ground of its own, a thousand blocks from the next, and watched until two seconds pass without a change (devtest exam/Scenes). Bands: exam/bands.json, each with its reason, and exam/cases.json (the
-twenty and the real cases, written before any law was run on them). `worse than today` is beyond the worst of today's own runs by a margin of its own (WORSE below), and only where today is in its band or has none.
+twenty and the real cases, written before any law was run on them). `worse than today` is beyond the worst of today's own runs by a margin of its own (WORSE below).
 `new` is the developer's switch the engine is chosen by (-Plaw=new, blast/run/Bursts): what it does not do yet goes the old way there too.
 --jobs over 1 is for outcomes alone: times are then not told. About 5 GB of memory a job, no card. Everything lands in mod/run/exam/<label>.
 """
@@ -47,8 +47,8 @@ def server(where, chosen, way, repeat, extra=()):
     port = soak.port()
     (world / "eula.txt").write_text("eula=true")
     (world / "server.properties").write_text("\n".join([
-        "server-ip=127.0.0.1", f"server-port={port}", "online-mode=false", "enable-rcon=false", "spawn-protection=0", "level-seed=20260927", "difficulty=normal", "allow-flight=true", "view-distance=10",
-        "simulation-distance=8", "max-tick-time=-1", "motd=exam", "level-type=minecraft\\:flat", "generate-structures=false", f"generator-settings={line.GROUND}"]))
+        "server-ip=127.0.0.1", f"server-port={port}", "online-mode=false", "enable-rcon=false", "spawn-protection=0", "level-seed=20260927", "difficulty=normal", "allow-flight=true", "view-distance=5",
+        "simulation-distance=5", "max-tick-time=-1", "motd=exam", "level-type=minecraft\\:flat", "generate-structures=false", f"generator-settings={line.GROUND}"]))
     (world / "config/spark").mkdir(parents=True, exist_ok=True)
     (world / "config/spark/config.json").write_text('{"backgroundProfiler": false}')
     subprocess.check_call([sys.executable, str(soak.ROOT / "tools/rig_config.py"), str(world)])
@@ -84,6 +84,7 @@ def wait(jobs, limit):
             soak.started.remove(p)
         if not rows(w) or rows(w)[-1]["scene"] != "done":
             soak.say(f"THE SERVER ENDED BEFORE ITS TIME: {w}/server.out")
+            (w / "broken").write_text("")
 
 
 def scenes():
@@ -104,7 +105,7 @@ def chosen(args):
 
 
 def play(args, way, label):
-    where = RUN / label
+    where, known = RUN / label, scenes()
     shutil.rmtree(where, ignore_errors=True)
     ids = chosen(args)
     # long ones apart, or one server would have them all
@@ -128,16 +129,19 @@ def play(args, way, label):
             shutil.copy(d / "scenes.json", HOME)
     # asked by an expression the list did not know yet
     ids = [s["id"] for s in scenes() if re.fullmatch("|".join(ids), s["id"])]
+    strangers = [s["id"] for s in scenes() if s["id"] not in {k["id"] for k in known}]
+    if strangers:
+        soak.say("new scenes, which parts, --full and the short set take from the next run on: " + " ".join(strangers))
     (where / "run.json").write_text(json.dumps({"way": way, "jobs": args.jobs, "repeat": args.repeat, "asked": ids, "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, cwd=soak.ROOT).strip(), "seconds": round(time.time() - began)}))
     return label
 
 
 # scene: ticks after the cause at which the server ends: blocks are going, pieces are in the air, most of it lies, a fire burns
-CUTS = {"tnt-flats-in": (14, 40), "chest": (14, 40), "tnt-tower-foot": (40,), "fire-house": (600,), "tnt-heap-37": (60,)}
+CUTS = {"tnt-flats-in": (14, 40), "chest": (12,), "tnt-tower-foot": (14,), "fire-house": (600,), "tnt-heap-37": (16,)}
 
 
 def cut(args):
-    """Each scene whole, then cut: what stands at the end, with the same belongings in it and nothing in the air, whether or not the server went down on the way."""
+    """What stands at the end has to be what it would have been, with the same belongings in it and nothing in the air, though the server went down on the way; something has to have been under way, and to go on."""
     label = args.label or f"cut-{args.way}"
     where = RUN / label
     shutil.rmtree(where, ignore_errors=True)
@@ -147,8 +151,10 @@ def cut(args):
         d = where / f"job-{scene}-{t}-{how}"
         d.mkdir(parents=True)
         p = server(d, scene, args.way, 1, (f"-Dincoming.exam.cut={t}:{how}",))
-        p.wait(timeout=600)
+        code = p.wait(timeout=600)
         soak.started.remove(p)
+        if code != (9 if how == "kill" else 0):
+            raise SystemExit(f"{scene}: the server was to {how}, and ended with {code}: {d}/server.out")
         if not (d / f"{scene}.before").exists():
             raise SystemExit(f"{scene} was not cut: {d}/server.out")
         p = server(d, scene, args.way, 1, ("-Dincoming.exam.resume=true",))
@@ -180,6 +186,14 @@ class Hour(soak.Soak):
         for rule in ("doMobSpawning true", "playersSleepingPercentage 100", "doFireTick true"):
             self.rcon("gamerule " + rule)
 
+    def ask(self, what, command, good):
+        """A player's deed that has to succeed, or the round proves less than it says."""
+        said = self.rcon("execute in overworld run " + command).strip()
+        soak.say(f"{what}: {said[:200]}")
+        if not re.search(good, said):
+            self.find(f"{what} did not work: {said[:200]}")
+        return said
+
     def quiet(self, limit):
         """Seconds until nothing falls and no strike is under way."""
         t = time.time()
@@ -190,7 +204,7 @@ class Hour(soak.Soak):
         self.find(f"still busy after {limit} s")
         return limit
 
-    def same(self, when):
+    def same(self, when, whole=False):
         """What stands in each house by the server's word and by the eyes of each player."""
         for name in self.names:
             self.rcon(f"execute in overworld run tp {name} {self.mx} {self.y + 22} {self.mz}")
@@ -198,6 +212,11 @@ class Hour(soak.Soak):
         for plan, x, z in self.PLANS:
             a = (self.x + x - 3, self.y - 4, self.z + z - 3)
             b = (a[0] + 30, self.y + 40, a[2] + 20)
+            hangs = self.rcon("execute in overworld run exam hangs {} {} {} {} {} {}".format(*a, *b)).strip()
+            if not hangs.startswith("0 "):
+                self.find(f"{when}: hangs in the air by {plan}: {hangs}")
+            if whole and not (left := self.rcon(f"execute in overworld run exam whole {self.x + x} {self.y} {self.z + z}").strip()).startswith("0 "):
+                self.find(f"{when}: {plan} is not as it was built: {left}")
             told = self.rcon("execute in overworld run exam land {} {} {} {} {} {}".format(*a, *b)).strip()
             for name in self.names:
                 log = soak.RUN / name / "logs/latest.log"
@@ -254,15 +273,15 @@ class Hour(soak.Soak):
         self.wait_players(90)
         self.same("after a burst at home")
         # he mends it, the other mines under a wall meanwhile
-        soak.say("mends: " + c(here + f"exam mend {a} {x} {self.y} {z} 400").strip())
+        self.ask("mends", f"exam mend {a} {x} {self.y} {z} 400", "placed [1-9].* refused 0")
         soak.say("digs: " + c(here + f"exam dig {b} {x2} {self.y} {z2} {x2 + 4} {self.y + 1} {z2}").strip())
         time.sleep(5)
         # fire in a third house, strikes on the fourth; the players look on
         x3, z3 = self.house((n + 2) % 6)
-        soak.say("fire: " + c(here + f"exam light {a} {x3 + 3} {self.y + 3} {z3 + 3}").strip())
+        self.ask("fire", f"exam light {a} {x3 + 3} {self.y + 3} {z3 + 3}", "SUCCESS|CONSUME|no floor")
         x4, z4 = self.house((n + 3) % 6)
-        soak.say("strike: " + self.strike("drone", 2, 10, x4 + 5, z4 + 5).splitlines()[0])
-        self.strike("rocket", 10, 25, x4 + 5, z4 + 5)
+        self.ask("drones", f"incoming salvo drone 2 10 at {x4 + 5} {z4 + 5}", "2")
+        self.ask("rockets", f"incoming salvo rocket 10 25 at {x4 + 5} {z4 + 5}", "10")
         time.sleep(30)
         # a heap in the street: whoever stands there dies, and comes back
         c(here + f"fill {self.x + 32} {self.y} {self.z + 18} {self.x + 34} {self.y + 2} {self.z + 20} minecraft:tnt")
@@ -278,8 +297,8 @@ class Hour(soak.Soak):
         time.sleep(8)
         now = int(re.search(r"(\d+)", c("time query daytime"))[1])
         soak.say(f"sleep: {said}, then {now} of the day")
-        if all(s == "sleeps" for s in said) and now > 13000:
-            self.find(f"round {n + 1}: both slept and the night went on")
+        if any(s != "sleeps" for s in said) or now > 13000:
+            self.find(f"round {n + 1}: they lay down ({said}), and it is {now} of the day")
         self.quiet(90)
         # far away and home again: its ground goes out of memory and comes back
         for name in self.names:
@@ -291,9 +310,9 @@ class Hour(soak.Soak):
         self.same("after a journey")
         for i in range(6):
             x, z = self.house(i)
-            soak.say(f"mends {i}: " + c(here + f"exam mend {self.names[i % 2]} {x} {self.y} {z} 3000").strip())
+            self.ask(f"mends {i}", f"exam mend {self.names[i % 2]} {x} {self.y} {z} 9000", "refused 0")
         time.sleep(5)
-        self.same("mended")
+        self.same("mended", whole=True)
 
     def go(self):
         self.java = os.environ.get("JAVA_TOOL_OPTIONS", "")
@@ -313,8 +332,12 @@ class Hour(soak.Soak):
                 x, z = self.house(4)
                 self.rcon(f"execute in overworld run summon tnt {x + 3.5} {self.y} {z + 3.5} {{fuse:1}}")
                 time.sleep(1.5)
+                for name in self.names:  # or each try to come in meanwhile is an error of theirs
+                    self.tell(name, "out")
                 self.stop_server()
                 self.start(n)
+                for name in self.names:
+                    self.tell(name, "in")
                 self.wait_players(300)
                 time.sleep(20)
                 self.quiet(120)
@@ -386,7 +409,7 @@ def table(label, against=None):
     timed = run["jobs"] == 1
     print(f"\n## {label}: {run['way']} way, {run['commit'][:10]}, {run['seconds']} s" + ("" if timed else ", several servers at once: times not told"))
     print("\n| scene | lost | hangs | first, half, most of it, still: ticks | longest tick, 95 %, ms | work, ms | out of its band | worse than today |\n|" + "---|" * 8)
-    out = worse = inside = old = 0
+    out = worse = inside = old = unknown = 0
     for scene in run["asked"]:
         if scene not in told:
             print(f"| {scene} | NOT PLAYED | | | | | | |")
@@ -398,9 +421,13 @@ def table(label, against=None):
             out += 1
             continue
         bad, more = ["FAILED: " + failed[scene]] if scene in failed else [], []
+        if len(s["rows"]) < run["repeat"]:
+            bad.append(f"played {len(s['rows'])} times of {run['repeat']}")
         mine = {**each, **want.get(scene.split(",")[0], {})}
         if "," in scene:  # when it was is another question after a start of the server
-            mine = {m: b for m, b in mine.items() if m not in ("first", "most of it", "longest tick", "tick 95")}
+            mine = {m: b for m, b in mine.items() if m not in ("first", "most of it", "longest tick", "tick 95", "bursts", "lit", "not taken")}
+            if value(s["rows"][0], "lost") <= value(s["rows"][0], "lost at the cut"):
+                bad.append("nothing went on after the cut")
         outside = set()
         for m, (low, high, why, _) in mine.items():
             got = [value(r, m) for r in s["rows"]]
@@ -426,6 +453,9 @@ def table(label, against=None):
                 more.append(f"{m} {now:g}, was {today[scene][m][1]:g}")
         out += bool(bad)
         worse += bool(more)
+        if scene.split(",")[0] not in today:
+            unknown += 1
+            more.append("today is not known")
         mid = lambda m: statistics.median(s.get(m, [0]))  # noqa: E731
         zone = next((m for m in s if m.startswith("zone ")), None)
         lost = f"{mid('lost'):g}" + (f" ({mid(zone):g} % of {zone[5:]})" if zone else "")
@@ -437,26 +467,37 @@ def table(label, against=None):
             if abs(x - y) > within:
                 out += 1
                 print(f"\nNOT ALIKE: {m} of {a} is {x:g}, of {b} {y:g}, within {within} was asked: {why}")
+        elif a in run["asked"] and b in run["asked"]:
+            out += 1
+            print(f"\nNOT COMPARED: {a} and {b}, {m}")
     for less, more_, m, why in order:
         if less in told and more_ in told and m in told[less] and m in told[more_]:
             a, b = (statistics.median(told[x][m]) for x in (less, more_))
             if a > b + 8:
                 out += 1
                 print(f"\nOUT OF ORDER: {m} of {less} is {a:g}, of {more_} {b:g}: {why}")
-    print(f"\n{len(run['asked'])} scenes; {inside} bands kept; {out} scenes out of a band ({old} bands that today misses as well); {worse} worse than {'today' if not against else against}")
+    print(f"\n{len(run['asked'])} scenes; {inside} bands kept; {out} scenes out of a band ({old} bands that today misses as well); {worse} worse than {'today' if not against else against}" + (f"; of {unknown} today is not known" if unknown else ""))
+    broken = [str(d.parent.name) for d in (RUN / label).glob("job*/broken")]
+    if broken:
+        out += 1
+        print("A SERVER ENDED BEFORE ITS TIME: " + " ".join(broken))
     return out + worse
 
 
 def keep(label):
     told, failed = gather(label)
     run = json.loads((RUN / label / "run.json").read_text())
+    if run["way"] != "old" or run["repeat"] < 2 or list((RUN / label).glob("job*/broken")):
+        raise SystemExit("today is a whole run of the old way, played more than once")
     f = HOME / "today.json"
     old = json.loads(f.read_text()) if f.exists() else {"scenes": {}}
     for scene, s in told.items():
         if scene in failed:
             continue
-        old["scenes"][scene] = {m: [min(v), statistics.median(v), max(v)] for m, v in s.items() if m != "rows"}
-    old["of"] = {"commit": run["commit"], "repeat": run["repeat"], "cores": os.cpu_count()}
+        if len(s["rows"]) == run["repeat"]:  # with several servers at once its times say nothing and are not kept
+            old["scenes"][scene] = {m: [min(v), statistics.median(v), max(v)] for m, v in s.items() if m != "rows" and (run["jobs"] == 1 or m not in TIMES)}
+            old["scenes"][scene]["of"] = [run["commit"][:10], run["repeat"]]
+    old["of"] = {"cores": os.cpu_count()}
     f.write_text("{\n\"of\": " + json.dumps(old["of"]) + ",\n\"scenes\": {\n" + ",\n".join(f"{json.dumps(k)}: {json.dumps(v)}" for k, v in sorted(old["scenes"].items())) + "\n}}\n")
     print(f"{len(told)} scenes kept in {f.relative_to(soak.ROOT)}")
 

@@ -3,7 +3,8 @@
 "every": {
   "hangs": [0, 3, "nothing hangs in the air that did not before", "R"],
   "longest tick": [0, 100, "two ticks at most are lost at once", "G"],
-  "tick 95": [0, 25, "half of a tick is left for the game", "G"]
+  "tick 95": [0, 25, "half of a tick is left for the game", "G"],
+  "not taken": [0, 0, "what the scene takes away is away", "R"]
 },
 "tnt-wood-in": {
   "first": [10, 20, "the fuse is ten ticks; a burst that is half a second late is seen late", "G"],
@@ -121,7 +122,8 @@
   "zone the hill": [0, 0.6, "a crater", "R"]
 },
 "tnt-pond": {
-  "zone cellar": [0, 5, "the game's own rule stays: TNT in water breaks no blocks (exam, section 0)", "R"]
+  "zone cellar": [0, 5, "the game's own rule stays: TNT in water breaks no blocks (exam, section 0)", "R"],
+  "bursts": [1, 1000, "it went off", "R"]
 },
 "tnt-shut-room": {
   "first": [10, 20, "the fuse is ten ticks; a burst that is half a second late is seen late", "G"],
@@ -133,12 +135,14 @@
   "first": [0, 20, "only what stands outside may go", "G"],
   "zone the vault": [0, 0, "obsidian holds TNT: every player knows it", "R"],
   "harm outside": [0, 0.5, "nothing came out", "R"],
-  "harm within": [15, 20, "19 kg in a closed room", "R"]
+  "harm within": [15, 20, "19 kg in a closed room", "R"],
+  "bursts": [1, 1000, "it went off", "R"]
 },
 "creeper-no-griefing": {
   "lost": [0, 0, "the game's rule forbids it", "R"],
   "laid": [0, 0, "the game's rule forbids it", "R"],
-  "harm in the room": [1, 20, "the rule spares blocks, not bodies", "R"]
+  "harm in the room": [1, 20, "the rule spares blocks, not bodies", "R"],
+  "bursts": [1, 1000, "it went off", "R"]
 },
 "claim": {
   "first": [10, 20, "the fuse is ten ticks; a burst that is half a second late is seen late", "G"],
@@ -188,7 +192,8 @@
 "tnt-hut": {
   "first": [10, 20, "the fuse is ten ticks; a burst that is half a second late is seen late", "G"],
   "most of it": [10, 130, "a house comes down in seconds: 38 m is 2.8 s of fall, and as much again to begin", "R"],
-  "zone all of it": [30, 100, "a hut of boards on posts, the charge within", "R"]
+  "zone all of it": [30, 100, "a hut of boards on posts, the charge within", "R"],
+  "bursts": [1, 1000, "it went off", "R"]
 },
 "idle-village": {
   "lost": [0, 0, "nobody touched it", "R"],
@@ -292,19 +297,24 @@
 },
 "fire-room": {
   "zone the boards": [0, 25, "the air of a shut room burns some ten kilograms of wood", "R"],
-  "burns": [0, 0, "it smothers", "R"]
+  "burns": [0, 0, "it smothers", "R"],
+  "lit": [3, 1000000.0, "the flame took: more than it was lit at", "R"]
 },
 "fire-house": {
-  "zone house": [5, 100, "a house of boards five minutes after a flame in its room", "G"]
+  "zone house": [5, 100, "a house of boards five minutes after a flame in its room", "G"],
+  "lit": [3, 1000000.0, "the flame took: more than it was lit at", "R"]
 },
 "fire-stone-house": {
-  "zone house": [0.5, 60, "floors and roof burn, walls do not", "R"]
+  "zone house": [0.5, 60, "floors and roof burn, walls do not", "R"],
+  "lit": [3, 1000000.0, "the flame took: more than it was lit at", "R"]
 },
 "fire-rain": {
-  "zone house": [1, 100, "rain does not reach a fire under a whole roof (exam, S3)", "R"]
+  "zone house": [1, 100, "rain does not reach a fire under a whole roof (exam, S3)", "R"],
+  "lit": [3, 1000000.0, "the flame took: more than it was lit at", "R"]
 },
 "fire-row": {
-  "zone fourth house": [0, 30, "brick between the houses", "R"]
+  "zone fourth house": [0, 30, "brick between the houses", "R"],
+  "lit": [3, 1000000.0, "the flame took: more than it was lit at", "R"]
 },
 "tnt-wood-burning": {
   "zone house": [50, 100, "19 kg in a house of boards, alight or not", "R"]

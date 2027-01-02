@@ -13,6 +13,7 @@ import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.EventPriority;
@@ -69,12 +70,16 @@ public final class Exam {
     private Stage stage;
     private Land before, last, seen;
     private BitSet hung;
+    /** Taken out by hand: not lost. */
+    private final BitSet byHand = new BitSet();
+    private int bursts;
+    private long stayed;
     private long from, spent, work0;
     private double rest, restWork;
     private double[] ms = new double[1 << 14];
     /** Work since the cause, ms, at every tenth tick. */
     private double[] works = new double[1 << 11];
-    private int lit, most, pieces, every, lostAt50;
+    private int lit, most, pieces, every;
     private int[] lostBy = new int[1 << 14];
     private final Map<Long, Long> threads = new java.util.HashMap<>();
     private long worked;
@@ -86,6 +91,12 @@ public final class Exam {
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ServerTickEvent.Pre e) -> {
             from = System.nanoTime();
             spare = 0;
+            try {
+                act();
+            } catch (RuntimeException x) {
+                Incoming.LOG.error("exam: {} failed", scene.id(), x);
+                failed = x.toString();
+            }
         });
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ServerTickEvent.Post e) -> {
             double took = (System.nanoTime() - from - spare) / 1e6;
@@ -100,6 +111,7 @@ public final class Exam {
             }
             spent += threadTime() - own;
         });
+        NeoForge.EVENT_BUS.addListener((ExplosionEvent.Start e) -> bursts++);
         NeoForge.EVENT_BUS.addListener((ExplosionEvent.Detonate e) -> {
             if (stage == null || e.getLevel() != stage.l || stage.claims.isEmpty()) return;
             e.getAffectedBlocks().removeIf(p -> stage.claims.stream().anyMatch(c -> c.test(p)));
@@ -108,6 +120,16 @@ public final class Exam {
         NeoForge.EVENT_BUS.addListener((EntityJoinLevelEvent e) -> {
             if (now == Now.WATCH && e.getEntity() instanceof FallingBlockEntity) pieces++;
         });
+    }
+
+    /** The cause, and what comes later in the scene, at the start of a tick: what it costs is a part of that tick. */
+    private void act() {
+        if (now != Now.WATCH || scene == null) return;
+        if (tick == -1) scene.act().on(stage);
+        else {
+            Runnable due = stage.later.remove(tick + 1);
+            if (due != null) due.run();
+        }
     }
 
     private static long threadTime() {
@@ -135,15 +157,15 @@ public final class Exam {
         list();
         scenes = Scenes.all().stream().filter(s -> which.matcher(s.id()).matches()).toList();
         if (scenes.isEmpty()) throw new IllegalStateException("no scene " + CHOSEN);
-        if (!RESUME) stageFor(server, "player");
+        join(server);
         // the first bursts read and compile what they need: played aside, not told
         if (RESUME || !CUT.isEmpty()) pass = 0;
         begin(server);
     }
 
-    private void stageFor(MinecraftServer server, String what) {
+    private static void join(MinecraftServer server) {
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "bench player Watcher 0 80 0");
-        server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "gamemode spectator Watcher");
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "gamemode creative Watcher");
     }
 
     /** What there is, for tools/exam.py to choose from. */
@@ -160,6 +182,15 @@ public final class Exam {
             Files.writeString(OUT.resolveSibling("scenes.json"), all + "]\n");
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    /** A player of flesh, or the game lets nothing grow, decay or catch by chance round him; he flies. */
+    private static void aloft(MinecraftServer server) {
+        for (var p : server.getPlayerList().getPlayers()) {
+            p.getAbilities().flying = true;
+            p.setNoGravity(true);
+            p.setDeltaMovement(0, 0, 0);
         }
     }
 
@@ -188,13 +219,19 @@ public final class Exam {
         failed = null;
         acted = false;
         force(true);
-        for (var p : server.getPlayerList().getPlayers()) p.teleportTo(l, o.getX() - scene.half() - 8, o.getY() + 20, o.getZ(), 0, 0);
+        for (var p : server.getPlayerList().getPlayers()) p.teleportTo(l, o.getX() + .5, o.getY() + scene.up() + 20, o.getZ() + .5, 0, 0);
+        aloft(server);
         now = Now.LOAD;
         tick = 0;
     }
 
+    /** Blocks round the middle that are kept: all that the player over it is sent, so that the game makes no ground while the scene plays. */
+    private int reach() {
+        return Math.max(scene.half() + 40, 112);
+    }
+
     private void force(boolean on) {
-        int r = scene.half() + 40;
+        int r = reach();
         for (int x = stage.o.getX() - r >> 4; x <= stage.o.getX() + r >> 4; x++) for (int z = stage.o.getZ() - r >> 4; z <= stage.o.getZ() + r >> 4; z++) {
             stage.l.setChunkForced(x, z, on);
             stage.held.add(net.minecraft.world.level.ChunkPos.asLong(x, z));
@@ -202,7 +239,7 @@ public final class Exam {
     }
 
     private boolean loaded() {
-        int r = scene.half() + 24;
+        int r = reach() - 24;
         for (int x = stage.o.getX() - r >> 4; x <= stage.o.getX() + r >> 4; x++) for (int z = stage.o.getZ() - r >> 4; z <= stage.o.getZ() + r >> 4; z++) if (!stage.l.isPositionEntityTicking(new BlockPos(x << 4, 0, z << 4))) return false;
         return true;
     }
@@ -234,6 +271,9 @@ public final class Exam {
                 if (RESUME) {
                     try (var in = new DataInputStream(new java.io.BufferedInputStream(Files.newInputStream(kept())))) {
                         for (int i = 0; i < before.ids.length; i++) before.ids[i] = in.readInt();
+                        int lostThen = in.readInt(), litThen = in.readInt();
+                        stage.asked.put("lost at the cut", () -> lostThen);
+                        stage.asked.put("lit at the cut", () -> litThen);
                         for (int n = in.readInt(); n > 0; n--) {
                             String name = in.readUTF();
                             List<BlockPos> at = new java.util.ArrayList<>();
@@ -272,10 +312,13 @@ public final class Exam {
         System.arraycopy(before.ids, 0, last.ids, 0, last.ids.length);
         seen = before.like();
         System.arraycopy(before.ids, 0, seen.ids, 0, seen.ids.length);
-        every = 2 * Math.max(1, before.ids.length / 250_000);
+        every = 2 * Math.clamp(before.ids.length / 250_000, 1, 8);
         now = Now.WATCH;
         tick = already ? 0 : -1;
         quiet = lit = most = pieces = 0;
+        if (!already) bursts = 0;
+        stayed = 0;
+        byHand.clear();
         work0 = work() - spent;
         Arrays.fill(lostBy, 0);
     }
@@ -283,15 +326,16 @@ public final class Exam {
     private void watch(MinecraftServer server, double took) throws IOException {
         if (tick == 0) {
             acted = true;
-            scene.act().on(stage);
+            for (BlockPos p : stage.taken) byHand.set(before.at(p));
             return;
         }
         if (tick == ms.length) ms = Arrays.copyOf(ms, 2 * tick);
         if (lostBy.length < ms.length) lostBy = Arrays.copyOf(lostBy, ms.length);
         ms[tick] = took;
-        Runnable due = stage.later.remove(tick);
-        if (due != null) due.run();
-        if (!CUT.isEmpty() && tick == Integer.parseInt(CUT.split(":")[0])) cut(server, CUT.endsWith("kill"));
+        if (!CUT.isEmpty() && tick == Integer.parseInt(CUT.split(":")[0])) {
+            cut(server, CUT.endsWith("kill"));
+            if (scene == null) return;
+        }
         ServerLevel l = stage.l;
         quiet++;
         lostBy[tick] = lostBy[tick - 1];
@@ -301,12 +345,14 @@ public final class Exam {
             boolean same = true;
             for (int i = 0; i < seen.ids.length; i++) {
                 if (seen.ids[i] != last.ids[i]) {
-                    same = false;
+                    same &= !changed(seen.ids[i], last.ids[i]);
                     last.ids[i] = seen.ids[i];
                 }
-                if (seen.ids[i] != before.ids[i] && Land.matter(before.ids[i]) && changed(before.ids[i], seen.ids[i])) n++;
+                if (seen.ids[i] != before.ids[i] && Land.matter(before.ids[i]) && changed(before.ids[i], seen.ids[i]) && !byHand.get(i)) n++;
             }
             lostBy[tick] = n;
+            // later the same may have fallen into its place
+            if (tick <= 4) stayed = stage.taken.stream().filter(p -> !changedAt(p)).count();
             if (!same) quiet = 0;
         }
         if (tick % 10 == 0) {
@@ -325,16 +371,31 @@ public final class Exam {
                 || !l.getEntitiesOfClass(Entity.class, box().inflate(16), x -> x instanceof PrimedTnt || x instanceof FallingBlockEntity || x instanceof net.minecraft.world.entity.monster.Creeper c && c.isIgnited()).isEmpty();
         // a fire that nothing falls from yet is no end
         if (busy || lit > 0 && scene.parts().startsWith("fire")) quiet = 0;
-        if (tick >= scene.least() && quiet >= QUIET && stage.later.isEmpty() || tick >= scene.most()) end();
+        if (tick >= scene.least() && quiet >= QUIET && stage.later.isEmpty()) end();
+        else if (tick >= scene.most()) {
+            // a fire may burn on for an hour; what falls has to come down
+            if (busy || !stage.later.isEmpty()) failed = "still under way after " + tick + " ticks";
+            end();
+        }
     }
 
+    /** Grass that comes and goes by the game's own chance is the same ground. */
     private static boolean changed(int a, int b) {
-        return Land.state(a).getBlock() != Land.state(b).getBlock();
+        if (a == b) return false;
+        Block was = Land.state(a).getBlock(), is = Land.state(b).getBlock();
+        return was != is && !((was == Blocks.GRASS_BLOCK || was == Blocks.DIRT) && (is == Blocks.GRASS_BLOCK || is == Blocks.DIRT));
+    }
+
+    private boolean changedAt(BlockPos p) {
+        int i = before.at(p);
+        return changed(before.ids[i], last.ids[i]);
     }
 
     private void cut(MinecraftServer server, boolean kill) throws IOException {
         try (var out = new DataOutputStream(new java.io.BufferedOutputStream(Files.newOutputStream(kept())))) {
             for (int id : before.ids) out.writeInt(id);
+            out.writeInt(lostBy[tick - 1]);
+            out.writeInt(lit);
             out.writeInt(stage.zones.size());
             for (Stage.Zone z : stage.zones) {
                 out.writeUTF(z.name());
@@ -442,6 +503,8 @@ public final class Exam {
         o.add("harm", bodies);
         o.addProperty("items", stage.l.getEntitiesOfClass(ItemEntity.class, box().inflate(40)).stream().mapToInt(x -> x.getItem().getCount()).sum());
         o.addProperty("grains", pieces);
+        o.addProperty("bursts", bursts);
+        o.addProperty("not taken", stayed);
         stage.counted.forEach((k, v) -> o.addProperty(k, stage.count(v, box().inflate(40))));
         stage.asked.forEach((k, v) -> o.addProperty(k, round(v.getAsDouble())));
         // when: ticks after the cause

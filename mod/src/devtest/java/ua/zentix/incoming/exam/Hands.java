@@ -33,7 +33,7 @@ import java.util.TreeMap;
 import java.util.zip.CRC32;
 
 /**
- * What players do by hand in an hour of play (tools/exam.py hour), off without {@code -Dincoming.exam.hands=true}: {@code /exam house <plan> <pos>} builds a house as it was planned and remembers it, {@code /exam mend <player>
+ * What players do by hand in an hour of play (tools/exam.py hour), off without {@code -Dincoming.exam.hands=true}: {@code /exam house <plan> <pos>} builds a house as it was planned and remembers it, {@code whole <pos>} whether it stands so, {@code hangs <from> <to>} what there is joined to nothing, {@code /exam mend <player>
  * <pos>} has a player clear what lies in it and put back block by block what is gone, {@code /exam dig <player> <from> <to>} mines, {@code /exam sleep <player> <pos>} lies down in a bed, {@code /exam light <player> <pos>}
  * strikes a flint, {@code /exam land <from> <to>} tells what stands there, as the client's word {@code land} does from its own side, {@code /exam busy <pos>} whether anything still falls.
  */
@@ -53,6 +53,8 @@ public final class Hands {
                 }))))
                 .then(Commands.literal("light").then(who().then(pos("at").executes(c -> say(c, use(EntityArgument.getPlayer(c, "who"), new ItemStack(net.minecraft.world.item.Items.FLINT_AND_STEEL), at(c, "at")))))))
                 .then(Commands.literal("land").then(pos("from").then(pos("to").executes(c -> say(c, land(c.getSource().getLevel(), at(c, "from"), at(c, "to")))))))
+                .then(Commands.literal("hangs").then(pos("from").then(pos("to").executes(c -> say(c, hangs(c.getSource().getLevel(), at(c, "from"), at(c, "to")))))))
+                .then(Commands.literal("whole").then(pos("at").executes(c -> say(c, whole(c.getSource().getLevel(), at(c, "at"))))))
                 .then(Commands.literal("busy").then(pos("at").executes(c -> say(c, "busy=" + (!StrikeWorld.get(c.getSource().getLevel()).idle() || Destruction.falls(c.getSource().getLevel(), at(c, "at"), 200))))))));
     }
 
@@ -102,6 +104,20 @@ public final class Hands {
             else refused++;
         }
         return "cleared " + cleared + " placed " + placed + " refused " + refused;
+    }
+
+    private String whole(ServerLevel l, BlockPos at) {
+        Map<BlockPos, BlockState> house = houses.get(at);
+        if (house == null) return "no house there";
+        var wrong = house.keySet().stream().filter(b -> l.getBlockState(b).getBlock() != house.get(b).getBlock()).sorted().toList();
+        return wrong.size() + " of " + house.size() + " are others: " + wrong.stream().limit(5).map(b -> b.toShortString() + " " + l.getBlockState(b)).toList();
+    }
+
+    private static String hangs(ServerLevel l, BlockPos a, BlockPos b) {
+        Land land = new Land(a, b.getX() - a.getX() + 1, b.getY() - a.getY() + 1, b.getZ() - a.getZ() + 1);
+        land.read(l);
+        var free = land.hanging(new java.util.BitSet());
+        return free.cardinality() + " hang: " + free.stream().limit(5).mapToObj(i -> land.pos(i).toShortString() + " " + Land.state(land.ids[i]).getBlock()).toList();
     }
 
     private static String dig(ServerPlayer p, BlockPos from, BlockPos to) {
