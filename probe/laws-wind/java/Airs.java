@@ -4,7 +4,7 @@ import java.util.*;
 
 /**
  * What a steady wind does to the air at a building, as shares of its own pressure (half the density times speed squared): every cell of air beside it has one pressure, and a face has that of the cell it looks into. Three sentences for
- * the open: what stands before a wall is piled up; what lies behind anything is sucked; what runs along a face is sucked, most where it has just come round an edge. One for a room: as much comes in as goes out by its openings (orifices in
+ * the open: what stands before a wall is piled up; what lies close behind anything is sucked; what runs along a face is sucked, most where it has just come round an edge. One for a room: as much comes in as goes out by its openings (orifices in
  * a row, as CONTAM and the building codes have it); a shut one breathes by its seams.
  */
 final class Airs {
@@ -53,11 +53,11 @@ final class Airs {
             // how much is open to what share: added up by share, so that no order of cells matters
             TreeMap<Double, int[]> by = new TreeMap<>();
             for (int k = 0; k < t; k++) for (int o = 0; o < 6; o++) {
+                if (edge(q[k], SIDE[o])) continue;
                 int c = q[k] + on[o];
-                if (c < 0 || c >= all) continue;
                 if (!solid[c]) { if (room[c] == -1) { room[c] = rooms; q[t++] = c; } else if (room[c] == 0) by.computeIfAbsent(at[c], g -> new int[2])[0]++; continue; }
-                for (int deep = 1; deep < Break.DEEP && c >= 0 && c < all && solid[c]; deep++) c += on[o];
-                if (c >= 0 && c < all && !solid[c] && room[c] == 0) by.computeIfAbsent(at[c], g -> new int[2])[1]++;
+                for (int deep = 1; deep < Break.DEEP && solid[c] && !edge(c, SIDE[o]); deep++) c += on[o];
+                if (!solid[c] && room[c] == 0) by.computeIfAbsent(at[c], g -> new int[2])[1]++;
             }
             double lo = -3, hi = 3;
             for (int k = 0; k < 40 && !by.isEmpty(); k++) {
@@ -79,18 +79,34 @@ final class Airs {
 
     private boolean edge(int c, int k) {
         int x = c % s.w, z = c / s.w % s.d, y = c / s.dy;
-        return k == 0 ? x == s.w - 1 : k == 1 ? x == 0 : k == 2 ? z == s.d - 1 : k == 3 ? z == 0 : y == s.h - 1;
+        return k == 0 ? x == s.w - 1 : k == 1 ? x == 0 : k == 2 ? z == s.d - 1 : k == 3 ? z == 0 : k == 4 ? y == s.h - 1 : y == 0;
     }
+    /** The six faces as sides of {@link #edge}. */
+    private static final int[] SIDE = {0, 1, 4, 5, 2, 3};
 
     /** {@code to}: the side the wind goes to. */
     private double open(int c, int to, boolean[] solid, boolean[] body, boolean[][] shut) {
         int o = to < 2 ? to == 0 ? 1 : -1 : to == 2 ? s.dz : -s.dz, across = to < 2 ? s.dz : 1;
-        if (shut[to ^ 1][c]) return BACK;
+        if (shut[to ^ 1][c] && lee(c, to, o, across, solid, body)) return BACK;
         if (!edge(c, to) && (solid[c + o] || body[c + o])) return FRONT;
         int k = 0;
         for (int a = c; k < STRIP && !edge(a, to ^ 1); a -= o, k++) if (!beside(a, across, body)) return k == 0 ? 0 : EDGE;
         return k < STRIP ? EDGE : ALONG;
     }
+
+    /** What stands upwind shelters as far as three times its own height or width, whichever is less (the wake behind a block closes after two to five of them; est.). */
+    private boolean lee(int c, int to, int o, int across, boolean[] solid, boolean[] body) {
+        int far = 1, a = c - o;
+        while (!solid[a] && !body[a]) { a -= o; far++; }
+        if (far <= WAKE) return true;
+        int wide = 1, high = 1, most = (far + WAKE - 1) / WAKE, l = across == 1 ? 1 : 3, r = across == 1 ? 0 : 2;
+        for (int b = a; wide < most && !edge(b, l) && (solid[b - across] || body[b - across]); b -= across) wide++;
+        for (int b = a; wide < most && !edge(b, r) && (solid[b + across] || body[b + across]); b += across) wide++;
+        for (int b = a; high < most && !edge(b, 5) && (solid[b - s.dy] || body[b - s.dy]); b -= s.dy) high++;
+        for (int b = a; high < most && !edge(b, 4) && (solid[b + s.dy] || body[b + s.dy]); b += s.dy) high++;
+        return Math.min(wide, high) >= most;
+    }
+    private static final int WAKE = 3;
 
     private boolean beside(int c, int across, boolean[] body) {
         int all = body.length;

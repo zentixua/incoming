@@ -175,17 +175,19 @@ public final class Break {
                 }
                 span = span == 0 ? l : Math.min(span, l);
             }
-            // what sticks out beyond the strip that is held, as the end of a roof beyond its gable, hangs on that strip
-            if (held == 0 && layers == 1 && Stand.on(4)) for (int d = 0; d < 6 && held == 0; d++) {
+            // what sticks out beyond the strip that is held, as the end of a roof beyond its gable, hangs on that strip: the nearest and shortest of them
+            if (held == 0 && layers == 1 && Stand.on(4)) for (int d = 0; d < 6; d++) {
                 if (d >> 1 == way >> 1) continue;
                 int across = 3 - (d >> 1) - (way >> 1);
                 for (int k = 1; k <= DEEP && cells.at(x + DX[d] * k, y + DY[d] * k, z + DZ[d] * k).plate(); k++) {
                     int cx = x + DX[d] * k, cy = y + DY[d] * k, cz = z + DZ[d] * k;
                     if (reach(cells, cx, cy, cz, across * 2, way, 1, s, own) <= 0 || reach(cells, cx, cy, cz, across * 2 + 1, way, 1, s, own) <= 0) continue;
-                    double l = k + Math.abs(reach(cells, x, y, z, d ^ 1, way, 1, s, own)) - 1;
-                    held = (arches ? 2 * .1 : 2) / (l * l);
-                    middle = (k - .5) / l;
-                    span = l;
+                    double l = k + Math.abs(reach(cells, x, y, z, d ^ 1, way, 1, s, own)) - 1, h = (arches ? 2 * .1 : 2) / (l * l), m = (k - .5) / l;
+                    if (held == 0 || h / m > held / middle || h / m == held / middle && l < span) {
+                        held = h;
+                        middle = m;
+                        span = l;
+                    }
                     break;
                 }
             }

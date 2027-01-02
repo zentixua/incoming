@@ -25,6 +25,16 @@ final class Shakes {
                 for (double[] q : new double[][]{{1e-4, 1e4}, {1, 10}, {2, 10}, {2, 40}, {10, 10}}) o.append(String.format(Locale.ROOT, " %5.2f / %-5.2f", Math.min(least(h.town(), .05, 0, q[0], q[1]), least(h.town(), .05, 4, q[0], q[1])), Math.min(least(h.town(), .5, 0, q[0], q[1]), least(h.town(), .5, 4, q[0], q[1]))));
                 return o.toString();
             }).toList().forEach(System.out::println);
+        } else if (a[0].equals("long")) {
+            System.out.println("lost in 0.3, 0.6, 1.0 g: 2 a second for 1, 3, 10, 40, 200 s | 10 s at 10, 5, 2, 1, 0.5 a second | then 200 times more at a hundredth under what took nothing");
+            houses().parallelStream().map(h -> {
+                StringBuilder o = new StringBuilder(String.format("%-32s", h.name()));
+                for (double g : new double[]{.3, .6, 1}) { o.append(" ||"); for (double t : new double[]{1, 3, 10, 40, 200}) { Stand s = Winds.of(h.town()); s.shake(g, 0, 2, t); o.append(' ').append(s.lost()); } o.append(" |"); for (double b : new double[]{10, 5, 2, 1, .5}) { Stand s = Winds.of(h.town()); s.shake(g, 0, b, 10); o.append(' ').append(s.lost()); } }
+                double g = least(h.town(), 0, 0, 1e-4, 1e4) / 1.03;
+                Stand s = Winds.of(h.town());
+                for (int k = 0; k < 200; k++) s.shake(g, 0, 2, 1000);
+                return o.append(" || ").append(s.lost()).toString();
+            }).toList().forEach(System.out::println);
         } else for (Winds.House h : houses()) for (int way : new int[]{0, 4}) {
             Stand s = Winds.of(h.town());
             StringBuilder o = new StringBuilder();
