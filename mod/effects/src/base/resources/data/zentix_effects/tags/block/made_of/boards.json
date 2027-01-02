@@ -1,0 +1,20 @@
+{
+  "values": [
+    {
+      "id": "supplementaries:daub",
+      "required": false
+    },
+    {
+      "id": "supplementaries:daub_frame",
+      "required": false
+    },
+    {
+      "id": "supplementaries:daub_brace",
+      "required": false
+    },
+    {
+      "id": "supplementaries:daub_cross_brace",
+      "required": false
+    }
+  ]
+}

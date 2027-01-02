@@ -21,6 +21,7 @@ without a problem needs none of it.
 Start in the running game (skill `client-runs`): reproduce, profile there, swap the cure in, try again.
 
 ## Server: ticks, freezes, stutter
+- A JFR recording of a client or a server holds our mods' own events too (orders, flights, blasts, falls, fires, ticks over the budget): `jfr print --categories Zentix <file>.jfr`.
 - **spark** first: `spark tickmonitor`, `spark profiler start --only-ticks-over 60`. tickmonitor measures from tick start to tick start, not a tick's length.
 - A dedicated server: `./gradlew runServer`; on netcup for heavy worlds (skill `game-servers`), never the play servers. JFR's
   `ExecutionSample` barely works in the cloud VM; async-profiler's `ctimer` does.

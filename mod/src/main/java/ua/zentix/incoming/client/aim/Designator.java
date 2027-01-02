@@ -35,6 +35,7 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.Keys;
+import ua.zentix.incoming.client.LeftWorld;
 import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.scene.light.Sight;
 import ua.zentix.incoming.client.map.TerrainTiles;
@@ -59,6 +60,10 @@ import java.util.OptionalInt;
  * the client sends its target, the server finds and validates it on its side.
  */
 public final class Designator {
+    static {
+        LeftWorld.session(Designator::reset);
+    }
+
     @Nullable
     private static TargetPicker.Pick pick;
     private static Object lastLocked;

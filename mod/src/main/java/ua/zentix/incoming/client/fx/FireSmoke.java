@@ -11,6 +11,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.client.LeftWorld;
 import ua.zentix.incoming.client.far.FarSprites;
 import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.fx.layer.FxAtlas;
@@ -32,6 +33,10 @@ import ua.zentix.incoming.nuclear.model.FuelPool;
  * the firestorm ({@code FireStorm}).
  */
 public final class FireSmoke {
+    static {
+        LeftWorld.session(FireSmoke::reset);
+    }
+
     /** Sources are reassessed every this many ticks. */
     static final int PERIOD = 20;
 
