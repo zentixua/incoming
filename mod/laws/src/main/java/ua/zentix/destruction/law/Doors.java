@@ -24,6 +24,17 @@ public final class Doors {
     public static Solvers with(Facts facts) { return Plain.with(facts).front(new TheFront()).solid(new TheSolid()).struck(new TheStruck()); }
 
     /** One curve of ours for the law and back: TNT of so many kg. */
+    /** J/kg of TNT at the burst. */
+    public static final double TNT = 4.6e6;
+    /** A substance by its numbers, in the words of {@link Facts.Substance}. What bursts sends the front of as much TNT as has its energy. */
+    public static Facts.Substance substance(String name, java.util.Map<String, Double> has) {
+        java.util.Map<String, Double> all = java.util.Map.copyOf(has);
+        return new Facts.Substance() {
+            @Override public String name() { return name; }
+            @Override public double get(String what) { return all.getOrDefault(what, Double.NaN); }
+            @Override public Front.Curve curve(double kg) { return all.getOrDefault("bursts", 0.) > 0 ? tnt(kg * all.get("bursts") / TNT) : null; }
+        };
+    }
     public static Front.Curve tnt(double kg) { return new Tnt(OneFront.Wave.tnt(kg), kg); }
     private record Tnt(OneFront.Wave wave, double kg) implements Front.Curve {
         @Override public double peak(double r) { return wave.peak(r); }
@@ -75,7 +86,7 @@ public final class Doors {
             int n = b.size();
             Stand s = new Stand(b.found(), b.x().clone(), b.y().clone(), b.z().clone());
             for (int i = 0; i < n; i++) if (gone[i]) s.here[i] = false;
-            Cells now = (x, y, z) -> { int i = s.at(x, y, z); return i >= 0 && !s.here[i] ? Stuff.AIR : b.found().at(x, y, z); };
+            Cells now = worn(b.found(), 0, (x, y, z) -> { int i = s.at(x, y, z); return i >= 0 && !s.here[i] ? Stuff.AIR : b.found().at(x, y, z); });
             boolean[] broken = new boolean[n];
             double[][] v = new double[3][n];
             Stand.Push px = new Stand.Push(n, true, true), pz = new Stand.Push(n, false, true);
@@ -174,7 +185,7 @@ public final class Doors {
                     boolean[] then = gone.clone();
                     java.util.Map<Long, Integer> lost = new java.util.HashMap<>();
                     for (int i = 0; i < n; i++) if (then[i]) lost.put(key(b.x()[i], b.y()[i], b.z()[i]), i);
-                    Cells now = lost.isEmpty() && low == 0 ? b.found() : (p, q, r) -> lost.containsKey(key(p, q + low, r)) ? Stuff.AIR : b.found().at(p, q + low, r);
+                    Cells now = lost.isEmpty() && low == 0 ? b.found() : worn(b.found(), low, (p, q, r) -> lost.containsKey(key(p, q + low, r)) ? Stuff.AIR : b.found().at(p, q + low, r));
                     Blown w = new Blown(now, new Stand(now, x, y, z), new int[]{u.x(), u.y() - low, u.z()}, u.joules() / Blown.HEAT, 1, false);
                     Outs o = new Outs(now, x, y, z, w, low == 0 ? u : new Burst(u.when(), u.x(), 0, u.z(), u.joules(), u.burns(), u.kg(), u.curve(), u.field()));
                     for (double t = Outs.LOOKS; !w.on(t); t += Outs.LOOKS) o.look(t);
@@ -200,6 +211,14 @@ public final class Doors {
             };
         }
         private static long key(int x, int y, int z) { return (long) (x + 100_000) << 40 | (long) (y + 100_000) << 20 | z + 100_000; }
+    }
+
+    /** These cells, bent as far as those were that lie {@code low} lower. */
+    private static Cells worn(Cells of, int low, Cells now) {
+        return new Cells() {
+            @Override public Stuff at(int x, int y, int z) { return now.at(x, y, z); }
+            @Override public double strain(int x, int y, int z) { return of.strain(x, y + low, z); }
+        };
     }
 
     private static double whole(double v, double of) { return Math.rint(v * of) / of; }

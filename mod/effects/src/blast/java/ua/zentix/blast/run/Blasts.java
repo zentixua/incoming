@@ -237,6 +237,9 @@ public final class Blasts {
         Falling falling = new Falling();
         WorldLaws.flies(falling);
         bus.addListener((ServerStoppedEvent e) -> falling.forget());
+        WorldLaws.onBurst((level, at, substance, kg, cause, spoken, given) -> {
+            if (Bursts.on) going(level).bursts.other(at, kg, cause);
+        });
         bus.addListener(EventPriority.LOWEST, (EntityJoinLevelEvent e) -> {
             if (Bursts.on && e.getLevel() instanceof ServerLevel level) going(level).bursts.fuses.joins(e.getEntity());
         });

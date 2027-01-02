@@ -81,6 +81,28 @@ public final class NewLawGameTests {
         watch(h, "Grad");
     }
 
+    /** A round that is shot down takes back what it said of its burst, and one that bursts where it is hit breaks nothing at its aim. */
+    @GameTest(template = "runway", timeoutTicks = 900, batch = "law_called_off", skyAccess = true, manualOnly = true)
+    public static void shotDownCallsItsBurstOff(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        boolean was = Bursts.on;
+        Bursts.on = true;
+        StrikeGameTests.afterTest(h, () -> Bursts.on = was);
+        level.setBlock(BlockPos.containing(aim(h)).below(), Blocks.BRICKS.defaultBlockState(), Block.UPDATE_CLIENTS);
+        DroneEntity d = ModEntities.DRONE.get().create(level);
+        d.launch(aim(h).add(0, 45, -180), new Target.Point(aim(h)), aim(h), null);
+        level.addFreshEntity(d);
+        boolean[] said = {false};
+        h.onEachTick(() -> {
+            if (said[0] || !Blasts.ALL.bursts(level).expects(d.getUUID())) return;
+            said[0] = true;
+            d.intercepted(level, "test", null, null);
+            h.assertTrue(d.isRemoved(), "shot down and still there");
+            h.assertTrue(!Blasts.ALL.bursts(level).expects(d.getUUID()), "shot down, and its burst is still expected");
+        });
+        h.succeedWhen(() -> h.assertTrue(said[0], "it never said where it would burst"));
+    }
+
     private static void missile(GameTestHelper h, String name, CruiseMissileEntity m) {
         m.launch(aim(h).add(0, 40, -180), new Target.Point(aim(h)), aim(h), null);
         m.setRoute(Route.direct());

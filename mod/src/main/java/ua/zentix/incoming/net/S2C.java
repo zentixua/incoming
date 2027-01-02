@@ -203,11 +203,11 @@ public final class S2C {
         }
 
         /**
-         * Impact-face support: server breach result along one ray normal inward into barrier ({@code warhead.SlabBreach#support}):
-         * same law, blocks and “void under cover” rule as slab-removal rays.
+         * Impact-face support: server breach result along one ray normal inward into barrier ({@code warhead.StruckFace}):
+         * the way the charge's hole is cut.
          *
          * @param loose  charge hit loose material (earth breach group, FM 5-250 table B-3)
-         * @param slab   slab thickness to covered void along normal, m; 0 — not breached (bulk, ground, open-sky void)
+         * @param slab   slab thickness to the open space behind along normal, m; 0 — not breached (bulk, ground)
          * @param breach slab breach radius for this charge through its blocks (path / sum of paths divided by each radius), m
          * @param normal inward face normal (unit): hole and rear-spall axis
          * @param lift   distance explosion point moved past face along normal, m (aim point half a block inside): charge rests at

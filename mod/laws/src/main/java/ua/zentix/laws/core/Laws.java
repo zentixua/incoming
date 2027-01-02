@@ -38,8 +38,8 @@ public interface Laws {
     Mail mail(DataInput i) throws IOException;
     Kept kept(DataInput i) throws IOException;
 
-    /** A guard is asked whether it keeps this block from that deed. */
-    record Ask(long deed, long at) {}
+    /** A guard is asked whether it keeps this block from that deed; {@code lays}: whether it keeps the deed from laying something there, which is another question. */
+    record Ask(long deed, long at, boolean lays) {}
 
     /** Something on its way to one or more chunks, with the tick at which it comes. Never changes. Two that say the same are the same. */
     interface Mail { long[] chunks(); long deed(); void write(DataOutput o) throws IOException; }

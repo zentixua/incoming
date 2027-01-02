@@ -111,15 +111,7 @@ public final class Cracks {
 
     /** The cells with the cracks of the box as they are now, for the laws on any thread; the same cells if there are none. */
     public static Cells with(ServerLevel level, BoundingBox box, Cells cells) {
-        Long2FloatOpenHashMap found = new Long2FloatOpenHashMap();
-        for (int x = box.minX() >> 4; x <= box.maxX() >> 4; x++) for (int z = box.minZ() >> 4; z <= box.maxZ() >> 4; z++) {
-            LevelChunk c = chunk(level, x, z);
-            if (c == null || !c.hasData(HERE)) continue;
-            for (var e : c.getData(HERE).all.long2ObjectEntrySet()) {
-                BlockPos p = BlockPos.of(e.getLongKey());
-                if (box.isInside(p) && c.getBlockState(p) == e.getValue().of) found.put(e.getLongKey(), e.getValue().strain);
-            }
-        }
+        Long2FloatOpenHashMap found = in(level, box);
         if (found.isEmpty()) return cells;
         return new Cells() {
             @Override
@@ -137,6 +129,20 @@ public final class Cracks {
                 return found.get(BlockPos.asLong(x, y, z));
             }
         };
+    }
+
+    /** What is cracked in the box, by {@link BlockPos#asLong}, and how far it has bent. Server thread. */
+    public static Long2FloatOpenHashMap in(ServerLevel level, BoundingBox box) {
+        Long2FloatOpenHashMap found = new Long2FloatOpenHashMap();
+        for (int x = box.minX() >> 4; x <= box.maxX() >> 4; x++) for (int z = box.minZ() >> 4; z <= box.maxZ() >> 4; z++) {
+            LevelChunk c = chunk(level, x, z);
+            if (c == null || !c.hasData(HERE)) continue;
+            for (var e : c.getData(HERE).all.long2ObjectEntrySet()) {
+                BlockPos p = BlockPos.of(e.getLongKey());
+                if (box.isInside(p) && c.getBlockState(p) == e.getValue().of) found.put(e.getLongKey(), e.getValue().strain);
+            }
+        }
+        return found;
     }
 
     /** Shows the players what is cracked near them. */

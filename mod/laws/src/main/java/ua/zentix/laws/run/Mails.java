@@ -74,6 +74,33 @@ final class Mails {
         public long[] chunks() { return Mails.chunks(at); }
         public void write(DataOutput o) throws IOException { o.writeByte(10); o.writeLong(deed); Bytes.longs(o, at); }
     }
+    /** So much push, N·s, on all that stands in a ball, shared by the faces that are turned to it; with no radius, on the block its middle is in. */
+    record Shove(long deed, double x, double y, double z, double r, double px, double py, double pz) implements Mail {
+        public long[] chunks() {
+            int a = (int) Math.floor(x - r) >> 4, b = (int) Math.floor(x + r) >> 4, c = (int) Math.floor(z - r) >> 4, d = (int) Math.floor(z + r) >> 4, n = 0;
+            long[] l = new long[(b - a + 1) * (d - c + 1)];
+            for (int i = a; i <= b; i++) for (int k = c; k <= d; k++) l[n++] = At.chunk(i, k);
+            Arrays.sort(l);
+            return l;
+        }
+        public void write(DataOutput o) throws IOException { o.writeByte(11); o.writeLong(deed); for (double v : new double[]{x, y, z, r, px, py, pz}) o.writeDouble(v); }
+    }
+    /** Somebody has changed blocks in this box himself, in this very tick: what hung on those that are gone is judged in his name. Both corners are in it. */
+    record Touched(long deed, long from, long to) implements Mail {
+        public long[] chunks() {
+            int n = 0, a = At.x(from) >> 4, b = At.x(to) >> 4, c = At.z(from) >> 4, d = At.z(to) >> 4;
+            long[] l = new long[(b - a + 1) * (d - c + 1)];
+            for (int i = a; i <= b; i++) for (int k = c; k <= d; k++) l[n++] = At.chunk(i, k);
+            Arrays.sort(l);
+            return l;
+        }
+        public void write(DataOutput o) throws IOException { o.writeByte(12); o.writeLong(deed); o.writeLong(from); o.writeLong(to); }
+    }
+    /** These blocks have bent so far already by what came earlier, and hold the less for it ({@link ua.zentix.destruction.law.Cells#strain}). Of one chunk. */
+    record Worn(long deed, long[] at, float[] share) implements Mail {
+        public long[] chunks() { return in(at[0]); }
+        public void write(DataOutput o) throws IOException { o.writeByte(13); o.writeLong(deed); Bytes.longs(o, at); for (float v : share) o.writeFloat(v); }
+    }
     /** What lies there since the tick before: does it still lie on something? */
     record Rest(long deed, long at) implements Mail {
         public long[] chunks() { return Mails.chunks(at, At.of(At.x(at), At.y(at) - 1, At.z(at))); }
@@ -95,6 +122,9 @@ final class Mails {
             case 0 -> new Burst(i.readLong(), i.readLong(), i.readUTF(), i.readDouble(), i.readBoolean());
             case 1 -> Blow.read(i);
             case 7 -> new Goes(i.readLong(), Bytes.longs(i));
+            case 13 -> { long d = i.readLong(); long[] at = Bytes.longs(i); yield new Worn(d, at, floats(i, at.length)); }
+            case 12 -> new Touched(i.readLong(), i.readLong(), i.readLong());
+            case 11 -> new Shove(i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble());
             case 10 -> new Bored(i.readLong(), Bytes.longs(i));
             case 8 -> new Landed(Loose.read(i), i.readLong(), How.values()[i.readByte()], i.readInt());
             case 9 -> new Knock(i.readLong(), i.readLong(), i.readByte(), i.readDouble(), i.readDouble(), i.readDouble());
@@ -128,8 +158,17 @@ final class Mails {
         public void write(DataOutput o) throws IOException { o.writeByte(1); o.writeLong(deed); o.writeLong(at); o.writeLong(since); o.writeInt(age); o.writeLong(burnt); o.writeLong(bell); }
     }
 
+    /** What is known of {@link Worn} blocks of a chunk, for as long as the blow they are told for may be on its way. */
+    record Weak(long deed, long[] at, float[] share, long until) implements Kept {
+        public long[] chunks() { return in(at[0]); }
+        public void write(DataOutput o) throws IOException { o.writeByte(2); o.writeLong(deed); Bytes.longs(o, at); for (float v : share) o.writeFloat(v); o.writeLong(until); }
+    }
+    private static float[] floats(DataInput i, int n) throws IOException { float[] v = new float[n]; for (int k = 0; k < n; k++) v[k] = i.readFloat(); return v; }
+
     static Kept kept(DataInput i) throws IOException {
-        if (i.readByte() == 1) return new Fire(i.readLong(), i.readLong(), i.readLong(), i.readInt(), i.readLong(), i.readLong());
+        int what = i.readByte();
+        if (what == 2) { long d = i.readLong(); long[] at = Bytes.longs(i); return new Weak(d, at, floats(i, at.length), i.readLong()); }
+        if (what == 1) return new Fire(i.readLong(), i.readLong(), i.readLong(), i.readInt(), i.readLong(), i.readLong());
         long d = i.readLong(), u = i.readLong();
         int n = i.readInt();
         long[] at = new long[n], g = new long[n], by = new long[n]; int[] c = new int[n]; float[] w = new float[3 * n];

@@ -3,13 +3,15 @@ package ua.zentix.blast.run;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.Function;
 import java.util.function.LongFunction;
 import java.util.function.LongPredicate;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
@@ -32,10 +34,13 @@ import ua.zentix.destruction.api.Destruction;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Stuff;
 import ua.zentix.laws.core.Hangs;
+import ua.zentix.laws.v1.Deed;
+import ua.zentix.laws.v1.Gift;
+import ua.zentix.world.LawsOf;
 import ua.zentix.world.WorldLaws;
 
 /**
- * Bursts given to the engine of consequences ({@link WorldLaws}): what goes of all that is built is its to say. One burst reaches bodies, lights and sounds when it goes off, by {@link Blast}, which also says what goes of soil and rock, of
+ * Bursts given to the engine of consequences in its own language ({@link LawsOf}): what goes of all that is built is its to say. One burst reaches bodies, lights and sounds when it goes off, by {@link Blast}, which also says what goes of soil and rock, of
  * trees and of what lies about by itself; the ground under a building goes when what stood on it has gone. A burst known before it comes is given to the engine ahead, in a name that only foresees, and called off when it is due: the real one
  * finds its answers ready. Nothing waits in a tick.
  */
@@ -46,25 +51,27 @@ public final class Bursts {
     private static final double MOST = 1000;
 
     /** A burst as the engine is given it: the open block it lies in, and what it has cut by touch or its body has flown through. */
-    private record Gift(BlockPos at, double kg, List<BlockPos> cut) {}
+    private record Lies(BlockPos at, double kg, List<BlockPos> cut) {}
+
+    /** In whose name bursts are foreseen: nobody is asked or told of it, for it never comes. */
+    private static final Cause FORESEES = Cause.of(WorldLaws.AHEAD, null, null, WorldRules.ALL);
 
     /** A burst that is known before it comes: where, and how strong. {@code what}: null for one of the game's. */
     record Fore(Vec3 at, double kg, @Nullable Detonation what) {}
 
-    /** What was foreseen: in whose name, and until when it may come. */
+    /** What was foreseen, and until when it may come. */
     private static final class Early {
         /** Who has said it; null: fuses of the game. */
         final @Nullable Object who;
         /** The tick in which it goes off. */
         final int due;
-        final Cause cause;
-        CompletableFuture<List<Gift>> gifts;
-        boolean given;
+        CompletableFuture<List<Lies>> lies;
+        /** Null: not given yet. */
+        @Nullable List<Deed> deeds;
 
-        Early(@Nullable Object who, int due, Cause cause) {
+        Early(@Nullable Object who, int due) {
             this.who = who;
             this.due = due;
-            this.cause = cause;
         }
     }
 
@@ -73,6 +80,8 @@ public final class Bursts {
         final Blasts.Waiting w;
         final Vec3 at;
         final Runnable gone;
+        /** What the engine was given of it. */
+        final List<Deed> deeds;
         final int since = now();
         /** The ground it digs under something built, and over each of those places the first that is no ground. */
         private final Blast ground;
@@ -86,7 +95,8 @@ public final class Bursts {
         private int parts = 1;
         private boolean told;
 
-        Gone(Blasts.Waiting w, Vec3 at, Blast today, BlockWindow window, boolean near, Runnable gone) {
+        Gone(Blasts.Waiting w, Vec3 at, Blast today, BlockWindow window, boolean near, List<Deed> deeds, Runnable gone) {
+            this.deeds = deeds;
             this.w = w;
             this.at = at;
             this.gone = gone;
@@ -179,9 +189,8 @@ public final class Bursts {
     final Fuses fuses;
     private final List<Gone> under = new ArrayList<>();
     private final List<Early> early = new ArrayList<>();
-    /** Names that only foresee, free again when what they foresaw is over: a world has as many as it ever had at once. */
-    private final List<Cause> names = new ArrayList<>();
-    private int named;
+    /** Events of charges that others have given the engine in its own language: all else that a burst does is done here, and they are not given again. */
+    private final Set<UUID> others = new HashSet<>();
 
     Bursts(Blasts blasts, ServerLevel level) {
         this.blasts = blasts;
@@ -202,8 +211,27 @@ public final class Bursts {
     void add(Blasts.Waiting w, Vec3 at, Blast today, BlockWindow window, Runnable gone) {
         LongFunction<Stuff> land = land(window);
         boolean near = near(today, land);
-        for (Gift g : gifts(at, today, land, near, w.order() == null ? List.of() : w.order().what().pierced())) WorldLaws.burst(level, g.at, "tnt", g.kg, w.cause(), 1, g.cut);
-        under.add(new Gone(w, at, today, window, near, gone));
+        List<Deed> deeds = new ArrayList<>();
+        // in the next tick: what it cuts by touch goes before its front
+        if (!others.remove(w.cause().event())) for (Lies l : lies(at, today, land, near, w.order() == null ? List.of() : w.order().what().pierced())) deeds.add(give(l, w.cause(), 1));
+        under.add(new Gone(w, at, today, window, near, deeds, gone));
+    }
+
+    private Deed give(Lies l, Cause by, int in) {
+        Deed d = LawsOf.level(level).give(Gift.at(LawsOf.spot(level, l.at), 0, LawsOf.cause(level, by)).put("tnt", l.kg), in * .05);
+        if (!l.cut.isEmpty()) LawsOf.pierced(level, d, l.cut);
+        LawsOf.worn(level, d, Destruction.cracks(level, new BoundingBox(l.at).inflatedBy(Wave.reach(1.8 * l.kg) + 2)));
+        return d;
+    }
+
+    /** A charge goes off that somebody has given the engine: light, sound, harm and the ground are seen to as of any burst. */
+    void other(BlockPos at, double kg, Cause cause) {
+        if (cause.origin().equals(WorldLaws.AHEAD)) return;
+        for (Gone g : under) if (g.w.cause().event().equals(cause.event())) return;
+        others.add(cause.event());
+        Detonation.of(Vec3.atCenterOf(at), kg, cause).go(level, a -> {
+            if (a != Detonation.Answer.WENT_OFF) others.remove(cause.event());
+        });
     }
 
     private static LongFunction<Stuff> land(BlockWindow window) {
@@ -235,7 +263,7 @@ public final class Bursts {
         return Hangs.built(s) && !s.name().equals("log");
     }
 
-    private static List<Gift> gifts(Vec3 at, Blast today, LongFunction<Stuff> land, boolean near, List<BlockPos> pierced) {
+    private static List<Lies> lies(Vec3 at, Blast today, LongFunction<Stuff> land, boolean near, List<BlockPos> pierced) {
         List<BlockPos> cut = new ArrayList<>();
         if (near) {
             for (int i = 0; i < today.contact.size; i++) cut.add(new BlockPos(today.contact.x[i], today.contact.y[i], today.contact.z[i]));
@@ -243,9 +271,9 @@ public final class Bursts {
             cut.removeIf(p -> !Hangs.built(land.apply(p.asLong())));
             cut.sort(null);
         }
-        List<Gift> l = new ArrayList<>();
-        l.add(new Gift(open(land, BlockPos.containing(at)), today.out, cut));
-        if (today.inside != null && today.inside.out > .1) l.add(new Gift(new BlockPos(Mth.floor(today.inside.x), Mth.floor(today.inside.y), Mth.floor(today.inside.z)), today.inside.out, List.of()));
+        List<Lies> l = new ArrayList<>();
+        l.add(new Lies(open(land, BlockPos.containing(at)), today.out, cut));
+        if (today.inside != null && today.inside.out > .1) l.add(new Lies(new BlockPos(Mth.floor(today.inside.x), Mth.floor(today.inside.y), Mth.floor(today.inside.z)), today.inside.out, List.of()));
         return l;
     }
 
@@ -265,10 +293,10 @@ public final class Bursts {
     void tick(Blasts.Going g) {
         if (!on || !WorldLaws.there(level)) return;
         if (!under.isEmpty()) {
-            Predicate<Cause> works = WorldLaws.works(level);
+            Predicate<Deed> works = LawsOf.works(level);
             // whoever is told may ask for more
             List<Gone> over = new ArrayList<>();
-            for (Gone o : List.copyOf(under)) if (o.tick(g, works.test(o.w.cause()))) over.add(o);
+            for (Gone o : List.copyOf(under)) if (o.tick(g, o.deeds.stream().anyMatch(works))) over.add(o);
             under.removeAll(over);
         }
         int now = now();
@@ -284,24 +312,15 @@ public final class Bursts {
 
     /** What has been worked out since the last tick goes to the engine, for the tick after the one it is due in: that one never comes. True: nothing came of it. */
     private boolean gives(Early e, int now) {
-        if (e.given || !e.gifts.isDone()) return false;
-        List<Gift> l = e.gifts.join();
-        if (l == null) {
-            drops(e);
-            return true;
-        }
-        e.given = true;
-        for (Gift g : l) WorldLaws.burst(level, g.at, "tnt", g.kg, e.cause, e.due + 1 - now, g.cut);
+        if (e.deeds != null || !e.lies.isDone()) return false;
+        List<Lies> l = e.lies.join();
+        if (l == null) return true;
+        e.deeds = l.stream().map(g -> give(g, FORESEES, e.due + 1 - now)).toList();
         return false;
     }
 
-    private void drops(Early e) {
-        if (e.given) WorldLaws.off(level, e.cause);
-        names.add(e.cause);
-    }
-
-    private Cause name() {
-        return names.isEmpty() ? new Cause(new UUID(0x6168656164L, named++), WorldLaws.AHEAD, null, null, WorldRules.ALL) : names.removeLast();
+    private static void drops(Early e) {
+        if (e.deeds != null) e.deeds.forEach(Deed::end);
     }
 
     /** {@link Detonation#ahead}. */
@@ -339,13 +358,13 @@ public final class Bursts {
         if (who != null) off(who);
         if (in.isEmpty()) return;
         in.sort(Comparator.comparingDouble((Fore f) -> f.at.y).thenComparingDouble(f -> f.at.x).thenComparingDouble(f -> f.at.z));
-        Early e = new Early(who, due, name());
-        List<Function<Void, List<Gift>>> ask = new ArrayList<>();
+        Early e = new Early(who, due);
+        List<Supplier<List<Lies>>> ask = new ArrayList<>();
         for (Fore f : in) {
             BoundingBox box = new BoundingBox(BlockPos.containing(f.at)).inflatedBy(Wave.reach(1.8 * f.kg) + 2);
             BlockWindow left = BlockWindow.without(BlockWindow.shot(level, box), g.taken());
             Cells cracks = Destruction.cracked(level, box, Worn.NONE);
-            ask.add(v -> {
+            ask.add(() -> {
                 List<BlockPos> through = f.what == null ? List.of() : f.what.pierced();
                 Blast b;
                 if (f.what == null) {
@@ -358,15 +377,15 @@ public final class Bursts {
                     b = Blasts.count(f.what, f.at, f.kg, Blast.CRATER, left, holes.isEmpty() ? left : BlockWindow.without(left, holes), holes, box, cracks, false);
                 }
                 LongFunction<Stuff> land = land(left);
-                List<Gift> l = b.out > .1 && f.kg <= MOST ? gifts(f.at, b, land, near(b, land), through) : List.of();
+                List<Lies> l = b.out > .1 && f.kg <= MOST ? lies(f.at, b, land, near(b, land), through) : List.of();
                 b.free();
                 return l;
             });
         }
-        e.gifts = WorkBudget.background("blast", () -> {
+        e.lies = WorkBudget.background("blast", () -> {
             try {
-                List<Gift> all = new ArrayList<>();
-                for (var a : ask) all.addAll(a.apply(null));
+                List<Lies> all = new ArrayList<>();
+                for (var a : ask) all.addAll(a.get());
                 return all;
             } catch (RuntimeException x) {
                 BlastMod.LOG.error("A burst at {} could not be worked out ahead", in.getFirst().at, x);

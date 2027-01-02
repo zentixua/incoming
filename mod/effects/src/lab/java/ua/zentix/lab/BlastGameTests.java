@@ -1104,7 +1104,7 @@ public final class BlastGameTests {
     }
 
     /** Windows far beyond the broken walls: those on the street go, nearest first, not all of them, and not the tank inside a house or the glass of a claim. */
-    @GameTest(template = "pad", batch = "glass", timeoutTicks = 2000)
+    @GameTest(template = "pad", batch = "glass", timeoutTicks = 40000)
     public static void windowsGoFarAway(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         on = false;
@@ -1148,7 +1148,7 @@ public final class BlastGameTests {
         test.runAfterDelay(5, () -> Detonation.of(Vec3.atBottomCenterOf(o), 100, cause()).go(level, a -> when[0] = level.getGameTime()));
         int[] waited = new int[1];
         test.succeedWhen(() -> {
-            test.assertTrue(when[0] > 0 && waited[0]++ > 200, "still going");
+            test.assertTrue(when[0] > 0 && !BLASTS.bursts(level).busy() && waited[0]++ > 200, "still going");
             StringBuilder told = new StringBuilder();
             int[] left = new int[far.length];
             for (int i = 0; i < far.length; i++) {

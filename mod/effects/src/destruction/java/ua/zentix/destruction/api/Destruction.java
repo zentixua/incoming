@@ -1,5 +1,6 @@
 package ua.zentix.destruction.api;
 
+import ua.zentix.destruction.law.Stuff;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -39,6 +40,13 @@ public final class Destruction {
      */
     public static Cells cracked(ServerLevel level, BoundingBox box, Cells cells) {
         return Cracks.with(level, box, cells);
+    }
+
+    /** What earlier events have cracked in the box, and how far it has bent, 0 to 1. Server thread. */
+    public static Map<BlockPos, Float> cracks(ServerLevel level, BoundingBox box) {
+        Map<BlockPos, Float> all = new HashMap<>();
+        Cracks.in(level, box).long2FloatEntrySet().forEach(e -> all.put(BlockPos.of(e.getLongKey()), e.getFloatValue()));
+        return all;
     }
 
     /** An open event. Until it is closed nothing loses its support; one left open is closed after a second. */
@@ -208,5 +216,10 @@ public final class Destruction {
     /** Ends the falls round a place at once, without the rest of their motion: before the place is saved or copied. */
     public static void finish(ServerLevel level, BlockPos at, int within) {
         DestructionMod.falls().finish(level, at, within);
+    }
+
+    /** What a block is made of, as the laws of destruction read it. Any thread. */
+    public static Stuff stuff(BlockState s) {
+        return Materials.of(s);
     }
 }

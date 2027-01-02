@@ -24,7 +24,7 @@ public final class Engine implements Land {
     private final Map<Long, long[]> laid = new java.util.concurrent.ConcurrentHashMap<>();
     /** So many ticks a block we laid counts as lying loose; then it is part of what it touches. Longer than any building stays awake by itself; it costs some 60 bytes a block. */
     static final long LOOSE = 12_000;
-    private final Map<Long, Map<Long, Boolean>> answers = new HashMap<>();
+    private final Map<Long, Map<Long, Boolean>> answers = new HashMap<>(), lays = new HashMap<>();
     /** When a chunk came into memory or left it, by the tick. */
     private final Map<Long, TreeMap<Long, Boolean>> present = new HashMap<>();
     /** Those of them that say more than that it is there. */
@@ -72,7 +72,7 @@ public final class Engine implements Land {
             case Line.Present(long c, boolean is, long t) -> { present.computeIfAbsent(c, k -> new TreeMap<>()).put(now, is); turned.add(c); }
             case Line.Land l -> land(l);
             // the first answer stands: a step may have gone by it
-            case Line.Answer(long d, long at, boolean k) -> { answers.computeIfAbsent(d, x -> new HashMap<>()).putIfAbsent(at, k); asked.remove(new Ask(d, at)); }
+            case Line.Answer(long d, long at, boolean l, boolean k) -> { (l ? lays : answers).computeIfAbsent(d, x -> new HashMap<>()).putIfAbsent(at, k); asked.remove(new Ask(d, at, l)); }
             case Line.Tick t -> { changed(now); world = now; tidy(); }
             case Line.LetGo g -> letGo();
             case Line.Found(long c, long saved, long opened) -> found(c, now, opened);
@@ -202,7 +202,7 @@ public final class Engine implements Land {
     /** What came to a chunk in a tick. */
     List<Mail> mail(long chunk, long tick) { return mail.getOrDefault(tick, Map.of()).getOrDefault(chunk, List.of()); }
     NavigableMap<Long, Map<Long, List<Mail>>> open() { return mail.headMap(world, true); }
-    @Override public synchronized Boolean answer(long deed, long at) { Map<Long, Boolean> m = answers.get(deed); return m == null ? null : m.get(at); }
+    @Override public synchronized Boolean answer(Ask a) { Map<Long, Boolean> m = (a.lays() ? lays : answers).get(a.deed()); return m == null ? null : m.get(a.at()); }
     @Override public synchronized boolean present(long chunk, long tick) { TreeMap<Long, Boolean> m = present.get(chunk); var e = m == null ? null : m.floorEntry(tick); return e != null && e.getValue(); }
     @Override public synchronized boolean lost(Write.Piece p, long tick) { return due.lost(p, tick); }
     @Override public synchronized List<Kept> kept(long chunk) { return kept.getOrDefault(chunk, List.of()); }
@@ -297,7 +297,7 @@ public final class Engine implements Land {
         vain++;
         // with what lies round it, for whoever needs this needs that next, and what is read shortens the wait
         for (long c : m.land) if (!pages.containsKey(c)) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) { long n = At.chunk(At.cx(c) + x, At.cz(c) + z); if (!pages.containsKey(n) && !fresh.containsKey(n)) wanted.add(n); }
-        for (Ask a : m.asks) if (answer(a.deed(), a.at()) == null) asked.add(a);
+        for (Ask a : m.asks) if (answer(a) == null) asked.add(a);
         notifyAll();
     }
 
@@ -321,6 +321,7 @@ public final class Engine implements Land {
         }
         // the log is played again, and it was given up before this step
         for (Loose l : s.loosed) if (due.has(l.piece()) == Due.Has.LOST) falls(l.piece());
+        notes.add(s.notes);
         steps++;
         stale = true;
         ahead.changed();
@@ -358,6 +359,7 @@ public final class Engine implements Land {
     private void tidy() {
         long f = floor();
         if (world % 20 == 0) forget(f);
+        if (world % 200 == 0) notes.forget(world);
         found.values().removeIf(x -> x.tick < f);
         if (world % 200 == 0) laid.values().removeIf(l -> { for (int k = 0; k < l.length; k += 2) if ((l[k] >> 1) + LOOSE >= f) return false; return true; });
         // what is not looked through yet still needs them
@@ -395,10 +397,19 @@ public final class Engine implements Land {
         Set<Long> still = due.deeds();
         kept.values().forEach(l -> l.forEach(k -> still.add(k.deed())));
         answers.keySet().retainAll(still);
+        lays.keySet().retainAll(still);
         books.close(still);
     }
 
     // ---- what the world asks ----
+
+    private final Notes notes = new Notes();
+    /** What the laws saw of that block in the last minutes, the latest last; some of it may be still to come. */
+    public synchronized List<Note> why(long at) { return notes.at(at); }
+    /** Blocks that went off since this was last asked, and those met with at least what they bear. {@code listens}: whether anybody will ask again. */
+    public synchronized List<Note> met(boolean listens) { notes.listens = listens; return notes.met(); }
+    /** What stands there as far as the engine has worked, or -1: it has no such land. */
+    public int stood(long at) { Page p = pages.get(At.chunk(at)); return p == null ? -1 : p.before(Long.MAX_VALUE).at(At.x(at), At.y(at), At.z(at)); }
 
     /** Chunks a step waits for, and blocks a guard is to be asked about. */
     public synchronized List<Long> wanted() { return List.copyOf(wanted); }
@@ -500,8 +511,9 @@ public final class Engine implements Land {
         List<Step.Sent> l = new ArrayList<>();
         for (var t : mail.entrySet()) for (Mail m : once(t.getValue().values())) l.add(new Step.Sent(t.getKey(), m));
         Set<Kept> k = once(kept.values());
-        Map<Long, Map<Long, Boolean>> a = new HashMap<>(), here = new HashMap<>();
+        Map<Long, Map<Long, Boolean>> a = new HashMap<>(), lay = new HashMap<>(), here = new HashMap<>();
         answers.forEach((d, m) -> a.put(d, new HashMap<>(m)));
+        lays.forEach((d, m) -> lay.put(d, new HashMap<>(m)));
         present.forEach((c, m) -> here.put(c, new TreeMap<>(m)));
         List<Change> r = new ArrayList<>(recent);
         Map<Long, Ground> f = new LinkedHashMap<>(fresh);
@@ -519,7 +531,7 @@ public final class Engine implements Land {
             for (Step.Sent m : l) { o.writeLong(m.tick()); m.mail().write(o); }
             o.writeInt(k.size());
             for (Kept v : k) v.write(o);
-            for (var table : List.of(a, here)) {
+            for (var table : List.of(a, lay, here)) {
                 o.writeInt(table.size());
                 for (var e : table.entrySet()) { o.writeLong(e.getKey()); o.writeInt(e.getValue().size()); for (var q : e.getValue().entrySet()) { o.writeLong(q.getKey()); o.writeBoolean(q.getValue()); } }
             }
@@ -547,6 +559,7 @@ public final class Engine implements Land {
         for (int n = i.readInt(); n > 0; n--) post(i.readLong(), laws.mail(i));
         for (int n = i.readInt(); n > 0; n--) { Kept k = laws.kept(i); for (long c : k.chunks()) kept.computeIfAbsent(c, x -> new ArrayList<>()).add(k); }
         for (int n = i.readInt(); n > 0; n--) { Map<Long, Boolean> m = new HashMap<>(); answers.put(i.readLong(), m); for (int k = i.readInt(); k > 0; k--) m.put(i.readLong(), i.readBoolean()); }
+        for (int n = i.readInt(); n > 0; n--) { Map<Long, Boolean> m = new HashMap<>(); lays.put(i.readLong(), m); for (int k = i.readInt(); k > 0; k--) m.put(i.readLong(), i.readBoolean()); }
         for (int n = i.readInt(); n > 0; n--) { TreeMap<Long, Boolean> m = new TreeMap<>(); long c = i.readLong(); present.put(c, m); turned.add(c); for (int k = i.readInt(); k > 0; k--) m.put(i.readLong(), i.readBoolean()); }
         for (int n = i.readInt(); n > 0; n--) recent.add(new Change(i.readLong(), i.readLong(), i.readInt(), i.readInt()));
         for (int n = i.readInt(); n > 0; n--) fresh.put(i.readLong(), Ground.read(i));

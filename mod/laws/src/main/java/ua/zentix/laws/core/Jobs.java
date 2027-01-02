@@ -59,7 +59,7 @@ final class Jobs {
     private boolean ready(Job j) {
         Missing m = j.lacks;
         if (m != null) {
-            for (Ask a : m.asks) if (of.answer(a.deed(), a.at()) == null) return false;
+            for (Ask a : m.asks) if (of.answer(a) == null) return false;
             for (long c : m.land) if (of.page(c, j.tick) == null) return false;
             if (m.own && !join(j, m.land)) return false;
         }

@@ -111,14 +111,18 @@ public final class LineGameTests {
         BlockPos glass = new BlockPos(5, 3, 2);
         t.setBlock(glass, Blocks.GLASS);
         LevelLaws laws = WorldLaws.of(t.getLevel());
-        WorldLaws.burst(t.getLevel(), t.absolutePos(CHARGE), "tnt", KG, cause(new WorldRules(true, false, true, false, true)), 0);
+        Cause cause = cause(new WorldRules(true, false, true, false, true));
+        int[] laid = {0};
+        var ear = laws.voice.told("laid", n -> {
+            if (n.cause().id().equals(cause.event())) laid[0]++;
+        });
+        WorldLaws.burst(t.getLevel(), t.absolutePos(CHARGE), "tnt", KG, cause, 0);
         t.succeedWhen(() -> {
             over(t, laws);
             t.assertBlockPresent(Blocks.GLASS, glass);
-            int left = boards(t), all = 0;
-            for (BlockPos p : BlockPos.betweenClosed(new BlockPos(-30, 1, -30), new BlockPos(40, 12, 40))) if (t.getBlockState(p).is(Blocks.OAK_PLANKS)) all++;
-            t.assertTrue(left < stood - 1, "nothing broke");
-            t.assertTrue(all == left, (all - left) + " boards lie about as blocks");
+            t.assertTrue(boards(t) < stood - 1, "nothing broke");
+            t.assertTrue(laid[0] == 0, laid[0] + " boards were laid down as blocks");
+            ear.close();
         });
     }
 
