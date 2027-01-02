@@ -167,6 +167,74 @@ public final class RuinGameTests {
         });
     }
 
+    /** The same scenes given to the engine ({@code -Plaw=core}): what the law names of each by itself has gone; what falling pieces have broken besides, and how late all was, stands in the log. */
+    @GameTest(template = "pad", batch = "ruin_core", timeoutTicks = 6000)
+    public static void theEngineTakesWhatTheLawNames(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        if (!Bursts.CORE) {
+            test.succeed();
+            return;
+        }
+        int n = SCENES.size();
+        List<Map<BlockPos, BlockState>> was = new ArrayList<>();
+        List<Set<BlockPos>> named = new ArrayList<>(), left = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            BlockPos o = land(test, 170 + i);
+            SCENES.get(i).builds.accept((x, y, z, b) -> level.setBlock(o.offset(x, y, z), b.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
+            Map<BlockPos, BlockState> m = new HashMap<>();
+            for (BlockPos p : BlockPos.betweenClosed(o.offset(-20, 0, -20), o.offset(40, 31, 34))) if (!level.getBlockState(p).isAir()) m.put(p.immutable(), level.getBlockState(p));
+            was.add(m);
+            left.add(new HashSet<>());
+            named.add(new HashSet<>());
+            Cells in = Destruction.cells(BlockWindow.shot(level, new BoundingBox(o.getX() - 70, o.getY() - 4, o.getZ() - 70, o.getX() + 90, o.getY() + 70, o.getZ() + 90)));
+            Map<Stuff, Stuff> even = new HashMap<>();
+            Ruin.Land land = new Ruin.Land() {
+                @Override
+                public Stuff at(int x, int y, int z) {
+                    return even.computeIfAbsent(in.at(x, y, z), Stuff::even);
+                }
+
+                @Override
+                public boolean empty(int x, int y, int z) {
+                    return false;
+                }
+            };
+            List<Ruin.Charge> c = new ArrayList<>();
+            for (double[] q : SCENES.get(i).charges) c.add(new Ruin.Charge(o.getX() + (int) q[0], o.getY() + (int) q[1], o.getZ() + (int) q[2], q[3], List.of()));
+            Ruin r = Ruin.of(land, Ruin.built(land, c, new int[]{o.getX() - 60, o.getY() - 3, o.getZ() - 60, o.getX() + 80, o.getY() + 40, o.getZ() + 80}, Set.of()), c);
+            for (Ruin.Answer a : r.work()) for (Ruin.Gone g : a.gone()) named.get(i).add(new BlockPos(g.x(), g.y(), g.z()));
+        }
+        long[] began = {0}, last = new long[n];
+        test.runAfterDelay(10, () -> {
+            began[0] = System.nanoTime();
+            for (int i = 0; i < n; i++) for (double[] c : SCENES.get(i).charges)
+                Detonation.of(Vec3.atLowerCornerOf(land(test, 170 + i)).add(c[0] + .5, c[1] + .5, c[2] + .5), c[3], Cause.of(Base.id("lab_ruin"), null, null, WorldRules.ALL)).go(level);
+        });
+        test.onEachTick(() -> {
+            for (int i = 0; i < n; i++) for (Map.Entry<BlockPos, BlockState> e : was.get(i).entrySet())
+                if (level.getBlockState(e.getKey()) != e.getValue() && left.get(i).add(e.getKey()) && named.get(i).contains(e.getKey())) last[i] = System.nanoTime();
+        });
+        int[] still = {0};
+        boolean[] said = {false};
+        test.succeedWhen(() -> {
+            boolean falls = began[0] == 0 || Blasts.ALL.bursts(level).busy();
+            for (int i = 0; i < n; i++) falls |= Destruction.falls(level, land(test, 170 + i), 64);
+            if (falls) still[0] = 0;
+            test.assertTrue(++still[0] > 60, "still at work");
+            List<String> wrong = new ArrayList<>();
+            for (int i = 0; i < n; i++) {
+                Set<BlockPos> stands = new HashSet<>(named.get(i)), more = new HashSet<>(left.get(i));
+                stands.removeAll(left.get(i));
+                more.removeAll(named.get(i));
+                String say = String.format(Locale.ROOT, "%s: %d named, %d of them stand, %d more have gone; the last named one after %.2f s", SCENES.get(i).name, named.get(i).size(), stands.size(), more.size(), last[i] == 0 ? 0 : (last[i] - began[0]) / 1e9);
+                if (!said[0]) Base.LOG.info("CORE {}", say);
+                if (!stands.isEmpty()) wrong.add(say);
+            }
+            said[0] = true;
+            test.assertTrue(wrong.isEmpty(), String.join("; ", wrong));
+        });
+    }
+
     /**
      * Through the game's door the law takes what it takes when asked by itself: the house of its authors' own measures, one charge in its left room (docs/design/laws/foundation.md, section 6), block by block. There it stands at
      * the world's middle with nothing round it but ground.

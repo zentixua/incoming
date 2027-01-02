@@ -32,6 +32,7 @@ import ua.zentix.blast.law.Worn;
 import ua.zentix.destruction.api.Destruction;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Ruin;
+import ua.zentix.world.WorldLaws;
 
 /**
  * What bursts take of all that is built, by the law that works front, air and solid together ({@link Ruin}). One burst reaches bodies, lights and sounds when it goes off, by {@link Blast}; its blocks follow as soon as the law
@@ -42,7 +43,9 @@ import ua.zentix.destruction.law.Ruin;
  */
 public final class Bursts {
     /** The developer's switch between the two ways, and the only place that asks for it: {@code -Dzentix.law=new}. Until the new one has passed, the old one is what a player gets. */
-    public static boolean on = "new".equals(System.getProperty("zentix.law"));
+    public static boolean on = "new".equals(System.getProperty("zentix.law")) || "core".equals(System.getProperty("zentix.law"));
+    /** {@code core}: the same law, and the engine asks it, keeps what goes on and lays down what falls ({@link Given}). When that has passed it is the only way. */
+    public static final boolean CORE = "core".equals(System.getProperty("zentix.law"));
     /** A block the law says was pushed out slower than this only lets go, m/s. */
     private static final double PUSHED = .5;
 
@@ -98,6 +101,7 @@ public final class Bursts {
     private final Blasts blasts;
     private final ServerLevel level;
     final Fuses fuses;
+    private final Given given;
     private List<One> fresh = new ArrayList<>();
     private final List<Ask> waiting = new ArrayList<>(), running = new ArrayList<>();
     private final List<Early> early = new ArrayList<>();
@@ -108,6 +112,7 @@ public final class Bursts {
         this.blasts = blasts;
         this.level = level;
         fuses = new Fuses(level);
+        given = new Given(blasts, level);
     }
 
     /** Whether this burst's blocks are the new law's to say. */
@@ -117,6 +122,10 @@ public final class Bursts {
 
     /** One that has gone off in this tick. {@code gone}: told when the last block it takes has left the world. */
     void add(Blasts.Waiting w, Vec3 at, Blast today, BlockWindow window, Runnable gone) {
+        if (CORE && WorldLaws.there(level)) {
+            given.add(w, today, charges(at, today, (x, y, z) -> Matter.of(window.at(x, y, z)), w.order() == null ? List.of() : w.order().what().pierced()), window, gone);
+            return;
+        }
         fresh.add(new One(w, at, today, charges(at, today, (x, y, z) -> Matter.of(window.at(x, y, z)), w.order() == null ? List.of() : w.order().what().pierced()), Ruin.reach(today.out), gone, level.getServer().getTickCount(), System.nanoTime()));
     }
 
@@ -140,12 +149,18 @@ public final class Bursts {
     }
 
     public boolean busy() {
-        return !fresh.isEmpty() || !waiting.isEmpty() || !running.isEmpty();
+        return given.busy() || !fresh.isEmpty() || !waiting.isEmpty() || !running.isEmpty();
     }
 
     /** Once a tick, when all that goes off in it has: what came out goes into the world, and the next questions are asked. Server thread. */
     void tick(Blasts.Going g) {
         if (!on) return;
+        given.tick();
+        if (CORE && WorldLaws.there(level)) {
+            fuses.tick();
+            said.clear();
+            return;
+        }
         for (List<One> l : apart(fresh, One::at, One::reach)) waiting.add(new Ask(l));
         fresh = new ArrayList<>();
         for (Ask a : running) a.tick();
