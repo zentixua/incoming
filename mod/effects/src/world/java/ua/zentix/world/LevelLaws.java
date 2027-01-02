@@ -42,6 +42,8 @@ import ua.zentix.base.Base;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Cores;
 import ua.zentix.laws.core.At;
+import ua.zentix.laws.core.Bent;
+import ua.zentix.laws.core.Bits;
 import ua.zentix.laws.core.Engine;
 import ua.zentix.laws.core.Held;
 import ua.zentix.laws.core.Journal;
@@ -193,14 +195,6 @@ final class LevelLaws implements Keeper {
         return engine.answer(a) == null && voice.keeps(a);
     }
 
-    /** Something is given, to come in so many ticks; nothing follows within this call. */
-    void give(Cause cause, long in, LongFunction<Laws.Mail> gift) {
-        if (!goes) begins();
-        tell();
-        if (!cause.may().falls()) journal.hear(new Line.Holds(deeds.of(cause)));
-        journal.hear(new Line.Give(in, gift.apply(deeds.of(cause))));
-    }
-
     /** Which chunks are in memory has to be known for the tick in which something comes to them: while nothing went on nobody told. */
     private void begins() {
         hand.forget();
@@ -263,16 +257,11 @@ final class LevelLaws implements Keeper {
         took(Took.CHANGES, began);
     }
 
-    /** What changed on rubble while nothing was under way. A tick of its own, or it would be remembered until the next event. */
+    /** What changed on rubble while nothing was under way. A tick of its own, or the next event would find it in one with what it changes itself. */
     private void rested() {
         if (goes || changes.isEmpty()) return;
         tell();
         journal.tick();
-    }
-
-    /** What was said ahead in that name and has not come does not come; said again it has moved. */
-    void off(Cause cause) {
-        if (goes) journal.hear(new Line.Off(deeds.of(cause)));
     }
 
     static long chunk(ChunkPos p) {
@@ -439,8 +428,10 @@ final class LevelLaws implements Keeper {
             latelyWas.clear();
         }
         if (!goes) {
+            // what was built beside rubble stood there from this tick on, whoever takes it away later
+            if (!changes.isEmpty()) rested();
             // only the clock goes on, for what a mod has said for a time
-            if (voice.timed()) journal.tick();
+            else if (voice.timed()) journal.tick();
             return;
         }
         tell();
@@ -481,11 +472,26 @@ final class LevelLaws implements Keeper {
     /** What has left the world since the last tick goes to who flies it; after a start all that was in the air, from where it stood. */
     private void flies() {
         Flyer by = WorldLaws.flyer;
+        List<Bent> holds = engine.bent();
         if (by == null) return;
         Map<Long, List<Flyer.Body>> all = new LinkedHashMap<>();
         for (Loose l : engine.aloft()) if (flown.putIfAbsent(l.piece(), l) == null)
             all.computeIfAbsent(l.deed(), d -> new ArrayList<>()).add(new Flyer.Body(l, Hand.pos(l.piece().at()), names.state(l.code()), new Vec3(l.vx(), l.vy(), l.vz()).scale(20)));
         all.forEach((deed, bodies) -> by.fly(level, deeds.cause(deed), bodies, back));
+        broke.forEach((deed, bits) -> by.breaks(level, deeds.cause(deed), bits, back));
+        broke.clear();
+        Map<Long, Map<BlockPos, Float>> bent = new LinkedHashMap<>();
+        for (Bent b : holds) bent.computeIfAbsent(b.deed(), d -> new LinkedHashMap<>()).put(Hand.pos(b.at()), (float) b.share());
+        bent.forEach((deed, share) -> by.bends(level, deeds.cause(deed), share));
+    }
+
+    /** What went to bits where it stood since the last tick, by deed. */
+    private final Map<Long, List<Flyer.Bits>> broke = new LinkedHashMap<>();
+
+    /** It is in bits. What comes down so is shown by who flew it; what never flew is told here. */
+    void broke(Write w, Held value) {
+        Bits b = engine.bits(w.piece());
+        if (b != null && WorldLaws.flyer != null) broke.computeIfAbsent(w.deed(), d -> new ArrayList<>()).add(new Flyer.Bits(Hand.pos(w.at()), names.state(value.code()), new Vec3(b.vx(), b.vy(), b.vz()).scale(20), b.crushed()));
     }
 
     /** With the game's own saving: the record takes the place of the log. */

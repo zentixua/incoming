@@ -17,6 +17,9 @@ public interface Flown {
      */
     record Body(Object key, BlockPos from, BlockState is, Vec3 speed) {}
 
+    /** One that is in bits already, and no more his: {@code crushed} by what touched it, or too light to fly whole. {@code speed}: m/s, of its bits. */
+    record Bits(BlockPos from, BlockState is, Vec3 speed, boolean crushed) {}
+
     /** It has come to rest there. {@code as}: how it lies, turned. */
     void lies(Object key, BlockPos at, BlockState as);
 

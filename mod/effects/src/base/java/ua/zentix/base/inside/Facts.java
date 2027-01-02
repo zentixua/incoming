@@ -6,13 +6,17 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.block.state.properties.SlabType;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.Tags;
@@ -20,6 +24,7 @@ import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.registries.datamaps.DataMapType;
 import net.neoforged.neoforge.registries.datamaps.DataMapsUpdatedEvent;
 import net.neoforged.neoforge.registries.datamaps.RegisterDataMapTypesEvent;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.BlockFacts;
 import ua.zentix.base.api.Material;
@@ -68,7 +73,7 @@ public final class Facts {
         Material m = given != null && given.material.isPresent() ? given.material.get() : guess(s);
         boolean wet = !s.getFluidState().isEmpty();
         if (m.form() == Material.Form.VOID) return wet ? BlockFacts.LIQUID : BlockFacts.AIR;
-        float share = share(s, m);
+        float share = given == null || given.material.isEmpty() || m.form() == Material.Form.PLATE ? share(s, m) : 1;
         boolean alive = given != null && given.alive.isPresent() ? given.alive.get() : m == Material.LEAVES || m == Material.PLANT && !(s.getBlock() instanceof DeadBushBlock);
         float fuel = given != null && given.fuel.isPresent() ? given.fuel.get() : burns(s) ? (float) (m.mass() * share * BURNS) : 0;
         return new BlockFacts(m, share, fuel, alive, wet);
@@ -83,10 +88,39 @@ public final class Facts {
         }
     }
 
+    /** Below this a thing fills so little of its place that it is no part of a wall: a shaft, a cable, a jar. A panel of a trapdoor's thickness is just under it. */
+    private static final double SLIGHT = .2;
+
     private static float share(BlockState s, Material m) {
         if (m.form() == Material.Form.LOOSE || m.form() == Material.Form.CROWN || m.form() == Material.Form.PANE) return 1;
         if (s.getBlock() instanceof SlabBlock) return s.getValue(SlabBlock.TYPE) == SlabType.DOUBLE ? 1 : .5f;
-        return s.getBlock() instanceof StairBlock ? .75f : 1;
+        if (s.getBlock() instanceof StairBlock) return .75f;
+        // a wall's post and arms stand for a whole wall; of all else there is as much as one bumps into: a table, a roof's slope, half a block stood on its side
+        VoxelShape shape = s.getBlock() instanceof WallBlock ? null : shape(s);
+        if (shape == null || shape.isEmpty()) return 1;
+        double v = volume(shape);
+        return v > .85 ? 1 : (float) Math.max(.1, v);
+    }
+
+    private static double volume(VoxelShape shape) {
+        double v = 0;
+        for (AABB b : shape.toAabbs()) v += b.getXsize() * b.getYsize() * b.getZsize();
+        return v;
+    }
+
+    /** What a slight thing is, by how it lies in its place. Null: a sheet of its own stuff that bears, a catwalk. */
+    private static @Nullable Material slight(VoxelShape shape, SoundType sound, double volume) {
+        boolean x = spans(shape, Direction.Axis.X), y = spans(shape, Direction.Axis.Y), z = spans(shape, Direction.Axis.Z);
+        // upright from edge to edge: a window, a shutter; cloth hangs
+        if (y && x != z) return sound == SoundType.WOOL ? Material.TRIFLE : Material.DOOR;
+        if (x && z && !y) return volume < .08 ? Material.TRIFLE : null;
+        // from one side to the other, or in the middle of its place where others of its kind reach it: a shaft, a pipe, a post; else it only stands there
+        boolean hangs = Direction.stream().allMatch(d -> d.getAxisDirection() == Direction.AxisDirection.POSITIVE ? shape.max(d.getAxis()) < .99 : shape.min(d.getAxis()) > .01);
+        return x || y || z || hangs ? Material.FENCE : Material.TRIFLE;
+    }
+
+    private static boolean spans(VoxelShape shape, Direction.Axis a) {
+        return shape.max(a) - shape.min(a) > .99;
     }
 
     @SuppressWarnings("deprecation") // the sound of a state without a world: what a block is made of, for blocks of any mod
@@ -102,15 +136,28 @@ public final class Facts {
         if (b instanceof BushBlock || b instanceof VineBlock || b instanceof GrowingPlantBlock || b instanceof SugarCaneBlock || b instanceof BambooStalkBlock) return Material.PLANT;
         if (b instanceof DoorBlock || b instanceof TrapDoorBlock) return Material.DOOR;
         if (s.is(Tags.Blocks.GLASS_BLOCKS) || s.is(Tags.Blocks.GLASS_PANES) || sound == SoundType.GLASS && !b.hasDynamicShape() && s.instrument() == NoteBlockInstrument.HAT) return Material.GLASS;
+        // ice sounds as glass does, and one slides on it
+        if (sound == SoundType.GLASS && b.getFriction() > .9f) return Material.ROCK;
         if (s.is(BlockTags.FENCES) || s.is(BlockTags.FENCE_GATES) || b instanceof IronBarsBlock || b instanceof LadderBlock || b instanceof ChainBlock) return Material.FENCE;
         if (open(s)) return Material.TRIFLE;
+        VoxelShape shape = shape(s);
+        double volume = shape == null ? 1 : volume(shape);
+        if (volume < SLIGHT) {
+            Material m = slight(shape, sound, volume);
+            if (m != null) return m;
+        }
+        // rings as glass does on a note block and is seen through: a jar
+        if (s.instrument() == NoteBlockInstrument.HAT && !s.canOcclude()) return Material.GLASS;
         boolean wood = sound == SoundType.WOOD || sound == SoundType.CHERRY_WOOD || sound == SoundType.BAMBOO_WOOD || sound == SoundType.NETHER_WOOD
                 || sound == SoundType.STEM || s.instrument() == NoteBlockInstrument.BASS;
         if (s.is(BlockTags.LOGS)) return Material.LOG;
         if (wood) return b instanceof EntityBlock ? Material.GOODS : Material.BOARDS;
         if (s.is(BlockTags.MINEABLE_WITH_SHOVEL)) return Material.SOIL;
         if (s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(BlockTags.BASE_STONE_NETHER) || s.is(Tags.Blocks.STONES) || s.is(Tags.Blocks.ORES) || land(b)) return Material.ROCK;
-        if (sound == SoundType.METAL || sound == SoundType.COPPER || sound == SoundType.NETHERITE_BLOCK || sound == SoundType.ANVIL) return Material.METAL;
+        // a machine: a cabin with works in it, not the stone it sounds like, which is the sound of a block whose author named none. What is built of stone is a furnace, a dispenser
+        if (b instanceof EntityBlock && sound == SoundType.STONE && s.requiresCorrectToolForDrops() && !(b instanceof AbstractFurnaceBlock) && !(b instanceof DispenserBlock) && !(b instanceof EnderChestBlock)) return Material.GOODS;
+        if (ingots(s)) return Material.METAL;
+        if (sound == SoundType.METAL || sound == SoundType.COPPER || sound == SoundType.COPPER_GRATE || sound == SoundType.COPPER_BULB || sound == SoundType.NETHERITE_BLOCK || sound == SoundType.ANVIL) return Material.METAL;
         return s.requiresCorrectToolForDrops() ? Material.MASONRY : Material.GOODS;
     }
 
@@ -120,12 +167,26 @@ public final class Facts {
                 || b == Blocks.YELLOW_TERRACOTTA || b == Blocks.BROWN_TERRACOTTA || b == Blocks.RED_TERRACOTTA || b == Blocks.LIGHT_GRAY_TERRACOTTA;
     }
 
+    private static final String STORES = "storage_blocks/";
+
+    /** Made of ingots, by the common tags: whatever it sounds like, {@code c:storage_blocks/steel} beside {@code c:ingots/steel}. */
+    private static boolean ingots(BlockState s) {
+        return s.getTags().anyMatch(t -> t.location().getNamespace().equals("c") && t.location().getPath().startsWith(STORES)
+                && BuiltInRegistries.ITEM.getTag(ItemTags.create(t.location().withPath("ingots/" + t.location().getPath().substring(STORES.length())))).filter(i -> i.size() > 0).isPresent());
+    }
+
+    /** What one bumps into; null: it has to see its world to answer. */
+    private static @Nullable VoxelShape shape(BlockState s) {
+        try {
+            return s.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+        } catch (RuntimeException e) { // as in burns
+            return null;
+        }
+    }
+
     /** One walks through it. */
     private static boolean open(BlockState s) {
-        try {
-            return s.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty();
-        } catch (RuntimeException e) { // as in burns
-            return false;
-        }
+        VoxelShape shape = shape(s);
+        return shape != null && shape.isEmpty();
     }
 }

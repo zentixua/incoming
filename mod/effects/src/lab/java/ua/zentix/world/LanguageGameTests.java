@@ -14,7 +14,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.base.Base;
-import ua.zentix.base.api.WorldRules;
 import ua.zentix.laws.v1.Cause;
 import ua.zentix.laws.v1.Deed;
 import ua.zentix.laws.v1.Gift;
@@ -43,9 +42,9 @@ public final class LanguageGameTests {
     /** Ticks after the burst in which no piece has come far enough to strike anything: where bodies fly to is no law of the engine's and differs each time. */
     private static final int BEFORE_ANY_LANDS = 1;
 
-    /** The same house six times in one place, in turns by the inner way and by what a mod says: the charge takes the same blocks, each in the same tick. */
+    /** The same house six times in one place: the charge takes the same blocks, each in the same tick. */
     @GameTest(template = "pad", batch = "said_same", timeoutTicks = 6000)
-    public static void theSameBlocksAsByTheInnerWay(GameTestHelper t) {
+    public static void theSameBlocksEachTime(GameTestHelper t) {
         LevelLaws laws = WorldLaws.of(t.getLevel());
         List<Map<BlockPos, Long>> taken = new ArrayList<>();
         long[] burst = {Long.MAX_VALUE}, again = {3};
@@ -65,8 +64,7 @@ public final class LanguageGameTests {
                 LineGameTests.house(t);
                 taken.add(new HashMap<>());
                 burst[0] = laws.engine.world() + 21;
-                if (taken.size() % 2 == 1) WorldLaws.burst(t.getLevel(), t.absolutePos(LineGameTests.CHARGE), "tnt", 8, LineGameTests.cause(WorldRules.ALL), 20);
-                else LawsOf.level(t.getLevel()).give(charge(t, cause(), 8), 1);
+                LawsOf.level(t.getLevel()).give(charge(t, cause(), 8), 1);
                 under[0] = true;
                 t.fail("the next is under way");
             }
@@ -78,7 +76,7 @@ public final class LanguageGameTests {
                 t.fail("the next will come");
             }
             ear.close();
-            Base.LOG.info("SAID {} blocks by the charge itself, in turns by the inner way and by the language: {}", taken.get(0).size(), taken.stream().map(taken.get(0)::equals).toList());
+            Base.LOG.info("SAID {} blocks by the charge itself, each time the same: {}", taken.get(0).size(), taken.stream().map(taken.get(0)::equals).toList());
             t.assertTrue(taken.get(0).size() > 20, "nothing broke");
             for (Map<BlockPos, Long> m : taken) t.assertTrue(taken.get(0).equals(m), taken.get(0).size() + " taken at first, " + m.size() + " in a later turn");
         });
@@ -140,15 +138,21 @@ public final class LanguageGameTests {
         }));
     }
 
-    /** A mod takes the walls of a house away itself, with nothing else under way, and says so: the roof comes down in its name. */
+    /** A mod takes the walls of a house away itself, with nothing else under way, and says so: the roof comes down in its name. And so again with a house built where that one lies. */
     @GameTest(template = "pad", batch = "said_touched", timeoutTicks = 2400)
     public static void whatHungOnWhatAModTookFalls(GameTestHelper t) {
+        t.assertFalse(WorldLaws.of(t.getLevel()).goes(), "something is under way");
+        undercut(t, () -> undercut(t, t::succeed));
+    }
+
+    private static void undercut(GameTestHelper t, Runnable then) {
         // clear of the barriers the tests are fenced with: a roof that touches one hangs on it
         BlockPos from = new BlockPos(2, 2, 2), to = new BlockPos(6, 4, 6);
+        // a board that lies where one is to be built stays a lying one, for the game changes nothing there
+        for (BlockPos p : BlockPos.betweenClosed(from, to)) t.setBlock(p, Blocks.AIR);
         for (BlockPos p : BlockPos.betweenClosed(from, to)) if (p.getX() == 2 || p.getX() == 6 || p.getZ() == 2 || p.getZ() == 6 || p.getY() == 4) t.setBlock(p, Blocks.OAK_PLANKS);
         LevelLaws of = WorldLaws.of(t.getLevel());
         Laws laws = LawsOf.level(t.getLevel());
-        t.assertFalse(of.goes(), "something is under way");
         Cause by = cause();
         int[] fell = {0};
         Handle ear = laws.told("broken", n -> {
@@ -158,11 +162,18 @@ public final class LanguageGameTests {
             for (BlockPos p : BlockPos.betweenClosed(from, to)) if (p.getY() < 4) t.setBlock(p, Blocks.AIR);
             laws.touched(LawsOf.spot(t.getLevel(), t.absolutePos(from)), LawsOf.spot(t.getLevel(), t.absolutePos(to)), by);
         });
-        t.runAfterDelay(6, () -> t.succeedWhen(() -> {
-            LineGameTests.over(t, of);
+        t.runAfterDelay(6, () -> wait(t, 1000, () -> !of.goes(), () -> {
             t.assertTrue(fell[0] == 25, fell[0] + " of the 25 boards of the roof fell");
             ear.close();
+            then.run();
         }));
+    }
+
+    private static void wait(GameTestHelper t, int ticks, java.util.function.BooleanSupplier until, Runnable then) {
+        if (until.getAsBoolean()) { then.run(); return; }
+        t.assertTrue(ticks > 0, "still under way");
+        LineGameTests.nap();
+        t.runAfterDelay(1, () -> wait(t, ticks - 1, until, then));
     }
 
     /** A mod says that a roof bears next to nothing: it comes down in its name, and /why says so. */

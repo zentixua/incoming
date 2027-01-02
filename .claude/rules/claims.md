@@ -64,7 +64,7 @@ paths:
   (real flights, restarts, far ruins: orders by `/incoming`, claims by `/ftbchunks admin claim_as <server team> 0 <x> <z> <dimension>`, then compare
   region files; player teams have no claims to give until a player was online).
 - `ClaimModsGameTests` (`claimmods_*`): missile, fire, nuke and TNT beside a claim mod or a mod that answers explosions, and how often each was asked
-  (`CLAIMMODS` in the log): `-PworldMods -PgametestBeside=opac` (or `shrapnel`, `explosionoverhaul`, `tntlogic`; `-PwithFtbChunks`), each run in a
+  (`CLAIMMODS` in the log): `-PworldMods -PgametestBeside=opac` (or `flan`, `claim`, `shrapnel`, `explosionoverhaul`, `tntlogic`; `-PwithFtbChunks`), each run in a
   `-PgametestDir=run/<name>` of its own.
 - A nuclear question names a stand-in of the ICBM, given by `ClaimQuery` itself so that whoever asks for the detonation asks alike: FTB Chunks with
   `protect_unknown_explosions` off lets through what has no source.

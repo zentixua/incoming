@@ -26,7 +26,7 @@ import ua.zentix.sandbox.SandboxPart;
 
 /**
  * Scenes of whole events, by which what players are shown is compared before and after a change ({@code tools/six_scenes.sh}): {@code six drone}, a Shahed-136 into a wall of flats;
- * {@code six grad}, twelve Grad rockets in six seconds on a street of houses; {@code six hall}, 8 kg in the middle of a hall. By the same flats every other weapon ({@code lancet}, {@code shahed-238}, {@code tomahawk}, {@code kh-101},
+ * {@code six grad}, twelve Grad rockets in six seconds on a street of houses; {@code six hall}, 8 kg in the middle of a hall; {@code six flats}, a TNT in a room of those flats; {@code six tower}, 50 kg at the foot of a stone tower. By the same flats every other weapon ({@code lancet}, {@code shahed-238}, {@code tomahawk}, {@code kh-101},
  * {@code rocket}, {@code bunker}), by the same street a full Grad salvo ({@code grad-full}) and thirty Shahed-136 ({@code raid}): pairs of two ways ({@code tools/six_scenes.sh pairs}). The other three are the lab's:
  * {@code blast-cottage}, {@code cut}, {@code fire}. Time: from the first burst.
  */
@@ -73,6 +73,8 @@ final class SixPart implements SandboxPart {
         m.put("grad", street(new Volley(WeaponType.ROCKET, 12, 10)));
         m.put("grad-full", street(new Volley(WeaponType.ROCKET, 40, 10)));
         m.put("raid", street(new Volley(WeaponType.DRONE, 30, 5)));
+        m.put("flats", flats(s -> Detonation.of(s.to(11.5, 9.5, 3.5), 19, Cause.of(Incoming.id("six"), null, null, WorldRules.ALL)).go(s.level)));
+        m.put("tower", new Scene(new Vec3(-20, 9, -24), new Vec3(4, 9, 4), SixPart::tower, s -> Detonation.of(s.to(4.5, .5, -1.5), 50, Cause.of(Incoming.id("six"), null, null, WorldRules.ALL)).go(s.level)));
         m.put("hall", new Scene(new Vec3(-16, 9, -20), new Vec3(12, 4, 8), SixPart::hall, s -> Detonation.of(s.to(12.5, 1, 8.5), 8, Cause.of(Incoming.id("six"), null, null, WorldRules.ALL)).go(s.level)));
         return m;
     }
@@ -153,6 +155,16 @@ final class SixPart implements SandboxPart {
             boolean side = x == 0 || z == 0 || x == w - 1 || z == d - 1, wall = side || x % 8 == 0 && z != d / 2;
             for (int k = 0; k < 3; k++) if (wall) s.set(x0 + x, 4 * n + k, z0 + z, side && k == 1 && (x + z) % 4 > 1 && x % 8 != 0 ? Blocks.GLASS : Blocks.BRICKS);
             s.set(x0 + x, 4 * n + 3, z0 + z, n == storeys - 1 ? Blocks.DEEPSLATE_TILES : Blocks.SMOOTH_STONE);
+        }
+    }
+
+    /** 9 by 9 and 24 high, stone two blocks thick at its foot, slits, floors of boards. */
+    private static void tower(Site s) {
+        for (int y = 0; y < 24; y++) for (int x = 0; x < 9; x++) for (int z = 0; z < 9; z++) {
+            int in = Math.min(Math.min(x, 8 - x), Math.min(z, 8 - z));
+            boolean slit = y % 6 == 3 && in == 0 && (x == 4 || z == 4) && y > 6;
+            if (in == 0 || in == 1 && y < 6) s.set(x, y, z, slit ? Blocks.GLASS : Blocks.STONE_BRICKS);
+            else if (y % 6 == 5) s.set(x, y, z, Blocks.OAK_PLANKS);
         }
     }
 

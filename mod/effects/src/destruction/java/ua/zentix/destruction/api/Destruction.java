@@ -1,6 +1,7 @@
 package ua.zentix.destruction.api;
 
 import ua.zentix.destruction.law.Stuff;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -180,6 +181,19 @@ public final class Destruction {
     /** Blocks that somebody has taken out of the world fly here until each has come to rest or gone to bits, and he lays them down: {@link Flown}. Of one owner those near each other are one fall. */
     public static void fly(ServerLevel level, Cause cause, List<Flown.Body> bodies, Flown owner) {
         if (!bodies.isEmpty()) DestructionMod.falls().fly(level, cause, bodies, owner);
+    }
+
+    /** The same of what is in bits as it leaves the world: seen and heard with what flies of that owner there. */
+    public static void breaks(ServerLevel level, Cause cause, List<Flown.Bits> bits, Flown owner) {
+        if (!bits.isEmpty()) DestructionMod.falls().breaks(level, cause, bits, owner);
+    }
+
+    /** By another's law these have bent so far of all they can, 0 to 1, and hold: they are cracked, as by {@link Event#crack}. */
+    public static void bends(ServerLevel level, Cause cause, Map<BlockPos, Float> share) {
+        if (share.isEmpty() || !cause.may().breaks()) return;
+        List<BlockPos> may = new ArrayList<>(share.keySet());
+        BlockWriter.of(level, cause).filter(may);
+        for (BlockPos p : may) Cracks.set(level, p, share.get(p));
     }
 
     /** Heat or water took strength from a block: {@code left} is the share of what it had whole; 0: it goes. */
