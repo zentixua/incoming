@@ -34,6 +34,8 @@ class SpokenTest {
         @Override public int at(long at) { return g.at(at).code(); }
         @Override public double get(Place p, String w) { return Double.NaN; }
         @Override public double[] way(Place p, String w) { return null; }
+        final List<Long> burst = new ArrayList<>();
+        @Override public void burst(long deed, Cause by, long at, String substance, double kg, boolean given) { burst.add(at); }
         @Override public void failed(String what, Throwable t) { failed.add(t); }
     }
 
@@ -188,9 +190,26 @@ class SpokenTest {
         assertTrue(n > 20, "nothing broke");
         Deed lost = laws.give(Gift.at(Place.of("world", body, .5, .5, .5), 0, BY).put("tnt", 5), 1);
         ticks(3);
+        // away it waits, and its time with it
         out.body = null;
-        ticks(60);
+        ticks(160);
+        n = g.history.size();
         assertEquals(0, lost.moved("tnt"));
+        assertEquals(List.of(lost), laws.deeds("mod"));
+        g.stop();
+        g.again(new Engine(Scene.laws()));
+        laws = g.voice = new Voice(out, g.engine, new PlainFacts(), out.kept.values());
+        ticks(5);
+        assertEquals(1, laws.deeds("mod").size());
+        out.body = new double[]{4, 0, 4};
+        ticks(10);
+        assertEquals(n, g.history.size());
+        List<News> done = new ArrayList<>();
+        laws.told("done", done::add);
+        ticks(20);
+        assertEquals(1, done.size());
+        laws.give(Gift.at(Place.of("world", body, .5, .5, .5), 0, BY).put("tnt", 5), 1);
+        g.voice.gone(body);
         assertTrue(laws.deeds("mod").isEmpty());
     }
 
@@ -308,6 +327,55 @@ class SpokenTest {
         l.getFirst().end();
         over(g);
         assertTrue(g.history.isEmpty());
+    }
+
+    /** What waits over a start goes off where it was given, and is told of so; what went off before is not told of again. */
+    @Test
+    void aStartTellsNothingTwice() {
+        Scene s = house();
+        s.set(4, 0, 4, PlainFacts.STORE);
+        in(s);
+        ticks(3);
+        laws.give(Gift.at(at(5.5, .5, 4.5), 0, BY).put("tnt", 5), 0);
+        laws.give(Gift.at(at(40.5, .5, 40.5), 0, BY).put("tnt", 1), 5);
+        ticks(20);
+        assertEquals(List.of(At.of(5, 0, 4), At.of(4, 0, 4)), out.burst);
+        g.drive.flush();
+        g.journal.drop();
+        g.again(new Engine(Scene.laws()));
+        out.burst.clear();
+        laws = g.voice = new Voice(out, g.engine, new PlainFacts(), out.kept.values());
+        over(g);
+        assertEquals(List.of(At.of(40, 0, 40)), out.burst);
+    }
+
+    /** Who keeps rubble off a place is asked about that, whatever was broken there before. */
+    @Test
+    void breakingAndLayingAreTwoQuestions() {
+        List<News> laid = new ArrayList<>();
+        laws.told("laid", laid::add);
+        int[] asked = {0};
+        laws.guard(n -> { asked[0]++; assertEquals("laid", n.what()); return true; }, "laid");
+        ticks(3);
+        laws.give(Gift.at(at(4.5, .5, 4.5), 0, BY).put("tnt", 5), 0);
+        over(g);
+        assertTrue(asked[0] > 0 && g.history.size() > 20);
+        assertTrue(laid.isEmpty(), () -> laid.size() + " laid where nothing may lie");
+    }
+
+    /** Two halves of what was one house a moment ago are one question, whoever takes what of them. */
+    @Test
+    void handsOnTwoHalvesOfOneHouse() {
+        ticks(3);
+        takes(4, 0, 0, 4, 3, 8);
+        laws.touched(at(4, 0, 0), at(4, 3, 8), BY);
+        ticks(12);
+        takes(0, 0, 4, 0, 2, 4);
+        takes(8, 0, 4, 8, 2, 4);
+        laws.touched(at(0, 0, 4), at(8, 2, 4), BY);
+        over(g);
+        assertEquals(0, g.engine.faults, () -> "" + g.engine.fault);
+        for (long v : g.engine.audit()) assertEquals(0, v);
     }
 
     /** What cannot be is refused by the call that says it, never later in a tick. */

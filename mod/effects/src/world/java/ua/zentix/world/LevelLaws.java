@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -177,8 +178,8 @@ final class LevelLaws implements Keeper {
     }
 
     /** Whether a mod's guard keeps this from the deed and has not been asked when it was worked out: then this land was not in memory. */
-    boolean kept(long deed, long at) {
-        return engine.answer(deed, at) == null && voice.keeps(deed, at);
+    boolean kept(Laws.Ask a) {
+        return engine.answer(a) == null && voice.keeps(a);
     }
 
     /** Something is given, to come in so many ticks; nothing follows within this call. */
@@ -459,6 +460,7 @@ final class LevelLaws implements Keeper {
         if (closed) return;
         long began = System.nanoTime();
         rested();
+        deeds.forget(engine.deeds(), engine.world());
         Map<Long, Long> there = new HashMap<>(onDisk);
         // what is written is sure only when the disk says so
         things.saved();
@@ -535,19 +537,18 @@ final class LevelLaws implements Keeper {
     }
 
     private void answer(List<Laws.Ask> asks) {
-        Map<Long, List<BlockPos>> by = new HashMap<>();
+        Map<Long, Set<BlockPos>> by = new HashMap<>();
+        List<Laws.Ask> here = new ArrayList<>();
         for (Laws.Ask a : asks) {
             // a claim mod would load the chunk to answer: what is not in memory is worked as if it were allowed, and asked when it is written. After a start land that was there gets its time to come back
-            if (hand.near(At.chunk(a.at()))) by.computeIfAbsent(a.deed(), d -> new ArrayList<>()).add(Hand.pos(a.at()));
-            else if (ticks > COMES_BACK) journal.hear(new Line.Answer(a.deed(), a.at(), voice.keeps(a.deed(), a.at())));
+            if (hand.near(At.chunk(a.at()))) {
+                here.add(a);
+                by.computeIfAbsent(a.deed(), d -> new LinkedHashSet<>()).add(Hand.pos(a.at()));
+            } else if (ticks > COMES_BACK) journal.hear(new Line.Answer(a.deed(), a.at(), a.lays(), voice.keeps(a)));
         }
-        by.forEach((deed, at) -> {
-            Set<BlockPos> may = new HashSet<>(hand.may(deed, at));
-            for (BlockPos p : at) {
-                long n = At.of(p.getX(), p.getY(), p.getZ());
-                journal.hear(new Line.Answer(deed, n, !may.contains(p) || voice.keeps(deed, n)));
-            }
-        });
+        Map<Long, Set<BlockPos>> may = new HashMap<>();
+        by.forEach((deed, at) -> may.put(deed, new HashSet<>(hand.may(deed, List.copyOf(at)))));
+        for (Laws.Ask a : here) journal.hear(new Line.Answer(a.deed(), a.at(), a.lays(), !may.get(a.deed()).contains(Hand.pos(a.at())) || voice.keeps(a)));
     }
 
     // ---- workers ----

@@ -28,6 +28,7 @@ import ua.zentix.base.api.Material;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.laws.core.At;
 import ua.zentix.laws.core.Held;
+import ua.zentix.laws.core.Laws;
 import ua.zentix.laws.core.Write;
 import ua.zentix.laws.core.Writer;
 
@@ -89,9 +90,9 @@ final class Hand implements Writer.Game {
     }
 
     @Override
-    public boolean keeps(long deed, long at) {
+    public boolean keeps(long deed, long at, boolean lays) {
         this.deed = deed;
-        return !may(deeds.cause(deed).may(), pos(at)) || !writer(deed).may(pos(at)) || laws.kept(deed, at);
+        return !may(deeds.cause(deed).may(), pos(at)) || !writer(deed).may(pos(at)) || laws.kept(new Laws.Ask(deed, at, lays));
     }
 
     /** Which of these a claim or a rule keeps from the deed: asked at once, for each question wakes every claim mod. */

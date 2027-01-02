@@ -13,7 +13,7 @@ final class Doing implements Deed {
     final long number;
     final Cause cause;
     volatile Values.G gift;
-    /** The tick in which it comes; 0: the world has not heard of it yet. */
+    /** The tick in which it comes; 0: the world has not heard of it yet. Below 0 it waits for the body that carries it, which is not in memory: so many ticks are left, and one more. */
     volatile long due;
     volatile boolean over;
     /** It came, and was not called off before. */
@@ -23,7 +23,7 @@ final class Doing implements Deed {
     /** Blocks it has gone through or crushes where it touches them: they go a tick before it. */
     volatile long[] bored = {};
 
-    Doing(Voice of, UUID id, Values.G gift, long due) { this.of = of; this.id = id; this.number = number(id); this.cause = gift.by(); this.gift = gift; this.due = due; }
+    Doing(Voice of, UUID id, Values.G gift, long due) { if (gift.at().frame() == null) at = Voice.block(gift.at().x(), gift.at().y(), gift.at().z()); this.of = of; this.id = id; this.number = number(id); this.cause = gift.by(); this.gift = gift; this.due = due; }
 
     /** The engine knows a deed by this. Nought is nobody's. */
     static long number(UUID id) {

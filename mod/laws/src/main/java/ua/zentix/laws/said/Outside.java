@@ -27,7 +27,7 @@ public interface Outside {
     /** Whose it is; never null. */
     Cause cause(long deed);
 
-    /** Where in the world that place of a frame is now, blocks; null: there is no such frame here. On the world's thread. */
+    /** Where in the world that place of a frame is now, blocks; null: it is not here now, and may come back; of one that is no more {@link Voice#gone} is told. On the world's thread. */
     double[] where(Place of);
     /** The code of what stands there now, or -1: that is not in memory. Any thread. */
     int at(long at);
@@ -41,7 +41,7 @@ public interface Outside {
      *
      * @param given by a mod; else it stood in the world, and was struck: of those it may be told later than it was
      */
-    default void burst(long deed, long at, String substance, double kg, boolean given) {}
+    default void burst(long deed, Cause by, long at, String substance, double kg, boolean given) {}
 
     /** A mod's ear or guard has failed: it is told to whoever reads the log, and all else goes on. */
     void failed(String what, Throwable t);

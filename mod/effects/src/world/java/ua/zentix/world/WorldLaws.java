@@ -8,6 +8,7 @@ import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.storage.EntityStorage;
 import net.neoforged.bus.api.EventPriority;
@@ -17,6 +18,7 @@ import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.level.ChunkDataEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
@@ -89,6 +91,10 @@ public final class WorldLaws {
         NeoForge.EVENT_BUS.addListener((ChunkEvent.Unload e) -> {
             if (e.getChunk() instanceof LevelChunk c && e.getLevel() instanceof ServerLevel level && of(level) != null) of(level).unloaded(c);
         });
+        NeoForge.EVENT_BUS.addListener((EntityLeaveLevelEvent e) -> {
+            Entity.RemovalReason why = e.getEntity().getRemovalReason();
+            if (why != null && why.shouldDestroy() && why != Entity.RemovalReason.CHANGED_DIMENSION && e.getLevel() instanceof ServerLevel level && of(level) != null) of(level).voice.gone(e.getEntity().getUUID());
+        });
         NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent e) -> e.addListener(new Substances.Reads()));
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> {
             if (asked) Why.register(e);
@@ -158,9 +164,10 @@ public final class WorldLaws {
          *
          * @param substance what it is made of; "heat": nothing but heat given at once
          * @param kg        of it; of heat as much as TNT with the same energy
+         * @param spoken    the same as the mod has said it: whom it spares ({@code "creatures"}, one body by its id) stands there alone
          * @param given     by a mod; else it stood in the world and was struck, and is told of when that is known
          */
-        void goesOff(ServerLevel level, BlockPos at, String substance, double kg, Cause cause, boolean given);
+        void goesOff(ServerLevel level, BlockPos at, String substance, double kg, Cause cause, ua.zentix.laws.v1.Cause spoken, boolean given);
     }
 
     private static final List<Burst> BURSTS = new CopyOnWriteArrayList<>();
@@ -170,8 +177,8 @@ public final class WorldLaws {
         BURSTS.add(does);
     }
 
-    static void goesOff(ServerLevel level, BlockPos at, String substance, double kg, Cause cause, boolean given) {
-        for (Burst b : BURSTS) b.goesOff(level, at, substance, kg, cause, given);
+    static void goesOff(ServerLevel level, BlockPos at, String substance, double kg, Cause cause, ua.zentix.laws.v1.Cause spoken, boolean given) {
+        for (Burst b : BURSTS) b.goesOff(level, at, substance, kg, cause, spoken, given);
     }
 
     /** Whether anything is under way in that world that can go on as it is. */

@@ -74,11 +74,12 @@ final class Pieces {
 
     /** All places in which something may come to lie, or from which it may fall on, are asked about together. */
     void asks(List<Lies> lies, List<Landed> landed, List<Rest> rests, Set<Long> gone) {
-        Map<Long, Set<Long>> ask = new TreeMap<>();
+        Map<Long, Set<Long>> ask = new TreeMap<>(), breaks = new TreeMap<>();
         for (Lies l : lies) for (int up = 0; up < UP; up++) { long at = At.of(At.x(l.place()), At.y(l.place()) + up, At.z(l.place())); if (At.y(at) < by.top && s.at(at) == 0) ask.computeIfAbsent(l.deed(), d -> new TreeSet<>()).add(at); }
         for (Landed l : landed) if (l.how() == Mails.How.LIES) for (int up = 0; up < UP; up++) { long at = At.of(At.x(l.place()), At.y(l.place()) + up, At.z(l.place())); if (At.y(at) < by.top && !by.stuff(s.at(at)).solid()) ask.computeIfAbsent(l.deed(), d -> new TreeSet<>()).add(at); }
-        for (Rest r : rests) if (s.at(r.at()) != 0 && !gone.contains(r.at())) ask.computeIfAbsent(r.deed(), d -> new TreeSet<>()).add(r.at());
-        s.kept(ask);
+        for (Landed l : landed) if (l.how() == Mails.How.LIES && s.at(l.place()) != 0 && !by.stuff(s.at(l.place())).solid()) breaks.computeIfAbsent(l.deed(), d -> new TreeSet<>()).add(l.place());
+        for (Rest r : rests) if (s.at(r.at()) != 0 && !gone.contains(r.at())) breaks.computeIfAbsent(r.deed(), d -> new TreeSet<>()).add(r.at());
+        s.kept(breaks, ask);
     }
     private static final int UP = 3;
 
@@ -113,7 +114,7 @@ final class Pieces {
     private void down(long deed, Write.Piece p, int code, int as, long mg, long place) {
         for (int up = 0; up < UP; up++) {
             long at = At.of(At.x(place), At.y(place) + up, At.z(place));
-            if (At.y(at) >= by.top || s.at(at) != 0 || laid.contains(at) || !s.kept(List.of(deed), List.of(at)).isEmpty()) continue;
+            if (At.y(at) >= by.top || s.at(at) != 0 || laid.contains(at) || !s.free(deed, at)) continue;
             laid.add(at);
             // what has burnt of it stays away: as a block it is whole again, and what it lacks comes from a name of its own
             s.lay(deed, at, p, as, mg);

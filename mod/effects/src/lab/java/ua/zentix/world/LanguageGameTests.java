@@ -96,7 +96,7 @@ public final class LanguageGameTests {
         List<Handle> all = List.of(laws.told("broken", n -> { if (n.cause().id().equals(by.id())) broken.add(n); }), laws.told("done", n -> { if (n.cause().id().equals(by.id())) done.add(n); }),
                 laws.guard(n -> n.at().toString().equals(there), "broken"));
         List<BlockPos> went = new ArrayList<>();
-        WorldLaws.onBurst((level, at, substance, kg, cause, given) -> { if (cause.event().equals(by.id())) went.add(at); });
+        WorldLaws.onBurst((level, at, substance, kg, cause, spoken, given) -> { if (cause.event().equals(by.id())) went.add(at); });
         Deed off = laws.give(charge(t, by, 100), 2);
         laws.give(charge(t, by, 8), 1);
         t.assertTrue(laws.deeds("stranger").size() == 2, "deeds: " + laws.deeds("stranger"));
@@ -173,7 +173,7 @@ public final class LanguageGameTests {
         var pig = t.spawnWithNoFreeWill(EntityType.PIG, new BlockPos(12, 2, 12));
         List<BlockPos> went = new ArrayList<>();
         Cause by = cause();
-        WorldLaws.onBurst((level, at, substance, kg, cause, given) -> { if (cause.event().equals(by.id())) went.add(at); });
+        WorldLaws.onBurst((level, at, substance, kg, cause, spoken, given) -> { if (cause.event().equals(by.id())) went.add(at); });
         Deed[] deed = new Deed[1];
         Thread other = Thread.ofPlatform().start(() -> deed[0] = laws.give(Gift.at(LawsOf.spot(pig), 0, by).put("tnt", 8), 1));
         try {

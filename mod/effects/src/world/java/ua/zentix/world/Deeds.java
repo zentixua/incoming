@@ -27,7 +27,11 @@ final class Deeds implements AutoCloseable {
     static final String GLASS = Base.ID + ":glass", RUBBLE = Base.ID + ":rubble";
 
     /** @param spoken as the mod has it, and {@code said} what it was given with; null: it was not given in the language */
-    private record Of(Cause cause, @Nullable ua.zentix.laws.v1.Cause spoken, byte @Nullable [] said) {}
+    private record Of(Cause cause, @Nullable ua.zentix.laws.v1.Cause spoken, byte @Nullable [] said) {
+        boolean waits() {
+            return said != null && Voice.waits(said);
+        }
+    }
 
     private final Ledger file;
     /** Entries at the start, the same deed said anew among them. */
@@ -84,6 +88,21 @@ final class Deeds implements AutoCloseable {
         return o.cause;
     }
 
+    /** For the game; of one that has been forgotten, as it was said. */
+    synchronized Cause ours(long deed, ua.zentix.laws.v1.Cause by) {
+        Of o = of.get(deed);
+        return o != null ? o.cause : ours(by, null);
+    }
+
+    /** Over for so long that nobody asks whose they were: what remembers them longest is the answer to "why", five minutes. The file is made anew at the next start. */
+    synchronized void forget(Set<Long> still, long tick) {
+        for (long n : still) over.remove(n);
+        of.entrySet().removeIf(e -> !still.contains(e.getKey()) && over.computeIfAbsent(e.getKey(), k -> tick) < tick - 12_000 && !e.getValue().waits());
+        over.keySet().retainAll(of.keySet());
+    }
+
+    private final Map<Long, Long> over = new HashMap<>();
+
     synchronized ua.zentix.laws.v1.Cause spoken(long deed) {
         Of o = of.get(deed);
         return o == null ? ua.zentix.laws.v1.Cause.of("world", new UUID(0, deed), null) : o.spoken != null ? o.spoken : spoken(o.cause);
@@ -126,7 +145,7 @@ final class Deeds implements AutoCloseable {
 
     /** At the start of a world: all others are over and nobody will ask for them. */
     synchronized void keep(Set<Long> still) {
-        of.keySet().retainAll(still);
+        of.entrySet().removeIf(e -> !still.contains(e.getKey()) && !e.getValue().waits());
         if (of.size() == lines) return;
         List<CompoundTag> left = new ArrayList<>();
         of.forEach((n, o) -> left.add(tag(n, o)));

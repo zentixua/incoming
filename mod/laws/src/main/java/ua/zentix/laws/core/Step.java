@@ -111,20 +111,24 @@ public final class Step implements Sees {
     public void own(Collection<Long> chunks) { if (!own.containsAll(chunks) && !of.owns(own, chunks)) throw Missing.own(chunks); }
     public Set<Long> own() { return own; }
 
-    /** Whether the deed may break these blocks or lay something there. Land away from memory cannot be asked about: the answer is yes, and it is asked when it is written. */
+    /** Which of these blocks the deed may not break. Land away from memory cannot be asked about: the answer is yes, and it is asked when it is written. */
     public Set<Long> kept(Collection<Long> deeds, Collection<Long> places) {
         Map<Long, Collection<Long>> by = new TreeMap<>();
         for (long d : deeds) by.put(d, places);
         return kept(by);
     }
     /** The same for many deeds, each with its places: every question is a way to the world's thread and back, which takes a tick, so a step asks all it will need at once. */
-    public Set<Long> kept(Map<Long, ? extends Collection<Long>> places) {
+    public Set<Long> kept(Map<Long, ? extends Collection<Long>> places) { return kept(places, Map.of()); }
+    /** Whether the deed may lay something there. */
+    public boolean free(long deed, long at) { return kept(Map.of(), Map.of(deed, List.of(at))).isEmpty(); }
+    /** All at once: what each would break, and where it would lay something. */
+    public Set<Long> kept(Map<Long, ? extends Collection<Long>> breaks, Map<Long, ? extends Collection<Long>> lays) {
         List<Ask> ask = new ArrayList<>();
         Set<Long> keeps = new HashSet<>();
-        for (var e : places.entrySet()) for (long at : e.getValue()) if (of.present(At.chunk(at), tick)) {
-            long d = e.getKey();
-            Boolean k = of.answer(d, at);
-            if (k == null) ask.add(new Ask(d, at)); else if (k) keeps.add(at);
+        for (boolean l : new boolean[]{false, true}) for (var e : (l ? lays : breaks).entrySet()) for (long at : e.getValue()) if (of.present(At.chunk(at), tick)) {
+            Ask a = new Ask(e.getKey(), at, l);
+            Boolean k = of.answer(a);
+            if (k == null) ask.add(a); else if (k) keeps.add(at);
         }
         if (!ask.isEmpty()) throw Missing.answers(ask);
         return keeps;

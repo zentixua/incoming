@@ -38,18 +38,28 @@ final class Buildings {
         for (var e : h.bored.entrySet()) if (!by.built(s.at(e.getKey())) && by.stuff(s.at(e.getKey())).form() != Stuff.Form.FIRM) land.computeIfAbsent(e.getValue(), d -> new TreeSet<>(Hangs.ORDER)).add(e.getKey());
         Set<Long> no = s.kept(land);
         land.forEach((d, l) -> { for (long a : l) if (!no.contains(a)) { new Came(List.of(a), List.of(), h).note(a, d, s.tick, Note.Why.CRUSHED); goes(d, a, 0, 0, 0, Set.of(), h); } });
-        // what one's own hands have taken: the building as it stood with it, whatever it falls into without
-        for (long a : h.absent.keySet()) if (!done.contains(a) && bore(s, by, a)) {
-            List<Long> was = before(s, by, a, h.absent.keySet()), now = new ArrayList<>();
-            Set<Awake> up = Collections.newSetFromMap(new IdentityHashMap<>());
-            Set<Long> in = new TreeSet<>(Hangs.ORDER);
-            for (long b : was) if (by.part(s, b) != 0 && !in.contains(b)) { in.addAll(building(b)); up.addAll(awake); }
-            now.addAll(in);
+        // what one's own hands have taken: the building as it stood with it, whatever it falls into without. Two that were one when they were last found, or are one now, are one question
+        List<Hand> hands = new ArrayList<>();
+        for (long a : h.absent.keySet()) if (hands.stream().noneMatch(o -> o.was.contains(a)) && bore(s, by, a)) {
+            Hand n = new Hand();
+            n.was.addAll(before(s, by, a, h.absent.keySet()));
+            for (long b : n.was) if (by.part(s, b) != 0 && !n.now.contains(b)) { n.now.addAll(building(b)); n.up.addAll(awake); }
+            for (var i = hands.iterator(); i.hasNext(); ) {
+                Hand o = i.next();
+                if (Collections.disjoint(o.now, n.now) && Collections.disjoint(o.was, n.was) && Collections.disjoint(o.up, n.up)) continue;
+                i.remove();
+                n.was.addAll(o.was);
+                n.now.addAll(o.now);
+                n.up.addAll(o.up);
+            }
+            hands.add(n);
+        }
+        for (Hand o : hands) {
+            done.addAll(o.was);
+            done.addAll(o.now);
             awake.clear();
-            awake.addAll(up);
-            done.addAll(was);
-            done.addAll(now);
-            if (!now.isEmpty()) todo.add(new One(now, h, was));
+            awake.addAll(o.up);
+            if (!o.now.isEmpty()) todo.add(new One(new ArrayList<>(o.now), h, o.was));
         }
         for (long a : all) if (!done.contains(a) && by.built(s.at(a))) { if (s.loose(a)) { alone.add(a); continue; } List<Long> l = building(a); done.addAll(l); todo.add(new One(l, h)); }
         lone(alone, h);
@@ -61,6 +71,9 @@ final class Buildings {
         on.stream().sorted(Comparator.comparing(a -> a.at()[0], Hangs.ORDER)).forEach(a -> leave(a, h));
         return gone;
     }
+
+    /** A building somebody has laid hands on: as it stood before, what stands of it, and how it was found if it is awake. */
+    private static final class Hand { final Set<Long> was = new TreeSet<>(Hangs.ORDER), now = new TreeSet<>(Hangs.ORDER); final Set<Awake> up = Collections.newSetFromMap(new IdentityHashMap<>()); }
 
     private static final int[][] D = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
     /** What hung together with that block before the hands of this tick came to it, or stood on it if it was land; the land they took from under it is listed with it. */
@@ -130,7 +143,7 @@ final class Buildings {
 
         One(List<Long> now, Hits h) { this(now, h, List.of()); }
         /** @param before as it stood before this tick's hands; empty: nobody has laid hands on it */
-        One(List<Long> now, Hits h, List<Long> before) {
+        One(List<Long> now, Hits h, Collection<Long> before) {
             this.now = now; this.h = h;
             awake = new ArrayList<>(Buildings.this.awake);
             awake.sort(Comparator.comparing(a -> a.at()[0], Hangs.ORDER));

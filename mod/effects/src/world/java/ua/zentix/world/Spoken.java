@@ -109,8 +109,8 @@ final class Spoken implements Outside {
     }
 
     @Override
-    public void burst(long deed, long at, String substance, double kg, boolean given) {
-        WorldLaws.goesOff(level, Hand.pos(at), substance, kg, deeds.cause(deed), given);
+    public void burst(long deed, Cause by, long at, String substance, double kg, boolean given) {
+        WorldLaws.goesOff(level, Hand.pos(at), substance, kg, deeds.ours(deed, by), by, given);
     }
 
     @Override
