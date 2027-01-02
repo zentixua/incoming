@@ -1420,6 +1420,35 @@ final class Stand {
     private static final double SWAY = 1.5;
 
     /**
+     * The share of that by what swings slower than the ground does: what hangs together swings as one, once in 0.05 s times its height to three quarters, and past half a second it adds the less of its own the slower it is (EN 1998-1, 4.3.3.2.2 and its spectra); the
+     * ground's own push is left to it, so nobody stands the better for being ever taller. Its height is that of its weight: twice as high as its middle lies over its foot. What is no plate, as a torch or a fence, neither joins nor counts. So all up to 21 blocks high has it whole.
+     */
+    private double[] slow() {
+        double[] less = new double[n];
+        Arrays.fill(less, 1);
+        boolean[] seen = new boolean[n];
+        int[] q = new int[n], to = {1, -1, dy, -dy, dz, -dz};
+        for (int s = 0; s < n; s++) if (here[s] && !ground[s] && !slight[s] && !seen[s]) {
+            int t = 0, lo = y[s];
+            long all = 0, high = 0;
+            seen[q[t++] = s] = true;
+            for (int h = 0; h < t; h++) {
+                int i = q[h];
+                lo = Math.min(lo, y[i]);
+                all += kg[i];
+                high += (long) kg[i] * y[i];
+                for (int o : to) {
+                    int j = there(cell[i] + o);
+                    if (j >= 0 && !ground[j] && !slight[j] && !seen[j]) seen[q[t++] = j] = true;
+                }
+            }
+            double tall = 2. * (high - lo * all) / Math.max(1, all) + 1, l = Math.max(1 / SWAY, Math.min(1, .5 / (.05 * Math.pow(tall, .75))));
+            for (int h = 0; h < t; h++) less[q[h]] = l;
+        }
+        return less;
+    }
+
+    /**
      * The same, said whole: its strongest push as a share of weight, how often a second it goes there and back, and how long. It grows as a gust does, and asks two of the three questions: each plate across it is pressed by its own weight's share, each foot tips or folds.
      * What does not pass what a thing bears moves it nowhere, however often; what does moves it a little with every swing (Newmark 1965, the block that slides), and it goes when that has added up to what it can give. So a quick shiver does less than a slow sway as
      * strong, and a long one more than a short one. 
@@ -1437,8 +1466,10 @@ final class Stand {
                 p = new Push(n, x, false); q = new Push(n, x, false);
                 p.swing = q.swing = swing; p.swings = q.swings = swings;
                 boolean[] land = land();
-                for (int i = 0; i < n; i++) if (!land[i]) q.force[i] = -(p.force[i] = kg[i]);
+                less = slow();
+                for (int i = 0; i < n; i++) if (!land[i]) q.force[i] = -(p.force[i] = Math.round(kg[i] * less[i]));
             }
+            double[] less;
             @Override boolean[] fails(double by) {
                 boolean[] go = null;
                 for (int i = 0; i < n; i++) if (here[i] && !ground[i] && !loose[i] && !crown[i]) for (int s = 1; s >= -1; s -= 2) {
@@ -1447,7 +1478,7 @@ final class Stand {
                     double m = 0;
                     for (int c = cell[i], d = 0; d < (slight[i] ? 1 : Break.DEEP) && there(c) >= 0 && stuff[grid[c]].solid(); c += o, d++) m += kg[grid[c]];
                     if (slight[i] && there(cell[i] + o) >= 0 && stuff[there(cell[i] + o)].solid()) continue;
-                    double pa = m * G * g * SWAY * by;
+                    double pa = m * less[i] * G * g * SWAY * by;
                     // so many swings as one that moves it as far as all of them
                     if (Break.breaks(Break.press(hollow, Stand.this.x[i], Stand.this.y[i], Stand.this.z[i], pa, pa * swing / 2 * Math.sqrt(swings), (x ? 0 : 4) + (s > 0 ? 0 : 1)))) { if (go == null) go = new boolean[n]; go[i] = true; }
                 }
