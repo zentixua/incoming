@@ -7,6 +7,7 @@
 layout(rgba16f, binding = 0) uniform image3D O;
 layout(binding = 2) uniform sampler3D PHI;
 uniform int MODE;
+uniform int LOOSE;      // trial: the correction is not held between the speeds round the place it came from
 vec3 k = vec3(0);
 // Whether blocks shut any part of a face of cell q.
 bool beside(ivec3 q) {
@@ -54,7 +55,7 @@ void main() {
         if (!own1 && (!locate(b, q) || br[b].org.w != br[bi].org.w)) { r[a] = one; continue; }      // the coarser cells round it are no bounds for finer ones
         q[a] += .5; ivec3 s = min(ivec3(floor(q - .5)), 15); float lo = 1e9, hi = -1e9;
         for (int i = 0; i < 8; i++) { float v = texelFetch(U, tex(b, s + oct(i)), 0)[a]; lo = min(lo, v); hi = max(hi, v); }
-        r[a] = clamp(f, lo, hi);
+        r[a] = LOOSE == 1 ? f : clamp(f, lo, hi);
     }
     if (only >= 0) { vec4 o = imageLoad(O, tex(bi, c)); o[only] = r[only]; r = o; }
     imageStore(O, tex(bi, c), unrounded(r, tex(bi, c)));
