@@ -13,7 +13,7 @@ import ua.zentix.incoming.registry.ModAttachments;
 import java.util.function.LongSupplier;
 
 /**
- * Pace of the mod's background chunk loads from disk (ruin settlement, the zone behind a nuclear wave). Vanilla decodes
+ * Pace of the mod's background chunk loads from disk (ruin settlement). Vanilla decodes
  * a chunk read from disk on the server thread ({@code ChunkMap.scheduleChunkLoad}: {@code ChunkSerializer.read} on the
  * main-thread executor), between ticks, and keeps running such tasks up to 50 ms after a tick ends
  * ({@code MinecraftServer.delayedTasksMaxNextTickTimeNanos}), past the next tick's scheduled start. Loads requested in

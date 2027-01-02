@@ -1749,7 +1749,7 @@ public final class NuclearGameTests {
                 if (plannedBefore[0] <= 0) failure = "the ruins were not prepared during the flight";
                 else if (w.scars().ruinStats()[0] == 0) failure = "not a single chunk fell into place according to a ready-made plan";
                 else if (glassGone[0] > due + 2) failure = "the ruins lagged behind the front: glass was broken through " + (glassGone[0] - due) + " tick after the wave arrives";
-                else if (left(h, w, d) > 0 || w.prep().heldTiles() > 0) {
+                else if (left(h, w, d) > 0) {
                     // we wait until preparation releases the ticket; didn’t let go by the deadline - failure with her score lower, not a timeout
                     if (level.getGameTime() <= now + 850) return;
                 } else {
@@ -1766,7 +1766,7 @@ public final class NuclearGameTests {
             }
             if (failure != null || level.getGameTime() > now + 850) {
                 String state = "ready " + plannedBefore[0] + ", according to plan " + w.scars().ruinStats()[0] + ", left here " + (d == null ? -1 : left(h, w, d)) + " of " + w.prep().plannedChunks()
-                        + ", squares " + w.prep().heldTiles() + ", detonation " + (d != null) + ", glass " + glassGone[0];
+                        + ", detonation " + (d != null) + ", glass " + glassGone[0];
                 unwatch.run();
                 IncomingConfig.SERVER.nukeEffectsScale.set(scale);
                 NuclearWorld.useClock(level.getServer(), new WorkClock());
@@ -2176,7 +2176,7 @@ public final class NuclearGameTests {
                 q.scanLoaded(rawAt(h, far, 0, 15, 0.025f));
             }
             q.scanLoaded(d, plans);
-            // the zone behind the wave takes no new squares while this waits (NuclearPrep.load)
+            // the plans from disk leave half the pool to these while they wait (NuclearPrep)
             h.assertTrue(q.seenWaiting(), "loaded chunks not yet snapshotted: ruins in view must count as waiting");
             long due = ScarQueue.due(d, seen.getPos()), ruined = -1;
             WorkClock clock = WorkClock.counting(1_000_000);

@@ -376,7 +376,7 @@ public final class RuinBackgroundGameTests {
                 java.util.Optional.empty(), false));
         h.onEachTick(() -> {
             boolean detonated = events.detonations().stream().anyMatch(x -> x.burst().distanceTo(target) < 20);
-            boolean midZone = detonated && (w.prep().heldTiles() > 0 || w.prep().plannedChunks() > 0 || w.scars().size() > 0);
+            boolean midZone = detonated && (w.prep().plannedChunks() > 0 || w.scars().size() > 0);
             if (!midZone) {
                 if (level.getGameTime() > now + 850) {
                     throw new net.minecraft.gametest.framework.GameTestAssertException("the zone behind the wave never started: detonation " + detonated);
@@ -388,11 +388,11 @@ public final class RuinBackgroundGameTests {
             boolean stopped = NuclearWorld.onServerStopping(level.getServer());
             List<String> held = ruinTickets(level);
             long threads = ruinThreadsLeft();
-            String left = "squares " + w.prep().heldTiles() + ", in preparation " + w.prep().plannedChunks() + ", in line " + w.scars().size()
+            String left = "in preparation " + w.prep().plannedChunks() + ", in line " + w.scars().size()
                     + ", ticket ruins " + held + ", streams of ruins " + threads;
             h.assertTrue(stopped, "background threads did not stop within the time limit; " + left);
             h.assertTrue(ua.zentix.incoming.nuclear.world.RuinWorkers.stopped() && threads == 0, "streams of ruins remained; " + left);
-            h.assertTrue(w.prep().heldTiles() == 0 && w.prep().plannedChunks() == 0 && w.scars().size() == 0 && held.isEmpty(), "after stopping there is still work left: " + left);
+            h.assertTrue(w.prep().plannedChunks() == 0 && w.scars().size() == 0 && held.isEmpty(), "after stopping there is still work left: " + left);
             h.succeed();
         });
     }
@@ -1851,7 +1851,7 @@ public final class RuinBackgroundGameTests {
                         since[0] = now;
                     }
                     for (ChunkPos c : far) if (w.scars().pendingPlan(det[0].id(), c.toLong())) planned.add(c.toLong());
-                    if (w.prep().plannedChunks() > 0 || w.prep().heldTiles() > 0) {
+                    if (w.prep().plannedChunks() > 0) {
                         // titles from the disk, loading chunks and plans - according to the wall clock: zone by wave - at the pace of the game
                         //  (server GameTest on CI ticks without pauses, ~2000 tick/s, and the deadline ends before reading from the disk)
                         gamePace(tickAt);
@@ -1861,7 +1861,7 @@ public final class RuinBackgroundGameTests {
                                 left.append(' ').append(c).append(w.scars().pendingPlan(det[0].id(), c.toLong()) ? " the plan is waiting" : "")
                                         .append(chunks.getChunkNow(c.x, c.z) != null ? " in memory" : "").append(w.scars().ruined(det[0].id(), c.toLong()) ? " ruins" : "");
                             }
-                            h.fail("preparation did not end for 2400 tick after the explosion: plans " + w.prep().plannedChunks() + ", squares " + w.prep().heldTiles() + ";" + left);
+                            h.fail("preparation did not end for 2400 tick after the explosion: plans " + w.prep().plannedChunks() + ";" + left);
                         }
                         return;
                     }
@@ -1885,155 +1885,6 @@ public final class RuinBackgroundGameTests {
                     if (after.size() < around.size()) return;
                     for (ChunkPos c : around) {
                         h.assertTrue(before.get(c.toLong()).equals(after.get(c.toLong())), "chunk " + c + " pre-generated: " + before.get(c.toLong()) + " → " + after.get(c.toLong()));
-                    }
-                    h.succeed();
-                }
-                default -> {
-                }
-            }
-        });
-    }
-
-    /**
-     * Stopping on the heap (the live volume of the heap after assemblies is above the limit): ruins are no longer built in advance, but the ready-made plans
-     *  do not disappear - zone after wave loads their chunks (otherwise the ready-made plans remain “unplaced”). A chunk without a plan zone
-     *  does not load: the lane C to the west
-     *  becomes whole only after stopping, it has no plan, and its chunks are never fully loaded (
-     *  for two chunks around itself is only fully loaded by ticket queues of ruins at loaded chunks, C - further).
-     */
-    @GameTest(template = "range", timeoutTicks = 8000, batch = "nuke_zone_heap", skyAccess = true, manualOnly = true)
-    public static void heapStopZoneLoadsOnlyPlanned(GameTestHelper h) {
-        ServerLevel level = h.getLevel();
-        var chunks = level.getChunkSource();
-        // its own place far away, where no check goes: batch GameTest go on the same places of the platforms, and chunks
-        //  in 120 chunks from the platform loaded completely the previous batch of the full run - the windows of the strip C were intact on the
-        //  disk before preparation (places far from other checks - until 6000 blocks diagonally and 12000 blocks along axes)
-        ChunkPos t = new ChunkPos(h.absolutePos(NuclearGameTests.CENTER).offset(-9000, 0, -9000));
-        LongOpenHashSet whole = new LongOpenHashSet();
-        for (int dx = -4; dx <= 4; dx++) {
-            for (int dz = -4; dz <= 4; dz++) whole.add(ChunkPos.asLong(t.x + dx, t.z + dz));
-        }
-        for (int dx = 3; dx <= 8; dx++) {
-            for (int dz = -3; dz <= 3; dz++) whole.add(ChunkPos.asLong(t.x + dx, t.z + dz));
-        }
-        for (long c : whole) level.getChunk(ChunkPos.getX(c), ChunkPos.getZ(c));
-        Vec3 target = new Vec3(t.getMiddleBlockX() + 0.5,
-                level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, t.getMiddleBlockX(), t.getMiddleBlockZ()), t.getMiddleBlockZ() + 0.5);
-        // B: the window is intact on disk before preparation - plan from disk
-        List<ChunkPos> far = new ArrayList<>();
-        for (int dx = 5; dx <= 6; dx++) {
-            for (int dz = -1; dz <= 1; dz++) far.add(new ChunkPos(t.x + dx, t.z + dz));
-        }
-        // C: the window will become whole after stopping (the G stripe is generated). Full loading without a zone - no further than 6 chunks
-        //  from the target (detonation site 9×9 and ticket queue of ruins with neighbors of radius 2), so chunks G from 7 and further
-        //  are loaded completely only if the zone takes them
-        List<ChunkPos> west = new ArrayList<>(), strip = new ArrayList<>(), never = new ArrayList<>();
-        for (int dx = -8; dx <= -7; dx++) {
-            for (int dz = -1; dz <= 1; dz++) west.add(new ChunkPos(t.x + dx, t.z + dz));
-        }
-        for (int dx = -10; dx <= -5; dx++) {
-            for (int dz = -3; dz <= 3; dz++) {
-                strip.add(new ChunkPos(t.x + dx, t.z + dz));
-                if (dx <= -7) never.add(new ChunkPos(t.x + dx, t.z + dz));
-            }
-        }
-        List<ChunkPos> around = new ArrayList<>(strip);
-        for (long c : whole) around.add(new ChunkPos(c));
-        java.util.Map<Long, String> before = new java.util.concurrent.ConcurrentHashMap<>();
-        double scale = ua.zentix.incoming.IncomingConfig.SERVER.nukeEffectsScale.get();
-        List<String> waited = java.util.Collections.synchronizedList(new ArrayList<>());
-        boolean[] prepared = {false}, stopped = {false};
-        Runnable unwatch = NuclearGameTests.watchLog(line -> {
-            if (line.contains("unplaced")) waited.add(line);
-            if (line.startsWith("Ruins for strike #") && line.contains(" ready:")) prepared[0] = true;
-            if (line.contains("no more ruins are pre-built")) stopped[0] = true;
-        });
-        StrikeGameTests.afterTest(h, () -> {
-            unwatch.run();
-            ua.zentix.incoming.IncomingConfig.SERVER.nukeEffectsScale.set(scale);
-            NuclearStrikes.resetForTest(level);
-        });
-        NuclearWorld w = NuclearWorld.get(level);
-        ua.zentix.incoming.nuclear.NuclearEvents events = ua.zentix.incoming.nuclear.NuclearEvents.get(level);
-        int[] stage = {0};
-        long[] since = {0}, tickAt = {0};
-        Detonation[] det = {null};
-        LongOpenHashSet planned = new LongOpenHashSet();
-        h.onEachTick(() -> {
-            long now = level.getGameTime();
-            switch (stage[0]) {
-                case 0 -> {
-                    if (!unloaded(level, around)) return;
-                    for (ChunkPos c : around) readStatus(level, c, before);
-                    stage[0] = 1;
-                }
-                case 1 -> {
-                    if (before.size() < around.size()) return;
-                    for (long c : whole) h.assertTrue("minecraft:full".equals(before.get(c)), "chunk " + new ChunkPos(c) + " not whole on disk: " + before.get(c));
-                    for (ChunkPos c : west) {
-                        boolean partial = false;
-                        for (int dx = -2; dx <= 2; dx++) {
-                            for (int dz = -2; dz <= 2; dz++) partial |= !"minecraft:full".equals(before.get(ChunkPos.asLong(c.x + dx, c.z + dz)));
-                        }
-                        h.assertTrue(partial, "chunk window C " + c + " whole on disk before preparation: he will have a plan, the case is not the same");
-                    }
-                    ua.zentix.incoming.IncomingConfig.SERVER.nukeEffectsScale.set(0.25);
-                    events.schedule(new ua.zentix.incoming.nuclear.NuclearEvents.ScheduledStrike(events.nextId(), target, 1, false, now, now + 2400, target,
-                            java.util.Optional.empty(), true));
-                    since[0] = now;
-                    stage[0] = 2;
-                }
-                case 2 -> {
-                    if (now - since[0] > 2300) h.fail("the ruins are not ready in advance for 2300 flight tick");
-                    // plans from the disk build background flows according to the wall clock: flight - at the pace of the game, until they are ready
-                    if (!prepared[0]) {
-                        gamePace(tickAt);
-                        return;
-                    }
-                    h.assertTrue(w.prep().plannedChunks() > 0, "the ruins are ready in advance, but there are no plans");
-                    w.prep().stopAllForHeap();
-                    for (ChunkPos c : strip) level.getChunk(c.x, c.z);
-                    stage[0] = 3;
-                }
-                case 3 -> {
-                    // lane G is generated and is no longer fully loaded (before detonation it is kept below full load
-                    //  area of the detonation): the zone sees the windows C intact, but can only load them
-                    if (events.detonations().stream().anyMatch(x -> x.burst().distanceTo(target) < 20)) h.fail("detonation before the G strip dropped below full load");
-                    for (ChunkPos c : strip) if (chunks.getChunkNow(c.x, c.z) != null) return;
-                    stage[0] = 4;
-                }
-                case 4 -> {
-                    if (det[0] == null) {
-                        det[0] = events.detonations().stream().filter(x -> x.burst().distanceTo(target) < 20).findFirst().orElse(null);
-                        if (det[0] == null) {
-                            if (now - since[0] > 2700) h.fail("no explosion");
-                            return;
-                        }
-                        h.assertTrue(stopped[0], "there is no stop on the heap in the log");
-                        for (ChunkPos c : far) h.assertTrue(chunks.getChunkNow(c.x, c.z) == null, "chunk " + c + " in memory when detonated: the plan is not from the disk, the case is not the same");
-                        since[0] = now;
-                    }
-                    for (ChunkPos c : never) h.assertTrue(chunks.getChunkNow(c.x, c.z) == null, "zone loaded chunk " + c + " without a plan after stopping on a heap");
-                    for (ChunkPos c : far) if (w.scars().pendingPlan(det[0].id(), c.toLong())) planned.add(c.toLong());
-                    if (w.prep().plannedChunks() > 0 || w.prep().heldTiles() > 0) {
-                        gamePace(tickAt);
-                        if (now - since[0] > 2400) {
-                            StringBuilder left = new StringBuilder();
-                            for (ChunkPos c : far) {
-                                left.append(' ').append(c).append(w.scars().pendingPlan(det[0].id(), c.toLong()) ? " the plan is waiting" : "")
-                                        .append(chunks.getChunkNow(c.x, c.z) != null ? " in memory" : "").append(w.scars().ruined(det[0].id(), c.toLong()) ? " ruins" : "");
-                            }
-                            h.fail("after stopping on the heap, ready plans did not wait for the zone beyond 2400 tick: plans " + w.prep().plannedChunks() + ", squares " + w.prep().heldTiles() + ";" + left);
-                        }
-                        return;
-                    }
-                    h.assertTrue(planned.size() == far.size(), "not all B chunks have a plan from disk: " + planned.size() + " from " + far.size());
-                    for (ChunkPos c : far) {
-                        LevelChunk chunk = level.getChunk(c.x, c.z);
-                        h.assertTrue(chunk.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) == det[0].id(), "at the chunk " + c + " with the plan there are no ruins: the zone did not load it");
-                    }
-                    for (String line : waited) {
-                        h.assertFalse(line.startsWith("Ruins for detonation #" + det[0].id() + ": unplaced") && !line.contains("in the zone behind the wave 0,"), "zone plans are gone: " + line);
                     }
                     h.succeed();
                 }
@@ -2097,42 +1948,5 @@ public final class RuinBackgroundGameTests {
                 new net.minecraft.nbt.visitors.FieldSelector(net.minecraft.nbt.StringTag.TYPE, "Status"));
         level.getChunkSource().chunkMap.chunkScanner().scanChunk(c, f).whenComplete((v, e) -> out.put(c.toLong(),
                 e != null ? "error " + e : f.getResult() instanceof net.minecraft.nbt.CompoundTag tag ? tag.getString("Status") : "no"));
-    }
-
-    /**
-     * The square of the zone behind the wave is skipped only if all its chunks are fully loaded now: a chunk in memory lowered
-     *  below full loading (the edge of the loaded world) does not cover the square (gate 6: a row of 11 chunks at the edge was left without ruins).
-     */
-    @GameTest(template = "range", timeoutTicks = 1200, batch = "nuke_tile_full", skyAccess = true, manualOnly = true)
-    public static void tileWithDemotedChunkIsNotFull(GameTestHelper h) {
-        ServerLevel level = h.getLevel();
-        // a square for +40 chunks is generated in the background: test - at the pace of the game (otherwise the period ends before the generation for CI)
-        StrikeGameTests.gameSpeed(h);
-        var chunks = level.getChunkSource();
-        ChunkPos base = new ChunkPos(h.absolutePos(BlockPos.ZERO));
-        ChunkPos centre = new ChunkPos(base.x + 40, base.z);
-        ChunkPos ring = new ChunkPos(centre.x + 2, centre.z);
-        StrikeGameTests.afterTest(h, () -> {
-            chunks.removeRegionTicket(TicketType.FORCED, centre, 2, centre);
-            chunks.removeRegionTicket(TicketType.FORCED, centre, 1, centre);
-        });
-        chunks.addRegionTicket(TicketType.FORCED, centre, 2, centre);
-        int[] stage = {0};
-        h.onEachTick(() -> {
-            if (stage[0] == 0 && NuclearPrep.tileFull(level, centre)) {
-                // the edge of the square drops below full load, but remains in memory
-                chunks.addRegionTicket(TicketType.FORCED, centre, 1, centre);
-                chunks.removeRegionTicket(TicketType.FORCED, centre, 2, centre);
-                stage[0] = 1;
-            }
-        });
-        h.succeedWhen(() -> {
-            h.assertTrue(stage[0] == 1, "the square has not loaded completely yet");
-            h.assertTrue(chunks.getChunkNow(ring.x, ring.z) == null, "the edge of the square is still fully loaded");
-            var holder = chunks.chunkMap.getVisibleChunkIfPresent(ring.toLong());
-            h.assertTrue(holder != null && holder.getChunkIfPresentUnchecked(ChunkStatus.FULL) instanceof LevelChunk,
-                    "the edge of the square is unloaded, not lowered: not checked");
-            h.assertFalse(NuclearPrep.tileFull(level, centre), "a square with a chunk lower than full loading is considered full");
-        });
     }
 }

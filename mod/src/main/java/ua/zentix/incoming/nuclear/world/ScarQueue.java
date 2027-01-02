@@ -76,7 +76,7 @@ public final class ScarQueue {
         boolean waitsNeighbours;
         /** Awaited neighbor radius ({@link #waitNeighbours}; 0 if chunk itself below full loading). */
         int needs;
-        /** Neighbor ticket for released zone square ({@link #holdForTile}): included in {@link #tileHolds}. */
+        /** Neighbor ticket for a chunk of {@link FarZone} or {@link RuinSettle} let go ({@link #holdForTile}): included in {@link #tileHolds}. */
         boolean tileHold;
         /**
          * First request to send unruined chunk to player after wave ({@link #withholds}; {@link Long#MIN_VALUE} means
@@ -234,11 +234,9 @@ public final class ScarQueue {
     private long diagTick = Long.MIN_VALUE;
     private String diagSource = "";
 
-    /** Maximum simultaneous neighbor tickets for released zone squares ({@link #holdForTile}). */
+    /** Maximum simultaneous neighbor tickets of {@link #holdForTile}. */
     private static final int TILE_HOLDS = 64;
     private int tileHolds;
-    /** Peak simultaneous {@link #tileHolds} (“DIAG” line). */
-    private int tileHoldsPeak;
 
     /** Neighbor radius awaited by replacement returning {@code WAIT} ({@link RuinPlan#waitsNeighbours}). */
     private int waitRadius;
@@ -457,11 +455,9 @@ public final class ScarQueue {
     }
 
     /**
-     * Prepared ruins no longer needed (chunks released); log summary.
+     * Prepared ruins kept no longer; log summary. Their chunks get ruins when they load, for a player or for {@link RuinSettle}.
      *
-     * @param zone behind-wave zone chunks ({@link NuclearPrep}): ready-plan chunks loaded by zone; plans remain only if
-     *              zone ended earlier (deadline, memory); beyond edge, previously in-memory preparation chunk unloaded
-     *              before wave: ruins applied on load
+     * @param zone heavy-zone chunks ({@link NuclearPrep})
      */
     public void dropPrepared(int detonation, java.util.function.LongPredicate zone) {
         Long2ObjectOpenHashMap<RuinPlan> left = prepared.remove(detonation);
@@ -476,7 +472,6 @@ public final class ScarQueue {
                 if (inQueue) queued++;
                 if (!zone.test(c)) continue;
                 inZone++;
-                // examples from zone behind wave: beyond edge chunks intentionally await load
                 if (shown++ < 5) some.append(shown > 1 ? ", " : "").append(new ChunkPos(c)).append(inQueue ? " queued" : "");
             }
             Incoming.LOG.info("Ruins for detonation #{}: unplaced {} chunks (in the zone behind the wave {}, beyond its edge {}), queued {}{}", detonation,
@@ -505,10 +500,7 @@ public final class ScarQueue {
 
     /**
      * Ruins a player sees are waiting: due chunks in view not yet ruined, or chunks loaded at a detonation still to
-     * snapshot or to enqueue from their in-view part. The zone behind the wave ({@link NuclearPrep}) takes no new
-     * squares meanwhile: their disk loads finish on the server thread between ticks and kept every tick late for the
-     * first 1.5 s after 250 kt (Zearth r4 run4, 08.11: ticks 65-120 ms instead of 50), which left visible ruins on
-     * the short busy deadline.
+     * snapshot or to enqueue from their in-view part. The plans from disk leave half the pool to them meanwhile ({@link NuclearPrep}).
      */
     public boolean seenWaiting() {
         if (!readySeen.isEmpty() || seenWaitsPool()) return true;
@@ -594,14 +586,8 @@ public final class ScarQueue {
             hold(level, j, j.needs);
             j.tileHold = true;
             tileHolds++;
-            tileHoldsPeak = Math.max(tileHoldsPeak, tileHolds);
         }
         return true;
-    }
-
-    /** Current/peak holds for released squares (“DIAG” line). */
-    public String tileHoldsDiag() {
-        return "now " + tileHolds + ", peak " + tileHoldsPeak + " of " + TILE_HOLDS;
     }
 
     /**
@@ -690,8 +676,8 @@ public final class ScarQueue {
         // no mark means no prior detonation; getData would attach mark 0 to every in-range chunk
         int applied = chunk.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0);
         if (d.id() <= applied) {
-            // ruined already, by this detonation or a newer one: this detonation's prepared plan is never taken, and a
-            // pending plan holds its zone square behind the wave until the zone's hold ends (NuclearPrep.releaseDone)
+            // ruined already, by this detonation or a newer one: this detonation's prepared plan is never taken, and would
+            // keep its memory and the preparation to the end of their time
             Long2ObjectOpenHashMap<RuinPlan> plans = prepared.get(d.id());
             if (plans != null && plans.remove(chunk.getPos().toLong()) != null && NukeDiag.ON) {
                 Incoming.LOG.info("DIAG prepared plan of {} dropped: its mark {} is not below detonation #{}", chunk.getPos(), applied, d.id());
@@ -959,7 +945,6 @@ public final class ScarQueue {
         jobs.values().forEach(j -> release(level, j));
         underHold.clear();
         tileHolds = 0;
-        tileHoldsPeak = 0;
         scans.clear();
         prepared.clear();
         tallies.clear();
@@ -1460,7 +1445,6 @@ public final class ScarQueue {
             if (tile) {
                 job.tileHold = true;
                 tileHolds++;
-                tileHoldsPeak = Math.max(tileHoldsPeak, tileHolds);
             }
         }
         job.waitsNeighbours = true;

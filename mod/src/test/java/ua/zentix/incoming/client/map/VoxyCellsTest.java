@@ -31,15 +31,15 @@ class VoxyCellsTest {
         // 1080 lines, field of view 70
         double pixels = 771;
         Vec3 eye = new Vec3(8, 70, 0);
-        assertEquals(0, VoxyCells.drawn(new Vec3(8, 70, -300), eye, pixels, 64));
-        assertEquals(1, VoxyCells.drawn(new Vec3(8, 70, -1000), eye, pixels, 64));
-        assertEquals(2, VoxyCells.drawn(new Vec3(8, 70, -2000), eye, pixels, 64));
-        assertEquals(0, VoxyCells.drawn(new Vec3(8, 70, -1000), eye, pixels * 8, 64), "through a spyglass");
-        assertEquals(2, VoxyCells.drawn(new Vec3(8, 70, -1000), eye, pixels, 128), "its owner has set it coarser");
-        assertEquals(4, VoxyCells.drawn(new Vec3(8, 70, -60000), eye, pixels, 64));
-        assertEquals(0, VoxyCells.drawn(eye, eye, pixels, 64));
+        assertEquals(0, VoxyCells.drawn(new Vec3(8, 70, -300), eye, pixels, 57.6));
+        assertEquals(1, VoxyCells.drawn(new Vec3(8, 70, -1000), eye, pixels, 57.6));
+        assertEquals(2, VoxyCells.drawn(new Vec3(8, 70, -2000), eye, pixels, 57.6));
+        assertEquals(0, VoxyCells.drawn(new Vec3(8, 70, -1000), eye, pixels * 8, 57.6), "through a spyglass");
+        assertEquals(2, VoxyCells.drawn(new Vec3(8, 70, -1000), eye, pixels, 115.2), "its owner has set it coarser");
+        assertEquals(4, VoxyCells.drawn(new Vec3(8, 70, -60000), eye, pixels, 57.6));
+        assertEquals(0, VoxyCells.drawn(eye, eye, pixels, 57.6));
         // 720 lines, the far end of the lab street: 63.5 pixels by this sum, and Voxy splits it
-        assertEquals(1, VoxyCells.drawn(new Vec3(8, 70, -1100), new Vec3(8, 130, 8), 514, 64));
+        assertEquals(1, VoxyCells.drawn(new Vec3(8, 70, -1100), new Vec3(8, 130, 8), 514, 57.6));
     }
 
     /** Leaves and grass far away have the colour of the biome Voxy noted, whatever the client knows of the place. */
