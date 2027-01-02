@@ -1,6 +1,7 @@
 import java.util.Locale;
 import java.util.Scanner;
 import ua.zentix.incoming.nuclear.model.ArrivalTable;
+import ua.zentix.incoming.nuclear.model.CloudModel;
 import ua.zentix.incoming.nuclear.model.FireballModel;
 import ua.zentix.incoming.nuclear.model.FrontProfile;
 import ua.zentix.incoming.nuclear.model.HobBlast;
@@ -16,6 +17,7 @@ class PhaseProbe {
         double wind = Double.parseDouble(args[5]), direction = Double.parseDouble(args[6]);
         double x = Double.parseDouble(args[7]), ground = Double.parseDouble(args[8]), z = Double.parseDouble(args[9]);
         double event = Double.parseDouble(args[10]);
+        double end = MushroomModel.shape(CloudModel.stabilizationSeconds(yield), yield, hob, surface).top();
         double radius = FireballModel.maxRadius(yield, surface) * scale;
         // Same front law as Detonation; fixed integration extent makes this an approximate arrival diagnostic.
         // The capture gate keeps a +/-1 s window and requires the actual visible wave in independent review.
@@ -27,9 +29,10 @@ class PhaseProbe {
             while (input.hasNextDouble()) {
                 double tick = input.nextDouble(), distance = input.nextDouble();
                 double seconds = Math.max(1e-6, (tick - event) / (20 * scale));
-                MushroomModel.Shape shape = MushroomModel.shape(seconds, yield, hob, surface, 0, null);
+                MushroomModel.Shape shape = MushroomModel.shape(seconds, yield, hob, surface);
                 if (shape == null) throw new IllegalArgumentException("No model cloud at " + seconds);
-                double drift = wind * seconds * scale * MushroomModel.driftShare(shape.capY(), shape.endTop());
+                // (est.) the wind carries the cap the slower the lower it still is: the drawn cloud drifts in the engine's air, and the gate asks only that the cap is in the frame
+                double drift = wind * seconds * scale * Math.clamp(shape.capY() / end, 0, 1);
                 System.out.printf("%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f%n",
                         tick, x + Math.cos(direction) * drift, ground + shape.capY() * scale,
                         z + Math.sin(direction) * drift, ground + shape.top() * scale,

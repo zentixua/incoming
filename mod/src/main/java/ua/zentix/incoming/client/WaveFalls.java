@@ -89,6 +89,10 @@ import ua.zentix.scene.view.ShaderPack;
  * ({@link Bare}). Render thread, but for the cutting.
  */
 public final class WaveFalls {
+    static {
+        LeftWorld.level(WaveFalls::clear);
+    }
+
     /**
      * The smallest thing cut takes about so many pixels, 3 to this; farther off cells of two, four, eight, sixteen blocks go as one, so that at any distance a
      * house still falls apart in as many pieces as the eye tells. What falls by fewer than {@link #LEAST} pixels only changes to its ruins.

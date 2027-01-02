@@ -19,7 +19,7 @@ class FlashSectionsTest {
     void aWorldThatIsLeftWaitsForNothing() {
         FlashSections.holdForTest(burst(0, false));
         assertFalse(FlashSections.idle());
-        FlashSections.left();
+        FlashSections.reset();
         assertTrue(FlashSections.idle());
     }
 

@@ -3945,6 +3945,16 @@ public final class StrikeGameTests {
         VirtualFlights.get(level).clear(level, p -> p.getUUID().equals(id));
     }
 
+    /** One tick of the game's length: for what works beside the ticks, which go by here as fast as they can. A mod may have left the thread interrupted, and then it would not wait at all. */
+    static void pause() {
+        Thread.interrupted();
+        try {
+            Thread.sleep(50);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     /**
      * Cleanup after the test — both when it passed and when it failed or timed out (in {@code succeedWhen} it would run
      * only after success). Public: other test classes and flight scenarios use it as well.

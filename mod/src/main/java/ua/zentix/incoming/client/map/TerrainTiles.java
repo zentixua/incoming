@@ -15,6 +15,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.client.LeftWorld;
 import ua.zentix.incoming.client.far.GroundChanges;
 import ua.zentix.incoming.compat.LodSections;
 import ua.zentix.incoming.registry.ModItems;
@@ -67,6 +68,10 @@ import java.util.concurrent.TimeUnit;
  * Tiles live while the world is open; least recently displayed are evicted.
  */
 public final class TerrainTiles {
+    static {
+        LeftWorld.session(TerrainTiles::reset);
+    }
+
     static final int SIZE = 64;
     private static final int SIZE_BITS = 6;
     /** Largest tile: 1024 blocks (16 blocks per pixel). */

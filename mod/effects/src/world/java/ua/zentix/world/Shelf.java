@@ -66,6 +66,19 @@ final class Shelf implements Journal.Disk, AutoCloseable {
         }
     }
 
+    boolean has(String file) {
+        return Files.exists(folder.resolve(file));
+    }
+
+    @Override
+    public synchronized void aside(String file, int version) throws IOException {
+        if (file.equals("log")) log.close();
+        Path at = folder.resolve(file);
+        if (Files.exists(at)) Files.move(at, folder.resolve(file + ".of-" + version), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        folderSure();
+        if (file.equals("log")) log = open();
+    }
+
     /** That a file has another place is sure only with its folder; Windows cannot open one and needs no such call. */
     private void folderSure() {
         try (FileChannel c = FileChannel.open(folder, StandardOpenOption.READ)) {

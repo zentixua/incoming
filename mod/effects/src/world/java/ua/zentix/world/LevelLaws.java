@@ -42,6 +42,8 @@ import ua.zentix.base.Base;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Cores;
 import ua.zentix.laws.core.At;
+import ua.zentix.laws.core.Bent;
+import ua.zentix.laws.core.Bits;
 import ua.zentix.laws.core.Engine;
 import ua.zentix.laws.core.Held;
 import ua.zentix.laws.core.Journal;
@@ -111,11 +113,18 @@ final class LevelLaws implements Keeper {
     private final Set<Long> found = new HashSet<>();
     /** The last tick before the world was opened. */
     private final long opened;
+    /** Gone out of memory, and its save is not known to be sure yet: kept in {@link #onDisk} until then. */
+    private final Set<Long> last = ConcurrentHashMap.newKeySet();
     /** Gone out of memory in this tick. */
     private final List<ChunkPos> left = new ArrayList<>();
     private volatile boolean closed;
     /** For the measurement: nanoseconds of the world's thread, by what they went to. */
     final long[] took = new long[Took.values().length];
+
+    /** Whether that land is in memory. */
+    boolean there(long n) {
+        return loaded.contains(ChunkPos.asLong(At.cx(n), At.cz(n)));
+    }
 
     /** Changes told. */
     long told;
@@ -140,6 +149,9 @@ final class LevelLaws implements Keeper {
         Run of = laws.apply(names, substances);
         engine = new Engine(of);
         journal = new Journal(shelf, of, engine);
+        if (journal.older > 0) Base.LOG.warn("What the engine has saved in {} is of an older version ({}) and goes aside: what was still flying or falling when the world was closed is not there any more, all else is", level.dimension().location(), journal.older);
+        // the log does not say of which version it is: a record does, so there is always one before it
+        if (!shelf.has("record")) journal.record();
         deeds.keep(engine.deeds(), engine.world());
         opened = engine.world();
         voice = new Voice(new Spoken(this, deeds), engine, of.facts, deeds.said());
@@ -181,14 +193,6 @@ final class LevelLaws implements Keeper {
     /** Whether a mod's guard keeps this from the deed and has not been asked when it was worked out: then this land was not in memory. */
     boolean kept(Laws.Ask a) {
         return engine.answer(a) == null && voice.keeps(a);
-    }
-
-    /** Something is given, to come in so many ticks; nothing follows within this call. */
-    void give(Cause cause, long in, LongFunction<Laws.Mail> gift) {
-        if (!goes) begins();
-        tell();
-        if (!cause.may().falls()) journal.hear(new Line.Holds(deeds.of(cause)));
-        journal.hear(new Line.Give(in, gift.apply(deeds.of(cause))));
     }
 
     /** Which chunks are in memory has to be known for the tick in which something comes to them: while nothing went on nobody told. */
@@ -253,16 +257,11 @@ final class LevelLaws implements Keeper {
         took(Took.CHANGES, began);
     }
 
-    /** What changed on rubble while nothing was under way. A tick of its own, or it would be remembered until the next event. */
+    /** What changed on rubble while nothing was under way. A tick of its own, or the next event would find it in one with what it changes itself. */
     private void rested() {
         if (goes || changes.isEmpty()) return;
         tell();
         journal.tick();
-    }
-
-    /** What was said ahead in that name and has not come does not come; said again it has moved. */
-    void off(Cause cause) {
-        if (goes) journal.hear(new Line.Off(deeds.of(cause)));
     }
 
     static long chunk(ChunkPos p) {
@@ -315,7 +314,7 @@ final class LevelLaws implements Keeper {
     /** Whether what had been taken out of that land may be told of: null, as long as it is not in memory and nobody knows. */
     @Nullable Boolean ours(long n) {
         if (found.contains(n)) return false;
-        return loaded.contains(ChunkPos.asLong(At.cx(n), At.cz(n))) ? true : null;
+        return there(n) ? true : null;
     }
 
     /**
@@ -347,6 +346,8 @@ final class LevelLaws implements Keeper {
     /** A chunk was read to come into memory. Any thread. */
     void comes(ChunkPos at, CompoundTag saved) {
         onDisk.put(chunk(at), Stamp.of(saved));
+        // long before the game says that it is there, if it ever does
+        last.remove(chunk(at));
     }
 
     /** The game has made this copy of the chunk and will write it: all that is in it has to be told first. */
@@ -414,7 +415,10 @@ final class LevelLaws implements Keeper {
     /** The tick is over. */
     void tick() {
         ticks++;
-        for (ChunkPos p : left) if (!loaded.contains(p.toLong())) onDisk.remove(chunk(p));
+        for (ChunkPos p : left) if (!loaded.contains(p.toLong())) {
+            // its last save may still be on its way, and is to be known for sure before what led to it is let go
+            if (journal.unsaved.concerns(chunk(p))) last.add(chunk(p)); else onDisk.remove(chunk(p));
+        }
         left.clear();
         things.again();
         for (Runnable r; (r = said.poll()) != null; ) r.run();
@@ -424,8 +428,10 @@ final class LevelLaws implements Keeper {
             latelyWas.clear();
         }
         if (!goes) {
+            // what was built beside rubble stood there from this tick on, whoever takes it away later
+            if (!changes.isEmpty()) rested();
             // only the clock goes on, for what a mod has said for a time
-            if (voice.timed()) journal.tick();
+            else if (voice.timed()) journal.tick();
             return;
         }
         tell();
@@ -466,11 +472,26 @@ final class LevelLaws implements Keeper {
     /** What has left the world since the last tick goes to who flies it; after a start all that was in the air, from where it stood. */
     private void flies() {
         Flyer by = WorldLaws.flyer;
+        List<Bent> holds = engine.bent();
         if (by == null) return;
         Map<Long, List<Flyer.Body>> all = new LinkedHashMap<>();
         for (Loose l : engine.aloft()) if (flown.putIfAbsent(l.piece(), l) == null)
             all.computeIfAbsent(l.deed(), d -> new ArrayList<>()).add(new Flyer.Body(l, Hand.pos(l.piece().at()), names.state(l.code()), new Vec3(l.vx(), l.vy(), l.vz()).scale(20)));
         all.forEach((deed, bodies) -> by.fly(level, deeds.cause(deed), bodies, back));
+        broke.forEach((deed, bits) -> by.breaks(level, deeds.cause(deed), bits, back));
+        broke.clear();
+        Map<Long, Map<BlockPos, Float>> bent = new LinkedHashMap<>();
+        for (Bent b : holds) bent.computeIfAbsent(b.deed(), d -> new LinkedHashMap<>()).put(Hand.pos(b.at()), (float) b.share());
+        bent.forEach((deed, share) -> by.bends(level, deeds.cause(deed), share));
+    }
+
+    /** What went to bits where it stood since the last tick, by deed. */
+    private final Map<Long, List<Flyer.Bits>> broke = new LinkedHashMap<>();
+
+    /** It is in bits. What comes down so is shown by who flew it; what never flew is told here. */
+    void broke(Write w, Held value) {
+        Bits b = engine.bits(w.piece());
+        if (b != null && WorldLaws.flyer != null) broke.computeIfAbsent(w.deed(), d -> new ArrayList<>()).add(new Flyer.Bits(Hand.pos(w.at()), names.state(value.code()), new Vec3(b.vx(), b.vy(), b.vz()).scale(20), b.crushed()));
     }
 
     /** With the game's own saving: the record takes the place of the log. */
@@ -478,10 +499,15 @@ final class LevelLaws implements Keeper {
         if (closed) return;
         long began = System.nanoTime();
         rested();
+        List<Long> over = last.stream().filter(n -> there(n) || !onWay.containsKey(n)).toList();
         deeds.forget(engine.deeds(), engine.world());
         Map<Long, Long> there = new HashMap<>(onDisk);
         // what is written is sure only when the disk says so
         things.saved();
+        for (long n : over) {
+            last.remove(n);
+            if (!there(n)) onDisk.remove(n);
+        }
         level.getChunkSource().chunkMap.worker.synchronize(true).thenRun(() -> there.forEach((n, stamp) -> journal.unsaved.saved(n, stamp, false)));
         if (goes || voice.timed() || !journal.unsaved.chunks().isEmpty()) journal.record();
         took(Took.RECORD, began);
@@ -595,6 +621,17 @@ final class LevelLaws implements Keeper {
                 working.decrementAndGet();
             }
         });
+    }
+
+    /** For tests: which copy is on the disk, as far as is known here. */
+    long mark(long chunk, boolean things) {
+        return things ? this.things.mark(chunk) : onDisk.getOrDefault(chunk, 0L);
+    }
+
+    /** For the measurement: how much is kept of everything that could grow. */
+    String holds() {
+        return "unsaved=" + journal.unsaved.chunks().size() + " disk=" + onDisk.size() + "/" + things.copies() + " way=" + onWay.size() + " flown=" + flown.size() + " deeds=" + deeds.size() + " owed=" + engine.owed().size() + " rubble=" + rubble.size()
+                + " record=" + journal.recorded + " logged=" + journal.logged;
     }
 
     /** The server has saved and closed its worlds: all that runs is kept whole and goes on at the next start. */

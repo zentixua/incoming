@@ -84,7 +84,7 @@ class FarModelsTest {
     void everyPoseFitsTheTileSphere() {
         for (WeaponModels.Mesh m : WeaponModels.Mesh.values()) {
             if (m == WeaponModels.Mesh.ROCKET_RACK) continue; // mLRS package - launcher, not a projectile in the distance
-            if (m == WeaponModels.Mesh.INTERCEPTOR_BODY) continue; // an anti-aircraft missile is not drawn in the distance - only close, in entity
+            if (m == WeaponModels.Mesh.INTERCEPTOR_BODY || m == WeaponModels.Mesh.INTERCEPTOR_GLOW) continue; // an anti-aircraft missile is not drawn in the distance - only close, in entity
             if (m == WeaponModels.Mesh.SAM_PACK) continue; // sAM package - above its block, not drawn in the distance
             Obj o = obj(m.file);
             assertNotNull(o, m.file);

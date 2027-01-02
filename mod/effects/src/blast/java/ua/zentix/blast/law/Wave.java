@@ -426,6 +426,11 @@ public final class Wave {
         return Math.max(.3, Math.sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy) + (z - cz) * (z - cz)));
     }
 
+    /** Where it began, and the charge it was worked with, kg. */
+    public double[] from() {
+        return new double[]{cx, cy, cz, kg};
+    }
+
     /** Blocks the front was followed to. */
     public int radius() {
         return Math.max(0, r);

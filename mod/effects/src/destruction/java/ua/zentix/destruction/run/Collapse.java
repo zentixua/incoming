@@ -627,8 +627,12 @@ public final class Collapse {
             piece(0, new int[]{b}, new int[1], new int[1], new int[1], new int[]{0}, 1, c, 0, 0, 0, new Quaternionf(), new Vector3f(vx, vy, vz).mul(slow), spin);
             broke = speed * speed / 2 * (1 - slow * slow * (1 - SCUFFED));
         }
-        // what tore it out is heard as the event itself; thrown soil is dust of the crater, which whoever dug it gives
-        if (s.natural() || !struck) broke = 0;
+        torn(b, s, c, crushed, struck ? broke : 0);
+    }
+
+    /** What its breaking gives, J/kg. What tore it out is heard as the event itself; thrown soil is dust of the crater, which whoever dug it gives. */
+    private void torn(int b, Stuff s, Vector3f c, boolean crushed, double broke) {
+        if (s.natural()) broke = 0;
         if (crushed || broke > 0) blows.add(new Blow(c.x, c.y, c.z, b, crushed ? (float) s.mass() * CRUSH : 0, (float) (s.mass() * Math.min(FINEST, broke))));
     }
 
@@ -640,6 +644,14 @@ public final class Collapse {
     /** It was pushed off, m/s. */
     public void fly(int block, float vx, float vy, float vz) {
         thrown(block, stuff[block], fromX[block], fromY[block], fromZ[block], vx, vy, vz, false, true);
+    }
+
+    /** It went to bits as it was sent off, m/s. */
+    public void breaks(int block, float vx, float vy, float vz, boolean crushed) {
+        Stuff s = stuff[block];
+        Vector3f c = new Vector3f(fromX[block] - x0 + .5f, fromY[block] - y0 + .5f, fromZ[block] - z0 + .5f);
+        crumbs.add(new Crumb(block, c.x, c.y, c.z, vx, vy, vz));
+        torn(block, s, c, crushed, Math.max(CRUSH, (vx * vx + vy * vy + vz * vz) / 2));
     }
 
     /** These have lost their hold together: those that touch go as one piece. What has something firm under it and more of them on it was crushed by that. */
@@ -1337,7 +1349,7 @@ public final class Collapse {
         boolean tells = blow > 1 && lost > 500 && !thrown, breaks = !young && s > 1 && blow > breaks(s), crumbles = s > BIG && !young && (steps + p.id) % 6 == 0;
         if (ahead && (tells || breaks || thrown || crumbles)) return ASKS;
         p.told = tells ? lost / p.kg : 0;
-        if (tells) struck(p, lost);
+        if (tells) struck(p, lost, change);
         if (breaks) {
             if (s > BIG) chip(p);
             else shatter(p, s > 40 ? 14 : s > 8 ? 4 : 1, s > 40 ? .95f : .8f);
@@ -1370,8 +1382,8 @@ public final class Collapse {
 
     /** What stands right before the piece, on the side the blow came from, has had it, each face its share. */
     private void knocks(Piece p, Vector3f change) {
-        float ax = Math.abs(change.x), ay = Math.abs(change.y), az = Math.abs(change.z), by = Math.max(ay, Math.max(ax, az));
-        int dx = by == ay || by != ax ? 0 : change.x > 0 ? 1 : -1, dy = by != ay ? 0 : change.y > 0 ? 1 : -1, dz = dx != 0 || dy != 0 ? 0 : change.z > 0 ? 1 : -1;
+        float by = Math.max(Math.abs(change.y), Math.max(Math.abs(change.x), Math.abs(change.z)));
+        int way = way(change), dx = way / 2 == 0 ? 1 - way % 2 * 2 : 0, dy = way / 2 == 1 ? 1 - way % 2 * 2 : 0, dz = way / 2 == 2 ? 1 - way % 2 * 2 : 0;
         Vector3f c = new Vector3f(), v = new Vector3f();
         LongOpenHashSet seen = new LongOpenHashSet();
         int first = knocks.size();
@@ -1389,13 +1401,25 @@ public final class Collapse {
         knocks.subList(first, knocks.size()).replaceAll(s -> new Knock(s.block, s.x, s.y, s.z, s.dx, s.dy, s.dz, push, (float) (push * s.speed / Math.max(.05, stuff[s.block].thickness())), s.speed));
     }
 
-    /** Energy a piece lost in a step, at the low ones of its blocks. */
-    private void struck(Piece p, float joules) {
-        int s = p.size(), n = Math.min(12, 1 + s / 12);
+    /** The side a blow sends a piece to: 0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z. */
+    private static int way(Vector3f change) {
+        float ax = Math.abs(change.x), ay = Math.abs(change.y), az = Math.abs(change.z);
+        return ay >= ax && ay >= az ? change.y > 0 ? 2 : 3 : ax >= az ? change.x > 0 ? 0 : 1 : change.z > 0 ? 4 : 5;
+    }
+
+    /** Energy a piece lost in a step, where it meets what stands or lies; if nothing does, it met another in the air: at the low ones of its blocks. */
+    private void struck(Piece p, float joules, Vector3f change) {
+        int s = p.size(), n = Math.min(12, 1 + s / 12), m = 0, way = way(change);
+        float dx = way / 2 == 0 ? .75f - way % 2 * 1.5f : 0, dy = way / 2 == 1 ? .75f - way % 2 * 1.5f : 0, dz = way / 2 == 2 ? .75f - way % 2 * 1.5f : 0;
         Vector3f c = new Vector3f(), d = new Vector3f();
+        // five storeys that come down as one raise no dust under their roof
+        int[] meets = s > 2 ? new int[s] : null;
+        if (meets != null) for (int k = 0; k < s; k++) if (solid(floor(p.centre(k, c).x - dx) + x0, floor(c.y - dy) + y0, floor(c.z - dz) + z0)) meets[m++] = k;
         for (int i = 0; i < n; i++) {
+            // the same draws either way: how a fall goes hangs on them
             int k = rnd.nextInt(s), o = rnd.nextInt(s);
-            if (p.centre(o, d).y < p.centre(k, c).y) {
+            if (m > 0) p.centre(k = meets[k % m], c);
+            else if (p.centre(o, d).y < p.centre(k, c).y) {
                 k = o;
                 c.set(d);
             }

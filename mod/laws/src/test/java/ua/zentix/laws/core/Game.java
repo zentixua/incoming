@@ -239,6 +239,8 @@ final class Game implements Writer.Game {
     private final Map<Write.Piece, Long> falling = new TreeMap<>();
     private void falls() {
         long now = engine.world();
+        // whoever flies it after a start asks whose doing it is, and a deed the engine does not name is forgotten at the start
+        for (Loose l : engine.aloft()) if (!engine.deeds().contains(l.deed())) throw new IllegalStateException("in the air and nobody's: " + l);
         for (Loose l : engine.aloft()) {
             int h = l.piece().hashCode() * 0x9E3779B9 >>> 8;
             if (falling.computeIfAbsent(l.piece(), p -> now + 3 + h % 20) > now) continue;

@@ -2,6 +2,7 @@ package ua.zentix.incoming.client.fx.smoke;
 
 import java.util.ArrayList;
 import java.util.List;
+import ua.zentix.incoming.client.LeftWorld;
 
 /**
  * What the matter engine does not hold: trails thinner than its cells (burning pieces, clods, spent boosters: {@link Puffs}) and
@@ -9,6 +10,10 @@ import java.util.List;
  * tubes ({@code far/SmokeTubes}), as the projectiles' trails are.
  */
 public final class ThinSmoke {
+    static {
+        LeftWorld.session(ThinSmoke::reset);
+    }
+
     /** A source of thin smoke: asked every frame at the {@link SmokeClock}'s time. */
     public interface Source {
         /** Its smoke at {@code seconds}; false: exhausted, it leaves. */
