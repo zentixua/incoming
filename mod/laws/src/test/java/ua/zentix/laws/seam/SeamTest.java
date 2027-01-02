@@ -100,7 +100,7 @@ class SeamTest {
         Solvers s = Doors.with(new PlainFacts());
         Building b = brickHut(s);
         double kg = .2;
-        Struck.Work w = s.struck().begin(b, List.of(burst(s, b, kg, 3)));
+        Struck.Work w = s.struck().begin(b, new boolean[b.size()], List.of(burst(s, b, kg, 3)));
         assertFalse(w.on(.05), "nothing breaks, and it still blows");
         int first = w.out().size();
         assertTrue(w.on(9));
@@ -122,10 +122,10 @@ class SeamTest {
     void aBurstOutOfDoorsPutsNoSootInside() {
         Solvers s = Doors.with(new PlainFacts());
         Building b = brickHut(s);
-        Struck.Work w = s.struck().begin(b, List.of(burst(s, b, 1, -4)));
+        Struck.Work w = s.struck().begin(b, new boolean[b.size()], List.of(burst(s, b, 1, -4)));
         w.on(9);
         assertEquals(0, w.out().stream().mapToDouble(Struck.Out::soot).sum());
-        Struck.Work big = s.struck().begin(b, List.of(burst(s, b, 8, 3)));
+        Struck.Work big = s.struck().begin(b, new boolean[b.size()], List.of(burst(s, b, 8, 3)));
         big.on(9);
         assertFalse(big.gone().isEmpty());
         assertTrue(big.out().stream().anyMatch(o -> o.face() != 5), "only by the window");

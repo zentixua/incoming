@@ -188,9 +188,7 @@ final class Buildings {
         }
         // what of it a guard keeps holds like the ground, and nothing moves it
         Cells found = (a, b, c) -> { long p = At.of(a + ox, b + oy, c + oz); Integer i = index.get(p); return i == null ? s.loose(p) ? Stuff.AIR : by.stands(s, p) : own.contains(p) ? by.stuff(code[i]) : lost[i] ? Stuff.AIR : Run.FIRM; };
-        Struck.Work w = by.solvers.struck().begin(new Building(found, x, y, z), before, came);
-        if (!w.on(1e9)) throw new IllegalStateException("it never comes to rest");
-        return w.gone();
+        return by.answers.ask(by.solvers.struck(), new Building(found, x, y, z), before, came).gone();
     }
 
     /** A piece that lies there by itself: what comes to it finds nothing of a building in it, so it is asked as it lies, and no gas is worked for it. */

@@ -72,13 +72,22 @@ final class Pieces {
         hits.add(l.hit(), new Hits.Hit(l.f().deed(), (byte) k, 1e9, push));
     }
 
+    /** All places in which something may come to lie, or from which it may fall on, are asked about together. */
+    void asks(List<Lies> lies, List<Rest> rests, Set<Long> gone) {
+        Map<Long, Set<Long>> ask = new TreeMap<>();
+        for (Lies l : lies) for (int up = 0; up < UP; up++) { long at = At.of(At.x(l.place()), At.y(l.place()) + up, At.z(l.place())); if (At.y(at) < by.top && s.at(at) == 0) ask.computeIfAbsent(l.deed(), d -> new TreeSet<>()).add(at); }
+        for (Rest r : rests) if (s.at(r.at()) != 0 && !gone.contains(r.at())) ask.computeIfAbsent(r.deed(), d -> new TreeSet<>()).add(r.at());
+        s.kept(ask);
+    }
+    private static final int UP = 3;
+
     void lies(Lies l, Set<Long> gone) {
         Fly f = l.f();
         if (lost(s, f)) return;
         stops(s, f);
         if (At.y(l.hit()) >= by.bottom && s.at(l.hit()) == 0 && s.at(l.place()) == 0) { again(f.deed(), f.piece(), f.code(), f.mg(), l.place()); return; }
         // the nearest place over it that is free and allowed
-        for (int up = 0; up < 3; up++) {
+        for (int up = 0; up < UP; up++) {
             long at = At.of(At.x(l.place()), At.y(l.place()) + up, At.z(l.place()));
             if (At.y(at) >= by.top || s.at(at) != 0 || laid.contains(at) || !s.kept(List.of(f.deed()), List.of(at)).isEmpty()) continue;
             laid.add(at);

@@ -19,6 +19,9 @@ public interface Laws {
     /** By how many blocks its quickest effect can be ahead of {@link Wait#SPEED}. */
     double head(Mail m);
 
+    /** So many blocks round it are asked about, and it is worth working before its time; below nought: it is not. */
+    default int ahead(Mail m) { return -1; }
+
     /** What of the pieces' amounts is in this mail, and how many milligrams of a block that stands are not there any more: what the books are held against. */
     long has(Mail m, int kind);
     long lacks(Kept k);

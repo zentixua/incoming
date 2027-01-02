@@ -13,7 +13,7 @@ public final class Step {
     /** What came, in an order that hangs on what it says alone. */
     public final List<Mail> mail;
     final Set<Long> own;
-    private final Engine of;
+    private final Land of;
     private final Map<Long, View> seen = new HashMap<>();
     final Map<Long, Integer> sets = new TreeMap<>();
     final List<Sent> sent = new ArrayList<>();
@@ -34,12 +34,12 @@ public final class Step {
     record Sent(long tick, Mail mail) {}
     record Moved(long deed, Holder from, Holder to, int kind, long amount) {}
 
-    Step(Engine of, long tick, Set<Long> own, List<Mail> mail) { this.of = of; this.tick = tick; this.own = own; this.mail = mail; }
+    Step(Land of, long tick, Set<Long> own, List<Mail> mail) { this.of = of; this.tick = tick; this.own = own; this.mail = mail; }
 
     /** The same step with nothing done, when its law has failed: what flew there is over. */
     Step ended() {
         Step s = new Step(of, tick, own, mail);
-        for (Mail m : mail) for (int k = 0; k < Holder.KINDS; k++) s.move(m.deed(), Holder.PIECES, Holder.GAME, k, of.laws.has(m, k));
+        for (Mail m : mail) for (int k = 0; k < Holder.KINDS; k++) s.move(m.deed(), Holder.PIECES, Holder.GAME, k, of.laws().has(m, k));
         return s;
     }
 
@@ -65,14 +65,21 @@ public final class Step {
     }
 
     /** These chunks belong to this step: all that comes to them in this tick is answered together. */
-    public void own(Collection<Long> chunks) { if (!own.containsAll(chunks)) throw Missing.own(chunks); }
+    public void own(Collection<Long> chunks) { if (!own.containsAll(chunks) && !of.owns(own, chunks)) throw Missing.own(chunks); }
     public Set<Long> own() { return own; }
 
     /** Whether the deed may break these blocks or lay something there. Land away from memory cannot be asked about: the answer is yes, and it is asked when it is written. */
     public Set<Long> kept(Collection<Long> deeds, Collection<Long> places) {
+        Map<Long, Collection<Long>> by = new TreeMap<>();
+        for (long d : deeds) by.put(d, places);
+        return kept(by);
+    }
+    /** The same for many deeds, each with its places: every question is a way to the world's thread and back, which takes a tick, so a step asks all it will need at once. */
+    public Set<Long> kept(Map<Long, ? extends Collection<Long>> places) {
         List<Ask> ask = new ArrayList<>();
         Set<Long> keeps = new HashSet<>();
-        for (long at : places) if (of.present(At.chunk(at), tick)) for (long d : deeds) {
+        for (var e : places.entrySet()) for (long at : e.getValue()) if (of.present(At.chunk(at), tick)) {
+            long d = e.getKey();
             Boolean k = of.answer(d, at);
             if (k == null) ask.add(new Ask(d, at)); else if (k) keeps.add(at);
         }

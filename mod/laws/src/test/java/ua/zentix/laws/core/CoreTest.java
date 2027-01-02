@@ -4,6 +4,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -102,5 +104,71 @@ class CoreTest {
         for (int i = 0; i < 4096; i++) e.hear(new Line.Set(At.out(c, 2048 << 8 | i), 4, Held.NOTHING, 0));
         e.hear(new Line.Tick());
         assertEquals(2, e.world());
+    }
+
+    /** Said ahead it is worked ahead: at its moment the building's law has nothing left to do, and the end is the one of a run in which nothing was foreseen. */
+    @Test
+    void whatIsSaidAheadIsWorkedAhead() {
+        Runs.End[] end = new Runs.End[2];
+        for (int k = 0; k < 2; k++) {
+            Scene s = new Scene("ahead");
+            s.land(-48, -48, 63, 63);
+            s.house(0, 0, 7, 6, 1, ua.zentix.laws.plain.PlainFacts.BOARDS, ua.zentix.laws.plain.PlainFacts.BOARDS);
+            s.burst(5, 40, 3, 0, -2, 2);
+            // somebody mends the wall after it was worked
+            s.change(20, 0, 1, 0, ua.zentix.laws.plain.PlainFacts.BRICK);
+            s.until = 120;
+            ua.zentix.laws.run.Answers known = new ua.zentix.laws.run.Answers();
+            Laws l = new ua.zentix.laws.run.Run(ua.zentix.destruction.law.Doors.with(new ua.zentix.laws.plain.PlainFacts()), 0, Scene.HIGH, known);
+            Engine e = new Engine(l);
+            e.late = k == 0;
+            Game g = new Game(s, new Game.Ways(1, 0, 0, 0, 0, 1 << 30, true), l, e, new Drive());
+            long worked = 0;
+            while (!g.over()) {
+                g.tick();
+                // there is no hurry, so what may be looked at again is
+                for (int q = 0; q < 200 && e.world() < 45; q++) { while (e.work()) { } if (e.world() == 44 && !e.late) java.util.concurrent.locks.LockSupport.parkNanos(10_000_000); }
+                while (e.work()) { }
+                if (e.world() == 44) worked = known.worked;
+                if (e.world() == 47) { assertEquals(k == 0 ? 0 : 2, worked, "before the moment"); assertEquals(k == 0 ? 1 : 2, known.worked, "at it"); }
+            }
+            end[k] = Runs.end(g);
+            assertTrue(end[k].whole());
+        }
+        assertNull(end[1].against(end[0]));
+    }
+
+    /** What lies on a house is none of it: a second charge finds the house it was and not one with its own rubble built in; and what lies on a block that goes comes down. */
+    @Test
+    void rubbleIsNoPartOfTheHouse() {
+        Scene s = new Scene("rubble");
+        s.land(-48, -48, 63, 63);
+        s.house(0, 0, 9, 8, 1, ua.zentix.laws.plain.PlainFacts.BOARDS, ua.zentix.laws.plain.PlainFacts.BOARDS);
+        s.burst(3, 0, 4, 0, -2, 2);
+        s.burst(100, 0, 4, 0, -2, 2);
+        s.until = 220;
+        List<Integer> awake = new ArrayList<>();
+        Laws l = Scene.laws();
+        Engine e = new Engine(l);
+        Game g = new Game(s, Game.Ways.PLAIN, l, e, new Drive());
+        long laid = 0;
+        while (!g.over()) {
+            g.tick();
+            do { while (e.work()) { } } while (g.serve());
+            g.write();
+            if (e.world() == 99 || e.world() == 105) e.kept(At.chunk(0, 0)).forEach(k -> awake.add(Bytes.of(k::write).length));
+            if (e.world() == 99) laid = g.history.keySet().stream().filter(k -> k.endsWith("LAY")).count();
+        }
+        assertTrue(laid > 3, "nothing lay there");
+        assertEquals(2, awake.size(), "one building, awake all the time");
+        for (String b : g.end().split("\n")) {
+            String[] p = b.split(" ");
+            if (p[0].equals("items") || p[1].equals("0")) continue;
+            // no piece of wood is left in the air with nothing at any side
+            int x = Integer.parseInt(p[0]), y = Integer.parseInt(p[1]), z = Integer.parseInt(p[2]);
+            boolean holds = false;
+            for (String q : g.end().split("\n")) { String[] o = q.split(" "); if (!o[0].equals("items") && Math.abs(Integer.parseInt(o[0]) - x) + Math.abs(Integer.parseInt(o[1]) - y) + Math.abs(Integer.parseInt(o[2]) - z) == 1) { holds = true; break; } }
+            assertTrue(holds, b);
+        }
     }
 }

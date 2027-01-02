@@ -10,7 +10,7 @@ final class First {
             Runs.End e = Runs.end(p);
             System.out.println(s.name + ": " + p.lived()); if (k < 0) p.history.forEach((q, v) -> { if (q.endsWith("CLEAR")) System.out.println("   " + q + " " + v); });
             System.out.printf("%s: %d blocks, %d writes, off %d of %d looks, chests %d lost %d twice; %d steps, %d in vain, %d ticks, %.2f s%n  %s%n", s.name, s.blocks.size(), p.history.size(), e.off(), p.audits, e.lost(), e.twice(), p.engine.steps, p.engine.vain, p.engine.world(), (System.nanoTime() - z) / 1e9, e.books());
-            System.out.printf("  the building's law: asked %d, worked %d, %.2f s%n", Remembered.asked.get(), Remembered.worked.get(), Remembered.nanos.get() / 1e9);
+            System.out.printf("  the building's law: asked %d, worked %d, %.2f s%n", Scene.KNOWN.asked, Scene.KNOWN.worked, Scene.KNOWN.nanos / 1e9);
             z = System.nanoTime();
             Engine en = new Engine(Scene.laws());
             en.chance = new Random(k);

@@ -23,7 +23,9 @@ final class Scene {
     int dx, dz;
 
     /** What the scenes are worked by. */
-    static Laws laws() { ua.zentix.laws.seam.Solvers s = ua.zentix.destruction.law.Doors.with(new ua.zentix.laws.plain.PlainFacts()); return new ua.zentix.laws.run.Run(Boolean.getBoolean("anew") ? s : s.struck(new Remembered(s.struck())), 0, HIGH); }
+    static Laws laws() { return new ua.zentix.laws.run.Run(ua.zentix.destruction.law.Doors.with(new ua.zentix.laws.plain.PlainFacts()), 0, HIGH, Boolean.getBoolean("anew") ? new ua.zentix.laws.run.Answers() : KNOWN); }
+    /** All runs share it: they ask the same hundreds of times, and what is taken again is held against all it hangs on. {@code -Danew=true}: each works for itself. */
+    static final ua.zentix.laws.run.Answers KNOWN = new ua.zentix.laws.run.Answers();
 
     Scene(String name) { this.name = name; }
 

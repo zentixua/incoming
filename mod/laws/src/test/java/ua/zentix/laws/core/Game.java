@@ -40,7 +40,8 @@ final class Game implements Writer.Game {
         start = mass();
         begin(engine);
     }
-    private long start;
+    /** What there was, and what the game has made since of land that nobody had made. */
+    long start;
     /** What the game makes late is not flat: so many layers of soil over the ground. */
     int hills;
 

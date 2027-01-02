@@ -9,7 +9,7 @@ import java.util.*;
  * The account of all that runs. The world's thread tells it what happened ({@link #hear}), workers take steps and hand in their answers ({@link #work}), the world's thread does what is due ({@link #due()}).
  * Its state is a handful of tables of things that never change themselves; every way in holds one lock for as long as a table is changed, and no law is worked under it.
  */
-public final class Engine {
+public final class Engine implements Land {
     final Laws laws;
     final Wait wait;
     /** The last tick that is over in the world: no step goes past it. */
@@ -75,7 +75,7 @@ public final class Engine {
             case Line.Saving s -> {}
         }
         // that a tick is over lets work begin, but what can still come where hangs on what is undone alone
-        stale |= !(line instanceof Line.Tick);
+        if (!(line instanceof Line.Tick)) { stale = true; ahead.changed(); }
         jobs.again();
         notifyAll();
         heldWorld += System.nanoTime() - z;
@@ -94,6 +94,7 @@ public final class Engine {
     /** What the game has changed in the tick that is not over: no step may ask for that yet, and a mod may fill a whole chunk in one, so it goes into the pages all at once. */
     private final Map<Long, Map<Integer, Integer>> now = new HashMap<>();
     private void changed(long tick) {
+        if (!now.isEmpty()) ahead.changed();
         now.forEach((c, m) -> { told.add(c); pages.computeIfPresent(c, (k, p) -> p.with(Page.game(tick), m, laws)); });
         now.clear();
     }
@@ -136,6 +137,7 @@ public final class Engine {
             pages.put(chunk, p);
             told.add(chunk);
             moved = stale = true;
+            ahead.changed();
             jobs.again();
             notifyAll();
             return true;
@@ -165,17 +167,35 @@ public final class Engine {
     // ---- what a step asks, by any thread ----
 
     /** Null: not handed over, or something may still come to it before that tick. */
-    Page page(long chunk, long tick) { return wait.settled(chunk, tick) ? pages.get(chunk) : null; }
+    @Override public Page page(long chunk, long tick) { return wait.settled(chunk, tick) ? pages.get(chunk) : null; }
     /** What came to a chunk in a tick. */
     List<Mail> mail(long chunk, long tick) { return mail.getOrDefault(tick, Map.of()).getOrDefault(chunk, List.of()); }
     NavigableMap<Long, Map<Long, List<Mail>>> open() { return mail.headMap(world, true); }
-    synchronized Boolean answer(long deed, long at) { Map<Long, Boolean> m = answers.get(deed); return m == null ? null : m.get(at); }
-    public synchronized boolean present(long chunk, long tick) { TreeMap<Long, Boolean> m = present.get(chunk); var e = m == null ? null : m.floorEntry(tick); return e != null && e.getValue(); }
-    synchronized boolean lost(Write.Piece p, long tick) { return due.lost(p, tick); }
-    synchronized List<Kept> kept(long chunk) { return kept.getOrDefault(chunk, List.of()); }
+    @Override public synchronized Boolean answer(long deed, long at) { Map<Long, Boolean> m = answers.get(deed); return m == null ? null : m.get(at); }
+    @Override public synchronized boolean present(long chunk, long tick) { TreeMap<Long, Boolean> m = present.get(chunk); var e = m == null ? null : m.floorEntry(tick); return e != null && e.getValue(); }
+    @Override public synchronized boolean lost(Write.Piece p, long tick) { return due.lost(p, tick); }
+    @Override public synchronized List<Kept> kept(long chunk) { return kept.getOrDefault(chunk, List.of()); }
 
     /** Whether that block was laid there by one of our steps before that tick, and not too long ago. */
-    boolean loose(long at, int code, long tick) { long[] l = laid.get(at); if (l != null) for (int k = 0; k < l.length; k += 2) if (l[k] < tick && tick - l[k] <= LOOSE && l[k + 1] == code) return true; return false; }
+    @Override public boolean loose(long at, int code, long tick) { long[] l = laid.get(at); if (l != null) for (int k = 0; k < l.length; k += 2) if (l[k] < tick && tick - l[k] <= LOOSE && l[k + 1] == code) return true; return false; }
+
+    @Override public Laws laws() { return laws; }
+    @Override public boolean owns(Set<Long> own, Collection<Long> more) { return false; }
+
+    // ---- what is foreseen ----
+
+    private final Ahead ahead = new Ahead(this);
+    /** For the trial: nothing is worked before its time. */
+    boolean late;
+    /** What comes after this tick. */
+    NavigableMap<Long, Map<Long, List<Mail>>> coming() { return mail.tailMap(world, false); }
+    /** A chunk as it is now, or null. */
+    Page now(long chunk) { return pages.get(chunk); }
+    synchronized void wants(Collection<Long> land) { for (long c : land) if (!pages.containsKey(c) && !fresh.containsKey(c)) wanted.add(c); }
+    synchronized boolean hasWork() { return !fresh.isEmpty() || jobs.find() != null || stale && !mail.isEmpty() && mail.firstKey() <= world && worth(); }
+    /** In an order that hangs on what they say alone. */
+    static void sort(List<Mail> l) { if (l.size() > 1) { Map<Mail, byte[]> says = new IdentityHashMap<>(); for (Mail m : l) says.put(m, Bytes.of(m::write)); l.sort((a, b) -> Arrays.compareUnsigned(says.get(a), says.get(b))); } }
+    static Map<Long, Map<Integer, Integer>> byChunk(Step s) { Map<Long, Map<Integer, Integer>> by = new HashMap<>(); for (var e : s.sets.entrySet()) by.computeIfAbsent(At.chunk(e.getKey()), c -> new HashMap<>()).put(At.in(e.getKey()), e.getValue()); return by; }
 
     // ---- workers ----
 
@@ -183,7 +203,7 @@ public final class Engine {
     public boolean work() {
         if (unfolds()) return true;
         Step s = next();
-        if (s == null) return false;
+        if (s == null) return !late && ahead.work();
         try { laws.step(s); synchronized (this) { due.fits(s.writes); } } catch (Missing m) { lacks(s, m); return true; } catch (RuntimeException | StackOverflowError | AssertionError e) {
             // a law that fails fails for the same question again, so what came there ends there, by name, and all else goes on
             s = s.ended();
@@ -206,7 +226,7 @@ public final class Engine {
         Set<Mail> in = Collections.newSetFromMap(new IdentityHashMap<>());
         for (long c : j.own) in.addAll(mail(c, j.tick));
         List<Mail> l = new ArrayList<>(in);
-        if (l.size() > 1) { Map<Mail, byte[]> says = new IdentityHashMap<>(); for (Mail m : l) says.put(m, Bytes.of(m::write)); l.sort((a, b) -> Arrays.compareUnsigned(says.get(a), says.get(b))); }
+        sort(l);
         Step s = new Step(this, j.tick, Set.copyOf(j.own), l);
         s.once = j.once;
         return s;
@@ -227,9 +247,7 @@ public final class Engine {
         t.keySet().removeAll(s.own);
         if (t.isEmpty()) mail.remove(s.tick);
         jobs.done(s);
-        Map<Long, Map<Integer, Integer>> by = new HashMap<>();
-        for (var e : s.sets.entrySet()) by.computeIfAbsent(At.chunk(e.getKey()), c -> new HashMap<>()).put(At.in(e.getKey()), e.getValue());
-        by.forEach((c, m) -> { told.add(c); pages.compute(c, (k, p) -> p.with(Page.ours(s.tick), m, laws)); });
+        byChunk(s).forEach((c, m) -> { told.add(c); pages.compute(c, (k, p) -> p.with(Page.ours(s.tick), m, laws)); });
         for (Write w : s.writes) if (w.what() == Write.What.LAY) laid.merge(w.at(), new long[]{s.tick, w.code()}, (a, b) -> { long[] n = Arrays.copyOf(a, a.length + 2); n[a.length] = b[0]; n[a.length + 1] = b[1]; return n; });
         for (Kept k : s.dropped) for (long c : k.chunks()) kept.computeIfPresent(c, (x, l) -> { List<Kept> n = new ArrayList<>(l); n.remove(k); return n.isEmpty() ? null : n; });
         for (Kept k : s.put) for (long c : k.chunks()) kept.merge(c, List.of(k), (a, b) -> { List<Kept> n = new ArrayList<>(a); n.addAll(b); return n; });
@@ -238,6 +256,7 @@ public final class Engine {
         for (Write w : s.writes) { Due.Early e = due.add(w); if (e != null) wrote(w, e.how(), e.tick()); }
         steps++;
         stale = true;
+        ahead.changed();
         notifyAll();
         held += System.nanoTime() - z;
     }

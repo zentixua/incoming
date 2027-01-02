@@ -26,7 +26,10 @@ public final class Run implements Laws {
     final Facts facts;
     /** The world's lowest block and the one over its highest. */
     final int bottom, top;
-    public Run(Solvers solvers, int bottom, int top) { this.solvers = solvers; this.facts = solvers.facts(); this.bottom = bottom; this.top = top; }
+    /** One for all worlds of a server is enough, for an answer says nothing of where it is. */
+    final Answers answers;
+    public Run(Solvers solvers, int bottom, int top) { this(solvers, bottom, top, new Answers()); }
+    public Run(Solvers solvers, int bottom, int top, Answers answers) { this.answers = answers; this.solvers = solvers; this.facts = solvers.facts(); this.bottom = bottom; this.top = top; }
 
     public static Mail burst(long deed, long at, String substance, double kg) { return new Burst(deed, at, substance, kg, true); }
     public static Mail light(long deed, long at) { return new Light(deed, at); }
@@ -64,6 +67,7 @@ public final class Run implements Laws {
         lies.sort(Comparator.<Lies>comparingLong(l -> l.f().piece().tick()).thenComparing(l -> l.f().piece().at(), Hangs.ORDER));
         for (Lies l : lies) down.meets(l);
         Set<Long> gone = new Buildings(s, fires, this).ask(hits);
+        down.asks(lies, rests, gone);
         for (Lies l : lies) down.lies(l, gone);
         for (Rest r : rests) down.rests(r, gone, fires);
         fires.keep();
@@ -121,6 +125,8 @@ public final class Run implements Laws {
     }
     /** How far a piece of that speed can come. */
     private static double thrown(double v) { return 2 + v / G * Math.sqrt(v * v + 2 * G * HIGH); }
+
+    @Override public int ahead(Mail m) { return m instanceof Burst b ? reach(b) : m instanceof Blow || m instanceof Goes ? 0 : -1; }
 
     @Override public double head(Mail m) {
         return !(m instanceof Burst b) || !b.given() ? 0 : heads.computeIfAbsent(new Charge(b), c -> {

@@ -24,6 +24,7 @@ final class Runs {
     /** One thread, tick after tick, nobody waits for anything: what every other way is held against. */
     static Game plain(Scene s) {
         Game g = new Game(s, Game.Ways.PLAIN, Scene.laws(), new Engine(Scene.laws(), Wait.Rule.NONE), new Drive());
+        g.engine.late = true;
         while (!g.over()) {
             g.tick();
             do { while (g.engine.work()) { } } while (g.serve());

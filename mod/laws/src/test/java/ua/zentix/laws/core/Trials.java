@@ -19,7 +19,7 @@ final class Trials {
         System.out.printf("%s: the same in %d of %d; the sum closes and no chest is lost or twice in %d; %d looks at the books, all of them together off by %d%n", line, same, runs, whole, audits, off);
         runs = same = whole = 0; audits = off = 0;
     }
-    static Engine engine(Wait.Rule rule, long seed) { Engine e = new Engine(Scene.laws(), rule); e.chance = new Random(seed); e.latest = seed % 4 > 1; return e; }
+    static Engine engine(Wait.Rule rule, long seed) { Engine e = new Engine(Scene.laws(), rule); e.chance = new Random(seed); e.latest = seed % 4 > 1; e.late = true; return e; }
     /** One thread, drawn order, drawn pace, late guards and disk. */
     static Game mixed(Scene s, long seed, Wait.Rule rule, int guards, int disk, boolean first) {
         Random r = new Random(seed);
@@ -45,6 +45,8 @@ final class Trials {
                 case "order" -> { for (int k = 0; k < many; k++) say(s.name + " seed " + k, mixed(s, k, Wait.Rule.ALL, 40, 30, k % 2 == 0), want); }
                 case "together" -> { for (int k = 0; k < many; k++) { Engine e = engine(Wait.Rule.ALL, k); e.together = true; Game g = new Game(s, new Game.Ways(k, 10, 10, .05, .03, 200, false), Scene.laws(), e, new Drive()); Runs.mixed(g, new Random(k), 30); say(s.name + " seed " + k, g, want); } }
                 case "keeping" -> { for (int k = 0; k < many; k++) say(s.name + " seed " + k, keeping(s, k, Wait.Rule.ALL), want); }
+                // said ahead by chance and by the clock, so a run that fails cannot be run again alike: the answers taken again are what is tried here
+                case "ahead" -> { for (int k = 0; k < many; k++) { Engine e = engine(Wait.Rule.ALL, k); e.late = false; Game g = new Game(s, new Game.Ways(k, 10, 10, .05, .03, 200, k % 2 == 0), Scene.laws(), e, new Drive()); if (k % 2 == 0) Runs.keeping(g, new Random(k)); else Runs.threads(g, 3, 700); say(s.name + " seed " + k, g, want); } }
                 case "moved" -> { for (int[] d : new int[][]{{5, 11}, {-40, -40}, {-1000003, 777}}) { Scene m = Scene.of(t, d[0], d[1], false); Runs.settle(m); say(s.name + " moved " + d[0], mixed(m, t & 3, Wait.Rule.ALL, 9, 9, false), want); } }
                 case "threads" -> { for (int n : new int[]{1, 2, 4, 8}) { Engine e = engine(Wait.Rule.ALL, n); Game g = new Game(s, new Game.Ways(n, 10, 10, .05, .03, 200, false), Scene.laws(), e, new Drive()); Runs.threads(g, n, n % 3 * 500); say(s.name + " threads " + n, g, want); } }
                 default -> throw new IllegalArgumentException(a[0]);
