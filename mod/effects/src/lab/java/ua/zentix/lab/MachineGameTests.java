@@ -398,6 +398,31 @@ public final class MachineGameTests {
             }
         }
 
+        /** The same blocks leave it and its twin, which is told of it as a player's game is. */
+        void goesOnWithout(GameTestHelper test, ServerLevel level, List<BlockPos> go) {
+            CompoundTag t = new CompoundTag();
+            body.save(t);
+            t.remove("UUID");
+            var twin = (AbstractContraptionEntity) net.minecraft.world.entity.EntityType.create(t, level).orElseThrow();
+            var ways = List.of(Direction.DOWN, Direction.UP);
+            for (Direction d : ways) {
+                for (var e : List.of(body, twin)) ((com.simibubi.create.content.contraptions.TranslatingContraption) e.getContraption()).getOrCreateColliders(level, d);
+                BlockPos one = go.get(ways.indexOf(d)), two = go.get(2 + ways.indexOf(d));
+                test.assertTrue(Contraptions.loses(level, ua.zentix.base.api.BlockWriter.of(level, Cause.of(Base.id("lab_machine"), null, null, WorldRules.ALL)), moving(level), List.of(one, two)).size() == 2, "they have not gone");
+                try {
+                    var shows = Class.forName(Contraptions.class.getName() + "$Parts").getDeclaredMethod("leave", AbstractContraptionEntity.class, java.util.Collection.class);
+                    shows.setAccessible(true);
+                    shows.invoke(null, twin, List.of(one, two));
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException(e);
+                }
+                for (var e : List.of(body, twin)) {
+                    var c = (com.simibubi.create.content.contraptions.TranslatingContraption) e.getContraption();
+                    test.assertTrue(c.getBlocks().keySet().containsAll(c.getOrCreateColliders(level, d)), (e == body ? "the server" : "a player") + " looks for blocks that are gone, going " + d);
+                }
+            }
+        }
+
         void sits(ServerLevel level, BlockPos seat) {
             var v = net.minecraft.world.entity.EntityType.VILLAGER.create(level);
             v.moveTo(body.position());
@@ -759,4 +784,18 @@ public final class MachineGameTests {
             test.assertTrue(r.made.count() == had - 2 && r.made.written() == had - 2, "written " + r.made.written() + ", left " + r.made.count() + " of " + had);
         }).thenSucceed();
     }
+    /** A damaged lift goes on, on the server and as a player's game has it: what it may run against are blocks it still has. */
+    @GameTest(template = "pad", batch = "machine_runs", timeoutTicks = 2400)
+    public static void machineLiftGoesOnAfterALoss(GameTestHelper test) {
+        if (none(test)) return;
+        Rig r = new Rig(test.getLevel(), Kind.LIFT, How.MOVES, 0, true, new BlockPos(28500, 150, 3000));
+        int[] tick = {0};
+        double[] at = {0};
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(r.ready(), "the place is loading")).thenIdle(5).thenExecute(r::build).thenExecuteFor(25, () -> r.assemble(++tick[0])).thenExecute(() -> {
+            at[0] = r.made.body.getY();
+            // of its roof and its floor, whichever way it goes
+            r.made.goesOnWithout(test, r.level, List.of(new BlockPos(3, 0, 0), new BlockPos(-3, 0, 1), new BlockPos(3, -4, 0), new BlockPos(-3, -4, 1)));
+        }).thenIdle(10).thenExecute(() -> test.assertTrue(r.made.body.isRemoved() || Math.abs(r.made.body.getY() - at[0]) > 1, "it has stopped")).thenSucceed();
+    }
+
 }

@@ -12,7 +12,8 @@
     "ContraptionMixin",
     "ControlledEntityMixin",
     "MountedStorageMixin",
-    "StorageInterfaceMixin"
+    "StorageInterfaceMixin",
+    "TranslatingContraptionMixin"
   ],
   "injectors": {
     "defaultRequire": 0
