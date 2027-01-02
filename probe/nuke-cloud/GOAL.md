@@ -10,4 +10,4 @@ If he looks in, show what there is, faults first, and take his eye over any numb
 **The whole, on one version.** `accept.py` holds the aspects, 10 of our stage and 6 of the game's. After ANY change all of them are checked again, not only the mended part; a pass needs evidence, seen by someone who did not make it. "Ready" is said only when `accept.py` says our stage is READY, with its table.
 **Order.** Choose the way; all our aspects; mend; all again; show him; hand over. No polishing for its own sake.
 **Honest.** What is not checked is called not checked. A way that fails twice without gain is dropped, and he is told.
-**The outer measure.** Every film shown has a real burst beside ours on one clock, never ours alone.
+**The outer measure.** Every film shown has a real burst beside ours on one clock, never ours alone. One burst is no template: real ones differ, so a fault is only what goes against what they all share (the library of 28, `CHECK.md`), and a single film's stem, lump or lean is never copied. Ours must differ from one another too.
