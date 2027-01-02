@@ -69,8 +69,9 @@ public final class Matter {
         if (CALM <= 0 || cells.applyAsDouble(1) < CALM) return false;
         return wave == null || wave.outer() < .75 * away || age < wave.arrivalAt(.75 * away) && cells.applyAsDouble(.25) >= CALM;
     }
-    private boolean calm(Event s, double age, Vec3 eye) {
-        return calm(part -> { Vec3 at = eye.lerp(s.at, part); return engine.cell((float) (at.x - originX), (float) at.y, (float) (at.z - originZ)); }, Math.hypot(s.at.x - eye.x, s.at.z - eye.z), s.wave == null ? null : s.source.wave(), age);
+    /** Never in a building: a room keeps its small cells however far off it is ({@link Rooms}), and in double steps the air of a burst in it ran twice as fast (lab, {@code walls far}). */
+    private boolean calm(Event s, double age, double t, Vec3 eye) {
+        return calm(part -> { Vec3 at = eye.lerp(s.at, part); return engine.cell((float) (at.x - originX), (float) at.y, (float) (at.z - originZ)); }, Math.hypot(s.at.x - eye.x, s.at.z - eye.z), s.wave == null ? null : s.source.wave(), age) && !inside(s, age, t);
     }
 
     /**
@@ -1247,7 +1248,7 @@ public final class Matter {
             // a step goes no farther than the air crosses in its smallest cells: a few of those round the eye alone kept the steps short where the card can pay for few
             int finest = coarse ? 2 : pass.cost().rare() ? 1 : 0; engine.law.finest = slips ? Math.max(finest, wide) : finest; boolean violent = engine.violent(2 * STEP);
             // a client that cannot prepare so many steps takes longer ones: smoke in slow motion would be worse, and so would longer frames
-            boolean early = events.stream().anyMatch(s -> !s.steady && early(s.age(t, now), violent, s.wave == null || s.source.wave() == null ? 0 : s.source.wave().passes(Math.hypot(s.at.x - eye.x, s.at.z - eye.z))) && !calm(s, s.age(t, now), eye));
+            boolean early = events.stream().anyMatch(s -> !s.steady && early(s.age(t, now), violent, s.wave == null || s.source.wave() == null ? 0 : s.source.wave().passes(Math.hypot(s.at.x - eye.x, s.at.z - eye.z))) && !calm(s, s.age(t, now), t, eye));
             step = coarse || !past && !EXACT && behind > LAG || !early ? 2 * STEP : STEP;
             if (step == STEP) for (Event s : events) if (s.sudden && indoors(s.age(t, now)) < step && inside(s, s.age(t, now), t)) step = STEP / 2;
             if (step == STEP && !past && pass.cost().rare()) step = 2 * STEP;
