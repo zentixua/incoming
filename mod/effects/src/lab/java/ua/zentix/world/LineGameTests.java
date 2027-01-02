@@ -241,7 +241,7 @@ public final class LineGameTests {
         int[] step = {0};
         t.succeedWhen(() -> {
             if (step[0] == 0) {
-                WorldLaws.burst(level, o.offset(3, 0, 3), "tnt", KG, cause(WorldRules.ALL), 0);
+                give(level, o.offset(3, 0, 3), KG, cause(WorldRules.ALL), 0);
                 step[0]++;
             }
             over(t, laws);
@@ -269,7 +269,7 @@ public final class LineGameTests {
         t.succeedWhen(() -> {
             if (step[0] == 0) {
                 // all its land is saved while something goes on, and has our mark
-                WorldLaws.burst(level, o.offset(3, 0, 3), "tnt", KG, cause(WorldRules.ALL), 5);
+                give(level, o.offset(3, 0, 3), KG, cause(WorldRules.ALL), 5);
                 level.save(null, true, false);
                 step[0]++;
             }
