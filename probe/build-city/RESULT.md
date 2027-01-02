@@ -1,6 +1,6 @@
 # A whole city under one great burst
 
-For those who write the code. The trial is `probe/build-city`, outside the game; its mark was written before any run ([MARK.md](../../../probe/build-city/MARK.md)). Everything is in-game: blocks, houses of blocks, a made-up town. **P** measured here, **R** reasoned, **G** guess. Laws: commit f7cf58494 of `claude/laws-lead`, where `foundation.md` and `fast.md` lie too; `Stand` and `Break` are the same on cdd733443. Machine: a cloud virtual machine, 4 threads, 15 GB, Java 21, no card.
+For those who write the code. The trial is `probe/build-city`, outside the game; its mark was written before any run ([MARK.md](MARK.md)). Everything is in-game: blocks, houses of blocks, a made-up town. **P** measured here, **R** reasoned, **G** guess. Laws: commit f7cf58494 of `claude/laws-lead`, where `foundation.md` and `fast.md` lie too; `Stand` and `Break` are the same on cdd733443. Machine: a cloud virtual machine, 4 threads, 15 GB, Java 21, no card.
 
 ## 1. Answer
 **Near a player in time, yes. The right ruin, no. Today's planner stays.**
