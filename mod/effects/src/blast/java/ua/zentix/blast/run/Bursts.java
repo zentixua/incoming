@@ -167,9 +167,7 @@ public final class Bursts {
         said.clear();
         boarded.removeIf(b -> {
             if (now < b.due) return false;
-            b.asked.thenAccept(a -> {
-                if (a != null) a.drop();
-            });
+            b.drop();
             return true;
         });
         early.removeIf(e -> {
@@ -188,7 +186,13 @@ public final class Bursts {
     }
 
     /** A burst near craft, asked of them: who said it, until when it is kept. */
-    private record Boarded(Object who, int due, CompletableFuture<@Nullable Aboard> asked) {}
+    private record Boarded(Object who, int due, CompletableFuture<@Nullable Aboard> asked) {
+        void drop() {
+            asked.thenAccept(a -> {
+                if (a != null) a.drop();
+            });
+        }
+    }
 
     private final List<Boarded> boarded = new ArrayList<>();
 
@@ -214,10 +218,11 @@ public final class Bursts {
             boolean known = !crafts.ask(b, new Sections(left, box), d.way());
             b.free();
             // what it said before stands if it is still the same, else it is let go
-            if (!known) for (Boarded o : mine) o.asked.thenAccept(a -> {
-                if (a != null) a.drop();
-            });
+            if (!known) for (Boarded o : mine) o.drop();
             return known ? null : crafts.aboard();
+        }).exceptionally(e -> {
+            BlastMod.LOG.error("Craft could not be asked ahead about a burst at {}", at, e);
+            return null;
         })));
     }
 
@@ -226,7 +231,7 @@ public final class Bursts {
         List<Aboard> l = new ArrayList<>();
         for (Boarded b : boarded) {
             Aboard a = b.asked.isDone() && !b.asked.isCompletedExceptionally() ? b.asked.join() : null;
-            if (a != null) l.add(a);
+            if (a != null && !a.dropped()) l.add(a);
         }
         return l;
     }
@@ -302,6 +307,9 @@ public final class Bursts {
     /** The world is closed. */
     void end() {
         for (Early e : early) e.drop();
+        for (Boarded b : boarded) b.drop();
+        boarded.clear();
+        craft.clear();
         for (Ask a : running) if (a.question != null) a.question.end();
         early.clear();
         running.clear();

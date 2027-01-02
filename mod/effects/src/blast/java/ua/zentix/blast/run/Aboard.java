@@ -1,6 +1,5 @@
 package ua.zentix.blast.run;
 
-import dev.ryanhcode.sable.companion.SubLevelAccess;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -45,10 +44,10 @@ final class Aboard {
     static final double MOST = 500;
 
     /** As it was at the burst. {@code gone}: what has left it before front and gas come: knocked out by the body, cut by touch. {@code at}: the block of its frame the charge is in. */
-    record Hull(SubLevelAccess sub, UUID id, BlockWindow window, BoundingBox box, Craft.Pose pose, List<BlockPos> gone, BlockPos at) {
+    record Hull(Body body, UUID id, BlockWindow window, BoundingBox box, Craft.Pose pose, List<BlockPos> gone, BlockPos at) {
         /** Whether the law would be asked the same of it: the same blocks, the charge in the same place among them. How it lies in the world has little to say. */
         boolean same(Hull o) {
-            if (!id.equals(o.id) || !at.equals(o.at) || !box.equals(o.box)) return false;
+            if (!id.equals(o.id) || !at.equals(o.at) || !box.equals(o.box) || !new HashSet<>(gone).equals(new HashSet<>(o.gone))) return false;
             for (BlockPos p : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) if (window.at(p.getX(), p.getY(), p.getZ()) != o.window.at(p.getX(), p.getY(), p.getZ())) return false;
             return true;
         }
@@ -62,14 +61,14 @@ final class Aboard {
 
     /** What has become of a craft: itself, and what has split off it. Its blocks lie as they did, by {@code away} from where they were. */
     private static final class Part {
-        final SubLevelAccess sub;
+        final Body body;
         final UUID id;
         final BlockWindow window;
         final BlockPos away;
         Craft.Pose pose;
 
-        Part(SubLevelAccess sub, UUID id, BlockWindow window, BlockPos away, Craft.Pose pose) {
-            this.sub = sub;
+        Part(Body body, UUID id, BlockWindow window, BlockPos away, Craft.Pose pose) {
+            this.body = body;
             this.id = id;
             this.window = window;
             this.away = away;
@@ -91,7 +90,7 @@ final class Aboard {
 
         One(Hull h) {
             hull = h;
-            parts.add(new Part(h.sub, h.id, h.window, BlockPos.ZERO, h.pose));
+            parts.add(new Part(h.body, h.id, h.window, BlockPos.ZERO, h.pose));
         }
     }
 
@@ -100,7 +99,7 @@ final class Aboard {
     private volatile Known known;
     private volatile boolean dropped;
     private final double kg;
-    private boolean claimed;
+    private volatile boolean claimed;
     /** The burst, {@link System#nanoTime}: what goes later in it is not seen before. */
     private long moment;
 
@@ -127,7 +126,8 @@ final class Aboard {
             Hull h = o.hull;
             BoundingBox b = h.box;
             Set<BlockPos> holes = new HashSet<>(h.gone);
-            Craft.Pose p = o.parts.getFirst().pose;
+            // as it lay at the burst: where its parts are since is the server's thread's
+            Craft.Pose p = h.pose;
             l.add(new Together.Craft((a, c, d) -> !b.isInside(a, c, d) || !holes.isEmpty() && holes.contains(new BlockPos(a, c, d)) ? Stuff.AIR : even(even, Matter.of(h.window.at(a, c, d))), b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ(),
                     Stance.of(new double[]{p.point().x, p.point().y, p.point().z}, new double[]{p.at().x - ox, p.at().y - oy, p.at().z - oz}, p.axes(), new double[]{p.speed().x, p.speed().y, p.speed().z}, new double[]{p.spin().x, p.spin().y, p.spin().z})));
         }
@@ -167,18 +167,39 @@ final class Aboard {
     /** No building is asked with them: what the world has there stands in the way and is lost to nothing here. */
     synchronized void alone() {
         if (work != null) return;
-        work = WorkBudget.background("craft", () -> {
-            int ox = Mth.floor(x), oz = Mth.floor(z);
-            Together t = Together.begin((a, b, c) -> even(even, known(land.at(a + ox, b + low, c + oz))), List.of(), crafts(ox, low, oz), x - ox, y - low, z - oz, kg);
-            begun(t);
-            long began = System.nanoTime();
-            for (boolean over = false; !over && !dropped; tells(t, over)) {
-                aside(began);
-                over = t.on(Math.nextUp(t.now()));
+        CompletableFuture<Void> end = new CompletableFuture<>();
+        work = end;
+        turn(null, end);
+    }
+
+    /** A little of it, and the rest after whoever waits for the thread: a great charge takes seconds. What is asked ahead goes by turns with what has come. */
+    private void turn(@Nullable Together begun, CompletableFuture<Void> end) {
+        WorkBudget.background(claimed ? "craft" : "craft ahead", () -> {
+            try {
+                Together t = begun;
+                long began = System.nanoTime();
+                stood = 0;
+                boolean over = dropped;
+                if (!over && t == null) {
+                    int ox = Mth.floor(x), oz = Mth.floor(z);
+                    t = Together.begin((a, b, c) -> even(even, known(land.at(a + ox, b + low, c + oz))), List.of(), crafts(ox, low, oz), x - ox, y - low, z - oz, kg);
+                    begun(t);
+                }
+                while (!over && System.nanoTime() - began < TURN) {
+                    aside(began);
+                    over = t.on(Math.nextUp(t.now()));
+                    tells(t, over);
+                    over |= dropped;
+                }
+                if (over) end.complete(null);
+                else turn(t, end);
+            } catch (Throwable e) {
+                end.completeExceptionally(e);
             }
             return null;
         });
     }
+    private static final long TURN = 50_000_000;
 
     /** With the building they stand in or by: whoever works that works them, and says when it is over or has failed. Null: they are worked already. */
     synchronized Ruin.@Nullable Beside with(CompletableFuture<Void> end) {
@@ -187,7 +208,10 @@ final class Aboard {
         return new Ruin.Beside() {
             @Override
             public Together begin(Cells world, int low, List<int[]> blocks, int x, int y, int z, double kg) {
-                Together t = Together.begin(world, blocks, crafts(0, low, 0), x + .5, y + .5, z + .5, kg);
+                // where in its block the charge is matters to a hull that stands askew
+                Aboard a = Aboard.this;
+                boolean in = Mth.floor(a.x) == x && Mth.floor(a.y) == y + low && Mth.floor(a.z) == z;
+                Together t = Together.begin((p, q, r) -> known(world.at(p, q, r)), blocks, crafts(0, low, 0), in ? a.x : x + .5, in ? a.y - low : y + .5, in ? a.z : z + .5, kg);
                 begun(t);
                 return t;
             }
@@ -260,8 +284,12 @@ final class Aboard {
     synchronized boolean claim(List<Hull> now) {
         if (claimed || dropped) return false;
         claimed = true;
-        for (int i = 0; i < all.size(); i++) all.get(i).parts = new ArrayList<>(List.of(new Part(now.get(i).sub, now.get(i).id, now.get(i).window, BlockPos.ZERO, now.get(i).pose)));
+        for (int i = 0; i < all.size(); i++) all.get(i).parts = new ArrayList<>(List.of(new Part(now.get(i).body, now.get(i).id, now.get(i).window, BlockPos.ZERO, now.get(i).pose)));
         return true;
+    }
+
+    boolean dropped() {
+        return dropped;
     }
 
     /** Nobody will ask for it any more; one that is claimed goes on. */
@@ -269,9 +297,13 @@ final class Aboard {
         dropped = !claimed;
     }
 
+    /** When it went off. Server thread, before the first {@link #step}. */
+    void at(long moment) {
+        this.moment = moment;
+    }
+
     /** Once a tick, server thread; true: over. */
     boolean step(ServerLevel level, Blasts.Waiting w) {
-        if (moment == 0) moment = System.nanoTime();
         CompletableFuture<Void> work = this.work;
         boolean done = work != null && work.isDone();
         if (done && work.isCompletedExceptionally()) {
@@ -286,7 +318,7 @@ final class Aboard {
         Known k = known;
         // what went by touch does not wait for the law
         for (int i = 0; i < all.size(); i++) go(level, w, all.get(i), k == null ? List.of() : k.lost.get(i), k == null ? null : k.pressed.get(i));
-        return k == null ? done : k.over && all.stream().allMatch(o -> o.went == k.lost.get(all.indexOf(o)).size());
+        return k == null ? done : k.over && (!w.breaks() || all.stream().allMatch(o -> o.went == k.lost.get(all.indexOf(o)).size()));
     }
 
     private void go(ServerLevel level, Blasts.Waiting w, One o, List<Lost> lost, float @Nullable [] pressed) {
@@ -300,11 +332,7 @@ final class Aboard {
         for (Part p : o.parts) {
             List<BlockPos> blocks = new ArrayList<>();
             for (BlockPos b : now) if (o.parts.size() == 1 || p.window.at(b.getX() + p.away.getX(), b.getY() + p.away.getY(), b.getZ() + p.away.getZ()).is(o.hull.window.at(b.getX(), b.getY(), b.getZ()).getBlock())) blocks.add(b.offset(p.away));
-            // chunks closed to the explosion: the craft's own, and those it is over
-            blocks.removeIf(b -> level.getChunkSource().getChunkNow(b.getX() >> 4, b.getZ() >> 4) == null || w.shut().contains(ChunkPos.asLong(b)) || w.shut().contains(ChunkPos.asLong(BlockPos.containing(Craft.toWorld(level, Vec3.atCenterOf(b))))));
-            if (blocks.isEmpty()) continue;
-            w.author().spare(level, blocks);
-            BlockWriter.of(level, w.cause()).explodedOn(p.id, p.window, blocks, w.x());
+            if (!blocks.isEmpty()) p.body.explode(level, w, p.window, blocks);
         }
     }
 
@@ -317,22 +345,22 @@ final class Aboard {
         if (o.begun) for (Part p : List.copyOf(o.parts)) {
             BoundingBox b = o.hull.box;
             double reach = .5 * Math.sqrt(Mth.square(b.getXSpan()) + Mth.square(b.getYSpan()) + Mth.square(b.getZSpan())) + 1;
-            for (SubLevelAccess s : Craft.near(level, p.pose.world(p.pose.point(), TICK), reach)) {
-                UUID id = Craft.uniqueId(s);
-                if (id == null || ours.contains(id) || o.others.contains(id)) continue;
-                BoundingBox box = Craft.plotBox(s);
-                BlockWindow there = BlockWindow.shot(level, box);
+            for (Body s : p.body.others(level, p.pose.world(p.pose.point(), TICK), reach)) {
+                UUID id = s.id();
+                if (ours.contains(id) || o.others.contains(id)) continue;
+                BoundingBox box = s.box();
+                BlockWindow there = s.window(level);
                 BlockPos away = way(level, o, p, s, box, there);
                 if (away == null) {
                     o.others.add(id);
                     continue;
                 }
                 ours.add(id);
-                o.parts.add(new Part(s, id, there, away, Craft.pose(level, s, middle(box))));
+                o.parts.add(new Part(s, id, there, away, s.pose(level, middle(box))));
             }
         }
-        o.parts.removeIf(p -> !Craft.there(p.sub));
-        for (Part p : o.parts) p.pose = Craft.pose(level, p.sub, p.pose.point());
+        o.parts.removeIf(p -> !p.body.there());
+        for (Part p : o.parts) p.pose = p.body.pose(level, p.pose.point());
     }
     private static final double TICK = .05;
 
@@ -341,7 +369,7 @@ final class Aboard {
     }
 
     /** By how much its blocks lie elsewhere than ours did; null: it is none of ours. */
-    private static @Nullable BlockPos way(ServerLevel level, One o, Part p, SubLevelAccess s, BoundingBox box, BlockWindow there) {
+    private static @Nullable BlockPos way(ServerLevel level, One o, Part p, Body s, BoundingBox box, BlockWindow there) {
         BlockPos first = null;
         for (BlockPos b : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) if (!there.at(b.getX(), b.getY(), b.getZ()).isAir()) {
             first = b.immutable();
@@ -352,7 +380,7 @@ final class Aboard {
         BlockPos best = null;
         double off = Double.MAX_VALUE;
         for (double ahead : new double[]{TICK, 0}) {
-            Vec3 in = own(p.pose, Craft.toWorld(level, Vec3.atCenterOf(first)), ahead);
+            Vec3 in = p.pose.own(s.pose(level, Vec3.atCenterOf(first)).at().subtract(p.pose.speed().scale(ahead)));
             BlockPos was = BlockPos.containing(in), away = first.subtract(was).offset(p.away);
             double d = in.distanceToSqr(Vec3.atCenterOf(was));
             if (d < off && same(o, box, there, away)) {
@@ -361,12 +389,6 @@ final class Aboard {
             }
         }
         return best;
-    }
-
-    private static Vec3 own(Craft.Pose p, Vec3 world, double ahead) {
-        Vec3 v = world.subtract(p.at()).subtract(p.speed().scale(ahead));
-        double[] r = p.axes();
-        return new Vec3(r[0] * v.x + r[3] * v.y + r[6] * v.z, r[1] * v.x + r[4] * v.y + r[7] * v.z, r[2] * v.x + r[5] * v.y + r[8] * v.z).add(p.point());
     }
 
     private static boolean same(One o, BoundingBox box, BlockWindow there, BlockPos away) {
@@ -391,8 +413,7 @@ final class Aboard {
             for (int i = 0; i < o.mass.length; i++) {
                 int[] b = o.blocks.get(i);
                 int x = b[0] + p.away.getX(), y = b[1] + p.away.getY(), z = b[2] + p.away.getZ();
-                var chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
-                if (chunk == null || !chunk.getBlockState(new BlockPos(x, y, z)).is(o.hull.window.at(b[0], b[1], b[2]).getBlock())) continue;
+                if (!p.body.has(level, new BlockPos(x, y, z), o.hull.window.at(b[0], b[1], b[2]).getBlock())) continue;
                 mass += o.mass[i];
                 double a = pressed[3 * i] - (had == null ? 0 : had[3 * i]), c = pressed[3 * i + 1] - (had == null ? 0 : had[3 * i + 1]), d = pressed[3 * i + 2] - (had == null ? 0 : had[3 * i + 2]), q = Math.abs(a) + Math.abs(c) + Math.abs(d);
                 fx += a; fy += c; fz += d;
@@ -401,7 +422,7 @@ final class Aboard {
             }
             if (!(all > 0) || !(mass > 0)) continue;
             Vec3 v = new Vec3(fx / mass, fy / mass, fz / mass);
-            if (v.lengthSqr() > 1e-8) Craft.push(p.sub, new Vec3(px / all, py / all, pz / all), v);
+            if (v.lengthSqr() > 1e-8) p.body.push(new Vec3(px / all, py / all, pz / all), v);
         }
     }
 }

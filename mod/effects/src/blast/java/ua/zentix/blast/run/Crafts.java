@@ -1,6 +1,5 @@
 package ua.zentix.blast.run;
 
-import dev.ryanhcode.sable.companion.SubLevelAccess;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -39,7 +38,7 @@ final class Crafts {
     private static final int WEIGHED = 200_000;
 
     private static final class Hull {
-        final SubLevelAccess sub;
+        final Body body;
         final UUID id;
         final BlockWindow window;
         final BoundingBox box;
@@ -54,19 +53,20 @@ final class Crafts {
         Vec3 at = Vec3.ZERO;
         Vec3 push = Vec3.ZERO, pushed = Vec3.ZERO;
 
-        Hull(ServerLevel level, SubLevelAccess sub, UUID id, BlockWindow window, BoundingBox box, Vec3 from, List<BlockPos> pierced) {
-            this.sub = sub;
-            this.id = id;
-            this.window = window;
-            this.box = box;
-            this.pierced = pierced;
+        Hull(ServerLevel level, Body body, Vec3 from, List<BlockPos> pierced) {
+            this.body = body;
+            id = body.id();
+            window = body.window(level);
+            box = body.box();
+            // the places of one that is no land of the game's are nobody else's
+            this.pierced = body instanceof Body.Flying ? pierced.stream().filter(box::isInside).toList() : List.of();
             this.from = from;
-            pose = Bursts.on ? Craft.pose(level, sub, new Vec3(box.minX() + .5 * box.getXSpan(), box.minY() + .5 * box.getYSpan(), box.minZ() + .5 * box.getZSpan())) : null;
-            bounds = sub.boundingBox().toMojang();
-            to = Craft.toPlot(sub, from);
-            ex = Craft.toPlot(sub, from.add(1, 0, 0)).subtract(to);
-            ey = Craft.toPlot(sub, from.add(0, 1, 0)).subtract(to);
-            ez = Craft.toPlot(sub, from.add(0, 0, 1)).subtract(to);
+            pose = Bursts.on ? body.pose(level, new Vec3(box.minX() + .5 * box.getXSpan(), box.minY() + .5 * box.getYSpan(), box.minZ() + .5 * box.getZSpan())) : null;
+            bounds = body.bounds();
+            to = body.own(from);
+            ex = body.own(from.add(1, 0, 0)).subtract(to);
+            ey = body.own(from.add(0, 1, 0)).subtract(to);
+            ez = body.own(from.add(0, 0, 1)).subtract(to);
         }
 
         Vec3 turned(Vec3 v) {
@@ -82,6 +82,8 @@ final class Crafts {
     private final List<Hull> hulls = new ArrayList<>();
     private final double crater;
     private final ServerLevel level;
+    /** They are looked at when the charge goes off. */
+    private final long born = System.nanoTime();
 
     private Crafts(ServerLevel level, double crater) {
         this.level = level;
@@ -92,12 +94,10 @@ final class Crafts {
     static @Nullable Crafts round(ServerLevel level, Vec3 at, double kg, List<BlockPos> pierced, double crater) {
         double reach = Math.min(Wave.FURTHEST, Wave.reach(1.8 * kg));
         Crafts out = null;
-        for (SubLevelAccess sub : Craft.near(level, at, reach)) {
-            UUID id = Craft.uniqueId(sub);
-            if (id == null) continue;
-            BoundingBox box = Craft.plotBox(sub);
+        // today's way knows Sable's alone
+        for (Body body : Bursts.on ? Body.near(level, at, reach) : Body.Flying.near(level, at, reach)) {
             if (out == null) out = new Crafts(level, crater);
-            out.hulls.add(new Hull(level, sub, id, BlockWindow.shot(level, box), box, at, pierced.stream().filter(box::isInside).toList()));
+            out.hulls.add(new Hull(level, body, at, pierced));
         }
         return out;
     }
@@ -129,7 +129,7 @@ final class Crafts {
                     Opening.contact(own, h.at.x, h.at.y, h.at.z, into.getStepX(), into.getStepY(), into.getStepZ(), 0, at.out, crater, cut);
                     for (int i = 0; i < cut.size; i++) gone.add(new BlockPos(cut.x[i], cut.y[i], cut.z[i]));
                 }
-                return new Aboard.Hull(h.sub, h.id, h.window, h.box, h.pose, gone, BlockPos.containing(h.at));
+                return new Aboard.Hull(h.body, h.id, h.window, h.box, h.pose, gone, BlockPos.containing(h.at));
             }).toList();
             for (Aboard a : early) if (a.same(now, at.out) && (!comes || a.claim(now))) {
                 if (comes) aboard = a;
@@ -238,13 +238,14 @@ final class Crafts {
     /** Into the world; server thread. An explosion of the game has pushed them already, by Sable's own hand. */
     void go(ServerLevel level, Blasts.Waiting w, @Nullable Map<Blasts.Waiting, Aboard> built, List<BooleanSupplier> later) {
         if (aboard != null) {
+            aboard.at(born);
             if (built != null) built.put(w, aboard);
             else aboard.alone();
             later.add(() -> aboard.step(level, w));
             return;
         }
         for (Hull h : hulls) {
-            if (w.order() != null && h.push.lengthSqr() > 1e-6) Craft.push(h.sub, h.pushed, h.push);
+            if (w.order() != null && h.push.lengthSqr() > 1e-6) h.body.push(h.pushed, h.push);
             if (!w.breaks()) continue;
             Set<BlockPos> all = new LinkedHashSet<>(h.pierced);
             for (int i = 0; i < h.blast.size; i++) all.add(BlockPos.of(h.blast.place[i]));

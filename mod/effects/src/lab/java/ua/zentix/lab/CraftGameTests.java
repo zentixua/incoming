@@ -67,8 +67,20 @@ public final class CraftGameTests {
         }
     }
 
+    /** Where nothing may be broken a craft loses nothing, and nobody waits for it. */
+    @GameTest(template = "pad", batch = "craft_kept", timeoutTicks = 1200)
+    public static void craftStaysWholeWhereNothingMayBreak(GameTestHelper test) {
+        burst(test, 14, KEEPS, 0, Vec3.ZERO, new Vec3(5.5, 2.5, 3.5), 1, 0, 0);
+    }
+
+    private static final String KEEPS = "in, and nothing may break";
+
     private static Detonation charge(Vec3 at, double kg) {
-        return Detonation.of(at, kg, Cause.of(Base.id("lab_craft"), null, null, WorldRules.ALL));
+        return charge(at, kg, true);
+    }
+
+    private static Detonation charge(Vec3 at, double kg, boolean breaks) {
+        return Detonation.of(at, kg, Cause.of(Base.id("lab_craft"), null, null, new WorldRules(breaks, breaks, true, true, true)));
     }
 
     private static int[] planks(ServerLevel level, Vec3 round) {
@@ -126,7 +138,7 @@ public final class CraftGameTests {
             Vec3 at = Craft.toWorld(level, new Vec3(box.minX() + in.x, box.minY() + in.y, box.minZ() + in.z));
             had[0] = planks(level, at)[0];
             told.add("was " + had[0]);
-            charge(at, kg).go(level);
+            charge(at, kg, !name.equals(KEEPS)).go(level);
             t[0] = 1;
             at0[0] = System.nanoTime();
         }).thenExecuteFor(60, () -> {
@@ -142,6 +154,7 @@ public final class CraftGameTests {
             int[] n = planks(level, seen[0]);
             test.assertTrue(!LAW || had[0] - n[0] >= least && had[0] - n[0] <= most, name + " lost " + (had[0] - n[0]));
             test.assertTrue(!LAW || ahead == 0 || first[0] < 250, name + ": the first went after " + first[0] + " ms");
+            test.assertTrue(!name.equals(KEEPS) || ua.zentix.blast.run.Blasts.ALL.aboard(level) == 0, "a burst is still waited for");
             test.assertTrue(n[1] >= parts, name + " is in " + n[1]);
         }).thenSucceed();
     }
@@ -300,5 +313,57 @@ public final class CraftGameTests {
     @GameTest(template = "pad", batch = "craft_hall_askew", timeoutTicks = 2400)
     public static void craftAskewAndItsHallAreOneQuestion(GameTestHelper test) {
         hall(test, 13, 30);
+    }
+
+    /** Create itself: loaded only when it is there. */
+    private static final class Glued {
+        /** A hull on a bearing, held together by glue, set going as a contraption; null: it would not go. */
+        static net.minecraft.world.entity.Entity onBearing(ServerLevel level, BlockPos bearing, BlockPos a, BlockPos b) {
+            level.setBlockAndUpdate(bearing, net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.parse("create:mechanical_bearing")).defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING, net.minecraft.core.Direction.UP));
+            level.addFreshEntity(new com.simibubi.create.content.contraptions.glue.SuperGlueEntity(level, net.minecraft.world.phys.AABB.encapsulatingFullBlocks(a, b)));
+            // by name: its class hangs on more of Create than is on the class path here
+            Object be = level.getBlockEntity(bearing);
+            try {
+                be.getClass().getMethod("assemble").invoke(be);
+                return (net.minecraft.world.entity.Entity) be.getClass().getMethod("getMovedContraption").invoke(be);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+
+        static int planks(net.minecraft.world.entity.Entity e) {
+            return (int) ((com.simibubi.create.content.contraptions.AbstractContraptionEntity) e).getContraption().getBlocks().values().stream().filter(b -> b.state().is(Blocks.OAK_PLANKS)).count();
+        }
+    }
+
+    /** A contraption of Create's loses blocks by the same law, and a chest on it its goods, which fall out. {@code -PwithCreate}. */
+    @GameTest(template = "pad", batch = "craft_contraption", timeoutTicks = 1200)
+    public static void craftOfCreatesIsHurtByTheSameLaw(GameTestHelper test) {
+        if (!net.neoforged.fml.ModList.get().isLoaded("create") || !LAW) {
+            Base.LOG.warn("PASSED OVER, not run: {} needs Create (-PwithCreate) and the new law", "craftOfCreatesIsHurtByTheSameLaw");
+            test.succeed();
+            return;
+        }
+        ServerLevel level = test.getLevel();
+        BlockPos o = new BlockPos(9000, 200, 3000), c = o.offset(-6, 1, -3);
+        for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) level.setChunkForced((o.getX() >> 4) + x, (o.getZ() >> 4) + z, true);
+        net.minecraft.world.entity.Entity[] e = {null};
+        int[] had = {0};
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(level.isPositionEntityTicking(o), "the place is loading")).thenIdle(5).thenExecute(() -> {
+            ship(level, c);
+            level.setBlockAndUpdate(c.offset(6, 1, 3), Blocks.CHEST.defaultBlockState());
+            ((net.minecraft.world.level.block.entity.ChestBlockEntity) level.getBlockEntity(c.offset(6, 1, 3))).setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 7));
+            e[0] = Glued.onBearing(level, o, c, c.offset(12, 7, 7));
+            test.assertTrue(e[0] != null, "no contraption");
+            had[0] = Glued.planks(e[0]);
+        }).thenIdle(5).thenExecute(() -> charge(Vec3.atLowerCornerOf(c).add(5.5, 2.5, 3.5), 1).go(level)).thenIdle(60).thenExecute(() -> {
+            // a bearing nothing turns may have laid it down again
+            int left = 0;
+            if (!e[0].isRemoved()) left = Glued.planks(e[0]);
+            else for (BlockPos p : BlockPos.betweenClosed(c, c.offset(12, 7, 7))) if (level.getBlockState(p).is(Blocks.OAK_PLANKS)) left++;
+            int gems = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, net.minecraft.world.phys.AABB.ofSize(Vec3.atCenterOf(o), 60, 400, 60)).stream().filter(i -> i.getItem().is(net.minecraft.world.item.Items.DIAMOND)).mapToInt(i -> i.getItem().getCount()).sum();
+            System.out.println("LAB craft of Create's: " + had[0] + " planks, " + left + " left" + (e[0].isRemoved() ? ", laid down" : "") + "; diamonds fallen out: " + gems);
+            test.assertTrue(had[0] > 400 && had[0] - left > 90 && left > 100 && gems == 7, "it lost " + (had[0] - left) + " of " + had[0]);
+        }).thenSucceed();
     }
 }

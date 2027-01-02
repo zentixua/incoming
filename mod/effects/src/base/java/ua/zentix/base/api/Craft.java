@@ -182,6 +182,12 @@ public final class Craft {
 
     /** What a craft's frame is at a moment: a point of it, where that lies in the world, its axes there (columns), m/s of that point, rad/s. */
     public record Pose(Vec3 point, Vec3 at, double[] axes, Vec3 speed, Vec3 spin) {
+        /** That point of the world in the craft's frame. */
+        public Vec3 own(Vec3 world) {
+            Vec3 v = world.subtract(at);
+            return new Vec3(axes[0] * v.x + axes[3] * v.y + axes[6] * v.z, axes[1] * v.x + axes[4] * v.y + axes[7] * v.z, axes[2] * v.x + axes[5] * v.y + axes[8] * v.z).add(point);
+        }
+
         /** Where a point of the craft lies, {@code ahead} s later if it goes on as it does, its turning left out. */
         public Vec3 world(Vec3 plot, double ahead) {
             Vec3 p = plot.subtract(point);

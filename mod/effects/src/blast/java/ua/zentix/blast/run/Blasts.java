@@ -136,6 +136,8 @@ public final class Blasts {
         final List<Front> fronts = new ArrayList<>();
         /** Blasts whose laws are counted beside the tick; true: counted, they go on in the queue. */
         final List<BooleanSupplier> beside = new ArrayList<>();
+        /** Craft that still lose what bursts have taken of them: seconds, and nobody waits for them. True: over. */
+        final List<BooleanSupplier> aboard = new ArrayList<>();
         /** Charges asked for in this tick. */
         List<Waiting> asked = new ArrayList<>();
         /** The craft round those, by the new law: as they lay when it was asked. */
@@ -290,6 +292,7 @@ public final class Blasts {
         if (g != null) {
             g.fronts.removeIf(f -> !f.tick());
             for (int i = g.beside.size() - 1; i >= 0; i--) if (g.beside.get(i).getAsBoolean()) g.beside.remove(i);
+            g.aboard.removeIf(BooleanSupplier::getAsBoolean);
             g.sweep(level);
             // what is told may ask for more
             for (Emptying m : g.emptied()) m.then.run();
@@ -344,6 +347,11 @@ public final class Blasts {
         return queue == null ? 0 : queue.size();
     }
 
+    /** Bursts that still take something of craft, or may: for tests. */
+    public int aboard(ServerLevel level) {
+        return going(level).aboard.size();
+    }
+
     /** Waits for the laws counted beside the tick: for tests, whose ticks do not wait for the clock. Not for a salvo, which goes on from tick to tick. */
     public void await(ServerLevel level) {
         Going g = going.get(level);
@@ -364,7 +372,8 @@ public final class Blasts {
                 Going g = going.get(level);
                 if (!g.asked.isEmpty()) salvo(level, g);
                 for (int i = g.beside.size() - 1; i >= 0; i--) if (g.beside.get(i).getAsBoolean()) g.beside.remove(i);
-                if (!g.beside.isEmpty()) LockSupport.parkNanos(500_000);
+                g.aboard.removeIf(BooleanSupplier::getAsBoolean);
+                if (!g.beside.isEmpty() || !g.aboard.isEmpty()) LockSupport.parkNanos(500_000);
             }
             for (ArrayDeque<Runnable> queue : List.copyOf(queues.values())) while (!queue.isEmpty()) queue.poll().run();
             for (Going g : going.values()) {
@@ -375,7 +384,7 @@ public final class Blasts {
                 }
                 for (Front f : g.fronts) f.finish();
                 g.fronts.clear();
-                more |= !g.beside.isEmpty() || !g.asked.isEmpty();
+                more |= !g.beside.isEmpty() || !g.aboard.isEmpty() || !g.asked.isEmpty();
             }
             for (ArrayDeque<Runnable> queue : queues.values()) more |= !queue.isEmpty();
             if (more && System.nanoTime() > until) {
@@ -604,7 +613,7 @@ public final class Blasts {
                 long[] shared = w.breaks && !other ? Arrays.stream(blast.place, 0, blast.size).filter(g.until::containsKey).toArray() : new long[0];
                 List<BlockPos> blocks = reaches(level, w, w.at, w.kg, c.seen, blast, g);
                 blast.free();
-                if (c.crafts != null) c.crafts.go(level, w, other ? g.bursts.craft : null, g.beside);
+                if (c.crafts != null) c.crafts.go(level, w, other ? g.bursts.craft : null, g.aboard);
                 if (!other) for (BlockPos p : blocks) g.take(p.asLong(), level.getGameTime() + Going.TICKS);
                 if (other) for (BlockPos p : blocks) g.heard.add(p.asLong());
                 if (other) breaks.add(() -> {
@@ -721,9 +730,11 @@ public final class Blasts {
                     g.changed();
                 }
                 if (blast == null) return;
-                if (crafts != null) crafts.go(level, w, w.breaks && Bursts.takes(blast, kg) ? g.bursts.craft : null, g.beside);
+                // by the new law a building has to know of the craft in it before it is asked
+                if (Bursts.on && crafts != null) crafts.go(level, w, w.breaks && Bursts.takes(blast, kg) ? g.bursts.craft : null, g.aboard);
                 done(level, w, at, kg, seen, left, blast, g);
                 blast.free();
+                if (!Bursts.on && crafts != null) crafts.go(level, w, null, g.aboard);
             });
             return true;
         });
