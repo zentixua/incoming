@@ -70,6 +70,7 @@ public final class Step implements Sees {
                 return near.at(x, y, z);
             }
             @Override public boolean loose(long at) { int c = at(at); return c != 0 && of.loose(at, c, tick); }
+            @Override public List<Mail> rules() { return Step.this.rules(); }
         };
     }
 
@@ -96,6 +97,8 @@ public final class Step implements Sees {
         return near.at(x, y, z);
     }
     @Override public boolean loose(long at) { int c = at(at); return c != 0 && of.loose(at, c, tick); }
+    private volatile List<Mail> rules;
+    @Override public List<Mail> rules() { List<Mail> l = rules; if (l == null) rules = l = of.rules(tick); return l; }
     /** What stood there before anybody changed it in this tick. */
     public int was(long at) {
         long c = At.chunk(at);
@@ -145,6 +148,9 @@ public final class Step implements Sees {
         if (!ask.isEmpty()) throw Missing.answers(ask);
         return keeps;
     }
+
+    /** Whether what that deed takes away lets anything come down. */
+    public boolean falls(long deed) { return of.falls(deed); }
 
     /** Whether the game had kept what this piece was made of, by now. */
     public boolean lost(Write.Piece p) { return of.lost(p, tick); }

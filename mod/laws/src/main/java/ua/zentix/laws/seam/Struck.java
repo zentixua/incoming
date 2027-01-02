@@ -13,6 +13,8 @@ public interface Struck {
 
     /** Something that comes to the building, {@code when} seconds after it was found. */
     sealed interface Came { double when(); }
+    /** From the very first on each of its blocks is made of this, the same kind of thing with other numbers; how it was found stays what {@link Building#found} says. What bears too little then falls by itself. */
+    record Becomes(List<ua.zentix.destruction.law.Stuff> now) implements Came { public double when() { return 0; } }
     /**
      * A burst, near or far; with no {@code joules} it sends its front alone: where its charge is, in the building's numbers. {@code when}: of the burst itself. {@code burns}: J that come after it as its gas finds air. {@code field}: asked in the building's numbers too, and only what it
      * {@code brings} to faces of the building's own blocks that were open when the front ran: that is kept with the building and saved, the field itself is not.

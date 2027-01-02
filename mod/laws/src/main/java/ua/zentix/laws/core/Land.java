@@ -14,6 +14,8 @@ interface Land {
     boolean present(long chunk, long tick);
     boolean lost(Write.Piece p, long tick);
     boolean loose(long at, int code, long tick);
+    boolean falls(long deed);
+    List<Mail> rules(long tick);
     /** Works all of these, together with whoever has nothing else to do; none of them waits for another. */
     void share(List<Runnable> work);
     /** The step is begun anew when all these have been worked, by throwing {@link Parts.Later}; or nothing, if it has to work them itself. */
