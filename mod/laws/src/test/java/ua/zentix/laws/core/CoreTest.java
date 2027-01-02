@@ -459,6 +459,53 @@ class CoreTest {
         assertTrue(asked, () -> "" + g.history);
     }
 
+    /** A house, charges at it in one tick, and some of them a claim lets do nothing: how many of its blocks are gone. */
+    private static long goes(double[] kg, int... barred) {
+        Scene s = new Scene("barred");
+        s.land(-64, -64, 79, 79);
+        s.house(0, 0, 9, 8, 2, ua.zentix.laws.plain.PlainFacts.BRICK, ua.zentix.laws.plain.PlainFacts.BOARDS);
+        for (int k = 0; k < kg.length; k++) if (kg[k] > 0) s.burst(3, 0, new int[]{3, -2, 11}[k], 0, 4, kg[k]); else s.gives.add(new Scene.Give(300, 0, ua.zentix.laws.run.Run.light(1000 + k, At.of(-40, 0, -40)), 0));
+        for (int k : barred) s.barred.add(1000L + k);
+        s.until = 60;
+        s.back = 1;
+        Game g = Runs.plain(s);
+        assertTrue(Runs.end(g).whole());
+        return g.history.entrySet().stream().filter(e -> e.getKey().endsWith("TAKE") && e.getValue().startsWith("DONE")).count();
+    }
+
+    /**
+     * More never does less: a charge that may not, beside one that may, saves no wall from it. What the two take is what they take where nobody forbids it. Against the one alone a block or two less is right: what pushes from outside
+     * holds a wall against the push from within.
+     */
+    @Test
+    void aChargeThatMayNotSavesNoWallFromOneThatMay() {
+        long alone = goes(new double[]{4, 0, 0});
+        for (double other : new double[]{1, 4, 8}) {
+            long two = goes(new double[]{4, other, 0}, 1), three = goes(new double[]{4, other, other}, 1, 2);
+            assertEquals(goes(new double[]{4, other, 0}), two, "with one of " + other + " kg that may not");
+            assertEquals(goes(new double[]{4, other, other}), three, "with two of " + other + " kg that may not");
+            assertTrue(Math.min(two, three) >= .97 * alone && alone > 20, "one takes " + alone + ", with others of " + other + " kg " + two + " and " + three);
+        }
+        assertEquals(0, goes(new double[]{4, 4, 0}, 0, 1), "neither may");
+    }
+
+    /** A store in the house that both have struck goes off in the name of the one that may: in the other's it would stand there afterwards, and have gone off all the same. */
+    @Test
+    void aStoreGoesOffInTheNameOfWhoMay() {
+        Scene s = new Scene("store");
+        s.land(-64, -64, 79, 79);
+        s.house(0, 0, 9, 8, 2, ua.zentix.laws.plain.PlainFacts.BOARDS, ua.zentix.laws.plain.PlainFacts.BOARDS);
+        s.set(2, 0, 0, ua.zentix.laws.plain.PlainFacts.STORE);
+        s.burst(3, 0, 3, 0, -4, 4);
+        s.burst(3, 0, 5, 0, -4, 3);
+        s.barred.add(1000L);
+        s.until = 60;
+        s.back = 1;
+        Game g = Runs.plain(s);
+        assertTrue(Runs.end(g).whole(), () -> "" + Runs.end(g).count());
+        assertTrue(g.history.entrySet().stream().anyMatch(e -> e.getKey().endsWith(" 2 0 0 CLEAR") && e.getValue().startsWith("DONE")), () -> "" + g.history);
+    }
+
     /** The world is saved between the last step of an event and what it writes: nothing is on its way, and the engine still has the land. Which save of it there was stays known until it has let go of it, for what is in the air may come down there. */
     @Test
     void landTheEngineHoldsIsNotForgotten() {

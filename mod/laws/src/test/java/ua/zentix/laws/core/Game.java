@@ -170,7 +170,7 @@ final class Game implements Writer.Game {
             any = true;
             land(c);
         }
-        for (var a : engine.asked()) if (ready.computeIfAbsent(a, k -> now + chance.nextInt(Math.max(1, ways.guards + 1))) <= now) { ready.remove(a); any = true; hear(new Line.Answer(a.deed(), a.at(), a.lays(), loaded(At.chunk(a.at())) && (scene.keeps(a.at()) || voice != null && voice.keeps(a)))); }
+        for (var a : engine.asked()) if (ready.computeIfAbsent(a, k -> now + chance.nextInt(Math.max(1, ways.guards + 1))) <= now) { ready.remove(a); any = true; hear(new Line.Answer(a.deed(), a.at(), a.lays(), loaded(At.chunk(a.at())) && (scene.keeps(a.deed(), a.at()) || voice != null && voice.keeps(a)))); }
         return any;
     }
 
@@ -222,7 +222,7 @@ final class Game implements Writer.Game {
         if (told.add(c)) hear(new Line.Saving(c, k.lain, true));
         return true;
     }
-    @Override public boolean keeps(long deed, long at, boolean lays) { Laws.Ask a = new Laws.Ask(deed, at, lays); return scene.keeps(at) || voice != null && engine.answer(a) == null && voice.keeps(a); }
+    @Override public boolean keeps(long deed, long at, boolean lays) { Laws.Ask a = new Laws.Ask(deed, at, lays); return scene.keeps(deed, at) || voice != null && engine.answer(a) == null && voice.keeps(a); }
     @Override public long saved(long c) { return chunks.get(c).saved; }
     @Override public Held at(long at) { Chunk k = chunks.get(At.chunk(at)); return k == null ? Held.NOTHING : held(k.of[in(at)]); }
     @Override public void set(long at, Held v) { chunks.get(At.chunk(at)).of[in(at)] = value(v); }
