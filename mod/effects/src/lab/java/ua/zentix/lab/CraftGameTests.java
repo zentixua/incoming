@@ -31,12 +31,12 @@ public final class CraftGameTests {
 
     private CraftGameTests() {}
 
-    private static void fill(ServerLevel level, BlockPos a, BlockPos b, Block of) {
+    static void fill(ServerLevel level, BlockPos a, BlockPos b, Block of) {
         for (BlockPos p : BlockPos.betweenClosed(a, b)) level.setBlock(p, of.defaultBlockState(), Block.UPDATE_CLIENTS);
     }
 
     /** 13 x 8 x 8 of planks with a deck and two doors, 498 blocks. */
-    private static void ship(ServerLevel level, BlockPos c) {
+    static void ship(ServerLevel level, BlockPos c) {
         fill(level, c, c.offset(12, 7, 7), Blocks.OAK_PLANKS);
         fill(level, c.offset(1, 1, 1), c.offset(11, 6, 6), Blocks.AIR);
         fill(level, c.offset(1, 4, 1), c.offset(11, 4, 6), Blocks.OAK_PLANKS);
@@ -57,7 +57,7 @@ public final class CraftGameTests {
     }
 
     /** Sable itself: loaded only when it is there. */
-    private static final class Body {
+    static final class Body {
         /** Turned about its middle, at that speed. */
         static void set(SubLevelAccess sub, Vec3 at, double degrees, Vec3 speed) {
             var h = dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle.of((dev.ryanhcode.sable.sublevel.ServerSubLevel) sub);
