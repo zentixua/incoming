@@ -50,7 +50,13 @@ public final class Doors {
     public static final class TheFront implements Front {
         @Override public int reach(Curve c) { return OneFront.reach(wave(c), true); }
 
-        @Override public double arrives(Curve c, double r) { return new Way(c).arrives(r); }
+        /** Whoever asks asks for every distance of one charge, one after the other. */
+        @Override public double arrives(Curve c, double r) {
+            Way w = last;
+            if (w == null || !(w.c == c || w.c instanceof Tnt a && c instanceof Tnt b && a.kg == b.kg)) last = w = new Way(c);
+            synchronized (w) { return w.arrives(r); }
+        }
+        private volatile Way last;
 
         /** The way out from a charge, a tenth of a block after the other: each face of a field asks how long the front takes to it. */
         private static final class Way {

@@ -80,15 +80,19 @@ public final class Engine implements Land {
     // ---- what the world tells ----
 
     public void hear(Line line) {
+        long z = System.nanoTime();
         speaks.incrementAndGet();
-        try { hears(line); } finally { speaks.decrementAndGet(); }
+        try { hears(line); } finally { long now = System.nanoTime(); spoke = now; speaks.decrementAndGet(); heldWorld += now - z; }
     }
     /** The world's thread is at the door: a lock asks nobody in turn, and workers that go through thousands of chunks would keep it out for a tenth of a second and more. */
     private final java.util.concurrent.atomic.AtomicInteger speaks = new java.util.concurrent.atomic.AtomicInteger();
-    private void lets() { while (speaks.get() > 0 && !Thread.holdsLock(this)) Thread.onSpinWait(); }
+    /** When it last went out of it, ns. It mostly has more to say, land by the thousand: between two words nobody begins a look that takes milliseconds. */
+    private volatile long spoke = System.nanoTime();
+    private static final long BREATH = 100_000;
+    private void lets() { while ((speaks.get() > 0 || System.nanoTime() - spoke < BREATH) && !Thread.holdsLock(this)) java.util.concurrent.locks.LockSupport.parkNanos(BREATH / 4); }
 
     private synchronized void hears(Line line) {
-        long z = System.nanoTime(), now = world + 1;
+        long now = world + 1;
         switch (line) {
             case Line.Give(long in, Mail m) -> { Write.Piece p = laws.lands(m); if (p != null && aloft.remove(p) == null) landed.add(p); post(now + in, m); wait.told(now + in); }
             case Line.Set(long at, int was, Held to, long saved) -> { recent.add(new Change(now, at, was, to.code())); change(now, at, to.code()); wait.told(now); }
@@ -111,7 +115,6 @@ public final class Engine implements Land {
         if (!(line instanceof Line.Tick)) { stale = true; ahead.changed(); }
         jobs.again();
         notifyAll();
-        heldWorld += System.nanoTime() - z;
     }
 
     private void post(long tick, Mail m) { for (long c : m.chunks()) { List<Mail> l = mail.computeIfAbsent(tick, t -> new HashMap<>()).computeIfAbsent(c, k -> new ArrayList<>()); l.add(m); } }
