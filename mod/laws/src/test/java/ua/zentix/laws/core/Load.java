@@ -36,13 +36,15 @@ final class Load {
             return new long[]{with - without, record, log, wrote, replay(s, workers, stop)};
         }
         List<Long> ticks = new ArrayList<>();
+        long worst = 0, at = 0;
         Thread[] t = new Thread[workers];
         boolean[] over = {false};
         Engine f = e;
         for (int k = 0; k < workers; k++) { t[k] = new Thread(() -> { try { while (!over[0]) if (!f.work()) f.rest(1); } catch (InterruptedException x) { Thread.currentThread().interrupt(); } }); t[k].start(); }
-        while (!g.over()) { long h = e.heldWorld, w = g.writes; g.tick(); ticks.add(e.heldWorld - h + g.writes - w); Thread.sleep(2); }
+        while (!g.over()) { long h = e.heldWorld, w = g.writes; g.tick(); long v = e.heldWorld - h + g.writes - w; ticks.add(v); if (v > worst) { worst = v; at = e.world(); } Thread.sleep(2); }
         over[0] = true;
         for (Thread x : t) x.join();
+        if (ticks.size() > 1 && worst > 20_000_000) System.out.printf(Locale.ROOT, "  the longest for us was tick %d, %.0f ms%n", at, worst / 1e6);
         List<Long> sorted = ticks.stream().filter(v -> v > 20_000).sorted().toList();
         return new long[]{l.nanos.get(), e.held, e.steps, e.vain, e.looks, sorted.get(sorted.size() / 2), sorted.getLast(), ticks.stream().mapToLong(v -> v).sum(), e.world()};
     }

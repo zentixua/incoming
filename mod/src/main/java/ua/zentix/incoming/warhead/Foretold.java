@@ -33,7 +33,7 @@ public final class Foretold {
 
     /** Whether it should say anew where it will burst, so many ticks before. */
     public boolean due(double ticks) {
-        return said < SAYS.length && ticks <= SAYS[said];
+        return Detonation.foresees() && said < SAYS.length && ticks <= SAYS[said];
     }
 
     /** It will burst there in so many ticks, if nothing comes between. What it said before is forgotten. */

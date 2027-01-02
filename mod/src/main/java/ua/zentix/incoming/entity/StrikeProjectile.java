@@ -1417,7 +1417,13 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         if (!foretold.due(ticks) || to.dot(dir) <= 0 || !Terrain.readyAlong(level, pos, aim)) return;
         Vec3 contact = blockContact(level, pos, aim);
         // where nothing is met it goes on past an aim that hangs in the air
-        if (contact == null && beyond(level, aim, to.normalize()) != null) return;
+        if (contact == null) {
+            // only asked: what the order's place is, is settled when the round is there
+            Boolean was = orderedAloft;
+            boolean on = beyond(level, aim, to.normalize()) != null;
+            orderedAloft = was;
+            if (on) return;
+        }
         ContactPath.Burst burst = contact == null ? new ContactPath.Burst(aim, List.of()) : ContactPath.burst(level, weapon(), contact, to);
         foretold.says(level, weapon(), burst, ownerId(), ticks);
     }

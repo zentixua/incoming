@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * a line that is no longer true fails too: the list only shrinks.
  */
 class BordersTest {
-    private static final List<String> PARTS = List.of("base", "scene", "destruction", "fire", "blast");
+    private static final List<String> PARTS = List.of("base", "world", "scene", "destruction", "fire", "blast");
 
     private static Path part(String name) {
         return Path.of("effects/src", name);

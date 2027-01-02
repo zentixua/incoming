@@ -5,7 +5,7 @@ import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -176,7 +176,7 @@ public final class Bursts {
     private void takes(Ask a) {
         for (int i = 0; i < waiting.size(); i++) {
             Ask b = waiting.get(i);
-            if (!b.meets(a) || running.stream().anyMatch(b::meets) || waiting.subList(0, i).stream().anyMatch(b::meets)) continue;
+            if (!b.meets(a) || !a.fits(b) || running.stream().anyMatch(b::meets) || waiting.subList(0, i).stream().anyMatch(b::meets)) continue;
             waiting.remove(i);
             a.takes(b);
             // who did not meet it before may now
@@ -265,6 +265,8 @@ public final class Bursts {
                 Question q = new Question(l, eyes, moment, true);
                 e.question = q;
                 e.before = null;
+                // let go in between
+                if (e.dropped || closed) q.drop();
                 if (old != null) old.drop();
                 q.begin();
             } catch (RuntimeException x) {
@@ -276,12 +278,15 @@ public final class Bursts {
 
     /** The world is closed. */
     void end() {
+        closed = true;
         for (Early e : early) e.drop();
         for (Ask a : running) if (a.question != null) a.question.end();
         early.clear();
         running.clear();
         waiting.clear();
     }
+
+    private volatile boolean closed;
 
     private List<Vec3> eyes() {
         return level.players().stream().map(p -> p.position()).toList();
@@ -322,9 +327,9 @@ public final class Bursts {
         private Map<One, Long2IntOpenHashMap> index;
         private boolean over, known;
         /** By burst: parts that still come or are on their way out of the world. */
-        private final Map<One, int[]> parts = new HashMap<>();
+        private final Map<One, int[]> parts = new IdentityHashMap<>();
         /** By burst: the ground it digs under something built. */
-        private final Map<One, Blast> under = new HashMap<>();
+        private final Map<One, Blast> under = new IdentityHashMap<>();
         private final LongOpenHashSet taken = new LongOpenHashSet();
         private final List<Late> late = new ArrayList<>();
 
@@ -332,6 +337,14 @@ public final class Bursts {
             of.sort(ORDER);
             this.of = of;
             began = of.getFirst().moment;
+        }
+
+        /** The places of one question are counted in one number ({@link Ruin#built}). */
+        boolean fits(Ask later) {
+            List<One> all = new ArrayList<>(of);
+            all.addAll(later.of);
+            BoundingBox b = box(all, One::at);
+            return (double) b.getXSpan() * b.getYSpan() * b.getZSpan() < Integer.MAX_VALUE;
         }
 
         void takes(Ask later) {
@@ -374,6 +387,7 @@ public final class Bursts {
                     return q;
                 }
                 Question q = new Question(l, eyes, began, false);
+                if (closed) q.end();
                 q.begin();
                 return q;
             });
@@ -402,7 +416,7 @@ public final class Bursts {
         /** What is no building goes at once as {@link Blast} has it, but for the ground under one: that waits until it is known whether the building stands. */
         private void starts() {
             first = last = (System.nanoTime() - began) / 1e9;
-            index = new HashMap<>();
+            index = new IdentityHashMap<>();
             Question.Land land = question.land;
             for (One o : of) {
                 Long2IntOpenHashMap m = new Long2IntOpenHashMap();
@@ -426,8 +440,8 @@ public final class Bursts {
         }
 
         /** By burst and place in its own list: how a block that both laws take flies, m/s, and whether it is dust. */
-        private final Map<One, float[][]> fly = new HashMap<>();
-        private final Map<One, boolean[]> dust = new HashMap<>();
+        private final Map<One, float[][]> fly = new IdentityHashMap<>();
+        private final Map<One, boolean[]> dust = new IdentityHashMap<>();
 
         /** Nobody has put something else there since the burst. */
         private boolean asItWas(long p) {
@@ -436,7 +450,7 @@ public final class Bursts {
 
         private void answers(List<Question.Part> l) {
             last = (System.nanoTime() - began) / 1e9;
-            Map<One, Blast> by = new HashMap<>();
+            Map<One, Blast> by = new IdentityHashMap<>();
             for (Question.Part part : l) {
                 for (Ruin.Gone g : part.gone()) {
                     long p = BlockPos.asLong(g.x(), g.y(), g.z());
@@ -457,7 +471,7 @@ public final class Bursts {
                 }
                 for (Ruin.Bent b : part.bent()) by.computeIfAbsent(whose(b.x(), b.y(), b.z()), k -> part()).bent.put(BlockPos.asLong(b.x(), b.y(), b.z()), (float) b.share());
             }
-            by.forEach((o, b) -> goes(o, b, false));
+            for (One o : of) if (by.containsKey(o)) goes(o, by.get(o), false);
         }
 
         private static Blast part() {
@@ -494,12 +508,17 @@ public final class Bursts {
             blasts.goes(level, o.w, first, question.land.built.isEmpty(), left, b, () -> done(o));
         }
 
+        /** By burst: its own size, squared. */
+        private double @Nullable [] size;
+
         /** Of several the one that is nearest by its own size. */
         private One whose(int x, int y, int z) {
+            if (size == null) size = this.of.stream().mapToDouble(o -> Math.pow(o.today.out, 2 / 3.)).toArray();
             One of = this.of.getFirst();
             double best = Double.MAX_VALUE;
-            for (One o : this.of) {
-                double d = o.at.distanceToSqr(x + .5, y + .5, z + .5) / Math.pow(o.today.out, 2 / 3.);
+            for (int i = 0; i < size.length; i++) {
+                One o = this.of.get(i);
+                double d = o.at.distanceToSqr(x + .5, y + .5, z + .5) / size[i];
                 if (d >= best) continue;
                 best = d;
                 of = o;

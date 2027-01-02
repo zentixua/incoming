@@ -8,13 +8,13 @@ import java.util.*;
  * One island's way from a tick to the next: what came to it, the world as it stood just before, and what follows. A law reads and says here and touches nothing else, so a step that lacks something is dropped and done again.
  * What is read anywhere is as it stood before this tick's own answers; what is written lies in the step's own chunks; what is sent comes a tick later at the earliest.
  */
-public final class Step {
+public final class Step implements Sees {
     public final long tick;
     /** What came, in an order that hangs on what it says alone. */
     public final List<Mail> mail;
     final Set<Long> own;
     private final Land of;
-    private final Map<Long, View> seen = new HashMap<>();
+    private final Map<Long, View> seen = new java.util.concurrent.ConcurrentHashMap<>();
     final Map<Long, Integer> sets = new TreeMap<>();
     final List<Sent> sent = new ArrayList<>();
     final List<Write> writes = new ArrayList<>();
@@ -32,6 +32,34 @@ public final class Step {
         return (T) a;
     }
 
+    /** All these answers at once, each a question of its own and worked by whoever is free: {@link #once} has them then. What each looks at the land by is an {@link #eye} of its own. */
+    public void work(Map<Object, java.util.function.Supplier<?>> questions) {
+        List<Object> keys = questions.keySet().stream().filter(k -> !once.containsKey(k)).toList();
+        Object[] said = new Object[keys.size()];
+        Throwable[] no = new Throwable[keys.size()];
+        List<Runnable> l = new ArrayList<>();
+        for (int k = 0; k < said.length; k++) { int i = k; l.add(() -> { try { said[i] = questions.get(keys.get(i)).get(); } catch (Throwable t) { no[i] = t; } }); }
+        of.share(l);
+        // what was found is kept, whatever the others lack
+        for (int k = 0; k < said.length; k++) if (said[k] != null) once.put(keys.get(k), said[k]);
+        Set<Long> land = new TreeSet<>();
+        for (Throwable t : no) if (t instanceof Missing m && !m.land.isEmpty() && !m.own) land.addAll(m.land); else if (t instanceof Error e) throw e; else if (t instanceof RuntimeException e) throw e;
+        if (!land.isEmpty()) throw Missing.land(land);
+    }
+
+    /** To look at the land by, for one thread beside others. */
+    public Sees eye() {
+        return new Sees() {
+            private View near;
+            private int nearX, nearZ;
+            @Override public int at(int x, int y, int z) {
+                if (near == null || x >> 4 != nearX || z >> 4 != nearZ) { near = land(At.chunk(x >> 4, z >> 4)); nearX = x >> 4; nearZ = z >> 4; }
+                return near.at(x, y, z);
+            }
+            @Override public boolean loose(long at) { int c = at(at); return c != 0 && of.loose(at, c, tick); }
+        };
+    }
+
     record Sent(long tick, Mail mail) {}
     record Moved(long deed, Holder from, Holder to, int kind, long amount) {}
 
@@ -40,18 +68,21 @@ public final class Step {
     /** The same step with nothing done, when its law has failed: what flew there is over. */
     Step ended() {
         Step s = new Step(of, tick, own, mail);
-        for (Mail m : mail) for (int k = 0; k < Holder.KINDS; k++) s.move(m.deed(), Holder.PIECES, Holder.GAME, k, of.laws().has(m, k));
+        s.over(over);
+        s.ends(mail);
         return s;
     }
+    /** Came too, and no law is asked about it: it is over. */
+    void over(List<Mail> mail) { over = mail; ends(mail); }
+    private List<Mail> over = List.of();
+    private void ends(List<Mail> mail) { for (Mail m : mail) for (int k = 0; k < Holder.KINDS; k++) move(m.deed(), Holder.PIECES, Holder.GAME, k, of.laws().has(m, k)); }
 
-    public int at(int x, int y, int z) {
+    @Override public int at(int x, int y, int z) {
         // whoever asks goes from block to block, mostly within one chunk
         if (near == null || x >> 4 != nearX || z >> 4 != nearZ) { near = land(At.chunk(x >> 4, z >> 4)); nearX = x >> 4; nearZ = z >> 4; }
         return near.at(x, y, z);
     }
-    public int at(long at) { return at(At.x(at), At.y(at), At.z(at)); }
-    /** Whether what stands there is rubble: laid by an earlier step, and nobody has built on it yet. */
-    public boolean loose(long at) { int c = at(at); return c != 0 && of.loose(at, c, tick); }
+    @Override public boolean loose(long at) { int c = at(at); return c != 0 && of.loose(at, c, tick); }
     private View near;
     private int nearX, nearZ;
 

@@ -3,6 +3,7 @@ package ua.zentix.destruction.api;
 import ua.zentix.destruction.law.Stuff;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -175,6 +176,11 @@ public final class Destruction {
             return false;
         }
     };
+
+    /** Blocks that somebody has taken out of the world fly here until each has come to rest or gone to bits, and he lays them down: {@link Flown}. Of one owner those near each other are one fall. */
+    public static void fly(ServerLevel level, Cause cause, List<Flown.Body> bodies, Flown owner) {
+        if (!bodies.isEmpty()) DestructionMod.falls().fly(level, cause, bodies, owner);
+    }
 
     /** Heat or water took strength from a block: {@code left} is the share of what it had whole; 0: it goes. */
     public static void weakened(ServerLevel level, BlockPos at, float left, Cause cause) {
