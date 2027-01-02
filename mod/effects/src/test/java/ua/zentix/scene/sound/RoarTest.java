@@ -35,6 +35,16 @@ class RoarTest {
         assertTrue(breath < -55, "" + breath);
     }
 
+    /** Only what is about as fast as sound or faster is full of little shocks. */
+    @Test
+    void aFastStreamCrackles() {
+        double[] share = new double[3];
+        for (int i = 0; i < 3; i++) share[i] = Roar.heard(EAR, List.of(at(30, 0, 4, 2, new double[]{150, 380, 600}[i], 900)), DAY).getFirst().shocks;
+        assertEquals(0, share[0]);
+        assertTrue(share[1] > .2 && share[1] < .8, "" + share[1]);
+        assertEquals(1, share[2]);
+    }
+
     @Test
     void aWindowIsHigherThanACaveAndASlitHigherStill() {
         double cave = Roar.pitch(.2 * 150 / 5), window = Roar.pitch(30), slit = Roar.pitch(.2 * 150 / .2);

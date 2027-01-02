@@ -71,7 +71,7 @@ OUT = os.path.join(ASSETS, "sounds")
 EXPLOSION = os.path.join(ROOT, "mod", "effects", "src", "blast", "resources", "assets", "zentix_effects", "sounds", "explosion")
 # ... and the rumble through the ear (ua.zentix.scene.sound.Ear), blast_rumble_1 as rumble_1
 SCENE = os.path.join(ROOT, "mod", "effects", "src", "scene", "resources", "assets", "zentix_effects", "sounds")
-LIBRARY = {"blast.near", "blast.mid", "blast.far", "blast.sub", "gas"}
+LIBRARY = {"blast.near", "blast.mid", "blast.far", "blast.sub", "gas", "gas.crackle"}
 
 
 def ogg(name):
@@ -1324,6 +1324,25 @@ GAS_SECONDS = 9.0
 GAS_TOP = 90
 
 
+# shocks a second in the crackle of a stream faster than sound, and how long one dies away, s (est., by ear of jets: single ones are told apart, never a beat)
+SHOCKS, SHOCK_S = 150, 0.004
+
+
+def crackles(x, n):
+    """The same roar of a stream near or above the speed of sound: sparse little shocks in it, each a jump up and a slower way down. What is heard as crackle is the skewness of the pressure's slope,
+    not of the pressure (Gee and others, BYU). On the circle of the loop, as the rest."""
+    hits = np.zeros(n)
+    k = rng.poisson(SHOCKS * n / SR)
+    # few are strong, and none so strong that the whole file has to be made quieter for it
+    np.add.at(hits, rng.integers(0, n, k), np.minimum(rng.lognormal(0, 0.6, k), 3))
+    t = np.arange(int(8 * SHOCK_S * SR)) / SR
+    # down through nought and back: no push is left over, as of any wave that has gone by
+    shape = np.zeros(n)
+    shape[:len(t)] = (1 - t / SHOCK_S) * np.exp(-t / SHOCK_S)
+    y = np.fft.irfft(np.fft.rfft(hits) * np.fft.rfft(shape), n)
+    return x / np.std(x) + 0.8 * y / np.std(y)
+
+
 def gas():
     """The roar of a jet, synthesised: no recording of a burst room's mouth is free, and those of jet engines carry their turbines' tones. Noise with the spectrum of fine turbulence (Tam,
     Golebiowski and Seiner 1996: rises with f^3, falls with f^-1 an octave, as base/api/sound/JetNoise has it), and the large eddies that go by it: its loudness wanders by a few dB, slower
@@ -1351,6 +1370,12 @@ def gas():
             band = np.sqrt(psd) * (1 / (1 + (lo / np.maximum(f, 1e-6)) ** 8) if lo > 20 else 1) / np.sqrt(1 + (f / hi) ** 8)
             out = out + noise(band) * wander(hz, db)
         write(f"gas_{i}", engine(out, MOTOR_LUFS, f"gas_{i}"), "gas", "subtitles.zentix_effects.gas", level=0.2)
+        y = engine(crackles(out, n), MOTOR_LUFS, f"gas_crackle_{i}")
+        skew = [float(np.mean((d - d.mean()) ** 3) / np.std(d) ** 3) for d in (np.diff(out), np.diff(y))]
+        print(f"  gas_crackle_{i}: skewness of the slope {skew[1]:.1f}, of plain noise {skew[0]:.1f}")
+        if not 3 <= skew[1] <= 9:
+            fail(f"gas_crackle_{i}: a skewness of the slope under 3 is no crackle, over 9 it pops (the range of strong jets, est.)")
+        write(f"gas_crackle_{i}", y, "gas.crackle", "subtitles.zentix_effects.gas", level=0.2)
 
 
 def bunker():
