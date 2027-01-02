@@ -1,5 +1,8 @@
 package ua.zentix.lab;
 
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.core.Direction;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -641,6 +644,78 @@ public final class FireGameTests {
         Field.of(level).hurry(600);
         t.assertTrue(Fires.smoke(level, head.getCenter()) < .05, "it goes by the door: " + Fires.smoke(level, head.getCenter()) + " of " + thick);
         t.succeed();
+    }
+
+    /** What is left of a house that burnt out stands: all of it has a way over faces to the ground, none hangs by an edge or by nothing. Three houses, for chance goes by the place. */
+    @GameTest(template = "pad", batch = "falls_burnt_out", timeoutTicks = 40000, skyAccess = true)
+    public static void nothingHangsWhereAHouseHasBurnt(GameTestHelper t) {
+        burnsOut(t);
+    }
+
+    @GameTest(template = "pad", batch = "falls_burnt_out", timeoutTicks = 40000, skyAccess = true)
+    public static void nothingHangsWhereAHouseHasBurntEither(GameTestHelper t) {
+        burnsOut(t);
+    }
+
+    @GameTest(template = "pad", batch = "falls_burnt_out", timeoutTicks = 40000, skyAccess = true)
+    public static void nothingHangsWhereAThirdHouseHasBurnt(GameTestHelper t) {
+        burnsOut(t);
+    }
+
+    private static void burnsOut(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos at = t.absolutePos(new BlockPos(1, 2, 1));
+        FireScene house = new FireScene();
+        house.build(level, at);
+        house.start(level, at);
+        int[] rest = {0}, loose = {0};
+        t.startSequence().thenIdle(200).thenWaitUntil(() -> {
+            int n = Field.of(level).burning(at, 40);
+            boolean look = t.getTick() % 20 == 0;
+            List<BlockPos> hang = look ? hanging(level, at) : List.of();
+            if (look) {
+                // by nothing at all, for longer than a fall takes to be found
+                boolean alone = hang.stream().anyMatch(p -> BlockPos.betweenClosedStream(p.offset(-1, -1, -1), p.offset(1, 1, 1)).filter(q -> q.distManhattan(p) <= 2 && !level.getBlockState(q).isAir()).count() == 1);
+                loose[0] = alone ? loose[0] + 1 : 0;
+                if (loose[0] > 10) throw new IllegalStateException("for ten seconds a block hangs by nothing: " + told(level, at, hang));
+                rest[0] = n == 0 && !Destruction.falls(level, at, 40) ? rest[0] + 1 : 0;
+            }
+            if (t.getTick() % 1200 == 0) System.out.println("HANGS " + at.toShortString() + " minute " + t.getTick() / 1200 + ": " + n + " burn, " + stands(level, at) + " stand, " + told(level, at, hang) + (n < 4 ? Field.of(level).last(at, 40) : ""));
+            t.assertTrue(rest[0] > 5, n + " still burn");
+            t.assertTrue(look && hang.isEmpty(), "hang: " + told(level, at, hang));
+        }).thenSucceed();
+    }
+
+    private static int stands(ServerLevel level, BlockPos at) {
+        int n = 0;
+        for (BlockPos p : BlockPos.betweenClosed(at, at.offset(FireScene.LONG - 1, FireScene.HIGH + 5, FireScene.WIDE - 1))) if (!level.getBlockState(p).isAir()) n++;
+        return n;
+    }
+
+    private static String strength(ServerLevel level, BlockPos p) {
+        return Field.of(level).strength(p) < 0 ? "" : " at " + Field.of(level).strength(p) + " tenths";
+    }
+
+    private static String told(ServerLevel level, BlockPos at, List<BlockPos> hang) {
+        return hang.size() + " " + hang.stream().limit(8).map(p -> p.subtract(at).toShortString() + " " + level.getBlockState(p).getBlock().getDescriptionId().substring(16) + strength(level, p)
+                + BlockPos.betweenClosedStream(p.offset(-1, -1, -1), p.offset(1, 1, 1)).filter(q -> q.distManhattan(p) == 2 && !level.getBlockState(q).isAir() && !hang.contains(q)).map(q -> " by the edge of " + level.getBlockState(q).getBlock().getDescriptionId().substring(16) + " " + q.subtract(at).toShortString() + strength(level, q)).toList()).toList();
+    }
+
+    private static List<BlockPos> hanging(ServerLevel level, BlockPos at) {
+        BoundingBox all = new BoundingBox(at.getX() - 1, at.getY() - 1, at.getZ() - 2, at.getX() + FireScene.LONG, at.getY() + 14, at.getZ() + FireScene.WIDE + 1);
+        Set<BlockPos> stands = new HashSet<>();
+        ArrayDeque<BlockPos> next = new ArrayDeque<>();
+        // what fire has not touched holds at an edge too, as roofs of the game are made
+        for (BlockPos p : BlockPos.betweenClosed(all.minX(), all.minY(), all.minZ(), all.maxX(), all.maxY(), all.maxZ())) if (!level.getBlockState(p).isAir() && (p.getY() == all.minY() || Field.of(level).strength(p) < 0)) next.add(p.immutable());
+        while (!next.isEmpty()) {
+            BlockPos p = next.poll();
+            if (!all.isInside(p) || level.getBlockState(p).isAir() || !stands.add(p)) continue;
+            for (Direction d : Direction.values()) next.add(p.relative(d));
+            if (Field.of(level).strength(p) > 5 || Field.of(level).strength(p) < 0) for (BlockPos q : BlockPos.betweenClosed(p.offset(-1, -1, -1), p.offset(1, 1, 1))) if (q.distManhattan(p) == 2 && (Field.of(level).strength(q) > 5 || Field.of(level).strength(q) < 0)) next.add(q.immutable());
+        }
+        List<BlockPos> hang = new ArrayList<>();
+        for (BlockPos p : BlockPos.betweenClosed(all.minX(), all.minY(), all.minZ(), all.maxX(), all.maxY(), all.maxZ())) if (!level.getBlockState(p).isAir() && !stands.contains(p)) hang.add(p.immutable());
+        return hang;
     }
 
     /** Fire and falls joined: a house burns, its roof comes down, and nothing hangs or burns on for ever. */

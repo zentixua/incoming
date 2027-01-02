@@ -101,6 +101,11 @@ public final class Cell {
         return c;
     }
 
+    @Override
+    public String toString() {
+        return String.format(java.util.Locale.ROOT, "%s %s: heat %.2f, fuel %.3f, over %.2f of its room's and %.2f of its yard's faces, air %.2f, %d free, %d of them in a room, wet %.2f, %.0f W/m2 on it, the day %.1f", stuff, stage, heat, fuel, cover, outer, air, free, within, wet, on, pace);
+    }
+
     /** All that has to be kept of a cell. */
     public record Saved(int x, int y, int z, Stuff stuff, boolean alive, Stage stage, float heat, float fuel, float charred, float soot, float wet, float ember, int by, float cover, float outer, float deep, float coals) {
         /** From a save that knew no warmth: what burns burns all over. */

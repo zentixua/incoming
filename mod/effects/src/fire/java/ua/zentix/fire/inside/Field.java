@@ -923,7 +923,7 @@ public final class Field implements Place, Fire.Told {
         weaker.addAll(news);
         news.clear();
         // each word of it is a question about a whole building: those of some seconds are one
-        if (steps % WORDS == 0 || hurries || !fire.lives()) {
+        if (steps % WORDS == 0 || !fire.lives()) {
             tells.addAll(weaker);
             weaker.clear();
             due.addAll(gone.values());
@@ -955,6 +955,17 @@ public final class Field implements Place, Fire.Told {
     /** In tenths, as they are told. */
     private static int strength(Cell c) {
         return (int) Math.ceil(c.strength() * 10);
+    }
+
+    public String last(BlockPos at, int within) {
+        mine();
+        return fire.burning().stream().filter(c -> at.distSqr(new BlockPos(c.x, c.y, c.z)) < within * within).map(c -> (c.x - at.getX()) + " " + (c.y - at.getY()) + " " + (c.z - at.getZ()) + " " + c).toList().toString();
+    }
+
+    /** For tests: the same of a place; -1: fire has not touched it. */
+    public int strength(BlockPos at) {
+        Cell c = known(at);
+        return c == null ? -1 : strength(c);
     }
 
     private static int charred(Cell c) {

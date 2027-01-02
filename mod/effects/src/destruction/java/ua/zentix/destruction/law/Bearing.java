@@ -38,6 +38,12 @@ public final class Bearing {
         return bears;
     }
 
+    /** Whether it touches nothing but edges: what has burnt so far that it holds by none ({@link Frame#EATEN}) falls from there itself. */
+    public static boolean byEdgesAlone(Cells c, int x, int y, int z) {
+        for (int[] o : Frame.SIDE) if (part(c.at(x + o[0], y + o[1], z + o[2]))) return false;
+        return true;
+    }
+
     private static int[] side(int k) {
         return k < 6 ? Frame.SIDE[k] : Frame.EDGE[k - 6];
     }

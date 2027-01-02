@@ -1,7 +1,9 @@
 package ua.zentix.destruction.game;
 
+import it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -33,6 +35,8 @@ import ua.zentix.destruction.api.Flown;
 import ua.zentix.destruction.api.Gust;
 import ua.zentix.destruction.DestructionMod;
 import ua.zentix.destruction.law.Bearing;
+import ua.zentix.destruction.law.Frame;
+import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Stuff;
 import ua.zentix.destruction.law.Store;
 import ua.zentix.destruction.run.Collapse;
@@ -104,6 +108,7 @@ public final class Falls {
 
     public void forget(ServerLevel level) {
         leavings.remove(level);
+        worn.remove(level);
         left.removeIf(l -> l.level == level);
     }
 
@@ -209,11 +214,43 @@ public final class Falls {
     /** Blocks that burnt through in this tick: whoever told of them takes them out of the world only after the last of them. */
     private final Map<ServerLevel, LongOpenHashSet> burnt = new HashMap<>();
 
+    /** What is left of blocks that fire or water has weakened, while they stand: a fall that begins later has to know of it. */
+    private final Map<ServerLevel, Long2FloatOpenHashMap> worn = new HashMap<>();
+    /** So many of them that hang together are told to a fall that begins. */
+    private static final int TOGETHER = 4096;
+    /** And to one that goes on, for each block that burns through. */
+    private static final int BESIDE = 64;
+
+    /** Another block stands there now. */
+    public void became(ServerLevel level, BlockPos at) {
+        Long2FloatOpenHashMap here = worn.get(level);
+        if (here != null) here.remove(at.asLong());
+    }
+
+    private void tellWorn(Wreck w, ServerLevel level, BlockPos at, int most) {
+        Long2FloatOpenHashMap here = worn.get(level);
+        if (here == null || here.isEmpty()) return;
+        LongOpenHashSet seen = new LongOpenHashSet();
+        ArrayDeque<BlockPos> next = new ArrayDeque<>(List.of(at));
+        while (!next.isEmpty() && seen.size() < most) {
+            BlockPos from = next.poll();
+            for (BlockPos q : BlockPos.betweenClosed(from.offset(-1, -1, -1), from.offset(1, 1, 1))) {
+                float left = q.distManhattan(from) > 2 ? 0 : here.get(q.asLong());
+                if (left <= 0 || !seen.add(q.asLong())) continue;
+                w.weakened(q.getX(), q.getY(), q.getZ(), left, true);
+                next.add(q.immutable());
+            }
+        }
+    }
+
     /**
      * Heat or water took strength from a block. One that bears nothing asks for no look at the house, and no fall begins for one that stands on, weaker: a burning town has hundreds
      * of shelves, and a look at a city block takes seconds in which nothing else is decided.
      */
     public void weakened(ServerLevel level, BlockPos at, float left, Cause cause) {
+        Long2FloatOpenHashMap here = worn.computeIfAbsent(level, k -> new Long2FloatOpenHashMap());
+        if (left > 0) here.put(at.asLong(), left);
+        else here.remove(at.asLong());
         Wreck runs = null;
         for (Wreck w : all) if (w.takes(level, at, cause)) {
             runs = w;
@@ -222,13 +259,16 @@ public final class Falls {
         if (left > Collapse.WEAK && runs == null) return;
         LongOpenHashSet gone = burnt.computeIfAbsent(level, k -> new LongOpenHashSet());
         // a little weaker nothing gives, whatever it bears
-        boolean bears = left > Collapse.WEAK || Bearing.bears((x, y, z) -> {
+        Cells stand = (x, y, z) -> {
             if (level.isOutsideBuildHeight(y)) return y < level.getMinBuildHeight() ? Stuff.UNKNOWN : Stuff.AIR;
             LevelChunk c = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
             return c == null ? Stuff.UNKNOWN : gone.contains(BlockPos.asLong(x, y, z)) ? Stuff.AIR : Materials.of(c.getBlockState(new BlockPos(x, y, z)));
-        }, at.getX(), at.getY(), at.getZ());
+        };
+        boolean bears = left > Collapse.WEAK || Bearing.bears(stand, at.getX(), at.getY(), at.getZ()) || left > 0 && left <= Frame.EATEN && Bearing.byEdgesAlone(stand, at.getX(), at.getY(), at.getZ());
         if (left <= 0) gone.add(at.asLong());
         else if (!bears && runs == null) return;
+        // one that goes on may not have been told of what stood on this
+        if (left <= 0 && runs != null) tellWorn(runs, level, at, BESIDE);
         at(level, at, cause).weakened(at.getX(), at.getY(), at.getZ(), left, bears);
     }
 
@@ -256,6 +296,7 @@ public final class Falls {
     private Wreck begin(ServerLevel level, BlockPos at, Cause cause, @Nullable Flown owner) {
         Wreck w = new Wreck(this, ++ids, level, at.immutable(), cause, owner);
         all.add(w);
+        tellWorn(w, level, at, TOGETHER);
         if (Trace.on()) Trace.write("fall", Vec3.atCenterOf(at), w.id, all.size(), "its number, falls under way: %s", cause.brief(level));
         return w;
     }

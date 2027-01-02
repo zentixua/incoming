@@ -22,6 +22,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.registries.datamaps.DataMapsUpdatedEvent;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
+import ua.zentix.base.api.Became;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.WorkBudget;
 import ua.zentix.destruction.game.Cracks;
@@ -82,6 +83,9 @@ public final class DestructionMod {
             if (falls != null && !e.getLevel().isClientSide) falls.joins(e);
         });
         // last: a mod or a blast that ends now may still take blocks
+        Became.listen((level, at, was, is) -> {
+            if (was.getBlock() != is.getBlock()) falls().became(level, at);
+        });
         bus.addListener(EventPriority.LOWEST, (ServerStoppingEvent e) -> falls().finish(null));
         bus.addListener((ServerStoppedEvent e) -> {
             falls = null;
