@@ -210,3 +210,72 @@ Motion between solutions (bricks stood still, speed zero): **the next risk**. In
 3. Only then Java in the mod.
 
 Files: `engine/wt2` (trial copy), `engine/light/` (`wt2.patch`, `state.py`, `bricks.py`, `final.py` the sheet), `own2/` (step, `brk.py` the filling). Nothing committed. The card is down: about 40 minutes, .1 $.
+
+## 11. Motion
+**Verdict: it moves well, and it holds the frame.** The cloud of the own step runs in the engine's light without a beat at 12 a second, without ghosts and without swimming of the whole. What is left is small: patches at the soot's edge that change in one or two frames, and a soft change of sharpness when the cells grow. On an RTX 4060 Ti at 1080p all of the cloud costs **4.7 ms a frame on the mean, 10.4 in the worst** at 15 kt. It is proven in the engine's lab with a still camera; not in Minecraft.
+
+Film `engine-own-motion.mp4`, 1080p, 60 a second: 15 kt ground from 6 km, 1 to 30 s in real time, then a wider view to 150 s six times faster; from 0:49 1 Mt ground from 25 km, 5 to 45 s in real time, then six times faster. Strip sheet `engine-own-motion.jpg`.
+
+### How it runs
+The step's numbers (source, size, wind) are a tape from `own2`; the step, the choice of bricks, the filling, the light and the picture all run on the card, in the lab's process. One solution is made in five parts over the five frames before it is wanted: step A; step B and which bricks; filling; light; rim. The engine's picture held two solutions; a third place was added where the next one is made while two are shown.
+
+### What was looked for
+| | Found |
+|---|---|
+| Jerks between solutions | none: the change from frame to frame is the same in all five (80, 83, 87, 87, 86) |
+| Ghosts, swimming | none seen in the frames looked at |
+| Fire tearing | none. Soot closes over fire by patches, some in one step of two or three frames |
+| Bricks appearing | small pops at the soft edge, a tile of 24 px by up to 9 of 255 for one or two frames (15 kt: 4.99, 8.15, 11.30, 12.57, 12.84 s). They come mostly in the frames after new bricks; **the cause is not proven** |
+| Cells growing | 4 to 8 m at 8.0 s, 8 to 16 at 35.2, 16 to 32 at 78.2. It goes over about a second; the one at 36-37.5 s can be seen: folds get softer and the light shifts by about 8 of 255 a film frame |
+| Edge | a fine comb on soft edges when enlarged: the march's jitter at half resolution |
+
+**Worst second: 4.3 to 5.3 s at 15 kt** (real-time part; third row of the sheet). In the fast part 36.2 to 37.5 s. At 1 Mt 28.0 to 29.0 s (a thin dark lip at the left edge of the cap thickens in spots), in its fast part about 89 s, the change to wider cells.
+
+Found and cured on the way: the cloud faded out and in at the start and at the camera's cut (the picture was lit again from empty volumes); the light leapt by 16 of 255 when finer bricks went (light nodes now keep a share of what they had); two changes of cell size in a row; the lab's sky stood at 20 km and hid the 1 Mt cloud.
+
+### Filling on the card against the processor's bricks
+15 kt at 6 s, old colours. **Good enough, not the same to the byte.** Finest level: 922 bricks in common, none missing, 88 more on the card (.4 % of the matter). Density: sum +1.1 %, correlation .985, mean difference 1.6 %. Colours and heat: sums +1 %, correlation .985-.988. Wider levels: sums within 2 %, correlation from .993, mean difference 2-5 %. Only the widest (512 m cells) is wrong by 1.4-2.2 times; it is never seen here, but has to be put right. One moment compared, 1 Mt not.
+
+### Timers
+RTX 4060 Ti, 1080p, GL timers summed over all passes of the cloud, every frame, the card waited for after each. A run of its own with the film's settings, not the film itself. The five frames of start are left out; the very first was 89 ms (first use of everything). "Worst" is one frame.
+
+| 15 kt | mean | worst | march, mean |
+|---|---|---|---|
+| 1-10 s | 3.0 | 6.4 | .7 |
+| 10-20 s | 4.5 | 7.1 | 2.1 |
+| 20-30 s | 5.6 | 8.7 | 2.9 |
+| 30-60 s | 3.5 | 7.8 | 2.0 |
+| 60-100 s | 4.5 | 10.3 | 3.1 |
+| 100-150 s | 5.8 | 10.4 | 4.3 |
+| **all** | **4.7** | **10.4** (99 of 100 under 9.8) | |
+
+One solution, median / worst: step A 1.45 / 1.65, step B 1.42 / 1.64, filling 2.17 / 3.32, light 2.74 / 4.38, rim 1.19 / 1.73.
+
+**1 Mt: mean 3.6 from 9.5 to 45 s, 5.2 to 7.0 after; worst 17.7 at 88 s**, when two sizes of bricks stand together (2900). Less sure: before 45 s single frames show up to 36 ms, before 9.5 s up to 90, every pass several times dearer at once, after the processor had held the lab for 1 to 9 s. I take it for the card's clock falling in the pause; the clock was not recorded. 1 Mt has only about 5 solutions a second (a twelfth of its own, slower second).
+
+**The march got dearer than section 10 said, and the price is in the room kept for bricks.** Same cloud, 24-26 s, same 2191 bricks, one card:
+
+| room for bricks | 2300 | 2600 | 3200 | 4000 | 2300 again |
+|---|---|---|---|---|---|
+| march, median ms | 2.5 | 3.4 | 5.4 | 7.0 | 2.5 |
+
+Empty room costs as much as the smoke. Why is not known (the sky's distance, the engine's fine detail and the seen air were tried and are not it). So the pool must be no larger than needed: with 1500 finest bricks allowed in place of 2100 and room for 2600 instead of 4000, the frame went from 6.9 to 4.4 ms at 1-30 s and the worst of the film from 19.8 to 10.4. The cost: cells grow sooner (8 s, not 10.6; 78, not 95).
+
+**The processor:** the lab reads the blocks of each new brick in the same thread, once 1 s at 15 kt, often .7 to 2 s and once 9 s at 1 Mt. It is in neither the film nor the timers. The game reads blocks in the background; whether that keeps up with these bricks is not checked.
+
+### Colour, two numbers
+- `grey=.7`: gas without dust in the cap goes to pale grey with height, the cap's dust less brown. The brown patch is gone from the crown; brown stays under the cap and in the stem. At 14 s some brown still shows on top.
+- `deeper=1.5`: the sky's light in folds to that power. Folds read clearly deeper.
+
+`plain=1` gives the old colours. Both are for the owner of the look to set.
+
+### Not checked
+Minecraft itself, a moving camera, AMD, Intel, a weak card, shader packs, two clouds, real terrain, the wave's dust with the cloud, air bursts, video memory.
+
+### Next
+1. Why empty room for bricks costs the march: a captured frame. It may give back 2 to 4 ms.
+2. The pops after new bricks: show the two shown solutions the old set of bricks until the new one is taken.
+3. Two sizes of bricks together for a shorter time: it makes the worst frame.
+4. Then into the mod, blocks read in the background first.
+
+Files: `engine/wt2` (trial copy; `LabOwnStep.java`, `own_need.csh`, `own_fill.csh`), `engine/light/wt2.patch`, `own2/tape.py`, `engine/film/` (scripts, `f6.mp4`, `mt4.mp4`, timers `m15.csv`, `m1000.csv`). Nothing committed. The cards are down; three were rented one after another, about .25 $ in all.
