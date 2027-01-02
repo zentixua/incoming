@@ -59,6 +59,17 @@ final class Broken {
         // what burns in its first step, before its smoke is found to have no air, is not told
         say("heat of a charge shut in rock", Math.abs(shut.given - shut.paid - shut.after) < 5e-3 * shut.given, String.format("%.1f J of %.0f missing", shut.given - shut.paid - shut.after, shut.given));
         Many.WORKS = false;
+        // a third attacker, on f2df154: a wall that goes later stops a piece when it comes; a speck does not begin all anew; what is far costs nothing
+        Town hut = new Town().box(0, 0, 0, 6, 3, 6, Stuffs.BRICK).box(1, 0, 1, 5, 2, 5, Stuff.AIR).box(9, 0, 0, 9, 3, 6, Stuffs.FIRM).box(11, 0, 0, 11, 3, 6, Stuffs.GLASS), bare = new Town().box(0, 0, 0, 6, 3, 6, Stuffs.BRICK).box(1, 0, 1, 5, 2, 5, Stuff.AIR).box(11, 0, 0, 11, 3, 6, Stuffs.GLASS);
+        List<Many.At> wall = new ArrayList<>(); for (int w3 = 0; w3 < 28; w3++) wall.add(new Many.At(9, w3 / 7, w3 % 7));
+        int[] glass = new int[3]; int q3 = 0;
+        for (List<Blown.Gone> l : List.of(Village.burst(hut, Trial.blocks(hut), List.of(c(3, 0, 3, 2, 0)), .3, 1), Village.burst(hut, Trial.blocks(hut), List.of(c(3, 0, 3, 2, 0), new Many.Charge(9, 0, 3, 0, 3, wall)), .3, 1), Village.burst(bare, Trial.blocks(bare), List.of(c(3, 0, 3, 2, 0)), .3, 1))) glass[q3++] = (int) l.stream().filter(p -> p.x() == 11).count();
+        say("glass behind a wall, behind one that is cut away at 3 s, behind none", glass[0] == glass[1], Arrays.toString(glass));
+        int speck = 0, all3 = 0;
+        for (Town h : new Town[]{v, k}) for (double kg : new double[]{1, 3, 7}) for (double at : new double[]{.005, .03, .1}) { Set<List<Integer>> one = ManyDoor.keys(Many.burst(h, Trial.blocks(h), List.of(c(5, 0, 5, kg, 0)))), with = ManyDoor.keys(Many.burst(h, Trial.blocks(h), List.of(c(5, 0, 5, kg, 0), c(4, 0, 2, 1e-6, at)))); speck += differ(one, with); all3 += one.size(); }
+        say("a speck of 1e-6 kg while it goes on", speck < .02 * all3, speck + " of " + all3 + " blocks others");
+        long z0 = System.nanoTime(); int none = village(v, c(3000, 0, 4, 50, 0), c(3, 0, 400, 1, 0));
+        say("charges that nothing is felt of", none == 0 && System.nanoTime() - z0 < 1e9, String.format("%.2f s", (System.nanoTime() - z0) / 1e9));
         boolean no = false; try { many(v, c(3, 0, 4, 1, Double.NaN)); } catch (IllegalArgumentException q) { no = true; } say("a charge at no moment", no, "refused");
     }
 }
