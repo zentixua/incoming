@@ -37,8 +37,8 @@ final class Aboard {
     /** The developer's switch between today's way and the new law: -Dzentix.law=new. */
     static final boolean ON = "new".equals(System.getProperty("zentix.law"));
 
-    /** As it was at the burst. */
-    record Hull(SubLevelAccess sub, UUID id, BlockWindow window, BoundingBox box, Craft.Pose pose, List<BlockPos> pierced) {}
+    /** As it was at the burst. {@code gone}: what has left it before front and gas come: knocked out by the body, cut by touch. */
+    record Hull(SubLevelAccess sub, UUID id, BlockWindow window, BoundingBox box, Craft.Pose pose, List<BlockPos> gone) {}
 
     /** What the law has come to: blocks lost of each craft, by time; what each block has passed on. */
     private record Known(List<List<BlockPos>> lost, List<float[]> pressed, boolean over) {}
@@ -67,6 +67,7 @@ final class Aboard {
         double[] mass;
         float[] had;
         int went;
+        boolean begun;
 
         One(Hull h) {
             hull = h;
@@ -78,20 +79,20 @@ final class Aboard {
     private final CompletableFuture<Void> work;
     private volatile Known known;
 
-    /** Any thread. @param world the land as it was, and what the burst did in it */
-    Aboard(ServerLevel level, List<Hull> hulls, Cells land, Blast world) {
-        int low = level.getMinBuildHeight(), ox = Mth.floor(world.x), oz = Mth.floor(world.z);
+    /** Any thread. @param land the world as it was */
+    Aboard(ServerLevel level, List<Hull> hulls, Cells land, Blast burst) {
+        int low = level.getMinBuildHeight(), ox = Mth.floor(burst.x), oz = Mth.floor(burst.z);
         Map<Stuff, Stuff> even = new IdentityHashMap<>();
         List<Together.Craft> crafts = new ArrayList<>();
         for (Hull h : hulls) {
             all.add(new One(h));
             BoundingBox b = h.box;
-            Set<BlockPos> holes = new HashSet<>(h.pierced);
+            Set<BlockPos> holes = new HashSet<>(h.gone);
             Craft.Pose p = h.pose;
             crafts.add(new Together.Craft((x, y, z) -> !b.isInside(x, y, z) || !holes.isEmpty() && holes.contains(new BlockPos(x, y, z)) ? Stuff.AIR : even(even, Matter.of(h.window.at(x, y, z))), b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ(),
                     Stance.of(new double[]{p.point().x, p.point().y, p.point().z}, new double[]{p.at().x - ox, p.at().y - low, p.at().z - oz}, p.axes(), new double[]{p.speed().x, p.speed().y, p.speed().z}, new double[]{p.spin().x, p.spin().y, p.spin().z})));
         }
-        double kg = world.working, x = world.x - ox, y = world.y - low, z = world.z - oz;
+        double kg = burst.out, x = burst.x - ox, y = burst.y - low, z = burst.z - oz;
         work = WorkBudget.background("craft", () -> {
             Together t = Together.begin((a, b, c) -> even(even, land.at(a + ox, b + low, c + oz)), List.of(), crafts, x, y, z, kg);
             for (int k = 0; k < all.size(); k++) {
@@ -142,20 +143,20 @@ final class Aboard {
             return true;
         }
         Known k = known;
-        if (k == null) return done;
-        for (int i = 0; i < all.size(); i++) go(level, w, all.get(i), k.lost.get(i), k.pressed.get(i));
-        return k.over;
+        // what went by touch does not wait for the law
+        for (int i = 0; i < all.size(); i++) go(level, w, all.get(i), k == null ? List.of() : k.lost.get(i), k == null ? null : k.pressed.get(i));
+        return k == null ? done : k.over;
     }
 
-    private void go(ServerLevel level, Blasts.Waiting w, One o, List<BlockPos> lost, float[] pressed) {
+    private void go(ServerLevel level, Blasts.Waiting w, One o, List<BlockPos> lost, float @Nullable [] pressed) {
         split(level, o);
-        if (w.order() != null) push(level, o, pressed);
+        if (pressed != null && w.order() != null) push(level, o, pressed);
         if (!w.breaks()) return;
-        boolean first = o.went == 0;
-        if (lost.size() == o.went && !(first && !o.hull.pierced.isEmpty())) return;
-        Set<BlockPos> now = new LinkedHashSet<>(first ? o.hull.pierced : List.of());
+        Set<BlockPos> now = new LinkedHashSet<>(o.begun ? List.of() : o.hull.gone);
+        o.begun = true;
         now.addAll(lost.subList(o.went, lost.size()));
         o.went = lost.size();
+        if (now.isEmpty()) return;
         for (Part p : o.parts) {
             List<BlockPos> blocks = new ArrayList<>();
             for (BlockPos b : now) if (o.parts.size() == 1 || p.window.at(b.getX() + p.away.getX(), b.getY() + p.away.getY(), b.getZ() + p.away.getZ()).is(o.hull.window.at(b.getX(), b.getY(), b.getZ()).getBlock())) blocks.add(b.offset(p.away));
@@ -173,7 +174,7 @@ final class Aboard {
     private static void split(ServerLevel level, One o) {
         Set<UUID> ours = new HashSet<>();
         for (Part p : o.parts) ours.add(p.id);
-        if (o.went > 0) for (Part p : List.copyOf(o.parts)) {
+        if (o.begun) for (Part p : List.copyOf(o.parts)) {
             BoundingBox b = o.hull.box;
             double reach = .5 * Math.sqrt(Mth.square(b.getXSpan()) + Mth.square(b.getYSpan()) + Mth.square(b.getZSpan())) + 1;
             for (SubLevelAccess s : Craft.near(level, p.pose.world(p.pose.point(), TICK), reach)) {

@@ -41,6 +41,18 @@ public final class CraftGameTests {
         fill(level, c.offset(12, 5, 3), c.offset(12, 6, 3), Blocks.AIR);
     }
 
+    /** Two rooms of planks, 8 long each, on one beam of six: struck there it is two craft. 2 x 212 and the beam. */
+    private static void twin(ServerLevel level, BlockPos c) {
+        for (int k = 0; k < 2; k++) {
+            BlockPos a = c.offset(14 * k, 0, 0);
+            fill(level, a, a.offset(7, 6, 6), Blocks.OAK_PLANKS);
+            fill(level, a.offset(1, 1, 1), a.offset(6, 5, 5), Blocks.AIR);
+        }
+        fill(level, c.offset(7, 3, 3), c.offset(14, 3, 3), Blocks.OAK_PLANKS);
+        fill(level, c.offset(7, 1, 3), c.offset(7, 2, 3), Blocks.AIR);
+        fill(level, c.offset(14, 1, 3), c.offset(14, 2, 3), Blocks.AIR);
+    }
+
     /** Sable itself: loaded only when it is there. */
     private static final class Body {
         /** Turned about its middle, at that speed. */
@@ -64,6 +76,10 @@ public final class CraftGameTests {
 
     /** @param in the charge in the craft's frame, from its least corner */
     private static void burst(GameTestHelper test, int place, String name, double turned, Vec3 speed, Vec3 in, double kg, int least, int most) {
+        burst(test, place, name, turned, speed, in, kg, least, most, 1);
+    }
+
+    private static void burst(GameTestHelper test, int place, String name, double turned, Vec3 speed, Vec3 in, double kg, int least, int most, int parts) {
         if (Own.noCraft(test)) return;
         ServerLevel level = test.getLevel();
         BlockPos c = new BlockPos(1000 + place * 400, 200, 3000);
@@ -71,10 +87,12 @@ public final class CraftGameTests {
         int[] t = {0};
         long[] at0 = {0};
         List<String> told = new ArrayList<>();
+        int[] had = {0};
         test.startSequence().thenWaitUntil(() -> test.assertTrue(level.isPositionEntityTicking(c), "the place is loading")).thenIdle(5).thenExecute(() -> {
-            ship(level, c);
+            if (parts == 1) ship(level, c);
+            else twin(level, c);
             var server = level.getServer();
-            server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withLevel(level), "sable assemble area %d %d %d %d %d %d".formatted(c.getX(), c.getY(), c.getZ(), c.getX() + 12, c.getY() + 7, c.getZ() + 7));
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withLevel(level), "sable assemble area %d %d %d %d %d %d".formatted(c.getX(), c.getY(), c.getZ(), c.getX() + (parts == 1 ? 12 : 21), c.getY() + 7, c.getZ() + 7));
         }).thenWaitUntil(() -> test.assertTrue(!Craft.near(level, Vec3.atCenterOf(c), 20).isEmpty(), "no craft yet")).thenIdle(2).thenExecute(() -> {
             SubLevelAccess s = Craft.near(level, Vec3.atCenterOf(c), 20).getFirst();
             Body.set(s, Vec3.atCenterOf(c), turned, speed);
@@ -82,7 +100,8 @@ public final class CraftGameTests {
             SubLevelAccess s = Craft.near(level, Vec3.atCenterOf(c), 20).getFirst();
             var box = Craft.plotBox(s);
             Vec3 at = Craft.toWorld(level, new Vec3(box.minX() + in.x, box.minY() + in.y, box.minZ() + in.z));
-            told.add("was " + planks(level, at)[0]);
+            had[0] = planks(level, at)[0];
+            told.add("was " + had[0]);
             Detonation.of(at, kg, Cause.of(Base.id("lab_craft"), null, null, WorldRules.ALL)).go(level);
             t[0] = 1;
             at0[0] = System.nanoTime();
@@ -93,8 +112,9 @@ public final class CraftGameTests {
             t[0]++;
         }).thenExecute(() -> {
             System.out.println("LAB craft " + name + ": " + String.join("; ", told));
-            int left = planks(level, Vec3.atCenterOf(c))[0];
-            test.assertTrue(!LAW || 498 - left >= least && 498 - left <= most, name + " lost " + (498 - left));
+            int[] n = planks(level, Vec3.atCenterOf(c));
+            test.assertTrue(!LAW || had[0] - n[0] >= least && had[0] - n[0] <= most, name + " lost " + (had[0] - n[0]));
+            test.assertTrue(n[1] >= parts, name + " is in " + n[1]);
         }).thenSucceed();
     }
 
@@ -121,5 +141,15 @@ public final class CraftGameTests {
     @GameTest(template = "pad", batch = "craft_far", timeoutTicks = 1200)
     public static void craftFarFromABurstStays(GameTestHelper test) {
         burst(test, 4, "25 m off, 1 kg", 40, new Vec3(16, 0, 12), new Vec3(-25, 3, 3.5), 1, 0, 0);
+    }
+
+    @GameTest(template = "pad", batch = "craft_two", timeoutTicks = 1200)
+    public static void craftBreaksInTwoAndGoesOnBreaking(GameTestHelper test) {
+        burst(test, 5, "in two, 15 m/s", 20, new Vec3(12, 0, 9), new Vec3(10.5, 2.8, 3.5), 8, 20, 300, 2);
+    }
+
+    @GameTest(template = "pad", batch = "craft_struck", timeoutTicks = 1200)
+    public static void craftIsHoledByWhatTouchesIt(GameTestHelper test) {
+        burst(test, 6, "on the hull, 19 kg", 0, Vec3.ZERO, new Vec3(-.05, 5.5, 2.5), 19, 60, 498);
     }
 }

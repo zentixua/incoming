@@ -22,6 +22,8 @@ import ua.zentix.base.api.Craft;
 import ua.zentix.blast.law.Blast;
 import ua.zentix.blast.law.Wave;
 import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Opening;
+import ua.zentix.destruction.law.Removals;
 import ua.zentix.destruction.law.Stuff;
 
 /**
@@ -102,20 +104,40 @@ final class Crafts {
     /** What the laws do to each; any thread, once the charge has been counted over the world. {@code cells}: the world's; {@code way}: the body came by it. */
     void count(Blast world, Cells cells, Vec3 way) {
         if (Aboard.ON) {
-            aboard = new Aboard(level, hulls.stream().map(h -> new Aboard.Hull(h.sub, h.id, h.window, h.box, h.pose, h.pierced)).toList(), cells, world);
+            // in a hangar under the ground it is the blast in there
+            Blast at = world.inside instanceof Blast in && hulls.stream().anyMatch(h -> within(h, in) > within(h, world)) ? in : world;
+            aboard = new Aboard(level, hulls.stream().map(h -> {
+                Cells own = (x, y, z) -> h.box.isInside(x, y, z) && !h.pierced.contains(new BlockPos(x, y, z)) ? Matter.of(h.window.at(x, y, z)) : Stuff.AIR;
+                h.at = h.to.add(h.turned(new Vec3(at.x, at.y, at.z).subtract(h.from)));
+                List<BlockPos> gone = new ArrayList<>(h.pierced);
+                // what it lies on it cuts by touch; front and gas find that open
+                Direction into = touches(own, h.at, h.turned(way));
+                if (into != null) {
+                    Removals cut = new Removals();
+                    Opening.contact(own, h.at.x, h.at.y, h.at.z, into.getStepX(), into.getStepY(), into.getStepZ(), 0, at.out, crater, cut);
+                    for (int i = 0; i < cut.size; i++) gone.add(new BlockPos(cut.x[i], cut.y[i], cut.z[i]));
+                }
+                return new Aboard.Hull(h.sub, h.id, h.window, h.box, h.pose, gone);
+            }).toList(), cells, at);
             return;
         }
         count(world, way);
     }
     private @Nullable Aboard aboard;
 
+    /** kg that get to it from there. */
+    private static double within(Hull h, Blast b) {
+        double share = h.share(b);
+        return b.working * share * share * share;
+    }
+
     private void count(Blast world, Vec3 way) {
         for (Hull h : hulls) {
             // in a hangar under the ground it is the blast in there
-            double share = h.share(world), kg = world.working * share * share * share;
+            double kg = within(h, world);
             Vec3 at = new Vec3(world.x, world.y, world.z);
             if (world.inside instanceof Blast in) {
-                double there = h.share(in), more = in.working * there * there * there;
+                double more = within(h, in);
                 if (more > kg) {
                     kg = more;
                     at = new Vec3(in.x, in.y, in.z);
