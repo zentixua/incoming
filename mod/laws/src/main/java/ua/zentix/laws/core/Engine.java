@@ -122,7 +122,7 @@ public final class Engine implements Land {
     private void change(long tick, long at, int to) {
         laid.computeIfPresent(at, (k, l) -> then(l, new long[]{Page.game(tick), 0}));
         if (!pages.containsKey(At.chunk(at))) return;
-        if (!laws.bare(to)) grown(List.of(At.chunk(at)));
+        if (!feet.isEmpty() && !laws.bare(to)) grew.add(At.chunk(at));
         if (tick > world) { now.computeIfAbsent(At.chunk(at), c -> new HashMap<>()).put(At.in(at), to); return; }
         // the log is played again, and the step that asked for this write comes after it
         told.add(At.chunk(at));
@@ -267,7 +267,7 @@ public final class Engine implements Land {
     }
 
     private final Parts line = new Parts();
-    @Override public synchronized void later(Step s, List<Runnable> work, double[] weight, java.util.function.Supplier<Throwable> end) { feet(s); line.add(s, work, weight, end); notifyAll(); throw Parts.Later.IT; }
+    @Override public synchronized void later(Step s, List<Runnable> work, double[] weight, java.util.function.Supplier<Throwable> end) { feet(s, false); line.add(s, work, weight, end); notifyAll(); throw Parts.Later.IT; }
     /** Who looks on, x and z of each: what is near them is worked first. It changes when something is known and never what. */
     public void eyes(int[] at) { line.eyes = at; }
 
@@ -321,7 +321,7 @@ public final class Engine implements Land {
         if (s == null) return answers() || !late && ahead.work();
         // not under the lock: the world's thread would wait while hundreds of bursts are read through
         sort(s.mail);
-        try { laws.step(s); synchronized (this) { due.fits(s.writes); } } catch (Parts.Later l) { return true; } catch (Missing m) { lacks(s, m); return true; } catch (RuntimeException | StackOverflowError | AssertionError e) { fails(s, e); return true; }
+        try { laws.step(s); synchronized (this) { due.fits(s.writes); } } catch (Parts.Later l) { return true; } catch (Missing m) { lacks(s, m); return true; } catch (Throwable e) { fails(s, e); return true; }
         lets();
         done(s);
         return true;
@@ -352,10 +352,15 @@ public final class Engine implements Land {
 
     /** What is known of how far something can come. Not in the record: after a start it is as if nobody had said so, which is only too careful. */
     private final Map<Mail, long[]> feet = new IdentityHashMap<>();
-    @Override public synchronized boolean footed(Mail m) { return feet.containsKey(m); }
-    private void feet(Step s) {
+    @Override public synchronized boolean footed(Mail m) { grows(); return feet.containsKey(m); }
+    /** Chunks in which the game has set something built since that was last looked through: a mod may fill a thousand in one tick, and the world's thread is not to go through all feet for each. */
+    private final Set<Long> grew = new HashSet<>();
+    private void grows() { if (grew.isEmpty()) return; grown(grew); grew.clear(); }
+    /** @param sent whether the step is over: if not it sends its mails anew, as others, and only what is known of those that came to it stays */
+    private void feet(Step s, boolean sent) {
         if (s.feet.isEmpty()) return;
-        feet.putAll(s.feet);
+        grows();
+        if (sent) feet.putAll(s.feet); else for (Mail m : s.mail) { long[] f = s.feet.get(m); if (f != null) feet.put(m, f); }
         // the step saw the land as it was then, and the world may be seconds further
         Set<Long> since = new HashSet<>();
         for (Change c : recent) if (c.tick >= s.tick && !laws.bare(c.now)) since.add(At.chunk(c.at));
@@ -372,7 +377,7 @@ public final class Engine implements Land {
     }
 
     private synchronized void lacks(Step s, Missing m) {
-        feet(s);
+        feet(s, false);
         jobs.lacks(s, m);
         vain++;
         // with what lies round it, for whoever needs this needs that next, and what is read shortens the wait
@@ -387,7 +392,7 @@ public final class Engine implements Land {
         t.keySet().removeAll(s.own);
         if (t.isEmpty()) mail.remove(s.tick);
         jobs.done(s);
-        feet(s);
+        feet(s, true);
         for (Mail m : s.mail) feet.remove(m);
         byChunk(s).forEach((c, m) -> { told.add(c); pages.compute(c, (k, p) -> p.with(Page.ours(s.tick), m, laws)); });
         for (Write w : s.writes) if (w.what() == Write.What.LAY) laid.merge(w.at(), new long[]{Page.ours(s.tick), w.code()}, Engine::then);
@@ -429,6 +434,7 @@ public final class Engine implements Land {
     private void look() {
         long z = System.nanoTime();
         looks++;
+        grows();
         jobs.again();
         stale = false;
         if (moved) wait.land(pages.keySet());
