@@ -79,9 +79,20 @@ public final class WorkScheduler {
         });
     }
 
-    /** The rest of this tick belongs to strikes at work: vanilla's saving of changed chunks waits ({@code AutosavePaceMixin}). */
-    public static boolean savingIsOver(MinecraftServer server) {
-        return net.minecraft.Util.getNanos() >= server.getNextTickTime() - totalNanos() && (impactsWait(server) || NuclearStrikes.pending(server));
+    /**
+     * When vanilla's saving and unloading of chunks leaves this tick to the rest of it, by {@link net.minecraft.Util#getNanos} ({@code AutosavePaceMixin}); {@link Long#MAX_VALUE}: as vanilla has it.
+     * Three fifths of a tick at most are kept from it: a faster tick rate makes ticks shorter than the strikes' part.
+     */
+    public static long savingEnds(MinecraftServer server) {
+        // a server that stops, by a crash too, has nothing else to do, and a sprint has no end of a tick
+        if (!server.isRunning() || server.isStopped() || server.tickRateManager().isSprinting() || !strikesSeen(server)) return Long.MAX_VALUE;
+        return server.getNextTickTime() - Math.min(totalNanos(), server.tickRateManager().nanosecondsPerTick() * 3 / 5);
+    }
+
+    /** Whether any world of the server has seen an order since it was loaded. */
+    public static boolean strikesSeen(MinecraftServer server) {
+        for (ServerLevel level : server.getAllLevels()) if (level.hasData(ModAttachments.STRIKE_WORLD)) return true;
+        return false;
     }
 
     private static boolean impactsWait(MinecraftServer server) {

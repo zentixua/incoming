@@ -41,7 +41,8 @@ profiler() {
 }
 profiler
 
-flags="$passes -XX:+UnlockDiagnosticVMOptions -XX:+DebugNonSafepoints"
+stops=$PWD/mod/build/bench-stops.log; rm -f "$stops"*
+flags="$passes -Xlog:safepoint,gc*:file=$stops:utctime:filecount=0 -XX:+UnlockDiagnosticVMOptions -XX:+DebugNonSafepoints"
 if command -v gcc > /dev/null; then
   mkdir -p mod/build; gcc -shared -fPIC -O1 -o mod/build/libglcount.so tools/gl_count/count.c -ldl; flags="$flags -Dorg.lwjgl.opengl.libname=$PWD/mod/build/libglcount.so"
 else [ -z "${INCOMING_GL_UNDRAWN:-}" ] || { echo "--undrawn needs gcc" >&2; exit 1; }; echo "no gcc: the calls of the driver are not counted" >&2; fi
@@ -128,7 +129,7 @@ take() {
   # the log tells the time of this machine's clock, the table may be made on another
   date "+zone %z" > "$out/$name.passes"
   tail -c +$((at + 1)) "$RUN/logs/latest.log" | grep -a 'PASSES\|Nuclear detonation\|bricks of\|Can.t keep up\|failed\|ERROR' >> "$out/$name.passes" || true
-  "$(dirname "$(cat "$RUN/dev/java")")/java" tools/BenchProfile.java "$out/$name.jfr" "$(awk -F'\t' '$1 == "from_ms" { print $2 }' "$out/$name.tsv")" "$(awk -F'\t' '$1 == "to_ms" { print $2 }' "$out/$name.tsv")" 1 2> /dev/null > "$out/$name.prof"
+  "$(dirname "$(cat "$RUN/dev/java")")/java" tools/BenchProfile.java "$out/$name.jfr" "$(awk -F'\t' '$1 == "from_ms" { print $2 }' "$out/$name.tsv")" "$(awk -F'\t' '$1 == "to_ms" { print $2 }' "$out/$name.tsv")" 1 "$out/$name.tsv" "$stops" 2> /dev/null > "$out/$name.prof"
 }
 rehearsed
 $D bench "warm flash 0 6 incoming nuke now at 0.5 65 -1500.5 15" > /dev/null || true

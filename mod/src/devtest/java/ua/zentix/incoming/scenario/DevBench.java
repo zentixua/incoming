@@ -45,6 +45,9 @@ final class DevBench extends DevTake {
     private static final com.sun.management.ThreadMXBean THREADS = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
     private static final com.sun.management.OperatingSystemMXBean PROCESS = (com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
 
+    /** How many of the longest frames and ticks are told one by one. */
+    private static final int LONGEST = 16;
+
     private record Step(double at, String line) {}
 
     private final boolean flash;
@@ -53,7 +56,14 @@ final class DevBench extends DevTake {
     private final Path out;
     private final long armed = System.nanoTime(), calls = calls();
     private final CardClock card = new CardClock();
-    private final List<FrameChain.Frame> frames = new ArrayList<>();
+    /**
+     * Sums by piece and only the longest frames themselves: all of a scene's frames kept to its end were a quarter of a gigabyte that every collection copied, and its stops were the longest frames.
+     */
+    private final Map<String, double[]> pieces = new LinkedHashMap<>();
+    private record Kept(long begin, double ms, FrameChain.Frame frame) {}
+    private final java.util.PriorityQueue<Kept> kept = new java.util.PriorityQueue<>(java.util.Comparator.comparingDouble(Kept::ms));
+    private long behind;
+    private int cut;
     private final List<Consumer<? extends Event>> listeners = new ArrayList<>();
     private @Nullable ClientNuclear.Active before;
     private long zero, sent, start;
@@ -61,6 +71,10 @@ final class DevBench extends DevTake {
     private String refused = "";
 
     private double[] lengths = new double[1 << 12];
+    /** Of every frame: its end and the render thread's processor time up to there, ns; of every client tick: begin, length, processor time. */
+    private long[] ends = new long[1 << 12], cpus = new long[1 << 12];
+    private final List<long[]> clientTicks = new ArrayList<>();
+    private long tickCpu, startCpu;
     private int shown;
     private long last;
     /** Of the client's ticks since the window opened: how many, all of them, the longest, our listeners' part, ns; allocated in them, bytes. */
@@ -81,15 +95,15 @@ final class DevBench extends DevTake {
         // the first listener of an event ends the game's piece, the last ends ours
         on(EventPriority.HIGHEST, RenderFrameEvent.Pre.class, e -> FrameChain.begin());
         on(EventPriority.LOWEST, RenderFrameEvent.Pre.class, e -> FrameChain.mark("ours: before the frame"));
-        on(EventPriority.HIGHEST, RenderLevelStageEvent.class, e -> FrameChain.mark("game: " + stage(e)));
-        on(EventPriority.LOWEST, RenderLevelStageEvent.class, e -> FrameChain.mark("ours: at " + stage(e)));
+        on(EventPriority.HIGHEST, RenderLevelStageEvent.class, e -> FrameChain.mark(stage(e, false)));
+        on(EventPriority.LOWEST, RenderLevelStageEvent.class, e -> FrameChain.mark(stage(e, true)));
         on(EventPriority.HIGHEST, RenderGuiEvent.Pre.class, e -> FrameChain.mark("game: hand and end of the world"));
         on(EventPriority.HIGHEST, RenderGuiLayerEvent.Pre.class, e -> { if (ours(e)) FrameChain.mark("game: gui"); });
         on(EventPriority.LOWEST, RenderGuiLayerEvent.Post.class, e -> { if (ours(e)) FrameChain.mark("ours: gui " + e.getName().getPath()); });
         on(EventPriority.HIGHEST, ScreenEvent.Render.Pre.class, e -> FrameChain.mark("game: gui"));
         on(EventPriority.LOWEST, ScreenEvent.Render.Post.class, e -> FrameChain.mark("screen " + e.getScreen().getClass().getSimpleName()));
         on(EventPriority.HIGHEST, RenderFrameEvent.Post.class, e -> FrameChain.end());
-        on(EventPriority.HIGHEST, ClientTickEvent.Pre.class, e -> { tickBegan = tickMark = System.nanoTime(); tickHeld = THREADS.getCurrentThreadAllocatedBytes(); });
+        on(EventPriority.HIGHEST, ClientTickEvent.Pre.class, e -> { tickBegan = tickMark = System.nanoTime(); tickHeld = THREADS.getCurrentThreadAllocatedBytes(); tickCpu = THREADS.getCurrentThreadCpuTime(); });
         on(EventPriority.LOWEST, ClientTickEvent.Pre.class, e -> ourPart());
         on(EventPriority.HIGHEST, ClientTickEvent.Post.class, e -> tickMark = System.nanoTime());
         on(EventPriority.LOWEST, ClientTickEvent.Post.class, e -> ticked());
@@ -100,7 +114,12 @@ final class DevBench extends DevTake {
         NeoForge.EVENT_BUS.addListener(when, true, what, does);
     }
 
-    private static String stage(RenderLevelStageEvent e) { return e.getStage().toString().replace("minecraft:", ""); }
+    private static final Map<RenderLevelStageEvent.Stage, String[]> STAGES = new java.util.IdentityHashMap<>();
+
+    /** Made once a stage: the strings of every frame were garbage of the bench's own. */
+    private static String stage(RenderLevelStageEvent e, boolean ours) {
+        return STAGES.computeIfAbsent(e.getStage(), s -> { String n = s.toString().replace("minecraft:", ""); return new String[]{"game: " + n, "ours: at " + n}; })[ours ? 1 : 0];
+    }
 
     private static boolean ours(RenderGuiLayerEvent e) { return e.getName().getNamespace().equals(Incoming.MOD_ID); }
 
@@ -110,6 +129,7 @@ final class DevBench extends DevTake {
         if (start == 0 || tickBegan < start) return;
         ourPart();
         long took = System.nanoTime() - tickBegan;
+        clientTicks.add(new long[]{tickBegan, took, THREADS.getCurrentThreadCpuTime() - tickCpu});
         ticks++; tickSum += took; tickMax = Math.max(tickMax, took); tickBytes += THREADS.getCurrentThreadAllocatedBytes() - tickHeld;
     }
 
@@ -122,6 +142,23 @@ final class DevBench extends DevTake {
         if (calls != 0) for (int i = 0; i < CALLS.length; i++) into[i] = MemoryUtil.memGetLong(calls + 8L * i);
         into[CALLS.length] = THREADS.getCurrentThreadAllocatedBytes();
     }
+
+    /** A frame's pieces come some frames after it, so its whole length is known: from the end of the one before it to its own. A piece: the card, the processor, ms, then the calls and the bytes allocated. */
+    private void cut(FrameChain.Frame f) {
+        cut++; behind += f.behind();
+        for (int i = 0; i < f.names().length; i++) {
+            double[] p = pieces.computeIfAbsent(f.names()[i], n -> new double[CALLS.length + 3]);
+            p[0] += f.card()[i] / 1e6; p[1] += f.work()[i] / 1e6;
+            for (int c = 0; c <= CALLS.length; c++) p[2 + c] += f.more()[i][c];
+        }
+        int k = shown - 1;
+        while (k >= 0 && begin(k) > f.at()) k--;
+        if (k < 0 || kept.size() == LONGEST && kept.peek().ms >= lengths[k]) return;
+        kept.add(new Kept(begin(k), lengths[k], f));
+        if (kept.size() > LONGEST) kept.remove();
+    }
+
+    private long begin(int frame) { return ends[frame] - (long) (lengths[frame] * 1e6); }
 
     private static @Nullable ClientNuclear.Active newest() { var l = ClientNuclear.detonations(); return l.isEmpty() ? null : l.getLast(); }
 
@@ -157,16 +194,18 @@ final class DevBench extends DevTake {
         double at = (now - zero) / 1e9;
         if (at < from) return false;
         if (start == 0) {
-            FrameChain.start(frames::add, CALLS.length + 1, this::count);
+            FrameChain.start(this::cut, CALLS.length + 1, this::count);
             card.count(); collections = -collected(false); collecting = -collected(true);
             allRender = -THREADS.getCurrentThreadAllocatedBytes(); all = -THREADS.getTotalThreadAllocatedBytes();
             cpuRender = -THREADS.getCurrentThreadCpuTime(); cpuServer = -server(mc); cpuAll = -PROCESS.getProcessCpuTime();
             // they are made in ticks too, outside the pieces of a frame
             if (calls != 0) programs = -MemoryUtil.memGetLong(calls + 8L * PROGRAMS);
+            startCpu = THREADS.getCurrentThreadCpuTime();
             start = last = now;
             return false;
         }
-        if (shown == lengths.length) lengths = Arrays.copyOf(lengths, shown * 2);
+        if (shown == lengths.length) { lengths = Arrays.copyOf(lengths, shown * 2); ends = Arrays.copyOf(ends, shown * 2); cpus = Arrays.copyOf(cpus, shown * 2); }
+        ends[shown] = now; cpus[shown] = THREADS.getCurrentThreadCpuTime();
         lengths[shown++] = (now - last) / 1e6; last = now;
         if (now - asked > 1_000_000_000L) {
             asked = now;
@@ -208,25 +247,17 @@ final class DevBench extends DevTake {
         if (calls != 0) { say.put("programs", programs + MemoryUtil.memGetLong(calls + 8L * PROGRAMS)); say.put("card_textures_most", texturesMost); say.put("card_buffers_most", buffersMost); }
         if (clock[2] > 0) { say.put("card_mhz", clock[0] / clock[2]); say.put("card_watts", clock[1] / clock[2]); }
         if (!refused.isEmpty()) say.put("refused", refused.replaceAll("\\s+", " "));
-        long behind = 0;
-        for (FrameChain.Frame f : frames) behind += f.behind();
-        int cut = Math.max(frames.size(), 1);
-        say.put("cut", frames.size()); say.put("behind", behind / 1e6 / cut);
+        int cut = Math.max(this.cut, 1);
+        say.put("cut", this.cut); say.put("behind", behind / 1e6 / cut);
         StringBuilder s = new StringBuilder();
         say.forEach((k, v) -> s.append(k).append('\t').append(v instanceof Double d ? String.format(Locale.ROOT, "%.4f", d) : v).append('\n'));
-        // a piece: the card, the processor (ms a frame of all cut), then the calls and the bytes allocated, a frame
-        Map<String, double[]> pieces = new LinkedHashMap<>();
-        for (FrameChain.Frame f : frames) for (int i = 0; i < f.names().length; i++) {
-            double[] p = pieces.computeIfAbsent(f.names()[i], n -> new double[CALLS.length + 3]);
-            p[0] += f.card()[i] / 1e6; p[1] += f.work()[i] / 1e6;
-            for (int c = 0; c <= CALLS.length; c++) p[2 + c] += f.more()[i][c];
-        }
         s.append("columns\tcard_ms\twork_ms\t").append(String.join("\t", CALLS)).append("\tbytes\n");
         pieces.forEach((name, p) -> {
             s.append("piece\t").append(name);
             for (double v : p) s.append(String.format(Locale.ROOT, "\t%.5f", v / cut));
             s.append('\n');
         });
+        longest(s, now);
         try {
             Files.createDirectories(out.getParent());
             Files.writeString(out, s);
@@ -234,6 +265,27 @@ final class DevBench extends DevTake {
             return "error " + out + ": " + e;
         }
         return String.format(Locale.ROOT, "ok %s: %d frames in %.1f s", out.getFileName(), shown, span);
+    }
+
+    /** The longest frames, client and server ticks one by one: when, how long, the thread's own processor time in it, and of a frame its pieces; tools/BenchProfile.java says what stood in each. */
+    private void longest(StringBuilder s, long now) {
+        List<long[]> shownFrames = new ArrayList<>();
+        for (int i = 0; i < shown; i++) { shownFrames.add(new long[]{begin(i), (long) (lengths[i] * 1e6), cpus[i] - (i == 0 ? startCpu : cpus[i - 1])}); }
+        var instant = java.time.Instant.now();
+        double epoch = instant.getEpochSecond() * 1e3 + instant.getNano() / 1e6 - System.nanoTime() / 1e6;
+        Map<String, List<long[]>> all = new LinkedHashMap<>();
+        all.put("frame", shownFrames); all.put("client tick", clientTicks); all.put("server tick", serverTickList(start, now));
+        all.forEach((kind, list) -> list.stream().sorted((a, b) -> Long.compare(b[1], a[1])).limit(LONGEST).forEach(l -> {
+            s.append(String.format(Locale.ROOT, "long\t%s\t%.3f\t%.2f\t%.2f\t", kind, epoch + l[0] / 1e6, l[1] / 1e6, l[2] / 1e6));
+            // a frame is counted from the end of one to the end of the next: what its pieces do not hold stood before its drawing, with the ticks and the packets
+            if (kind.equals("frame")) for (Kept k : kept) if (k.begin == l[0]) {
+                FrameChain.Frame f = k.frame;
+                s.append(String.format(Locale.ROOT, "before the drawing %.1f", (f.at() - l[0]) / 1e6));
+                for (int i = 0; i < f.names().length; i++) if (f.work()[i] > 1_000_000) s.append(String.format(Locale.ROOT, ", %s %.1f", f.names()[i], f.work()[i] / 1e6));
+                s.append(String.format(Locale.ROOT, "; card %.1f", Arrays.stream(f.card()).sum() / 1e6));
+            }
+            s.append('\n');
+        }));
     }
 
     private static double at(double[] sorted, double part) { return sorted.length == 0 ? 0 : sorted[(int) Math.min(sorted.length - 1, sorted.length * part)]; }
