@@ -17,16 +17,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
       - name: Version and notes
         run: python3 tools/release_checks.py preflight
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
       - name: Build, unit tests, GameTest
         working-directory: mod
         run: ./gradlew build runGameTestServer --console=plain
@@ -36,7 +36,7 @@ jobs:
         run: ./gradlew --no-parallel -PwithSable runPartsTest runExplosionsTest runFiresTest --console=plain
       - name: Contents of the jar
         run: python3 tools/release_checks.py jar mod/build/libs/incoming-*.jar
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: incoming-jar
           path: mod/build/libs/*.jar

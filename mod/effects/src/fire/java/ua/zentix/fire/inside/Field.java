@@ -536,6 +536,12 @@ public final class Field implements Place, Fire.Told {
         return numbers.size() + writers.size();
     }
 
+    /** For tests: whether anything is kept of a chunk beside the tick. */
+    public boolean keeps(ChunkPos at) {
+        mine();
+        return beside.knows(at);
+    }
+
     // ---- the law's world ----
 
     @Override

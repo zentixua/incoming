@@ -305,7 +305,7 @@ public abstract class Hooks implements IMixinConfigPlugin {
     }
 
     @Override
-    public final boolean shouldApplyMixin(String target, String mixin) {
+    public boolean shouldApplyMixin(String target, String mixin) {
         if (fit == null) fit = fit(mod, of, lost, mixins);
         return fit;
     }

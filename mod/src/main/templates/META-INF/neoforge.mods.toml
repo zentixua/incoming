@@ -12,17 +12,34 @@ displayURL = "${mod_url}"
 logoFile = "incoming.png"
 # Pixel-art logo: draw it with nearest-neighbour scaling.
 logoBlur = false
-credits = "Sound authors, sources and licenses: assets/incoming/sounds/credits.txt. Motion capture: 100STYLE by Ian Mason, Sebastian Starke, Taku Komura, CC BY 4.0, changed (assets/incoming/motion/credits.txt). Bundled: FastNoiseLite and sable-companion (MIT; license notices included). Minecraft-derived assets: META-INF/ASSET-NOTICES.txt."
+credits = "Sound authors, sources and licenses: assets/incoming/sounds/credits.txt. Motion capture: 100STYLE by Ian Mason, Sebastian Starke, Taku Komura, CC BY 4.0, changed (assets/incoming/motion/credits.txt). Bundled: Jolt Physics by Jorrit Rouwe with jolt-jni by Stephen Gold, sable-companion by RyanHCode and Ocelot, FastNoiseLite by Jordan Peck (MIT; license notices included). Minecraft-derived assets: META-INF/ASSET-NOTICES.txt."
 description = '''${mod_description}'''
 
-# Opens Channel.source, SoundManager.soundEngine and SoundEngine.instanceToChannel (OpenAL filtering: air,
-# obstacles, deafness), and ChunkMap.getChunks (all loaded chunks).
+# Closed members of the game that the mod uses: each line of the file has its reason.
 [[accessTransformers]]
 file = "META-INF/accesstransformer.cfg"
 
-# Mixin configuration, including the Sable craft-splitting crash guard; that guard is inactive without Sable.
+# Hooks into the game.
 [[mixins]]
 config = "incoming.mixins.json"
+
+# Hooks into other mods, each set read only where its mod is installed (META-INF/CONTENTS.txt).
+[[mixins]]
+config = "incoming.sable.mixins.json"
+requiredMods = ["sable"]
+
+[[mixins]]
+config = "incoming.sodium.mixins.json"
+requiredMods = ["sodium"]
+
+[[mixins]]
+config = "incoming.voxy.mixins.json"
+requiredMods = ["voxy"]
+
+# the library inside Xaero's Minimap and World Map
+[[mixins]]
+config = "incoming.xaero.mixins.json"
+requiredMods = ["xaerolib"]
 
 [[dependencies.${mod_id}]]
 modId = "neoforge"
@@ -119,6 +136,56 @@ reason = "Computer peripherals: launcher status and fire, SAM stock, tracking an
 versionRange = "[1.113,)"
 ordering = "NONE"
 side = "BOTH"
+
+# Sodium, Iris, Voxy, Flashback, Sound Physics Remastered and LambDynamicLights are optional: hooks and reflection, told in
+# META-INF/CONTENTS.txt. Any version is accepted.
+[[dependencies.${mod_id}]]
+modId = "sodium"
+type = "optional"
+reason = "Ruins and burnt land shown in step with the wave"
+versionRange = "[0,)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.${mod_id}]]
+modId = "iris"
+type = "optional"
+reason = "Effects under shader packs"
+versionRange = "[0,)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.${mod_id}]]
+modId = "voxy"
+type = "optional"
+reason = "Far terrain: on the map and after strikes"
+versionRange = "[0,)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.${mod_id}]]
+modId = "flashback"
+type = "optional"
+reason = "Strikes in recordings and replays"
+versionRange = "[0,)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.${mod_id}]]
+modId = "sound_physics_remastered"
+type = "optional"
+reason = "Incoming's own sounds stay out of its echoes"
+versionRange = "[0,)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.${mod_id}]]
+modId = "lambdynlights"
+type = "optional"
+reason = "Light carried by entities lights the dust in the air"
+versionRange = "[0,)"
+ordering = "NONE"
+side = "CLIENT"
 
 # Neo-Ledger is optional: what blasts, falls and fires change goes into its block log (compat/ledger). Any version: with an
 # incompatible API the log stays without our blocks, with one log message.

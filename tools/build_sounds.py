@@ -26,7 +26,7 @@
 
 Recordings must permit redistribution: CC0 or public domain (US government works) or CC BY (attribution in
 SOUND-CREDITS.md at the root and credits.txt beside sounds in the jar). List: SOURCES (Freesound) and EXTERNAL (public
-archives without login, Wikimedia Commons) below. Freesound previews (lossy ogg) are cached in
+archives without login: Wikimedia Commons, DVIDS) below. Freesound previews (lossy ogg) are cached in
 tools/.sound-cache/; lossless originals (src(…, orig=True); Freesound login required, see tools/freesound.py)
 in tools/.sound-cache/orig/.
 
@@ -93,9 +93,9 @@ PREVIEWS = False  # --previews: originals unavailable, use previews instead
 
 # ---------------------------------------------------------------- sources
 
+# CC BY from 4.0 on: earlier versions require the title, which the credits leave out (write_credits)
 CC0 = "CC0 1.0"
 BY4 = "CC BY 4.0"
-BY3 = "CC BY 3.0"
 PD = "Public domain"
 
 # Freesound id → (author, title, license, preview)
@@ -128,7 +128,7 @@ SOURCES = {
     251401: ("felix.blume", "Dynamite explosion in the mountain", CC0, "251/251401_1661766"),
     475780: ("felix.blume", "Big dynamite explosion in an open mine (Chile)", CC0, "475/475780_1661766"),
     165808: ("sidohzen", "Explosion with debris - authentic. 4kg TNT", CC0, "165/165808_2872744"),
-    811474: ("deleted_user_9900733", "UAV explosion in the city", CC0, "811/811474_9900733"),
+    811474: ("rozhkovkirill", "UAV explosion in the city", CC0, "811/811474_9900733"),
     125937: ("alienistcog", "merrimack-st-demolition.aif", CC0, "125/125937_296888"),
     82682: ("juskiddink", "Quarry blasting.wav", BY4, "82/82682_649468"),
     866989: ("tim.kahn", "EXPLReal_Centennial Mills Watertower Demolition", BY4, "866/866989_7037"),
@@ -212,29 +212,31 @@ SOURCES = {
     190505: ("gfrog", "Rocks falling over rocks, over a steep hill, like a cliff.flac", CC0, "190/190505_401105"),
 }
 USED = set()
+MADE = {}  # section → (recordings, files)
 # Recordings from public archives other than Freesound, downloadable without login: key → (author, title, license, page,
 # media URL, SHA-256 of the media). The media is a video or audio file; its audio track is decoded with ffmpeg (lossy, like
 # Freesound previews; ffmpeg must be on PATH). The checksum pins the file: a re-upload under the same URL fails the build
-# instead of changing the sounds silently.
+# instead of changing the sounds silently. The media comes from DVIDS, the publisher, also where the page is its copy on
+# Wikimedia Commons.
 EXTERNAL = {
     # Grad: BM-21 salvos at Yavoriv, 2017 (US Army, Joint Multinational Training Group-Ukraine, DVIDS 516356)
     "bm21_yavoriv": ("Kayla Christopher, U.S. Army", "JMTG-U Ukrainian BM-21 Rocket Launcher B-Roll", PD,
                      "https://commons.wikimedia.org/wiki/File:JMTG-U_Ukrainian_BM-21_Rocket_Launcher_B-Roll.ogv",
-                     "https://upload.wikimedia.org/wikipedia/commons/8/82/JMTG-U_Ukrainian_BM-21_Rocket_Launcher_B-Roll.ogv",
-                     "d0d2a6b85234d961e920bb611a50502a7ad5a1e46ef4697740051b9145caced4"),
-    "bm21_west": ("Operational Command West (Armed Forces of Ukraine)", "Ukr bm-21 hrad firing", BY4,
-                  "https://commons.wikimedia.org/wiki/File:Ukr_bm-21_hrad_firing.webm",
-                  "https://upload.wikimedia.org/wikipedia/commons/e/e1/Ukr_bm-21_hrad_firing.webm",
-                  "2c1712f4778eade961c3f32fd7e7fd1099761ce22f90983296278922e14229e3"),
-    # SAM: Patriot launches at Crete (US Army) and S-400 launches at Ashuluk (Ministry of Defence of the Russian Federation)
+                     "https://d34w7g4gy10iej.cloudfront.net/video/1703/DOD_104221970/DOD_104221970-1024x576-1769k.mp4",
+                     "d6272b6f5a12278ff70ca6874d54de2ceafb43f3a551f693981a9760cb673575"),
+    # SAM: Patriot launches at Crete, at McGregor Range and on Palau (US Army)
     "patriot_crete": ("Anthony Sweeney, U.S. Army", "Patriot Live Fire (563866)", PD,
                       "https://commons.wikimedia.org/wiki/File:Patriot_Live_Fire_(563866).webm",
-                      "https://upload.wikimedia.org/wikipedia/commons/8/8e/Patriot_Live_Fire_%28563866%29.webm",
-                      "da14f732fcd5a6a6362066eb1184a402751ec43e930b37aa6fb3278e4b8540cc"),
-    "s400_ashuluk": ("Ministry of Defence of the Russian Federation", "S-400 firing at the Ashuluk Training Ground (2020-09-15)", BY4,
-                     "https://commons.wikimedia.org/wiki/File:S-400_firing_at_the_Ashuluk_Training_Ground_(2020-09-15).webm",
-                     "https://upload.wikimedia.org/wikipedia/commons/7/74/S-400_firing_at_the_Ashuluk_Training_Ground_%282020-09-15%29.webm",
-                     "ea23b950ba210a1cdcc715464a196e0e6a29fec8f72b4db6e6caa5eb0e33ed6c"),
+                      "https://d34w7g4gy10iej.cloudfront.net/video/1711/DOD_105058249/DOD_105058249-1024x576-1769k.mp4",
+                      "7425288aa905bc8a8308a7ff2c03ff4c197aa686259bfb3de956088bf39f378f"),
+    "patriot_mcgregor": ("Christian Morton, U.S. Army", "Patriot Live Fire B-roll", PD,
+                         "https://www.dvidshub.net/video/902897",
+                         "https://d34w7g4gy10iej.cloudfront.net/video/2311/DOD_109977467/DOD_109977467.mp4",
+                         "ef8199a79dadbeac95d8b4d8d9b3b687bb7f1939bdc67871bdb6f815995d92a9"),
+    "patriot_palau": ("Nicholas Chopp, U.S. Army", "Patriot Live-fire Exercise during Valiant Shield 22 B-Roll", PD,
+                      "https://www.dvidshub.net/video/847363",
+                      "https://d34w7g4gy10iej.cloudfront.net/video/2206/DOD_109060575/DOD_109060575.mp4",
+                      "6a0dc15ca6cb88bae58b418a11fcd81a529b72ad4b5530aedd88af6769c9b5cb"),
 }
 
 
@@ -301,6 +303,7 @@ def src(fid, orig=False, stereo=False):
     """Recording at SR, float64: mono, or two channels (n×2) for stereo. orig uses a lossless original (tools/freesound.py),
     otherwise a Freesound preview (ogg); cache: tools/.sound-cache. A string id is an EXTERNAL recording."""
     USED.add(fid)
+    made()[0].add(fid)
     if isinstance(fid, str):
         path = external(fid)
     elif orig and not PREVIEWS:
@@ -669,6 +672,7 @@ def write(name, x, event=None, subtitle=None, level=0.35):
     if event:
         sub, files = EVENTS.setdefault(event, (subtitle, []))
         files.append(name)
+    made()[1].append(name)
     if not WRITING:
         return
     if event in SPECTRA or event in SOURCES_AT:
@@ -910,25 +914,29 @@ def launch():
 # SAM launch clip: length of the ignition, s, and the decay time of its roar after the first 0.2 s, s (presentation: the
 # motor loop carries the roar as the missile leaves, so the clip at the launch point is the ignition alone)
 SAM_IGNITION_S, SAM_IGNITION_TAU = 1.2, 0.3
+# One launch each: recording, ignition s, steady roar from–to s, metres of air it is heard through. Two are heard as
+# recorded, three as from farther off (presentation: near and distant launches among the variants)
+SAM_LAUNCHES = [("patriot_crete", 0.40, 1.5, 6.0, 0), ("patriot_crete", 11.15, 12.0, 16.5, 0),
+                ("patriot_mcgregor", 22.68, 24.0, 28.5, 1000), ("patriot_mcgregor", 2.83, 4.0, 8.5, 600),
+                ("patriot_palau", 22.1, 23.0, 28.5, 600)]
+
 
 def sam():
-    """SAM interceptor: its own launch and motor, recorded at Patriot (Crete) and S-400 (Ashuluk) live fire, at native
+    """SAM interceptor: its own launch and motor, recorded at Patriot live fires (SAM_LAUNCHES), at native
     speed. Launch: the motor lighting, about a second. Motor loop: steady noise with the mean
     spectrum of the launch roars (the recordings recede with Doppler and a moving ground-reflection comb, so no segment
     loops steadily); the client controls volume, pitch and Doppler."""
-    pt, s4 = src("patriot_crete"), src("s400_ashuluk")
-    sigs = []
-    # S-400 37.7 s is the canister ejection, its motor lights at 38.65 s: the game plays its own pop, the clip starts at ignition
-    for i, (x, a) in enumerate([(pt, 0.40), (pt, 11.15), (s4, 5.0), (s4, 38.65), (s4, 80.5)], 1):
-        y = onset(cut(x, a, a + SAM_IGNITION_S + 1.0), -26, 0.002)
+    sigs, roar = [], []
+    for i, (rec, a, b, c, metres) in enumerate(SAM_LAUNCHES, 1):
+        x = src(rec)
+        y = air(onset(cut(x, a, a + SAM_IGNITION_S + 1.0), -26, 0.002), metres)
         t = np.arange(len(y)) / SR
         # presentation: the ignition's own seconds, handing the roar to the motor loop, which follows the missile (crossfade)
         y = y * np.exp(-np.clip(t - 0.2, 0, None) / SAM_IGNITION_TAU)
         y = master(fade(F(y, lo=30), 0.001, 0.3), MOTOR_LUFS)
         sigs.append(transient(single(y, f"sam_launch_{i}", after=0.15, rise=10.0, step=0.1), f"sam_launch_{i}"))
+        roar.append(F(air(cut(x, b, c), metres), lo=30, hi=16000))
     variants("sam.launch", "subtitles.incoming.sam", "sam_launch", level(sigs, MOTOR_LUFS))
-    roar = [F(cut(x, a, b), lo=30, hi=16000) for x, a, b in [(pt, 1.5, 6.0), (pt, 12.0, 16.5), (s4, 6.0, 11.5), (s4, 38.0, 42.5),
-                                                              (s4, 81.0, 85.5)]]
     write("sam_engine", engine(noise_loop(roar, 9.0), MOTOR_LUFS, "sam_engine"), "sam.engine", "subtitles.incoming.sam.engine")
 
 
@@ -964,12 +972,13 @@ def rocket():
     Incoming rockets howl (mortar rounds and projectiles overhead). Bursts are in the blasts section."""
     # BM-21 salvos at native speed: each variant is one rocket's tube exit (until just before the ripple's next rocket,
     # 0.5 s later) joined to the salvo's receding tail; the client plays one per rocket, half a second apart, as the
-    # launcher does. Onsets: a salvo's first rocket, or one whose next exit is 0.52 s away (2–8 kHz rises, work probe)
-    ya, we = src("bm21_yavoriv"), src("bm21_west")
+    # launcher does. Onsets: a salvo's first rocket, or one whose next exit is at least 0.52 s away (2–8 kHz rises, work
+    # probe). The last take was recorded 4 dB below the salvo its tail comes from: raised to it
+    ya = src("bm21_yavoriv")
     decay = cut(ya, 42.7, 44.45)
     sigs = []
-    for i, (x, a) in enumerate([(ya, 9.32), (ya, 34.02), (ya, 76.485), (we, 0.1)], 1):
-        body = join(onset(cut(x, a - 0.03, a + GRAD_EXIT_S), -26, 0.002), decay, 0.1)
+    for i, (a, db) in enumerate([(9.32, 0), (34.02, 0), (76.485, 0), (79.2, 4)], 1):
+        body = join(onset(cut(ya, a - 0.03, a + GRAD_EXIT_S), -26, 0.002) * 10 ** (db / 20), decay, 0.1)
         y = master(fade(F(body, lo=30), 0.001, 0.4), ROCKET_LAUNCH_LUFS)
         sigs.append(single(y, f"rocket_launch_{i}", lo=2000, hi=8000, after=0.1, rise=6.0, near=10.0, step=0.025))
     variants("rocket.launch", "subtitles.incoming.rocket", "rocket_launch", level(sigs, ROCKET_LAUNCH_LUFS))
@@ -1657,31 +1666,63 @@ def write_json(old=None):
         fh.write("\n")
 
 
-def write_credits():
-    rows = []
-    for fid in sorted(USED, key=lambda i: ((EXTERNAL[i] if isinstance(i, str) else SOURCES[i])[0].lower(), str(i))):
-        if isinstance(fid, str):
-            author, title, lic, page = EXTERNAL[fid][:4]
-            rows.append((author, title, lic, page))
+def made():
+    """The recordings and the files of the section being built."""
+    return MADE.setdefault(SECTION, (set(), []))
+
+
+def in_jar(name):
+    """A file's place under assets/ in the jar or in the library inside it."""
+    return os.path.relpath(ogg(name), os.path.join(ROOT, "mod")).replace(os.sep, "/").split("/assets/")[1]
+
+
+MADE_HEAD = "Which files are made of which recordings (by the number in the link above, or by the link itself), group by group as tools/build_sounds.py builds them:"
+
+
+def write_made():
+    """The last part of credits.txt: a line for each section; those of sections not built now stay as they are."""
+    path = os.path.join(OUT, "credits.txt")
+    with open(path, encoding="utf-8") as fh:
+        head, _, tail = fh.read().partition("\n" + MADE_HEAD + "\n")
+    lines = dict(line.split(": ", 1) for line in tail.splitlines() if line)
+    for section, (used, files) in MADE.items():
+        if not files:
             continue
-        author, title, lic, _ = SOURCES[fid]
-        rows.append((author, title, lic, f"https://freesound.org/s/{fid}/"))
+        names = [EXTERNAL[i][3] if i in EXTERNAL else in_jar(i.removeprefix("built:")) if isinstance(i, str) else str(i) for i in sorted(used, key=str)]
+        lines[section] = ", ".join(map(in_jar, files)) + " <- " + (", ".join(names) or "synthesis alone")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(head.rstrip("\n") + "\n\n" + MADE_HEAD + "\n" + "".join(f"{s}: {t}\n" for s, t in lines.items()))
+
+
+def write_credits():
+    """Credits, one form for every recording: author, link, license, "modified". Titles stay in this script: CC BY 4.0
+    section 3(a) asks for the creator, the link, the license and the note of changes."""
     lic_url = {CC0: "https://creativecommons.org/publicdomain/zero/1.0/",
-               BY4: "https://creativecommons.org/licenses/by/4.0/", BY3: "https://creativecommons.org/licenses/by/3.0/",
+               BY4: "https://creativecommons.org/licenses/by/4.0/",
                PD: "https://commons.wikimedia.org/wiki/Template:PD-USGov"}
+    rows = []
+    for fid in USED:
+        if isinstance(fid, str):
+            author, _, lic, link = EXTERNAL[fid][:4]
+        else:
+            author, _, lic, _ = SOURCES[fid]
+            link = f"https://freesound.org/s/{fid}/"
+        rows.append((author, link, lic, lic_url[lic]))
+    rows.sort(key=lambda row: (row[0].lower(), row[1]))
     md = ["# Sound credits", "",
           "The mod's sounds are built by `tools/build_sounds.py` from the recordings below (cut, mixed, filtered,",
           "resampled) and from synthesis (`tools/synth_mod_sounds.py`). CC0 recordings are in the public domain;",
-          "CC BY recordings are used with attribution and modified. Thanks to the authors.", "",
-          "| Author | Recording | License |", "|---|---|---|"]
-    md += [f"| {a} | [{t}]({u}) | [{lic}]({lic_url[lic]}) |" for a, t, lic, u in rows]
+          "CC BY recordings are used with attribution. Thanks to the authors.", "",
+          "| Author | Link | License | Changes |", "|---|---|---|---|"]
+    md += [f"| {author} | <{link}> | [{lic}]({url}) | modified |" for author, link, lic, url in rows]
     with open(os.path.join(ROOT, "SOUND-CREDITS.md"), "w", encoding="utf-8") as fh:
         fh.write("\n".join(md) + "\n")
     txt = ["Incoming sounds are built from the recordings below (cut, mixed, filtered, resampled)",
-           "plus synthesis. CC0 = public domain; CC BY = used with attribution, modified.", ""]
-    txt += [f"{a} - \"{t}\" - {lic} - {u} - {lic_url[lic]}" for a, t, lic, u in rows]
+           "plus synthesis. CC0 = public domain; CC BY = used with attribution.", ""]
+    txt += [f"{author} - {link} - {lic} - {url} - modified" for author, link, lic, url in rows]
     with open(os.path.join(OUT, "credits.txt"), "w", encoding="utf-8") as fh:
         fh.write("\n".join(txt) + "\n")
+    write_made()
 
 
 def measure():
@@ -1701,6 +1742,7 @@ def measure():
 
 def built(name):
     """A built mono file."""
+    made()[0].add("built:" + name)
     x, sr = sf.read(ogg(name), dtype="float64")
     if sr != SR or x.ndim != 1:
         sys.exit(f"{name}: {sr} Hz, {x.ndim} ch., build requires {SR} Hz mono")
@@ -1781,6 +1823,7 @@ if __name__ == "__main__":
         stale = {f["name"].split(":")[1] + ".ogg" for ev in EVENTS if ev in old for f in old[ev]["sounds"]}
         old = {ev: entry for ev, entry in old.items() if ev not in EVENTS}
         write_json(old)
+        write_made()
         used = {f + ".ogg" for _, files in EVENTS.values() for f in files}
         used |= {f["name"].split(":")[1] + ".ogg" for entry in old.values() for f in entry["sounds"]}
         for f in stale - used:  # previous files of these events no longer used

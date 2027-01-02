@@ -14,3 +14,20 @@ of Minecraft; no game executable or complete resource pack is included.
 Minecraft content remains subject to Minecraft's terms:
 https://www.minecraft.net/en-us/eula
 https://www.minecraft.net/en-us/usage-guidelines
+
+Files made from the work of others
+----------------------------------
+
+assets/zentix_effects/textures/fireball (in the library zentix_effects) are
+renders of the simulation Gasoline Explosion, flame_*.png and flamev_*.png in
+assets/incoming/textures/fx/particle of Small Campfire, both by JangaFX,
+CC0 1.0:
+https://jangafx.com/software/embergen/download/free-vdb-animations/
+
+assets/incoming/motion/flash_arm.bin: 100STYLE by Ian Mason, Sebastian
+Starke and Taku Komura, CC BY 4.0, changed (credits.txt beside it).
+
+Sounds: assets/incoming/sounds/credits.txt.
+
+nukeball.bin and eddies.bin come from the mod's own simulations. All other
+textures and models are the mod's own.

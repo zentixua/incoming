@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Summarize Incoming's game log without asking players to inspect it manually.
 
-  python3 tools/logscan.py               last session in latest.log
-  python3 tools/logscan.py --all         all of latest.log
+  python3 tools/logscan.py               last session in debug.log (the lines of slow ticks and work budgets stand only there), without it in latest.log
+  python3 tools/logscan.py --all         all of that log
   python3 tools/logscan.py --since 18:30 lines after HH:MM
   python3 tools/logscan.py path/to.log   another log, including .log.gz
 
@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from paths import MC  # noqa: E402
 
 args = sys.argv[1:]
-path = next((a for a in args if not a.startswith("--") and not re.match(r"^\d\d:\d\d$", a)), os.path.join(MC, "logs", "latest.log"))
+path = next((a for a in args if not a.startswith("--") and not re.match(r"^\d\d:\d\d$", a)), next((p for p in (os.path.join(MC, "logs", n) for n in ("debug.log", "latest.log")) if os.path.exists(p)), ""))
 since = args[args.index("--since") + 1] if "--since" in args else None
 opener = gzip.open if path.endswith(".gz") else open
 with opener(path, "rt", encoding="utf-8", errors="replace") as f:
