@@ -412,7 +412,7 @@ final class LevelLaws implements Keeper {
     }
 
     /** What is due, for as long as there is time. */
-    void write(Writer.Time time, Writer.Time wakes) {
+    void write(Writer.Time time, BooleanSupplier wakes) {
         Writer.write(journal, hand, time);
         hand.wake(wakes);
     }
@@ -484,7 +484,7 @@ final class LevelLaws implements Keeper {
         if (closed) return;
         long began = System.nanoTime();
         // the last save before the end: whoever has not been told yet would never be
-        if (!level.getServer().isRunning() && hand.wakes()) hand.wake(n -> true);
+        if (!level.getServer().isRunning() && hand.wakes()) hand.wake(() -> true);
         rested();
         deeds.forget(engine.deeds(), engine.world());
         Map<Long, Long> there = new HashMap<>(onDisk);

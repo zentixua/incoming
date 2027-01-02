@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 import java.util.function.LongUnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -104,14 +105,17 @@ final class Hand implements Writer.Game {
     @Override
     public double first(long chunk, long tick) {
         double far = Double.MAX_VALUE;
-        int cx = At.cx(chunk), cz = At.cz(chunk), x = (cx << 4) + 8, z = (cz << 4) + 8;
-        boolean seen = false;
-        for (ServerPlayer p : level.players()) {
-            far = Math.min(far, (p.getX() - x) * (p.getX() - x) + (p.getZ() - z) * (p.getZ() - z));
-            seen |= p.getChunkTrackingView().contains(cx, cz);
-        }
+        int x = (At.cx(chunk) << 4) + 8, z = (At.cz(chunk) << 4) + 8;
+        for (ServerPlayer p : level.players()) far = Math.min(far, (p.getX() - x) * (p.getX() - x) + (p.getZ() - z) * (p.getZ() - z));
         far = Math.max(0, Math.sqrt(far) - 8);
-        return (far <= NEAR ? -2e12 : seen ? -1e12 : 0) + tick + Math.min(far, 1e9) / SOUND;
+        return (far <= NEAR ? -2e12 : seen(chunk) ? -1e12 : 0) + tick + Math.min(far, 1e9) / SOUND;
+    }
+
+    /** Somebody has that chunk in view. */
+    boolean seen(long chunk) {
+        int x = At.cx(chunk), z = At.cz(chunk);
+        for (ServerPlayer p : level.players()) if (p.getChunkTrackingView().contains(x, z)) return true;
+        return false;
     }
 
     /** Blocks a tick. */
@@ -309,8 +313,8 @@ final class Hand implements Writer.Game {
      * What stands beside the changed places reacts now, as in the game: water runs in, a torch drops. That is the game's doing and comes back as its change. It costs half as much as the writing itself and comes after it: a wall that stands
      * though the wave is past is seen, and not a pane that lets go of it a little later.
      */
-    void wake(Writer.Time time) {
-        while (!changed.isEmpty() && time.more(1)) {
+    void wake(BooleanSupplier time) {
+        while (!changed.isEmpty() && time.getAsBoolean()) {
             Beside b = changed.poll();
             writer(b.deed).wake(b.at);
         }

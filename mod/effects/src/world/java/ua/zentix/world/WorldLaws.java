@@ -211,15 +211,12 @@ public final class WorldLaws {
             for (ServerLevel level : levels) {
                 LevelLaws l = of(level);
                 if (l == null || !l.goes()) continue;
-                l.serve(() -> units.more(SERVE, 0));
+                l.serve(() -> units.more(SERVE, false));
                 // one block is a unit, and so are all those of a chunk that are put at once
-                l.write(n -> units.more(n > 1 ? WHOLE : WRITE, SEEN), n -> units.more(WAKE, SEEN));
+                l.write((n, chunk) -> units.more(n > 1 ? WHOLE : WRITE, l.hand.seen(chunk)), () -> units.more(WAKE, false));
             }
             units.over();
         }
-
-        /** What is late is seen: it gets so much of the tick, ns, even from a server that has no time left. 6 ms put only ten ruins of a chunk in view a tick behind a nuclear wave, 12 twice that. */
-        private static final long SEEN = 12_000_000;
 
         /** One after another, whatever their kind: whoever asks for the next has ended the one before. */
         private static final class Units {
@@ -231,9 +228,10 @@ public final class WorldLaws {
                 this.clock = clock;
             }
 
-            boolean more(int of, long seen) {
+            /** @param seen somebody looks at it, and it is late: then all of the lane's part of the tick is its, though the server has no time left. A wall that stands though the wave is past is seen, and not that a tick takes a little longer. */
+            boolean more(int of, boolean seen) {
                 over();
-                if (!(seen == 0 ? clock.canStart(of) : clock.canStartVisible(of, seen))) return false;
+                if (!(seen ? clock.canStartVisible(of, WorkBudget.perTick()) : clock.canStart(of))) return false;
                 kind = of;
                 began = clock.begin();
                 return true;

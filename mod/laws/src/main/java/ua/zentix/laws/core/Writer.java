@@ -40,9 +40,9 @@ public final class Writer {
         default void put(long chunk, int count, int[] places, int[] codes, long[] deeds) { throw new UnsupportedOperationException(); }
     }
 
-    /** Asked before each thing that is done: false, and the rest waits for the next time. {@code writes}: how many it is. */
+    /** Asked before each thing that is done: false, and the rest waits for the next time. {@code writes}: how many it is, in which chunk. */
     @FunctionalInterface
-    public interface Time { boolean more(int writes); }
+    public interface Time { boolean more(int writes, long chunk); }
 
     /** Chunks by who is first; only so many of them are put in order as there is time for. */
     static final class Order {
@@ -164,7 +164,7 @@ public final class Writer {
         boolean lost = lays && hand == null && o.lost[i];
         // a piece is laid down only after it was taken, and what comes later to that block only after that
         if (held.contains(w.at()) || lays && hand == null && !lost) { held.add(w.at()); waits = true; return; }
-        if (!time.more(1)) { over = true; return; }
+        if (!time.more(1, o.chunk)) { over = true; return; }
         Held value = lays ? hand != null ? hand : Held.NOTHING : g.at(w.at());
         // it lies as its fall has left it
         if (w.what() == Write.What.LAY && value.code() != 0 && value.code() != w.code()) value = new Held(w.code(), value.holds());
@@ -290,7 +290,7 @@ public final class Writer {
     private void did(Write w, Held v) { did[all] = w; value[all++] = v; }
 
     private void puts(long chunk) {
-        if (!time.more(all)) { over = true; return; }
+        if (!time.more(all, chunk)) { over = true; return; }
         lines.add(new Line.Wrotes(chunk, all == did.length ? did : Arrays.copyOf(did, all), all == did.length ? value : Arrays.copyOf(value, all)));
         done += all;
         if (told != null) for (int i = 0; i < all; i++) told.accept(new Line.Wrote(did[i].key(), Write.How.DONE, value[i]));
