@@ -44,6 +44,17 @@ public final class ThicknessGameTests {
         h.succeed();
     }
 
+    /** A nose that has gone through one layer of boards bursts in the next with solid blocks on every side: it still lies on the face it flew at, and cuts on. */
+    @GameTest(template = "range", timeoutTicks = 30, batch = "thickness_material", skyAccess = true, manualOnly = true)
+    public static void chargeInTheSecondLayerKeepsItsFace(GameTestHelper h) {
+        var level = h.getLevel();
+        BlockPos top = h.absolutePos(new BlockPos(32, 18, 32));
+        for (BlockPos p : BlockPos.betweenClosed(top.offset(-2, -2, -2), top.offset(2, 0, 2))) level.setBlock(p, Blocks.OAK_PLANKS.defaultBlockState(), 2);
+        var support = Warheads.support(level, Vec3.atCenterOf(top.below()).add(0, 0.45, 0), WeaponType.ROCKET.spec().charge(), DOWN).orElseThrow();
+        h.assertTrue(support.normal().distanceTo(DOWN) < 1e-6 && support.slab() == 3, "three layers of boards from the top, straight down: " + support);
+        h.succeed();
+    }
+
     /**
      * Unlisted axe-mined blocks (stand-ins for other mods' wood): a full block is solid timber like the bookshelf, a thin
      * shape boards like planks (release audit #886: every one counted as planks).

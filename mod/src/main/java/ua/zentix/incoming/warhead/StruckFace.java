@@ -41,9 +41,11 @@ final class StruckFace {
             return level.isOutsideBuildHeight(p) ? Stuff.AIR : Terrain.ready(level, p) ? Materials.of(level.getBlockState(p)) : Stuff.UNKNOWN;
         };
         boolean inside = solid(cells, cell);
-        Direction into = inside ? entered(cells, cell, centre, axis) : touched(cells, cell, centre, Opening.ball(kg) + TOUCH, axis);
+        Direction open = inside ? entered(cells, cell, centre, axis) : null;
+        // shut in: its body has gone through a layer that still stands, and it cuts on the way it flew
+        Direction into = open != null ? open : inside ? axis == null ? Direction.DOWN : Direction.getNearest(axis) : touched(cells, cell, centre, Opening.ball(kg) + TOUCH, axis);
         if (into == null) return Optional.empty();
-        Vec3 way = Vec3.atLowerCornerOf(into.getNormal()), face = inside ? face(level, cell, centre, into) : centre;
+        Vec3 way = Vec3.atLowerCornerOf(into.getNormal()), face = open != null ? face(level, cell, centre, into) : centre;
         Opening.Plate plate = Opening.plate(cells, face.x - way.x * 1e-3, face.y - way.y * 1e-3, face.z - way.z * 1e-3, way.x, way.y, way.z, kg);
         if (plate == null) return Optional.empty();
         float thick = plate.blocks(), lift = (float) centre.subtract(face).dot(way);
@@ -54,7 +56,7 @@ final class StruckFace {
         return cells.at(p.getX(), p.getY(), p.getZ()).solid();
     }
 
-    /** Into the block through the side it came by: where its way back leaves the block, if that is open, else the open side it flew most against. Shut in, or open all round with no way known: null. */
+    /** Into the block through the side it came by: where its way back leaves the block, if that is open, else the open side it flew most against. Shut in: null. */
     private static @Nullable Direction entered(Cells cells, BlockPos cell, Vec3 centre, @Nullable Vec3 axis) {
         Vec3 back = axis == null || axis.lengthSqr() < 1e-9 ? new Vec3(0, 1, 0) : axis.scale(-1);
         Direction came = MaterialPath.leaves(cell, centre, back);
