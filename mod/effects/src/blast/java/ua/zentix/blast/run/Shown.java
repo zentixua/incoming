@@ -46,26 +46,21 @@ public final class Shown {
      * @param digs  soil thrown out, share of the crater of so many kilograms on the ground, 0..1
      * @param ground the block under it
      * @param away  share of it whose wave gets out past what stands round it, 0..1: little from a closed cellar, none from a cave
-     * @param stays share of its gases shown where it goes off, 0..1: the rest is told of by the openings it leaves through ({@link ua.zentix.base.api.Vents})
      * @param beats of its sound, the first first; none: all of it goes off as it is told
      */
-    public record Seen(float kg, float high, float water, float digs, BlockState ground, float away, float stays, List<Beat> beats) {
+    public record Seen(float kg, float high, float water, float digs, BlockState ground, float away, List<Beat> beats) {
         public Seen(float kg, float high, float water, float digs, BlockState ground, float away) {
-            this(kg, high, water, digs, ground, away, 1, List.of());
+            this(kg, high, water, digs, ground, away, List.of());
         }
 
         Seen of(double out, double now, double away) {
-            return new Seen((float) out, high, water, (float) now, ground, (float) away, stays, beats);
-        }
-
-        Seen stays(double share) {
-            return new Seen(kg, high, water, digs, ground, away, (float) share, beats);
+            return new Seen((float) out, high, water, (float) now, ground, (float) away, beats);
         }
 
         /** One explosion of this and another; {@code f}: the other's share of the kilograms. What each has dug adds up. */
         public Seen with(Seen s, double f) {
             Seen big = f > .5 ? s : this;
-            return new Seen((float) Charge.held(kg + s.kg), (float) Mth.lerp(f, high, s.high), big.water, (float) Mth.lerp(f, digs, s.digs), big.ground, Math.max(away, s.away), (float) Mth.lerp(f, stays, s.stays), beats);
+            return new Seen((float) Charge.held(kg + s.kg), (float) Mth.lerp(f, high, s.high), big.water, (float) Mth.lerp(f, digs, s.digs), big.ground, Math.max(away, s.away), beats);
         }
 
         /** It is shut in if less of it gets out (est.): in a cave or a closed cellar, not in a pit. */
@@ -79,11 +74,11 @@ public final class Shown {
         /** The same for who is far: of each as much gets out as did. */
         Seen gathered(Seen s, double f) {
             Seen both = with(s, f);
-            return new Seen(both.kg, both.high, both.water, both.digs, both.ground, (float) Mth.lerp(f, away, s.away), both.stays, beats);
+            return new Seen(both.kg, both.high, both.water, both.digs, both.ground, (float) Mth.lerp(f, away, s.away), beats);
         }
 
         Seen beats(List<Beat> beats) {
-            return new Seen(kg, high, water, digs, ground, away, stays, beats);
+            return new Seen(kg, high, water, digs, ground, away, beats);
         }
 
         /** What its wave comes from, kg of TNT in free air, of {@code part} kg of it: more over ground, and water lets little out (est.). */
@@ -274,12 +269,11 @@ public final class Shown {
         to.writeFloat(s.digs);
         to.writeVarInt(Block.getId(s.ground));
         to.writeFloat(s.away);
-        to.writeFloat(s.stays);
         to.writeCollection(s.beats, (b, beat) -> b.writeVarInt(beat.ago).writeFloat(beat.kg));
     }
 
     private static Seen read(RegistryFriendlyByteBuf from) {
-        return new Seen(from.readFloat(), from.readFloat(), from.readFloat(), from.readFloat(), Block.stateById(from.readVarInt()), from.readFloat(), from.readFloat(),
+        return new Seen(from.readFloat(), from.readFloat(), from.readFloat(), from.readFloat(), Block.stateById(from.readVarInt()), from.readFloat(),
                 from.readList(b -> new Beat(b.readVarInt(), b.readFloat())));
     }
 }

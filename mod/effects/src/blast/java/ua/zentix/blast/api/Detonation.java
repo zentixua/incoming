@@ -29,9 +29,8 @@ import ua.zentix.blast.run.Ordered;
  * @param body    the entity that carried it, and is not hurt by it; null: none
  * @param source  how those it kills die; null: as by any explosion of the cause's player
  * @param shown   players see and hear it as a blast of ours; false: whoever asked shows it
- * @param stays   share of its gases that is shown where it goes off; the rest leaves through openings whoever asked tells of ({@link ua.zentix.base.api.Vents})
  */
-public record Detonation(Vec3 at, double kg, Cause cause, Vec3 way, @Nullable Direction into, double deep, List<BlockPos> pierced, double fuel, @Nullable Entity body, @Nullable DamageSource source, boolean shown, double stays) {
+public record Detonation(Vec3 at, double kg, Cause cause, Vec3 way, @Nullable Direction into, double deep, List<BlockPos> pierced, double fuel, @Nullable Entity body, @Nullable DamageSource source, boolean shown) {
     public enum Answer {
         WENT_OFF,
         /** Another mod, such as a claim, cancelled the explosion, or its laws have failed (see the log): nothing has happened. */
@@ -48,33 +47,28 @@ public record Detonation(Vec3 at, double kg, Cause cause, Vec3 way, @Nullable Di
 
     /** @param cause of this event alone: land that a listener keeps from the charge is closed to it for good ({@link ua.zentix.base.api.BlockWriter#close}) */
     public static Detonation of(Vec3 at, double kg, Cause cause) {
-        return new Detonation(at, kg, cause, Vec3.ZERO, null, 0, List.of(), 0, null, null, true, 1);
+        return new Detonation(at, kg, cause, Vec3.ZERO, null, 0, List.of(), 0, null, null, true);
     }
 
     public Detonation flying(Vec3 way, List<BlockPos> pierced) {
-        return new Detonation(at, kg, cause, way.normalize(), into, deep, pierced, fuel, body, source, shown, stays);
+        return new Detonation(at, kg, cause, way.normalize(), into, deep, pierced, fuel, body, source, shown);
     }
 
     public Detonation on(Direction into, double deep) {
-        return new Detonation(at, kg, cause, way, into, deep, pierced, fuel, body, source, shown, stays);
+        return new Detonation(at, kg, cause, way, into, deep, pierced, fuel, body, source, shown);
     }
 
     public Detonation fuel(double kg) {
-        return new Detonation(at, this.kg, cause, way, into, deep, pierced, kg, body, source, shown, stays);
+        return new Detonation(at, this.kg, cause, way, into, deep, pierced, kg, body, source, shown);
     }
 
     public Detonation by(@Nullable Entity body, @Nullable DamageSource source) {
-        return new Detonation(at, kg, cause, way, into, deep, pierced, fuel, body, source, shown, stays);
+        return new Detonation(at, kg, cause, way, into, deep, pierced, fuel, body, source, shown);
     }
 
-    /** Laws, harm, events and heat as ever, but no picture and no sound: whoever asks for it shows it. */
+    /** Laws, harm, events and heat as ever, but no picture and no sound of the burst: whoever asks for it shows it. Gas that leaves a shut place is heard all the same. */
     public Detonation unseen() {
-        return new Detonation(at, kg, cause, way, into, deep, pierced, fuel, body, source, false, stays);
-    }
-
-    /** The asker tells by {@link ua.zentix.base.api.Vents} where all but this share of its gases goes, so its smoke is not shown twice. */
-    public Detonation stays(double share) {
-        return new Detonation(at, kg, cause, way, into, deep, pierced, fuel, body, source, shown, Math.clamp(share, 0, 1));
+        return new Detonation(at, kg, cause, way, into, deep, pierced, fuel, body, source, false);
     }
 
     /**

@@ -15,7 +15,7 @@ class RoarTest {
 
     private static Roar.Source at(double x, double z, double area, double wide, double speed, double kelvin) {
         Vec3 p = new Vec3(x, 0, z);
-        return new Roar.Source(p, new Vent(p, new Vec3(-1, 0, 0), area, wide, 1, speed, kelvin, 0, 0));
+        return new Roar.Source(p, new Vent(p, new Vec3(-1, 0, 0), area, wide, 1, speed, kelvin));
     }
 
     private static double lufs(Roar.Source... s) {
@@ -33,6 +33,16 @@ class RoarTest {
         assertTrue(gale <= Loudness.CEILING_LUFS + Loudness.LIFT_DB && gale > Loudness.GAME_ZOMBIE_LUFS, "" + gale);
         assertTrue(strong > Loudness.GAME_COW_LUFS, "" + strong);
         assertTrue(breath < -55, "" + breath);
+    }
+
+    /** Only what is about as fast as sound or faster is full of little shocks. */
+    @Test
+    void aFastStreamCrackles() {
+        double[] share = new double[3];
+        for (int i = 0; i < 3; i++) share[i] = Roar.heard(EAR, List.of(at(30, 0, 4, 2, new double[]{150, 380, 600}[i], 900)), DAY).getFirst().shocks;
+        assertEquals(0, share[0]);
+        assertTrue(share[1] > .2 && share[1] < .8, "" + share[1]);
+        assertEquals(1, share[2]);
     }
 
     @Test

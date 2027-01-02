@@ -27,7 +27,7 @@ public final class Unsaved {
         void op(long saved, Op o) { of.computeIfAbsent(At.chunk(o.at), c -> new ArrayList<>(List.of(new Span(saved, null, new ArrayList<>())))).getLast().ops.add(o); }
         void saved(long chunk, long time) { List<Span> l = of.get(chunk); if (l != null && l.stream().anyMatch(s -> s.time == time)) while (l.getFirst().time != time) l.removeFirst(); }
         /** Of land that was only saved there is nothing to bring forward, whichever of its copies is on the disk. */
-        void tidy() { of.values().removeIf(l -> l.stream().allMatch(s -> s.whole == null && s.ops.isEmpty())); }
+        void tidy(Set<Long> but) { of.entrySet().removeIf(e -> !but.contains(e.getKey()) && e.getValue().stream().allMatch(s -> s.whole == null && s.ops.isEmpty())); }
 
         Forward forward(long chunk, long time) {
             List<Span> l = of.get(chunk);
@@ -111,7 +111,7 @@ public final class Unsaved {
     public synchronized void saved(long chunk, long time, boolean things) { (things ? this.things : blocks).saved(chunk, time); }
 
     /** With nothing under way: lets go of what is saved and has not been touched since. */
-    synchronized void tidy() { blocks.tidy(); things.tidy(); with.clear(); }
+    synchronized void tidy(Set<Long> owed) { blocks.tidy(owed); things.tidy(owed); with.keySet().retainAll(owed); }
 
     public synchronized boolean concerns(long chunk) { return blocks.of.containsKey(chunk); }
     /** Whether that save was made without us: of land we have something to say about, or that was there when something began. */
@@ -127,6 +127,13 @@ public final class Unsaved {
     public synchronized Forward forward(long chunk, long time) { return blocks.forward(chunk, time); }
     /** What has dropped there since that copy of what lies about was saved; null: nothing is known of it. */
     public synchronized List<Op> dropped(long chunk, long time) { Forward f = things.forward(chunk, time); return f == null ? null : f.ops; }
+
+    /** What is remembered of a chunk, in words: each copy and how much came after it, blocks and then things. */
+    public synchronized String of(long chunk) {
+        StringBuilder b = new StringBuilder();
+        for (Spans s : List.of(blocks, things)) { b.append(s == blocks ? "blocks" : " things"); for (Span p : s.of.getOrDefault(chunk, List.of())) b.append(' ').append(p.time).append(p.whole == null ? "+" : "w+").append(p.ops.size()); }
+        return b.toString();
+    }
 
     public synchronized Set<Long> chunks() { Set<Long> s = new HashSet<>(blocks.of.keySet()); s.addAll(things.of.keySet()); return s; }
 
