@@ -388,6 +388,11 @@ public final class Collapse {
             }
             if (pending.containsKey(k) || own.is(x, y, z, b) || b == EMPTY && after.at(x, y, z).form() == Stuff.Form.VOID) return b;
             if (b >= 0) rubble.rem(b);
+            // it burnt or was carried off: no building is less for that
+            if (b >= 0 && after.at(x, y, z).form() == Stuff.Form.VOID && (frame == null || frame.at(x, y, z) < 0)) {
+                if (frame != null) carry(x, y, z, -stuff[b].hold().weight());
+                return EMPTY;
+            }
             if (theirs.at(x, y, z)) {
                 built.remove(k);
                 return Changed.NONE;

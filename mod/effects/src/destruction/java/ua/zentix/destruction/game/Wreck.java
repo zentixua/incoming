@@ -349,6 +349,11 @@ public final class Wreck {
         else still.loosen(x, y, z);
     }
 
+    /** Whether its rubble lies there. */
+    boolean left(ServerLevel l, BlockPos at) {
+        return l == level && rubble.at(at.getX(), at.getY(), at.getZ());
+    }
+
     /** {@code bears}: something may come down with it. */
     public void weakened(int x, int y, int z, float share, boolean bears) {
         drops = Math.max(drops, DROPS);
@@ -646,7 +651,9 @@ public final class Wreck {
         Lying theirs = new Lying();
         for (Wreck w : falls.all()) if (meets(w)) theirs.addAll(w.rubble);
         orders.addFirst(() -> {
-            run.refresh(after, (x, y, z, b) -> owed.contains(BlockPos.asLong(x, y, z)) || b >= 0 && after.state(x, y, z).is(look(b).getBlock()), theirs);
+            run.refresh(after, (x, y, z, b) -> owed.contains(BlockPos.asLong(x, y, z)) || b >= 0 && (after.state(x, y, z).is(look(b).getBlock())
+                    // grass that lies in the dark is earth after a while
+                    || Materials.of(look(b)).equals(after.at(x, y, z))), theirs);
             was.old();
         });
     }

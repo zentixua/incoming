@@ -250,6 +250,31 @@ class CollapseTest {
         }
     }
 
+    /** What lies of this fall burns away, piece by piece: what lay on it comes down, and the house is not looked at again. */
+    @Test
+    void rubbleThatBurnsCallsForNoLook() {
+        Collapse c = new Collapse(Buildings.flats(), 0, 0, 0, 48, 3000, 1);
+        c.open();
+        for (int x = 0; x < 8; x++) for (int y = 0; y < 3; y++) for (int z = 0; z < 8; z++) c.remove(x, y, z, 0, 0, 0, false);
+        c.close();
+        World w = run("a corner of flats", c);
+        int looks = c.looks, went = c.count, burnt = 0;
+        List<int[]> lies = new ArrayList<>();
+        for (int x = -12; x < 24; x++) for (int y = 0; y < 12; y++) for (int z = -12; z < 24; z++) if (w.lies.contains(Town.key(x, y, z))) lies.add(new int[]{x, y, z});
+        for (int k = 0; k < lies.size() && burnt < 12; k += 7) {
+            int x = lies.get(k)[0], y = lies.get(k)[1], z = lies.get(k)[2];
+            if (!c.at(x, y, z).solid()) continue;
+            ua.zentix.destruction.law.Cells is = seen(c);
+            c.refresh((px, py, pz) -> px == x && py == y && pz == z ? Stuff.AIR : is.at(px, py, pz), (px, py, pz, at) -> at >= 0 && !(px == x && py == y && pz == z));
+            burnt++;
+            run("a piece of rubble burnt", c);
+        }
+        assertTrue(burnt > 3, burnt + " burnt");
+        assertEquals(looks, c.looks, "looks");
+        assertTrue(c.count - went < 5, c.count - went + " blocks of the house came down");
+        c.free();
+    }
+
     /** Another fall takes the posts of a slab this one knows: they are blocks less, no reason to look at the whole anew, and the slab comes down. */
     @Test
     void whatAnotherFallTookIsLessInTheSameLook() {

@@ -212,6 +212,12 @@ public final class Falls {
      * of shelves, and a look at a city block takes seconds in which nothing else is decided.
      */
     public void weakened(ServerLevel level, BlockPos at, float left, Cause cause) {
+        // rubble is no part of any building: whoever it lies there for is told, and nobody else asks what it bears
+        for (Wreck w : all) if (w.left(level, at)) {
+            w.weakened(at.getX(), at.getY(), at.getZ(), left, false);
+            if (left <= 0) burnt.computeIfAbsent(level, k -> new LongOpenHashSet()).add(at.asLong());
+            return;
+        }
         Wreck runs = null;
         for (Wreck w : all) if (w.takes(level, at, cause)) {
             runs = w;
