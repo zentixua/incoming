@@ -145,7 +145,6 @@ public final class NukeDust {
         Map<Long, double[]> heaps = new HashMap<>();
         for (S2C.NukeDebris.Piece p : pieces) {
             Vec3 c = Vec3.atCenterOf(p.pos());
-            if (ClientNuclear.DIAG) ClientNuclear.eventTrace(a, batch, d.arrivalTicks(c.distanceTo(d.burst())), "apply", "debris");
             BlastGust gust = BlastGust.at(a, c);
             Fragments.Kind kind = Fragments.Kind.of(level, p.pos(), p.state());
             double dist = c.distanceTo(eye);

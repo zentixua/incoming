@@ -1,6 +1,5 @@
 package ua.zentix.incoming.client.nuclear;
 
-import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.net.S2C;
 
 import java.util.ArrayList;
@@ -9,7 +8,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.PriorityQueue;
 import java.util.function.BiConsumer;
-import java.util.function.ObjDoubleConsumer;
 import java.util.function.ToDoubleFunction;
 
 /** One detonation in one viewing epoch. Ordered anchors delimit the server's batches of chunk removals. */
@@ -43,10 +41,6 @@ final class WaveEvents {
         return receipt;
     }
 
-    int ordinal(S2C.NukeDebris packet) {
-        return seen.indexOf(packet);
-    }
-
     void clear() {
         crossings.clear();
         seen.clear();
@@ -57,16 +51,13 @@ final class WaveEvents {
         return !crossings.isEmpty();
     }
 
-    void drain(double shown, BiConsumer<Receipt, List<S2C.NukeDebris.Piece>> apply,
-               @Nullable ObjDoubleConsumer<Receipt> expired) {
+    void drain(double shown, BiConsumer<Receipt, List<S2C.NukeDebris.Piece>> apply) {
         if (crossings.isEmpty() || crossings.peek().due > shown) return;
         var ready = new LinkedHashMap<Receipt, List<S2C.NukeDebris.Piece>>();
         do {
             Crossing c = crossings.remove();
             if (shown - c.due <= NukeDust.DEBRIS_LATE) {
                 ready.computeIfAbsent(c.batch, ignored -> new ArrayList<>()).add(c.piece);
-            } else if (expired != null) {
-                expired.accept(c.batch, c.due);
             }
         } while (!crossings.isEmpty() && crossings.peek().due <= shown);
         ready.forEach(apply);

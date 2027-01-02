@@ -33,15 +33,23 @@ bash .github/scripts/store_body.sh docs/store/curseforge.md docs/store/curseforg
 | Modrinth categories | Equipment, Technology, Game Mechanics |
 | CurseForge categories | Armor, Tools, and Weapons (main); Technology (additional) |
 | License | GPL-3.0-only |
-| Source | https://github.com/zentixua/incoming |
+| Source | https://github.com/zentixua/incoming; this version: https://github.com/zentixua/incoming/tree/v3.15.3 |
 | Issues | https://github.com/zentixua/incoming/issues |
-| English guide | https://github.com/zentixua/incoming/blob/main/docs/guide/README.md |
-| Russian guide | https://github.com/zentixua/incoming/blob/main/docs/guide/ru/README.md |
+| English guide | https://github.com/zentixua/incoming/blob/v3.15.3/docs/guide/README.md |
+| Russian guide | https://github.com/zentixua/incoming/blob/v3.15.3/docs/guide/ru/README.md |
 | Mod id | `incoming` |
 | Required dependencies | None |
 
-Content disclosure belongs in the platform's field, separate from the public description. The code and page texts
-use AI assistance. Verify the current disclosure controls and saved value in the author's account before submission.
+Links to the guide, licence and credits in the store texts and README name the tag of the released version, so that they
+describe the same version as the file; a release moves them to its own tag. Images stay on `main`.
+
+The text on authorship and AI is the owner's own: in the first person in the store texts and the README, in the third in
+`META-INF/CONTENTS.txt`. It stays letter for letter as the owner typed it (the English text has a space after the
+bracket and no full stop); nobody corrects it.
+Besides it, Modrinth's own field "Contains AI-generated content" is set: for code, page text, and assets drawn by scripts.
+The icon and the banner's lettering are pixels placed by code written with an AI assistant under the owner's direction; no image
+generator was used. The banner's background is an in-game frame. The photosensitivity disclosure is set for the flashes. Verify the disclosure
+controls and the saved values in the author's account before submission.
 
 ## Optional dependencies and sides
 
@@ -61,10 +69,10 @@ Forgified Fabric API 0.116.14+2.3.0 for 1.21.1, and the Voxy jar above as requir
 required dependencies of Incoming. The [compatibility guide](../guide/compatibility.md) links those exact files and explains
 LSS, DH and shader limits. This list is not a claim that every combination has been tested.
 
-The optional upload list in `.github/workflows/publish.yml` uses these same seven integrations. Platform entries
-without a verified alias are explicitly skipped, rather than guessing a project or making a dependency mandatory.
-Sound Physics Remastered, Iris and Flashback are additional supported integrations described in the compatibility guide; the
-upload list records the terrain/recipe/craft integrations above.
+The optional upload list in `.github/workflows/publish.yml` uses these integrations, and for Modrinth also Iris, Flashback, Sound
+Physics Remastered, LambDynamicLights, Mekanism, Jade, CC:Tweaked and Open Parties and Claims (project names checked there).
+FTB Teams has no Modrinth project, and Xaero's library comes inside his maps. CurseForge names of the added ones are not verified.
+Platform entries without a verified alias are explicitly skipped, rather than guessing a project or making a dependency mandatory.
 
 ## Media
 
@@ -109,7 +117,8 @@ loading, tables and links in the actual Markdown editor; a local Markdown check 
 
 ## Authorized publishing workflow
 
-`.github/workflows/publish.yml` runs only by hand. No mode is part of this documentation task. Even `draft` writes
+`.github/workflows/publish.yml` runs by hand, and also by itself after a successful release build, which is always started
+by hand (its header names the conditions). No mode is part of this documentation task. Even `draft` writes
 to Modrinth and uploads a jar; `submit` and `release` can make files public.
 
 It uses the fields/icon/gallery in [modrinth.json](modrinth.json). The page script assembles the English and Russian

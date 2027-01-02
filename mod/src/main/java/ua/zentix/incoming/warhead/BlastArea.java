@@ -218,7 +218,7 @@ final class BlastArea {
      */
     void slowBlock(ServerLevel level, BlockState state, BlockPos pos, long took) {
         if (slowBlocks++ >= SLOW_BLOCKS_LOGGED) return;
-        Incoming.LOG.warn(String.format(Locale.ROOT, "Blast: removing block %s took %.1f ms at %d %d %d (%s, block entity: %s)",
+        Incoming.LOG.debug(String.format(Locale.ROOT, "Blast: removing block %s took %.1f ms at %d %d %d (%s, block entity: %s)",
                 BuiltInRegistries.BLOCK.getKey(state.getBlock()), took / 1e6, pos.getX(), pos.getY(), pos.getZ(),
                 level.dimension().location(), state.hasBlockEntity() ? "yes" : "no"));
     }

@@ -60,9 +60,8 @@ class DustGroundFirstFillProbeTest {
         double eyeY = Math.floor(valley(0, 0)) + 2.62;
         // 600 ticks (30 s): the coarse tile's sweep covers the whole tile
         for (int i = 0; i < 600; i++) DustGround.update(heights, 0, eyeY, 0, 12, i == 599, DustGround.SURVEY_NANOS);
-        String line = DustGround.describe();
         double past = DustGround.floor(230, 0, 70), far = DustGround.floor(600, 0, 70);
-        System.out.printf(java.util.Locale.ROOT, "%s%nfloor at 180 m %.1f, 230 m %.1f, 600 m %.1f; ground at 192 m %.1f%n", line,
+        System.out.printf(java.util.Locale.ROOT, "floor at 180 m %.1f, 230 m %.1f, 600 m %.1f; ground at 192 m %.1f%n",
                 DustGround.floor(180, 0, 70), past, far, Math.floor(valley(192, 0)));
         // past the known edge the floor continues the edge (within the relief of one coarse cell), not the ground near the eye
         assertEquals(Math.floor(valley(192, 0)), past, 3.0, "the floor just past the drawn chunks' edge");
@@ -85,8 +84,7 @@ class DustGroundFirstFillProbeTest {
             DustGround.update(heights, ex, eyeY, 0, 12, false, DustGround.SURVEY_NANOS);
             if (Math.abs(DustGround.floor(ex, 0, 0) - Math.floor(valley(ex, 0))) < 0.5) break;
         }
-        System.out.printf(java.util.Locale.ROOT, "the floor under the eye found after %d ticks (%.1f s); %s%n", ticks, ticks / 20.0,
-                DustGround.describe());
+        System.out.printf(java.util.Locale.ROOT, "the floor under the eye found after %d ticks (%.1f s)%n", ticks, ticks / 20.0);
         // the rule's promise: the fine tile knows the drawn chunks within 2.5-8 s, the cells nearest the eye first
         assertTrue(ticks <= 20, "ticks until the floor under the eye is the ground: " + ticks);
     }

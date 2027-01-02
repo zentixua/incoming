@@ -122,7 +122,7 @@ Missiles cannot be taken back out, but a broken SAM drops its stock and ready mi
 The SAM gives a redstone signal while its radar sees a hostile target: strength 15 from every side, like a daylight
 detector. It powers dust, lamps, pistons, doors and the redstone inputs of Create and ComputerCraft blocks next to it,
 not through the block it touches. Through a redstone torch the signal inverts: iron doors fed by the torch stand open
-while the sky is clear and shut on alarm (more examples in [For server owners and pack makers](packs.md#redstone)).
+while the sky is clear and shut on alarm; a hopper next to the SAM keeps loading it (more examples in [For server owners and pack makers](packs.md#redstone)).
 
 - It comes on within half a second of a hostile target appearing on the radar and goes off within half a second of the
   last one leaving it, being shot down or exploding.

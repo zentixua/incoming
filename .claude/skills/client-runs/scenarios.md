@@ -82,7 +82,7 @@ pack into `run/scenario/shaderpacks`, `iris.properties` with `enableShaders=true
   and the scenario places indoor fire, `SCENARIO smoke fire placed…`; `smoke_fire_far_*` from ~200 blocks;
   `INCOMING_SMOKE_FIRE=day`). `SCENARIO smoke` includes `FireSmoke.describe` sources, once a second grid sources,
   pall-pass GPU time and `arrival` (`FarBlasts.buildDescribe`: client ms per blast by part, worst frame, worker build,
-  adoption wait). `INCOMING_DUST_INLINE=1` builds arriving ground dust on the client thread (A/B).
+  adoption wait).
 - `wreck-rest` (`WreckRest`): 60 weapon parts (`INCOMING_WRECKS`) dropped on a stone pad, then 60 s of time inside
   `DebrisEntity.tick` per thread, `SCENARIO wreckrest … server_ms_s client_ms_s` once a second and in total, with lying
   and resting counts; runs on a build without wreck sleep too (reflection).

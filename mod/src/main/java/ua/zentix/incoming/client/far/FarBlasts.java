@@ -683,35 +683,13 @@ public final class FarBlasts {
 
     /**
      * Builds arriving clouds' ground dust off the client thread ({@link CloudModel#later}; adopted at the next frame,
-     * {@link #frame}): one named daemon thread, two from eight cores, each leaving after 30 s idle. Inline (null) with
-     * {@code -Dincoming.dust.inline=true} and in a Flashback export, whose frames must not depend on a worker's timing.
+     * {@link #frame}) on the game's own background threads, as the game builds and loads its chunks; {@link #adopt} bounds the wait.
+     * A build takes ~7–10 ms (a Grad on llvmpipe). Inline (null) in a Flashback export, whose frames must not depend on a worker's
+     * timing.
      */
     @Nullable
     private static Executor dustWorker() {
-        if (DUST_INLINE || ua.zentix.incoming.compat.FlashbackReplay.exporting()) return null;
-        return DUST;
-    }
-
-    private static final boolean DUST_INLINE = Boolean.getBoolean("incoming.dust.inline");
-    /**
-     * One thread below eight cores, two from eight: a build takes ~7–10 ms (a Grad on llvmpipe), so one thread drains a 40-rocket
-     * salvo in ~0.4 s, inside the adoption deadline ({@link #adopt}); at most a quarter of the cores, the rest left to the render
-     * thread, Minecraft's chunk builders and the integrated server. One below normal priority: where the system honours it
-     * (Windows; Linux only with thread priorities enabled), render and chunk work go first, and the deadline bounds the wait.
-     */
-    private static final Executor DUST = dustPool(Math.clamp(Runtime.getRuntime().availableProcessors() / 4, 1, 2));
-
-    private static java.util.concurrent.ThreadPoolExecutor dustPool(int threads) {
-        java.util.concurrent.atomic.AtomicInteger n = new java.util.concurrent.atomic.AtomicInteger();
-        java.util.concurrent.ThreadPoolExecutor pool = new java.util.concurrent.ThreadPoolExecutor(threads, threads, 30, java.util.concurrent.TimeUnit.SECONDS,
-                new java.util.concurrent.LinkedBlockingQueue<>(), r -> {
-                    Thread t = new Thread(r, "Incoming Dust" + (threads > 1 ? " " + n.incrementAndGet() : ""));
-                    t.setDaemon(true);
-                    t.setPriority(Thread.NORM_PRIORITY - 1);
-                    return t;
-                });
-        pool.allowCoreThreadTimeOut(true);
-        return pool;
+        return ua.zentix.incoming.compat.FlashbackReplay.exporting() ? null : net.minecraft.Util.backgroundExecutor();
     }
 
     /**
@@ -1223,12 +1201,11 @@ public final class FarBlasts {
         return heroProbe;
     }
 
-    /** Client scenarios: probe channels of the hero shape (bits: roll, billows, shear, stem and skirt off; 16 no pall history; 32 see-through as without heroes; 64 no ground grid, the
+    /** Client scenarios: probe channels of the hero shape (bits: roll, billows, shear, stem and skirt off; 32 see-through as without heroes; 64 no ground grid, the
      * low dust over its base; 128 no fire plume rows; 256 no matter rows; 512 no ground dust). */
     public static void scenarioHeroProbe(int mask) {
         heroProbe = mask;
         ua.zentix.incoming.client.fx.layer.PallPass.heroesSeen = (mask & 32) == 0;
-        ua.zentix.incoming.client.fx.layer.DustWallDiag.pallHistory = (mask & 16) == 0;
     }
 
     /** Client scenarios: volume slot cap (0 draws every cloud as matter rows of its clumps, the A/B baseline). */

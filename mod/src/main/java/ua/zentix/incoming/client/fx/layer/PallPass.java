@@ -500,11 +500,6 @@ public final class PallPass {
             changes++;
         }
 
-        /** Diagnostics ({@link DustWallDiag#rung}): this rung, pinned. */
-        void force(int to) {
-            set(to);
-        }
-
         private void set(int to) {
             level = floored ? LADDER.length - 1 : Math.max(ceiling, Math.min(LADDER.length - 1, to));
             generation++;
@@ -895,27 +890,18 @@ public final class PallPass {
     private static int[][] ISSUED_ORDER = new int[RING][STAMPS];
     private static int[] ORDER_N = new int[RING];
     /**
-     * Per timestamp pair: the render thread's CPU time between the stamps and what the frame did (dust targets, uploads), for the
-     * line a frame that trips the {@link GpuWatch} writes: the GPU's time against the thread's, to tell GPU work from a starved
-     * submission.
+     * Per timestamp pair: what the frame did (dust targets, uploads), for the line a frame that trips the {@link GpuWatch}
+     * writes.
      */
-    private static final long[] CPU = new long[RING];
     private static final String[] EVENTS = new String[RING];
     private static StringBuilder note = new StringBuilder();
-    private static final java.lang.management.ThreadMXBean THREADS = java.lang.management.ManagementFactory.getThreadMXBean();
 
-    /** Something this pall frame did, for the watch's line ({@link #CPU}). */
+    /** Something this pall frame did, for the watch's line ({@link #EVENTS}). */
     static void note(String what) {
         if (note.length() < 400) note.append(what).append("; ");
     }
     /** Timestamps: 0 — unchecked, 1 — supported, −1 — unsupported (detail follows setting then). */
     private static int timer;
-    /**
-     * Client scenario ({@code tools/client_scenario.sh}): frames are not real-time; detail follows setting. A scenario that
-     * measures frame time as the game has it ({@code -Dincoming.pall.adaptive=true}) keeps the GPU-budget ladder: pinned, a
-     * frame-time run reports the setting rung's cost the game never holds past a second.
-     */
-    private static final boolean SCENARIO = System.getProperty("incoming.scenario") != null && !Boolean.getBoolean("incoming.pall.adaptive");
     private static double gpuSum, gpuMax, lastGpuMean, lastGpuMax;
     /** The last measured pall frame's GPU time, ms, and the frames drawn so far (diagnostics: {@link #trace}). */
     private static double lastFrameMs;
@@ -994,7 +980,7 @@ public final class PallPass {
         RenderSystem.setShaderTexture(10, front.dustWall.active ? DustWallPass.atlas() : fallback);
         RenderSystem.setShaderTexture(11, drawn ? mushrooms : fallback);
         // 0 — no dust pass atlas this frame (pall_front.glsl: dustWallThrough)
-        s.safeGetUniform("DwDiv").set(front.dustWall.active && DustWallDiag.frontDust ? (float) DustWallPass.divisor() : 0f);
+        s.safeGetUniform("DwDiv").set(front.dustWall.active ? (float) DustWallPass.divisor() : 0f);
         s.safeGetUniform("DwViewProj").set(VIEW_PROJECTION);
         s.safeGetUniform("PallAir").set(front.air.x, front.air.y, front.air.z, front.air.w);
         s.safeGetUniform("PallSlot0").set(front.slot0);
@@ -1010,7 +996,7 @@ public final class PallPass {
         OpenAir.bind(s, drawn);
         // the strike smoke's screen grid (pall_front.glsl heroFrontThrough): bound past the cached units, as OpenAir's
         boolean heroes = drawn && frontGrid >= 0;
-        if (heroes) s.safeGetUniform("HeroFrontF").set(FRONT_GRID.x, FRONT_GRID.y, FRONT_GRID.z, heroFrontMode());
+        if (heroes) s.safeGetUniform("HeroFrontF").set(FRONT_GRID.x, FRONT_GRID.y, FRONT_GRID.z, 1f);
         else s.safeGetUniform("HeroFrontF").set(0f, 0f, 0f, 0f);
         s.safeGetUniform("HeroFrontFrame").set((float) Math.max(frontGridW, 1), (float) Math.max(frontGridH, 1));
         // the strike volumes in the table on unit 11 (fx.fsh heroFront: their boxes in front of a layer quad); 0 without a grid
@@ -1023,16 +1009,6 @@ public final class PallPass {
         ProgramManager.glUseProgram(s.getId());
         Uniform.uploadInteger(Uniform.glGetUniformLocation(s.getId(), "HeroFront"), HERO_FRONT_UNIT);
         ProgramManager.glUseProgram(program);
-    }
-
-    /** HeroFrontF.w (pall_front.glsl): 1 layer quads by fx.fsh heroFront, 2 by the grid cells' mean (diagnostic). */
-    private static float heroFrontMode() {
-        int mode = DustWallDiag.heroFront;
-        if (mode == 2) {
-            var level = net.minecraft.client.Minecraft.getInstance().level;
-            mode = level != null && (level.getGameTime() & 1) == 0 ? 1 : 0;
-        }
-        return mode == 0 ? 2f : 1f;
     }
 
     /**
@@ -1057,6 +1033,14 @@ public final class PallPass {
         reset();
     }
 
+    /** See {@link #scenarioPin}. */
+    private static boolean scenarioPinned;
+
+    /** Client scenarios: their frames are not real-time, so the detail follows the setting instead of the GPU budget. */
+    public static void scenarioPin() {
+        scenarioPinned = true;
+    }
+
     /** Why the detail was last pinned (the log's words when it is released). */
     private static String pinReason = "pin";
 
@@ -1065,17 +1049,15 @@ public final class PallPass {
         if (!supported()) return;
         Quality quality = FxViews.secondary() || setting == Quality.OFF ? Quality.LOW : setting;
         DETAIL.setting(quality);
-        int diagRung = DustWallDiag.rung;
-        if (DETAIL.pin(SCENARIO && diagRung != -2 || diagRung >= 0 || FxViews.secondary() || FlashbackReplay.exporting())) {
+        if (DETAIL.pin(scenarioPinned || FxViews.secondary() || FlashbackReplay.exporting())) {
             Step at = LADDER[Math.max(0, DETAIL.level)];
             if (DETAIL.pinned) {
-                pinReason = SCENARIO ? "client scenario" : diagRung >= 0 ? "diagnostics" : FxViews.secondary() ? "secondary view" : "Flashback video export";
+                pinReason = scenarioPinned ? "client scenario" : FxViews.secondary() ? "secondary view" : "Flashback video export";
                 Incoming.LOG.info("Nuclear dust pall: {}, detail pinned at the setting {}", pinReason, at.describe());
             } else {
                 Incoming.LOG.info("Nuclear dust pall: {} over, detail follows the GPU budget again from {}", pinReason, at.describe());
             }
         }
-        if (diagRung >= 0 && DETAIL.pinned && DETAIL.level != Math.max(diagRung, DETAIL.ceiling)) DETAIL.force(diagRung);
         // a game-mode switch rebuilds the world's view (primary view only: secondary views keep their own pin)
         Minecraft mc = Minecraft.getInstance();
         Object mode = mc.gameMode != null ? mc.gameMode.getPlayerMode() : null;
@@ -1167,11 +1149,11 @@ public final class PallPass {
         VIEW_PROJECTION.set(projection).mul(view);
         VIEW_PROJECTION.invert(INVERSE);
         // hero volumes' rows and their screen tile lists (HeroTiles): only while some are drawn, rows read only up to PallHeroes. In
-        // a frame of them alone every one goes to the screen grid's (gridOn); diagnostics put them all in the ray (the reference)
+        // a frame of them alone every one goes to the screen grid's (gridOn)
         boolean gridOn = false;
         if (f.heroCount > 0) {
             boolean gridAllowed = !warming && heroFroxel != null && heroMarch != null && gridSumFbo != -2 && f.heroesOnly();
-            HeroTiles.bin(f.mushrooms, f.heroCount, VIEW_PROJECTION, gridAllowed && DustWallDiag.heroNear <= 0);
+            HeroTiles.bin(f.mushrooms, f.heroCount, VIEW_PROJECTION, gridAllowed);
             gridOn = HeroTiles.gridFar() > 0;
             int rows = (f.heroCount + 15) / 16, from = MushroomField.HERO_ROW * MushroomField.WIDTH * 4;
             GlStateManager._bindTexture(mushrooms);
@@ -1353,7 +1335,7 @@ public final class PallPass {
             m.safeGetUniform("PallGlowOnSmoke").set(f.glowOnSmoke);
             // step jitter advances once per interleave cycle: each ray pixel takes the next value of the sequence
             m.safeGetUniform("PallFrame").set((float) ((frame / (n * n)) % 4096),
-                    DustWallDiag.raySteps > 0 ? DustWallDiag.raySteps : step.steps, factor, f.eyeDust.x);
+                    step.steps, factor, f.eyeDust.x);
             m.safeGetUniform("PallInterleave").set(n, ox, oy, 0f);
             m.safeGetUniform("PallEyeTau").set(f.eyeDust.y, f.eyeDust.z);
             m.safeGetUniform("PallFire0").set(fireSlot0);
@@ -1373,12 +1355,11 @@ public final class PallPass {
             m.safeGetUniform("SmokeBalls").set(f.smokeBalls);
             m.safeGetUniform("SmokeBallLight").set(f.smokeBallLight);
             m.safeGetUniform("PallFroxel").set(tile, VOLUME_NEAR, VOLUME_FAR, 0f);
-            m.safeGetUniform("PallRayDiag").set((float) DustWallDiag.rays);
             m.safeGetUniform("PallHeroes").set((float) f.heroCount);
             // below LOW (the rungs a raid takes when the budget does not hold) half of them: four a step there cost a
             // 100-strike raid 25.8 / 40.2 / 51.2 ms of GPU against 17.7 / 16.3 / 26.8 at two (scene bench)
             double perStep = f.quality.heroSamples * (DETAIL.level > Quality.LOW.step() ? 0.5 : 1);
-            m.safeGetUniform("PallHeroBudget").set((float) Math.max(1, Math.round(perStep * (DustWallDiag.raySteps > 0 ? DustWallDiag.raySteps : step.steps))));
+            m.safeGetUniform("PallHeroBudget").set((float) Math.max(1, Math.round(perStep * step.steps)));
             m.safeGetUniform("HeroSky").set(f.heroSky.x, f.heroSky.y, f.heroSky.z);
             m.safeGetUniform("HeroLightReady").set(heroCache ? 1f : 0f);
             // the screen grid's sums for the volumes' ray (bound in quad), its slicing as the volume's
@@ -1386,7 +1367,7 @@ public final class PallPass {
             m.safeGetUniform("HeroGridOn").set(gridOn && gridSum >= 0 ? 1f : 0f);
             m.safeGetUniform("HeroGridF").set(tile, VOLUME_NEAR, volumeFar, 0f);
             // the rays end behind the dust's DUST_SEEN_T depth too (fx_pall.glsl), on the dust wave's ray end only
-            m.safeGetUniform("PallDustSeen").set(pass == 3 && rayScene != scene && DustWallDiag.dustSeen ? 1f : 0f);
+            m.safeGetUniform("PallDustSeen").set(pass == 3 && rayScene != scene ? 1f : 0f);
             if (submits(m, warming)) OpenAir.bind(m, open, warming);
             if (pass == 2) {
                 // the previous medium volume in place of world distances (the volume knows no world); the point in each cell
@@ -1478,7 +1459,7 @@ public final class PallPass {
         r.safeGetUniform("InvViewProj").set(INVERSE);
         r.safeGetUniform("PrevViewProj").set(PREVIOUS);
         r.safeGetUniform("PallForward").set(FORWARD.x, FORWARD.y, FORWARD.z);
-        r.safeGetUniform("PallReproject").set(dx, dy, dz, history && DustWallDiag.pallHistory ? 1f : 0f);
+        r.safeGetUniform("PallReproject").set(dx, dy, dz, history ? 1f : 0f);
         r.safeGetUniform("PallFrame").set(0f, 0f, factor, REPROJECT_MAX);
         r.safeGetUniform("PallInterleave").set(n, ox, oy, (float) HISTORY);
         // history moves 1/n of the way to the neighbour-ray bounds each frame: outright without interleaving
@@ -1493,7 +1474,7 @@ public final class PallPass {
             RenderSystem.viewport(lowW, 0, lowW, lowH);
             RenderSystem.setShaderTexture(0, TEXTURES[HERO_RAYS]);
             r.safeGetUniform("PallHalf").set(1f, 2f);
-            r.safeGetUniform("PallReproject").set(dx, dy, dz, history && heroHistory && DustWallDiag.pallHistory ? 1f : 0f);
+            r.safeGetUniform("PallReproject").set(dx, dy, dz, history && heroHistory ? 1f : 0f);
             quad(r, false, warming);
             RenderSystem.viewport(0, 0, lowW, lowH);
         }
@@ -1542,7 +1523,6 @@ public final class PallPass {
         // 0 — no dust pass this frame (fx_pall_composite: Sampler6 is the dust pass's atlas)
         c.safeGetUniform("DwDiv").set(f.dustWall.active ? (float) DustWallPass.divisor() : 0f);
         c.safeGetUniform("DwHazeOnly").set(f.dustWall.active && DustWallPass.hazeOnly ? 1f : 0f);
-        c.safeGetUniform("PallDiag").set((float) DustWallDiag.composite);
         c.safeGetUniform("PallFroxel").set(tile, VOLUME_NEAR, VOLUME_FAR, 0f);
         c.safeGetUniform("PallLamps").set(lamps ? 1f : 0f);
         c.safeGetUniform("PallHeroes").set(heroesSeen ? (float) f.heroCount : 0f);
@@ -1587,7 +1567,7 @@ public final class PallPass {
         }
         c.safeGetUniform("PallLayerFrame").set(0);
         // (warming: the display's loading frame reads the array its layer frame wrote on the previous one)
-        boolean half = f.dustWall.active && DustWallDiag.halfWall && halfOutputs(c);
+        boolean half = f.dustWall.active && halfOutputs(c);
         c.safeGetUniform("DwHalf").set(half ? 1f : 0f);
         halfBind = half;
         // surface flame flickers by 3D noise
@@ -1663,6 +1643,8 @@ public final class PallPass {
             height = h;
             step = rung;
             stage = 0;
+            // on a processor that draws without a graphics card the first start stands still for most of a minute here
+            Incoming.LOG.info("Preparing nuclear volume shaders; the first time the graphics driver compiles them, which can take a while");
             for (int i = 0; i < shaders.length; i++) {
                 shaders[i] = PROGRAMS.get(i).get();
                 ids[i] = shaders[i] == null ? -1 : shaders[i].getId();
@@ -2378,9 +2360,9 @@ public final class PallPass {
             gpuMax = Math.max(gpuMax, ms);
             gpuFrames++;
             if (ms - SUBMIT[i] / 1e6 >= GpuWatch.FLOOR_MS && watch().watched()) {
-                // a frame the watch takes: its parts, the render thread's wall and CPU time between the stamps, what it did
+                // a frame the watch takes: its parts, the render thread's time between the stamps, what it did
                 Incoming.LOG.warn(String.format(Locale.ROOT, "Nuclear dust pall: %.1f ms on the GPU (parts%s); render thread %.1f ms between "
-                        + "the stamps, %.1f ms of it on CPU; %s", ms, parts, SUBMIT[i] / 1e6, CPU[i] / 1e6, EVENTS[i]));
+                        + "the stamps; %s", ms, parts, SUBMIT[i] / 1e6, EVENTS[i]));
             }
             measured(ms - SUBMIT[i] / 1e6);
             int was = DETAIL.level;
@@ -2438,7 +2420,6 @@ public final class PallPass {
         GL33.glQueryCounter(QUERIES[STAMPS * ring], GL33.GL_TIMESTAMP);
         ORDER_N[ring] = 0;
         SUBMIT[ring] = System.nanoTime();
-        CPU[ring] = THREADS.getCurrentThreadCpuTime();
         return ring;
     }
 
@@ -2455,7 +2436,6 @@ public final class PallPass {
         GL33.glQueryCounter(QUERIES[STAMPS * pair + STAMPS - 1], GL33.GL_TIMESTAMP);
         if (ORDER_N[pair] < STAMPS) ISSUED_ORDER[pair][ORDER_N[pair]++] = STAMPS - 1;
         SUBMIT[pair] = System.nanoTime() - SUBMIT[pair];
-        CPU[pair] = THREADS.getCurrentThreadCpuTime() - CPU[pair];
         EVENTS[pair] = note.toString();
         note = new StringBuilder();
         ISSUED[pair] = DETAIL.generation;

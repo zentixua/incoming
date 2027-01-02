@@ -121,6 +121,7 @@ public final class IncomingClient {
 
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, IncomingClient::preTick);
         NeoForge.EVENT_BUS.addListener(IncomingClient::tick);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Pre e) -> ClientStall.frame());
         NeoForge.EVENT_BUS.addListener(IncomingClient::entityTick);
         NeoForge.EVENT_BUS.addListener(CameraShake::apply);
         NeoForge.EVENT_BUS.addListener(Designator::fov);
@@ -233,6 +234,7 @@ public final class IncomingClient {
 
     private static void preTick(ClientTickEvent.Pre e) {
         Minecraft mc = Minecraft.getInstance();
+        ClientStall.pre(mc);
         // conventional effects run on the level's tick: paused, /tick freeze and a paused replay hold them (ClientTicks)
         ClientTicks.pre(mc);
         if (ClientTicks.runs()) ua.zentix.incoming.client.fx.BlastTime.advance();
@@ -241,6 +243,7 @@ public final class IncomingClient {
     private static void tick(ClientTickEvent.Post e) {
         ua.zentix.incoming.client.fx.layer.FxViews.resumePrimary();
         Minecraft mc = Minecraft.getInstance();
+        ClientStall.post(mc);
         if (mc.level == null) return;
         while (Keys.MENU.consumeClick()) mc.setScreen(new RemoteScreen());
         while (Keys.MAP.consumeClick()) mc.setScreen(new MapScreen(new RemoteScreen()));

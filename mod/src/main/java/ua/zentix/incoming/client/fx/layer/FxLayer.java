@@ -29,9 +29,6 @@ import ua.zentix.incoming.client.render.LodDepth;
 import ua.zentix.incoming.client.render.FarDraw;
 
 import java.io.IOException;
-import java.lang.management.GarbageCollectorMXBean;
-import java.lang.management.ManagementFactory;
-import java.lang.management.ThreadMXBean;
 import java.util.Locale;
 
 /**
@@ -69,21 +66,11 @@ public final class FxLayer {
     private static boolean warmed;
 
     /**
-     * Layer frame time on the render thread (collection, sorting, submission) per second: the sum, the longest; the
-     * longest of the frames without a garbage collection pause, and the thread's CPU time in it; frames with a
-     * collection; last second, ms.
+     * Layer frame time on the render thread (collection, sorting, submission) per second: the sum, the longest; last second, ms.
      */
-    private static long frameNanos, frameMax, cleanMax, cleanCpu;
-    private static int frames, ticks, collected, lastQuads;
-    private static double lastMean, lastMax, lastClean, lastCleanCpu;
-    private static int lastCollected;
-    private static final ThreadMXBean THREADS = ManagementFactory.getThreadMXBean();
-    /**
-     * Collectors that stop the JVM (in ZGC and Shenandoah — “… Pauses”; “… Cycles” run alongside the program).
-     */
-    private static final GarbageCollectorMXBean[] PAUSES = ManagementFactory.getGarbageCollectorMXBeans().stream()
-            .filter(b -> !b.getName().contains("Cycles")).toArray(GarbageCollectorMXBean[]::new);
-
+    private static long frameNanos, frameMax;
+    private static int frames, ticks, lastQuads;
+    private static double lastMean, lastMax;
     private FxLayer() {}
 
     /** Mod bus: layer shaders and scene depth (again on resource reload). */
@@ -238,9 +225,6 @@ public final class FxLayer {
         if (++ticks >= 20) {
             lastMean = frames > 0 ? frameNanos / 1e6 / frames : 0;
             lastMax = frameMax / 1e6;
-            lastClean = cleanMax / 1e6;
-            lastCleanCpu = cleanCpu / 1e6;
-            lastCollected = collected;
             PallPass.second();
             GPU.second();
             HEAT.second();
@@ -250,8 +234,8 @@ public final class FxLayer {
             DustWallPass.GPU_RESOLVE.second();
             FxBloom.second();
             LayerTimes.second();
-            frameNanos = frameMax = cleanMax = cleanCpu = 0;
-            frames = ticks = collected = 0;
+            frameNanos = frameMax = 0;
+            frames = ticks = 0;
         }
     }
 
@@ -322,7 +306,7 @@ public final class FxLayer {
         ShaderInstance s = shader;
         int atlas = FxAtlas.INSTANCE.id();
         if (level == null || s == null || atlas < 0) return;
-        long start = System.nanoTime(), cpu = cpuNanos(), pauses = pauses();
+        long start = System.nanoTime();
         FarView sky = FarRenderer.view(e, mc, level);
         if (FxViews.secondary()) {
             FarBlasts.viewEye(sky.camera(), sky.partial());
@@ -501,12 +485,6 @@ public final class FxLayer {
         frameNanos += spent;
         frameMax = Math.max(frameMax, spent);
         frames++;
-        if (pauses() != pauses) {
-            collected++;
-        } else if (spent > cleanMax) {
-            cleanMax = spent;
-            cleanCpu = cpuNanos() - cpu;
-        }
     }
 
     /** Share of direct sunlight in a clear day's light ({@link #sun}). */
@@ -560,9 +538,9 @@ public final class FxLayer {
      * LayerTimes} (reading the line keeps the probe on).
      */
     public static String describeTiming() {
-        return String.format(Locale.ROOT, "quads %d, %.3f ms (longest in the second %.3f; without GC %.3f, CPU %.3f; frames with GC %d), "
+        return String.format(Locale.ROOT, "quads %d, %.3f ms (longest in the second %.3f), "
                 + "GPU %.3f ms (longest %.3f, %d frames; dust wall %.3f, longest %.3f, %d frames; heat pass %.3f, longest %.3f, %d frames — %s; %s), depth: %s; %s", lastQuads, lastMean, lastMax,
-                lastClean, Math.max(0, lastCleanCpu), lastCollected, GPU.lastMean, GPU.lastMax, GPU.lastFrames, DustWallPass.GPU.lastMean, DustWallPass.GPU.lastMax, DustWallPass.GPU.lastFrames, HEAT.lastMean, HEAT.lastMax,
+                GPU.lastMean, GPU.lastMax, GPU.lastFrames, DustWallPass.GPU.lastMean, DustWallPass.GPU.lastMax, DustWallPass.GPU.lastFrames, HEAT.lastMean, HEAT.lastMax,
                 HEAT.lastFrames, HeatPass.describe(), FxBloom.describe(), SceneDepth.describe(), LayerTimes.describe() + "; " + HalfPass.describe());
     }
 
@@ -579,22 +557,10 @@ public final class FxLayer {
     /** Leaving the world or changing dimension. */
     public static void reset() {
         PallPass.leaveWorld();
-        frameNanos = frameMax = cleanMax = cleanCpu = 0;
-        frames = ticks = collected = lastCollected = lastQuads = 0;
-        lastMean = lastMax = lastClean = lastCleanCpu = 0;
+        frameNanos = frameMax = 0;
+        frames = ticks = lastQuads = 0;
+        lastMean = lastMax = 0;
         LayerTimes.reset();
-    }
-
-    /** CPU time of the render thread, ns (−1 — the JVM does not support it: then 0 in the line). */
-    private static long cpuNanos() {
-        return THREADS.isCurrentThreadCpuTimeSupported() ? THREADS.getCurrentThreadCpuTime() : -1;
-    }
-
-    /** How many times garbage collection has stopped the JVM since start. */
-    private static long pauses() {
-        long n = 0;
-        for (GarbageCollectorMXBean b : PAUSES) n += Math.max(0, b.getCollectionCount());
-        return n;
     }
 
     /** Saved only for secondary views; swapping leaves the primary draw path and operation order unchanged. */
@@ -603,17 +569,11 @@ public final class FxLayer {
         private boolean warmed;
         private long frameNanos;
         private long frameMax;
-        private long cleanMax;
-        private long cleanCpu;
         private int frames;
         private int ticks;
-        private int collected;
         private int lastQuads;
         private double lastMean;
         private double lastMax;
-        private double lastClean;
-        private double lastCleanCpu;
-        private int lastCollected;
         private GpuTimer GPU = new GpuTimer();
         private GpuTimer HEAT = new GpuTimer();
 
@@ -634,21 +594,12 @@ public final class FxLayer {
             long oldframeMax = FxLayer.frameMax;
             FxLayer.frameMax = frameMax;
             frameMax = oldframeMax;
-            long oldcleanMax = FxLayer.cleanMax;
-            FxLayer.cleanMax = cleanMax;
-            cleanMax = oldcleanMax;
-            long oldcleanCpu = FxLayer.cleanCpu;
-            FxLayer.cleanCpu = cleanCpu;
-            cleanCpu = oldcleanCpu;
             int oldframes = FxLayer.frames;
             FxLayer.frames = frames;
             frames = oldframes;
             int oldticks = FxLayer.ticks;
             FxLayer.ticks = ticks;
             ticks = oldticks;
-            int oldcollected = FxLayer.collected;
-            FxLayer.collected = collected;
-            collected = oldcollected;
             int oldlastQuads = FxLayer.lastQuads;
             FxLayer.lastQuads = lastQuads;
             lastQuads = oldlastQuads;
@@ -658,15 +609,6 @@ public final class FxLayer {
             double oldlastMax = FxLayer.lastMax;
             FxLayer.lastMax = lastMax;
             lastMax = oldlastMax;
-            double oldlastClean = FxLayer.lastClean;
-            FxLayer.lastClean = lastClean;
-            lastClean = oldlastClean;
-            double oldlastCleanCpu = FxLayer.lastCleanCpu;
-            FxLayer.lastCleanCpu = lastCleanCpu;
-            lastCleanCpu = oldlastCleanCpu;
-            int oldlastCollected = FxLayer.lastCollected;
-            FxLayer.lastCollected = lastCollected;
-            lastCollected = oldlastCollected;
             GpuTimer oldGPU = FxLayer.GPU;
             FxLayer.GPU = GPU;
             GPU = oldGPU;

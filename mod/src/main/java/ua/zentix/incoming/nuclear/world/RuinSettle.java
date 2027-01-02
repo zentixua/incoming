@@ -33,6 +33,8 @@ final class RuinSettle {
     private long adaptAt;
     private boolean spare = true;
     private static final int RETRY = 20;
+    /** Reads of one chunk that may fail before it is given up; each pause is four times the last, 85 s in all. */
+    private static final int TRIES = 5;
     private final HeapWatch.Tracker heap = new HeapWatch.Tracker();
     /**
      * Pending chunks in rotation order. fastutil's mixing hash: {@code Long.hashCode} of a chunk key is {@code x ^ z},
@@ -86,6 +88,7 @@ final class RuinSettle {
         final ChunkPos pos;
         CompletableFuture<Header> read;
         boolean held, applied, finalBlocks;
+        int failures;
         long retryAt, heldAt;
         Entry(long key) { pos = new ChunkPos(key); }
     }
@@ -249,20 +252,19 @@ final class RuinSettle {
             catch (RuntimeException ex) {
                 e.read = null;
                 reading--;
-                e.retryAt = now + RETRY;
-                Incoming.LOG.warn("Ruin settlement: chunk {} read failed; retrying", e.pos, ex);
-                return true;
+                if (++e.failures < TRIES) {
+                    e.retryAt = now + ((long) RETRY << 2 * (e.failures - 1));
+                    return true;
+                }
+                // broken on disk: if the game ever loads it or makes it anew, it gets its ruins then
+                Incoming.LOG.warn("Ruin settlement #{}: chunk {} left as it is, its saved data cannot be read ({} tries)", detonation.id(), e.pos, TRIES, ex);
+                leave(level, key, e, progress);
+                return false;
             }
             e.read = null;
             reading--;
             if (!h.finalBlocks || h.scar >= detonation.id()) {
-                release(level, e);
-                entries.remove(key);
-                pass.pending.remove(key);
-                progress.setDirty();
-                // not visited again: neighbors stop keeping old blocks for its windows
-                RuinContext ctx = NuclearWorld.get(level).ruinsIfKept(detonation.id());
-                if (ctx != null) ctx.neverPlanned(e.pos);
+                leave(level, key, e, progress);
                 if (h.scar >= detonation.id()) settled++;
                 return false;
             }
@@ -270,6 +272,17 @@ final class RuinSettle {
             e.retryAt = now + RETRY;
         }
         return true;
+    }
+
+    /** The pass is done with the chunk. */
+    private void leave(ServerLevel level, long key, Entry e, RuinProgress progress) {
+        release(level, e);
+        entries.remove(key);
+        pass.pending.remove(key);
+        progress.setDirty();
+        // not visited again: neighbors stop keeping old blocks for its windows
+        RuinContext ctx = NuclearWorld.get(level).ruinsIfKept(detonation.id());
+        if (ctx != null) ctx.neverPlanned(e.pos);
     }
 
     private void add(long key) {
@@ -334,7 +347,11 @@ final class RuinSettle {
             // cuts nothing from its layout (every chunk's wave arrived by then): a saved cursor stays valid.
             long cut = c.until();
             present = on;
-            layout = written.thenApplyAsync(v -> layout(d, on, cut), net.minecraft.Util.backgroundExecutor());
+            // a write that failed is the game's loss of that chunk alone (reported by it): the rest are on disk by now
+            layout = written.handleAsync((v, ex) -> {
+                if (ex != null) Incoming.LOG.warn("Ruin settlement #{}: a chunk was not written to disk; going on without it", d.id(), ex);
+                return layout(d, on, cut);
+            }, net.minecraft.Util.backgroundExecutor());
             for (long key : p.pending) add(key);
             began = level.getGameTime();
             nextReport = began + 1200;

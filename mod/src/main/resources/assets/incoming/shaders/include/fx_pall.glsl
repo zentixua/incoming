@@ -200,7 +200,7 @@ const float RAY_EXIT = 0.02;
 // The dust wave in front lets at most this share through behind PallDustSeen's depth (fx_dustwall_limit DW_SEEN_T): there a
 // ray ends once its own transmittance is under RAY_EXIT / DUST_SEEN_T, what it would still gather reaching the eye under
 // RAY_EXIT as at its own exit (the colour the composite draws in front of the dust is the ray's light per opacity: it moves
-// by at most the dropped share, 0.2, toward the matter in front; tools/pall_dust_seen_exit_probe.py). At Artem's Zearth scene (+175 s, MEDIUM floor) the rays spent 3.7 of their 6 ms on a mushroom
+// by at most the dropped share, 0.2, toward the matter in front; tools/pall_dust_seen_exit_probe.py). In a measured city scene (175 s after the burst, MEDIUM floor) the rays spent 3.7 of their 6 ms on a mushroom
 // the dust hid
 const float DUST_SEEN_T = 0.1;
 
@@ -2170,7 +2170,7 @@ void main() {
     // interleaved cells (PallFroxel.w = n, the rung's PallPass.Step.volume): a cell takes a new point every n-th frame and keeps
     // its reprojected value between; a cell with no previous value always takes one. Whole slices take turns (slice k when
     // (k + frame) mod n is 0): a slice is a tile of the atlas, so neighbouring fragments share the turn. A checkerboard of
-    // cells left every GPU thread group with some cells to evaluate and saved nothing (Artem's Zearth scene: 3.5–4.3 ms at a
+    // cells left every GPU thread group with some cells to evaluate and saved nothing (a measured city scene: 3.5–4.3 ms at a
     // quarter of the cells against 3.7–5.0 at all of them)
     int every = int(PallFroxel.w + 0.5);
     if (every > 1 && before.w >= 0.0) {
@@ -2227,8 +2227,8 @@ void main() {
 // seen, shown together with the rays behind (pall.glsl: froxelOver; Sampler0: medium volume, fx_pall_froxel).
 // In two draws (PallSumBlocks): 1 — each block of PALL_SUM_BLOCK slices seen on its own (light, share), a tile per block side by
 // side (Sampler0's first row); 2 — a cell composes the blocks in front of its own (Sampler1) and then its block's slices up to
-// its own: at most 7 + 8 reads, not one per slice in front of it (up to 64; the sums cost 1.0–1.3 ms at MEDIUM, Artem's
-// Zearth scene). 0 — one draw, every slice in front (the warm-up). (The uniform is declared in fx_pall_froxel_sum.fsh.)
+// its own: at most 7 + 8 reads, not one per slice in front of it (up to 64; the sums cost 1.0–1.3 ms at MEDIUM in a
+// measured city scene). 0 — one draw, every slice in front (the warm-up). (The uniform is declared in fx_pall_froxel_sum.fsh.)
 const int PALL_SUM_BLOCK = 8;
 // the slices [from, to] of a cell's column seen front to back from seen = 1: (linear light, share still seen)
 vec4 froxelSlices(ivec2 cell, ivec2 tile, vec3 dir, float axis, vec3 airLinear, int from, int to) {

@@ -106,10 +106,10 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `client-pall.
 - Resource loading warms one nuclear volume program per primary loading frame on production targets, formats and
   blends (a one-pixel dummy misses first-use specialization); verify first use in a fresh process with the driver cache
   off (`NuclearVolumeBudgetTest`, `tools/nuclear_volume_warmup_gl.py`).
-- `FxLayer.describeTiming` stays a light query; `SceneDepth.describe` never reads textures (a readback syncs the GPU);
-  full depth readback only with `incoming.nukeDiag` (`SceneDepthTelemetryTest`).
+- `FxLayer.describeTiming` stays a light query; `SceneDepth.describe` never reads textures (a readback syncs the GPU:
+  `SceneDepthTelemetryTest`).
 - Layer GPU time: `fx/layer/LayerTimes` runs only while its line is read (F3, scene bench, `always()` in scenarios).
-  Marks at pass boundaries leak into the next pass; `-Dincoming.fx.drain=true` (never under F3:
+  Marks at pass boundaries leak into the next pass; `LayerTimes.drain()` (scenarios with `-Dincoming.fx.drain=true`, never under F3:
   `LayerTimesTest.f3NeverDrains`) adds a drain frame every 2 s with per-part quads (`FxQuads.Part`, set by the writer,
   `LayerPartsTest`; new drawings get their own part); with half-resolution smoke each part draws as the frame drew it
   and target samples count four frame pixels.

@@ -428,7 +428,7 @@ public final class ScorchGameTests {
                 q.work(level, now, clock);
                 RuinWorkers.awaitForTest(RuinWorkers.Priority.NEAR, 60_000);
             }
-            h.assertTrue(a.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) == d.id(), "there are no ruins A: " + q.diagState(a.getPos().toLong(), waveA + 20));
+            h.assertTrue(a.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) == d.id(), "there are no ruins A: " + q.stateForTest(a.getPos().toLong(), waveA + 20));
             h.assertTrue(preparedB.apply(level, b, d, new ColumnScar.Budget(true)), "plan B, ready before flash, outdated from flash layer");
             String diffA = differ(a, expectA), diffB = differ(b, expectB);
             if (diffA != null) h.fail("A after the wave is not the same as from some ruins (world | ruins): " + diffA + "; " + setup);

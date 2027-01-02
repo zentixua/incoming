@@ -180,6 +180,11 @@ public final class ClientScenario {
         HitchProbe.startIfRequested();
         // script lines, sandbox and samples write the layer time on the GPU in parts: the sample is always running
         ua.zentix.incoming.client.fx.layer.LayerTimes.always();
+        if (Boolean.getBoolean("incoming.fx.drain")) ua.zentix.incoming.client.fx.layer.LayerTimes.drain();
+        // frames are not real-time here: the nuke's seed comes from its number and the pall's detail follows the setting, so runs
+        // compare; a run that measures frame time as the game has it keeps the detail on the GPU budget
+        ua.zentix.incoming.nuclear.NuclearWarhead.scenarioRepeatable();
+        if (!Boolean.getBoolean("incoming.pall.adaptive")) ua.zentix.incoming.client.fx.layer.PallPass.scenarioPin();
         if ("release-check".equals(scenario)) {
             new ReleaseCheckClient();
             return;
@@ -357,7 +362,6 @@ public final class ClientScenario {
         if (nukeGate >= 0 && tick >= nukeGate) holdForNuke();
         if (frontGate >= 0 && tick >= frontGate && nukeGate < 0) holdForFront();
         if (!blastGates.isEmpty() && tick >= blastGates.getFirst()) holdForBlast();
-        if (ua.zentix.incoming.client.fx.layer.DustWallDiag.freezeAt > 0) holdForFreeze();
         for (Step s : List.copyOf(steps)) {
             if (s.at == tick) s.action.run();
         }
@@ -2565,32 +2569,6 @@ public final class ClientScenario {
                         : new int[]{5, 15, 30, 60, 90, 120, 180}) shot(b + 20 * s, "smoke_raid_" + s + "s");
                 // INCOMING_RAID_PUFFS_AT s: from then no cloud holds a volume slot (every cloud is the raid's haze), with shots 2 s
                 // and 8 s after (A/B of the haze against the volumes)
-                // INCOMING_RAID_DIAG_SWEEP "from to": each second a normal shot, one without the pall's world terms (PallDiag 16)
-                // and one without the pall (PallDiag 4), to place a defect in its pass
-                String sweep = System.getenv("INCOMING_RAID_DIAG_SWEEP");
-                if (sweep != null) {
-                    String[] ft = sweep.trim().split("\\s+");
-                    // a llvmpipe frame takes ~1.5 s: each condition holds a second before its shot
-                    for (int sw = Integer.parseInt(ft[0]); sw <= Integer.parseInt(ft[1]); sw += 3) {
-                        int w0 = b + 20 * sw, sec = sw;
-                        at(w0, () -> ua.zentix.incoming.client.fx.layer.DustWallDiag.composite = 0);
-                        shot(w0 + 18, "sweep_" + sec + "_n");
-                        at(w0 + 20, () -> ua.zentix.incoming.client.fx.layer.DustWallDiag.composite = 16);
-                        shot(w0 + 38, "sweep_" + sec + "_d16");
-                        at(w0 + 40, () -> ua.zentix.incoming.client.fx.layer.DustWallDiag.composite = 4);
-                        shot(w0 + 58, "sweep_" + sec + "_d4");
-                        at(w0 + 60, () -> ua.zentix.incoming.client.fx.layer.DustWallDiag.composite = 0);
-                    }
-                }
-                // INCOMING_RAID_NOHIST_AT s: two seconds without the pall's history (the raw rays), a shot in the middle
-                String noHist = System.getenv("INCOMING_RAID_NOHIST_AT");
-                if (noHist != null) {
-                    int hs = Integer.parseInt(noHist.trim());
-                    at(b + 20 * hs, () -> ua.zentix.incoming.client.far.FarBlasts.scenarioHeroProbe(
-                            System.getenv("INCOMING_RAID_SEE_OLD") != null ? 32 : 16));
-                    shot(b + 20 * hs + 20, "smoke_raid_" + (hs + 1) + (System.getenv("INCOMING_RAID_SEE_OLD") != null ? "s_seeold" : "s_rays"));
-                    at(b + 20 * (hs + 2), () -> ua.zentix.incoming.client.far.FarBlasts.scenarioHeroProbe(0));
-                }
                 String puffsAt = System.getenv("INCOMING_RAID_PUFFS_AT");
                 if (puffsAt != null) {
                     int ps = Integer.parseInt(puffsAt.trim());
@@ -4715,36 +4693,6 @@ public final class ClientScenario {
         java.util.List<Integer> gates = new ArrayList<>(blastGates);
         blastGates.clear();
         for (int g : gates) blastGates.add(CommandPlan.later(g, tick));
-    }
-
-    /**
-     * {@code dw:freezeat=<m>}: the later steps wait (shift by a tick) until the newest detonation's front is within m blocks of the
-     * camera's ground point; then the dust wave's age freezes there ({@code DustWallDiag.freezeAge}). No such front within
-     * {@value CommandPlan#MAX_WAIT} ticks: a line in the log, and the steps go on.
-     */
-    private void holdForFreeze() {
-        var p = Minecraft.getInstance().player;
-        var newest = ua.zentix.incoming.client.nuclear.ClientNuclear.detonations().stream()
-                .min(java.util.Comparator.comparingDouble(a -> a.ticks(0)));
-        if (newest.isPresent() && p != null) {
-            var a = newest.get();
-            double r = a.d.burst().distanceTo(new net.minecraft.world.phys.Vec3(p.getX(), a.d.burst().y, p.getZ()));
-            float m = ua.zentix.incoming.client.fx.layer.DustWallDiag.freezeAt;
-            if (a.ticks(0) >= a.d.arrivalTicks(Math.max(r - m, 0))) {
-                ua.zentix.incoming.client.fx.layer.DustWallDiag.freezeAge = true;
-                ua.zentix.incoming.client.fx.layer.DustWallDiag.freezeAt = -1;
-                Incoming.LOG.info("SCENARIO dw frozen with the front {} m from the camera ({} s after the burst)", Math.round(m),
-                        String.format(java.util.Locale.ROOT, "%.2f", a.ticks(0) / 20));
-                return;
-            }
-        }
-        if (++freezeWaited >= CommandPlan.MAX_WAIT) {
-            Incoming.LOG.warn("SCENARIO dw: the front did not come within {} m for {} tick - steps go further",
-                    Math.round(ua.zentix.incoming.client.fx.layer.DustWallDiag.freezeAt), freezeWaited);
-            ua.zentix.incoming.client.fx.layer.DustWallDiag.freezeAt = -1;
-            return;
-        }
-        steps.replaceAll(s -> s.at > tick ? new Step(s.at + 1, s.action) : s);
     }
 
     /** Longest wait for an explosion ({@code wait:blast}): Shahed's flight at 5 km, tick. */

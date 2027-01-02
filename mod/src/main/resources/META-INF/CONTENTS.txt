@@ -1,0 +1,84 @@
+What is in this file
+====================
+
+Incoming, a mod for Minecraft 1.21.1 (NeoForge), GPL-3.0-only. Source: https://github.com/zentixua/incoming
+The version and the commit it was built from are in META-INF/MANIFEST.MF; README.md there tells how to build the same file.
+Nothing is obfuscated or encrypted, and there is no native code. All weapons, targets and damage exist only in the game world.
+
+How it is made
+  ZentixUA is the author and designer of Incoming. The idea, the physics concept, the direction of the architecture and the
+  choice of how everything looks and sounds are ZentixUA's. ZentixUA plays and tests every major version and decides what
+  goes into it. The mod is developed with the use of AI (the code and texts are written with Claude Code and Codex under the
+  author's direction). Screenshots are taken in the game.
+
+Jars inside (META-INF/jarjar, NeoForge's Jar-in-Jar)
+  sable-companion  MIT, https://github.com/ryanhcode/sable-companion, unchanged: the open interface of the mod Sable
+
+Files that may look unusual
+  assets/incoming/textures/fx/nukeball.png, nukeball.json
+      The moving surface of the nuclear fireball, made in Blender by tools/bake_fx in the source: a 16-bit greyscale picture of 64 maps,
+      128 x 128 each, and the heights they belong to. client/nuclear/NukeBallSurface makes a 3D texture of them.
+  assets/incoming/models/block/unlit_*.json, assets/incoming/blockstates/unlit_*.json
+      Made from the game's own models: META-INF/ASSET-NOTICES.txt
+
+What the mod does outside the game's own data
+  Network      It opens no connection: no telemetry, update check or download. Its packets go through the game's connection
+               between the player and the server the player is on. A client sends the strikes the player orders and where they aim,
+               the calling off of the player's own strikes, the confirmation of another player's nuclear launch, the settings
+               chosen on the Strike Designator, the direction of the camera in a projectile's view, the player's requests
+               on the targeting map, how deaf a blast has left the player's character, which saved data of a nuclear strike it no longer
+               needs and, for far terrain, whether the mod Voxy is installed, which of its chunks must be sent again and how far it has
+               received them.
+               One handler in the network pipeline, compat/ReplayMaterialDelivery: only while a Flashback replay is watched, on the
+               replay's own server inside the game, and only for what it sends. It spreads Incoming's own packets over several ticks
+               and drops outdated ones; the one that tells of nuclear detonations may be written anew without those the replay no
+               longer shows. Every other packet passes unchanged.
+  Processes    It starts none.
+  Files        It writes, through NeoForge and the game, its settings (config/incoming-client.toml, incoming-server.toml, or a
+               world's serverconfig/) and its data in the world's folder. By itself it writes only:
+               - incoming/lss-terrain/<server address or world name>/world-<seed hash>/<dimension>.bin in the game folder, only with
+                 the mod LOD Server Support: far terrain for the targeting map, because that mod sends each chunk once. Saved every
+                 two minutes, on leaving a server and on closing the game, first beside itself as .bin.tmp, then
+                 renamed. It stays on the computer and may be deleted;
+               - a rename of data/airstrike_*.dat to data/incoming_*.dat in a world of the mod's old version, Airstrike, never over
+                 an existing file. (In a world of the still older datapack it also turns that datapack off, takes over its
+                 settings and clears them there, and removes its scoreboard objectives. In every world, markers, displays, armour stands,
+                 falling blocks and creepers tagged "airstrike" or "shahed", which that datapack left, are not loaded.)
+               What a strike changed far away is also handed to Voxy or Distant Horizons, if installed, which keep it in their own
+               databases.
+               It reads, besides these and the game's data, only the Flashback recording being played, for the times of its strikes.
+  System       From Java's management interface, to hold the mod's own work back when the game is short of time or memory: how much
+               memory a garbage collection left in use (nuclear/world/HeapWatch), the processor time of loading a chunk
+               (work/ChunkLoadPace) and of the game's process, and how busy the computer is (nuclear/world/RuinWorkers).
+               From Java itself it also reads how much memory Java has and the number of processor cores. It reads no environment
+               variables and no Java system properties, and it has no hidden switches.
+  Keyboard     The game's key settings and input events. One screen, client/screen/NuclearReviewScreen, asks through the game's own
+               InputConstants whether Enter, Space or the key that holds its button is down, only while that confirmation of a
+               nuclear strike is open.
+  Threads      Daemon threads for smoke, ruins, the map and a replay's times. The game's own background threads also work
+               for it: on dust, sound, launch glow, the heights of the ground along a flight, what collapses after a strike, the
+               preparation of nuclear strikes and their ruins, tables for blasts at the start, and the hand-over to Voxy. Three
+               short tasks use Java's common pool.
+
+Reflection
+  Only into optional mods, and only when they are installed; every name is written out in the class:
+  Voxy                       its far terrain and depth are read, and chunks a strike changed are handed to it to store
+                             (client/VoxyIngest, client/map/VoxyTerrain, client/render/VoxyDepth)
+  Flashback                  the position in the replay, its viewers and the file it plays (compat/FlashbackReplay)
+  Sound Physics Remastered   its filter for a sound (client/sound/SoundFilters)
+  LambDynamicLights          light carried by entities (compat/DynamicLights)
+  Two fields of these are private, one of Voxy and one of Sound Physics Remastered; they are read, never written.
+  Iris is asked through its public API whether a shader pack is in use (compat/IrisPack), without reflection.
+  The game's own closed members are not opened by reflection: those the mod uses are listed in META-INF/accesstransformer.cfg,
+  each with its reason.
+
+Mixins
+  Four, each with its reason in its class: one holds back sending a chunk whose ruins are not placed yet; one removes stopped block
+  entities from the game's list in one pass; two guard against crashes inside Sable and Xaero's library, and are read only when that
+  mod is installed.
+
+For the repository's own tests
+  Methods named ...ForTest, test... or scenario... are handles for the tests, which are not in this file; some shaders have a number that
+  the tests set and the game leaves at 0. No setting, command, packet or key reaches them.
+
+tools/release_checks.py in the source checks a built jar against this text; it runs on every build in the public CI.

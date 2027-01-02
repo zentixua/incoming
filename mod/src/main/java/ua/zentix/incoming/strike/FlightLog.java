@@ -35,8 +35,6 @@ public final class FlightLog {
         CRASHED(Level.WARN, "crashed before fuze arming at"),
         /** Shot down by damage before arming (detail: damage type): crash without warhead detonation. */
         SHOT_DOWN(Level.WARN, "shot down before fuze arming at"),
-        /** Removed externally (command, another mod's entity cleaner; detail: by whom). */
-        REMOVED(Level.WARN, "removed externally at"),
         /** Shot down by interceptor (detail: which SAM): warhead did not detonate, casing fell as debris. */
         INTERCEPTED(Level.INFO, "shot down by a SAM at");
 
@@ -96,7 +94,7 @@ public final class FlightLog {
         note(weapon, event, point, targetLost, seconds, "");
     }
 
-    /** Same with detail (heading, damage type, remover): separate line for each. */
+    /** Same with detail (heading, damage type): separate line for each. */
     public void note(String weapon, Event event, BlockPos point, boolean targetLost, int seconds, String detail) {
         groups.computeIfAbsent(new Key(weapon, event, targetLost, detail), k -> new Group()).add(point, seconds);
         totals[event.ordinal()]++;
@@ -116,7 +114,6 @@ public final class FlightLog {
                 case EXPIRED, EXPIRED_VIRTUAL -> k.targetLost ? " (lost)" : "";
                 case CRASHED -> k.detail.isEmpty() ? "" : ", " + k.detail;
                 case SHOT_DOWN -> ", damage " + k.detail;
-                case REMOVED -> ", by: " + k.detail;
                 case INTERCEPTED -> ", " + k.detail;
             };
             lines.add(new Line(k.event.level, String.format(Locale.ROOT, "Projectiles: %d × %s %s %s%s",

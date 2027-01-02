@@ -324,7 +324,7 @@ float gDwSurf = 0.0, gDwSigma = 0.0, gDwSand = 0.0;
 float gDwLow = 0.5, gDwSoil = 0.5, gDwHard = 0.0;
 // the ground under the current march sample (dwSourceDensity: its caller's dwFloor), read by its density and light
 float gDwFloorAt = 0.0;
-// diagnostics (DustWallDiag.probe, fx_dustwall: DwProbe): the k-th occupied sample's terms of this ray; the light's terms of
+// diagnostics (fx_dustwall: DwProbe): the k-th occupied sample's terms of this ray; the light's terms of
 // the last sample lit (shadow depths toward the ball and the sun, depth into the layer, the swell's lift)
 float gDwProbeK = -1.0;
 vec4 gDwProbeA = vec4(0.0), gDwProbeB = vec4(0.0), gDwProbeC = vec4(0.0);
@@ -561,7 +561,7 @@ float dwEnvelope(float a, float h, float k) {
     return h * (1.0 - exp(-a / DW_RISE)) * (1.0 + (k - 1.0) * exp(-x * x));
 }
 
-// the head's motion clock (presentation, Artem 22.11 on take 23: the head read as a too-mobile super-matter): the young
+// the head's motion clock (presentation: at the real rate the head read as far too mobile): the young
 // air's eddies, gusts and outflow run 2.5x slower at the front, 4x slower beyond ~3 km from the eye (far detail must not
 // churn), and come up to the real rate over ~2 s of age; its rate never exceeds 1, so nothing speeds up later
 float dwClock(float a, vec2 xz) {
@@ -1232,7 +1232,7 @@ const vec3 DW_LUMA = vec3(0.2126, 0.7152, 0.0722);
 const int DW_KNOTS = 8;
 vec4 gDwKnotZA = vec4(0.0), gDwKnotZB = vec4(0.0), gDwKnotTA = vec4(0.0), gDwKnotTB = vec4(0.0), gDwKnotLA = vec4(0.0), gDwKnotLB = vec4(0.0);
 int gDwKnots = 0;
-// diagnostics (DustWallDiag.split false): the split at a clear gap alone
+// diagnostics (DwProbe below −5): the split at a clear gap alone
 bool gDwKnotsOn = true;
 // an occupied sample over [t, end] with the transmittance T and light in front of it
 void dwInterval(float t, float end, float T, vec3 light) {

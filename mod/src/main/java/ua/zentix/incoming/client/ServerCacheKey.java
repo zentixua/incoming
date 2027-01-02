@@ -7,7 +7,6 @@ import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.world.level.storage.LevelResource;
 
 import java.io.IOException;
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -37,7 +36,7 @@ public record ServerCacheKey(String key, List<String> legacyKeys) {
         int port = parsed.getPort();
         boolean ipv6 = host.contains(":");
         // Brackets separate the entire IPv6 host from the port; reversible encoding keeps ':' distinct from '_' and zone '%'.
-        String keyHost = ipv6 ? "[" + URLEncoder.encode(host, StandardCharsets.UTF_8) + "]" : safe(host);
+        String keyHost = ipv6 ? "[" + percent(host) + "]" : safe(host);
         String key = keyHost + (port == DEFAULT_PORT ? "" : "_" + port);
         String oldHost = ipv6 ? "[" + host + "]" : host;
         String explicit = safe(oldHost + ":" + port);
@@ -72,6 +71,18 @@ public record ServerCacheKey(String key, List<String> legacyKeys) {
             // First login: cache root does not yet exist. Do not hide other read errors by creating a new folder.
         }
         return canonical;
+    }
+
+    /** Percent encoding of a URL's form fields, for a folder name: folders of earlier versions keep their names. */
+    static String percent(String value) {
+        StringBuilder out = new StringBuilder();
+        for (byte b : value.getBytes(StandardCharsets.UTF_8)) {
+            char c = (char) (b & 0xFF);
+            if (c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || ".-*_".indexOf(c) >= 0) out.append(c);
+            else if (c == ' ') out.append('+');
+            else out.append(String.format(Locale.ROOT, "%%%02X", (int) c));
+        }
+        return out.toString();
     }
 
     private static String safe(String value) {

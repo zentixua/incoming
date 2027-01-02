@@ -94,11 +94,10 @@ execute store result score #left arena run incoming status tag wave1
 
 ## A game master
 
-Incoming carries a note for the [Almighty](https://github.com/zentixua/almighty) AI game master:
-`data/incoming/almighty/notes/strikes.md`. It tells the game master the strike, grid and radiation commands and what
-each returns, the strike events its rules can follow, and two ready rules: raid waves, each started once
-`status tag` of the last returns 0, and a reaction to a nuclear detonation. A datapack replaces the note with its own
-file at the same path; an empty file removes it.
+The [Almighty](https://github.com/zentixua/almighty) AI game master can use Incoming's commands like any operator. Up to 3.15.2
+the jar carried a note that explained them to it; since 3.15.3 the jar has no such file. To keep the note on a server with
+Almighty, put [the last one](https://github.com/zentixua/incoming/blob/v3.15.2/mod/src/main/resources/data/incoming/almighty/notes/strikes.md)
+into a datapack at `data/incoming/almighty/notes/strikes.md`: its commands are the same in this version.
 
 ## World rules for a minigame
 
@@ -309,7 +308,7 @@ only in chunks already loaded. It is a question, not an explosion: a listener th
 
 Two blocks give redstone, so contraptions and computers react without any script. Both give weak power of strength 15
 from all six sides, like a daylight detector: dust, repeaters, lamps, pistons, doors, Create's Redstone Link and
-ComputerCraft's `redstone.getInput(side)` next to them read it; it does not pass through the block they touch. Neighbours
+ComputerCraft's `redstone.getInput(side)` next to them read it; it does not pass through the block they touch, and the SAM's does not lock a hopper that loads it. Neighbours
 learn of a change on the tick it happens, observers included. It works the same in single-player, a LAN world and on a dedicated server.
 
 | Block | Signal on | Signal off |

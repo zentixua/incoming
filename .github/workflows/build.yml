@@ -4,7 +4,7 @@
 # unit tests); store pages and their scripts run only the store checks; changes to mod,
 # GameTest mods or CI run full checks. Jar build, unit tests (two machines, parallel JVMs) and GameTest shards on six machines
 # run side by side (devtest GameTestShards). Combined result: “Итог”.
-# A main push or release whose tree a successful same-repository run already checked in full (the PR's merge
+# A main push whose tree a successful same-repository run already checked in full (the PR's merge
 # commit is the squash result when main did not move) reuses that run's jar instead of building and testing the
 # same files again (tools/ci_reuse.py).
 # Open Skies pack and Almighty game-master bridge have separate repositories (zentixua/open-skies-friends, zentixua/almighty).
@@ -132,10 +132,11 @@ jobs:
           echo "stand=$stand" >> "$GITHUB_OUTPUT"
           echo "store=$store" >> "$GITHUB_OUTPUT"
           echo "amd=$amd" >> "$GITHUB_OUTPUT"
-      # Main push or release: the same tree may already have passed every mod check.
+      # Main push: the same tree may already have passed every mod check. A release always builds its jar anew: a reused
+      # one names the pull request's temporary merge commit in its manifest, not the released commit.
       - name: Already checked tree
         id: reuse
-        if: steps.diff.outputs.mod == 'true' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.release && inputs.gametest_only == ''))
+        if: steps.diff.outputs.mod == 'true' && github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         # An API failure only costs the full checks, not the run.
@@ -180,8 +181,12 @@ jobs:
       # Between releases main is X.Y.Z-dev: a released plain version must not label changed sources
       - name: Version label
         run: python3 ../tools/release_checks.py version-label
+      # -PnoRecompile as the README tells readers to build: the two modes give one class with other bytes
       - name: Build
-        run: ./gradlew assemble prepareGameTestServerRun --console=plain
+        run: ./gradlew assemble prepareGameTestServerRun -PnoRecompile --console=plain
+      # META-INF/CONTENTS.txt tells a reader what the jar does and does not do: held to it here
+      - name: The jar is what it says it is
+        run: python3 ../tools/release_checks.py jar build/libs/incoming-*.jar
 
       - uses: actions/upload-artifact@v6
         with:
@@ -255,7 +260,7 @@ jobs:
           if-no-files-found: ignore
 
   # Same tree already passed every mod check in a successful run: its jar becomes this run's incoming-jar
-  # (scene bench `ci:main`, release), without building and testing the same files again.
+  # (scene bench `ci:main`), without building and testing the same files again.
   reuse:
     name: Сборка из проверенного прогона
     needs: changes
@@ -631,20 +636,19 @@ jobs:
         run: |
           echo 'changes: ${{ needs.changes.result }}; knowledge: ${{ needs.knowledge.result }}; build: ${{ needs.build.result }}; unit tests: ${{ needs.unit.result }}; GameTest: ${{ needs.gametest.result }}; LSS integration: ${{ needs.lss_gametest.result }}; clean install: ${{ needs.clean_install.result }}; sandbox start: ${{ needs.sandbox.result }}; reused checked run: ${{ needs.reuse.result }}; store pages: ${{ needs.store.result }}; rig shutdown: ${{ needs.rig.result }}; replay analysis: ${{ needs.replayscan.result }}; look gate: ${{ needs.lookgate.result }}; scene bench: ${{ needs.stand.result }}; AMD compiler: ${{ needs.amd_shaders.result }}'
           [ '${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}' = false ]
-          # Release: every check ran here, except mod checks reused from the run that passed them on this very tree.
+          # Release: every check ran here.
           if [ '${{ github.event_name == 'workflow_dispatch' && inputs.release }}' = true ]; then
             for result in '${{ needs.knowledge.result }}' '${{ needs.store.result }}' '${{ needs.rig.result }}' '${{ needs.replayscan.result }}' '${{ needs.lookgate.result }}' '${{ needs.stand.result }}' '${{ needs.amd_shaders.result }}'; do
               [ "$result" != skipped ]
             done
-            [ '${{ needs.reuse.result }}' = success ] || \
-              [ '${{ needs.build.result }} ${{ needs.unit.result }} ${{ needs.gametest.result }} ${{ needs.lss_gametest.result }} ${{ needs.clean_install.result }} ${{ needs.sandbox.result }}' = 'success success success success success success' ]
+            [ '${{ needs.build.result }} ${{ needs.unit.result }} ${{ needs.gametest.result }} ${{ needs.lss_gametest.result }} ${{ needs.clean_install.result }} ${{ needs.sandbox.result }}' = 'success success success success success success' ]
           fi
 
   release:
     name: Релиз
     needs: ci
-    # !cancelled(): a reused release skips build/unit/GameTest, and the implicit success() also checks
-    # those transitive needs, so without it the release job is skipped even when “Итог” is green.
+    # !cancelled(): a release skips the reuse job, and the implicit success() also checks such transitive needs,
+    # so without it the release job is skipped even when “Итог” is green.
     if: ${{ !cancelled() && needs.ci.result == 'success' && github.event_name == 'workflow_dispatch' && inputs.release && inputs.gametest_only == '' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/claude/release-')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -661,5 +665,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           v=$(sed -n 's/^mod_version=//p' mod/gradle.properties)
+          python3 tools/release_checks.py commit "mod/build/libs/incoming-$v.jar" "$GITHUB_SHA"
           gh release create "v$v" "mod/build/libs/incoming-$v.jar" --target "$GITHUB_SHA" \
             --title "Incoming $v" --notes-file "docs/releases/$v.md"

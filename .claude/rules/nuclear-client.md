@@ -130,8 +130,7 @@ Models, clocks M/S, packets and flash marks on the server: `nuclear.md`. Pall vo
   reconstructed shows are silent. Seek and entry rebuild pending and consumed state. Flashback restores the last
   `S2C.NukeClock` on seek (`ClientNuclear.ANCHORS` outlives `rewound`); replay: `replay.md`.
 - A packet may arrive before the client clock reaches its `gameTime`: time never goes below 0.
-- Tests `PresentationClockTest`, `ClientNuclearTest`, `AgeClockLeadProbeTest`; `-Dincoming.nukeDiag=true` logs
-  `nukeFrame`, `nukeAnchor`, `nukeEvent`.
+- Tests `PresentationClockTest`, `ClientNuclearTest`, `AgeClockLeadProbeTest`.
 
 ## Sound and arrival
 - The camera hears the burst, the body takes hearing and tilt: `FrontMeeting` meets the front twice: camera (`arrive`)

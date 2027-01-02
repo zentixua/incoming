@@ -70,7 +70,7 @@ steps: skill `release`. Client runs: skill `client-runs`; rigs, laptop jobs, GPU
 - `guide_images.sh [frames]`: guide pictures from `client_scenario.sh guide` frames: GUI screens as GIF (the designator
   screen cropped to the window), the world as animated WebP (three to four times lighter than GIF); first frame and
   length are numbers in the script.
-- Sounds: `build_sounds.py [sections]` builds all sounds from CC0/CC BY Freesound recordings, public-domain/CC BY
+- Sounds: `build_sounds.py [sections]` builds all sounds from CC0/CC BY Freesound recordings, public-domain
   archive media (`EXTERNAL`, cache `tools/.sound-cache`) and `synth_mod_sounds.py`; writes `sounds.json` and
   `SOUND-CREDITS.md` (`client-sound-assets.md`). `freesound.py login|fetch`: OAuth2 login kept outside the repository
   (`~/.config/incoming`); downloaded originals need no login. `audition_sounds.py`: offline near/far, small-speaker and
@@ -91,7 +91,8 @@ steps: skill `release`. Client runs: skill `client-runs`; rigs, laptop jobs, GPU
   `docs/media`, `docs/guide`, README, `.github/scripts`, `publish.yml`) only `test_store*.py`; `mod/`, CI and unknown
   paths get the full check; a manual run (release) runs everything. The mod's checks and changes to `sandbox.sh`,
   `soft_gl.sh` or `gpu_lease.sh` also start "Песочница" (`sandbox.sh check`). The jar is the artifact `incoming-jar`.
-- A push to `main` and a release do not recheck a tree that already fully passed a successful run of this repository:
+- A push to `main` does not recheck a tree that already fully passed a successful run of this repository (a release always
+  builds and checks anew, so that its jar names the released commit):
   `Что изменилось` finds the tag `tested-tree-<tree>` (`tools/ci_reuse.py`) and "Сборка из проверенного прогона" takes
   that run's jar; if `main` moved, the full check runs.
 - `publish.yml`: Modrinth and CurseForge; runs by itself after a release build; manual `draft` (hidden Modrinth draft),

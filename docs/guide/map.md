@@ -7,6 +7,8 @@ console (target On map, then Open targeting map…).
 
 ![Targeting map over the Project Zearth coast](img/map.png)
 
+The map in the picture is [Project Zearth](https://project-zearth.com); the others are in the [credits](../credits.md#in-the-pictures).
+
 | Action | Key |
 |---|---|
 | pick a place or another player | LMB |

@@ -731,7 +731,7 @@ public final class BlackoutWorld {
     /**
      * Log a slow unit with a breakdown by work kind: what it contained and each kind's time. For a queue unit, the remainder
      * (“outside kinds”) is time assigned to no kind: GC pause, thread preemption (the integrated server runs beside the
-     * client), district sound. A remainder exceeding half the unit is not blackout work: INFO, not WARN (one GC pause already
+     * client), district sound. A remainder exceeding half the unit is not blackout work (one GC pause already
      * exceeds the threshold). Relighting and cascade rows have no kind breakdown — only time and amount.
      */
     private void logSlowUnit(ServerLevel level, String unit, long took, String what, long[] counted, long[] timed) {
@@ -751,8 +751,7 @@ public final class BlackoutWorld {
         if (split) kinds.append("; outside kinds ").append(ms(outside)).append("ms");
         String line = "Blackout ({}): work unit ({}) {} ms, {}" + (kinds.isEmpty() ? "{}" : ":{}");
         Object[] args = {level.dimension().location(), unit, ms(took), what, kinds};
-        if (split && outside * 2 > took) Incoming.LOG.info(line, args);
-        else Incoming.LOG.warn(line, args);
+        Incoming.LOG.debug(line, args);
     }
 
     private static String ms(long nanos) {

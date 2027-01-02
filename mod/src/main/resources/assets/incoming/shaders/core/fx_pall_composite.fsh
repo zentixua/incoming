@@ -17,7 +17,7 @@ uniform float DwDiv;
 // the layer (a hill, a tower, a craft) sees the haze start further down the ray, behind whatever stands in front of it: the
 // split orders them as for the young wall
 uniform float DwHazeOnly;
-// diagnostics (DustWallDiag.composite, a client scenario's per-term probe): a sum of 1 no wall foreground (the wall in front of
+// diagnostics (left at 0 by the game, set by the repository's shader checks: a per-term probe): a sum of 1 no wall foreground (the wall in front of
 // the media inside its span), 2 the wall in front of all the pall's air, 4 no pall air (the dust alone), 8 no dust, 16 no
 // shading of the world (shadow, lamps, fireball light); 0 the picture
 uniform float PallDiag;
@@ -116,8 +116,8 @@ out vec4 fragColor;
 // texture array on one unit (layer 0: the dust wave in front of the pixel cut at its depth, rgb shown light, a transmittance;
 // 1: the medium in front of the dust's entry; 2: r the share of the wall behind the media, g 1 where a wall was read). The
 // display takes the four rays' taps of its depth class and inserts the wall with its own air; a pixel without such a tap, or
-// behind a see-through surface, reads the dust itself. The full-resolution read cost 4.7 ms of the composites' 6.7 at Artem's
-// Zearth scene (+165 s held, MEDIUM, 2560×1600), most of it occupancy-bound fetches
+// behind a see-through surface, reads the dust itself. The full-resolution read cost 4.7 ms of the composites' 6.7 in a
+// measured city scene (165 s after the burst, MEDIUM, 2560×1600), most of it occupancy-bound fetches
 out vec4 wallHalfLight;
 out vec4 wallHalfEntry;
 out vec4 wallHalfShare;
@@ -500,7 +500,7 @@ void surfaceTerms(vec3 dir, vec2 ndc, MediumSpans spans, float nearEnd, float wo
 // front of the sample is its own two intervals' (wall_layer.glsl wallPrefixT), not one homogeneous slab: a slab spread a far
 // dust wall's opacity over the haze in front of it, so a mushroom 2.8 km out inside a ray's dust took the share of the dust
 // beyond it by where that ray's dust ended, column by column (5–8 km beside 3 km): the mushroom's silhouette in front of dust
-// that hides it, in jagged grey "spires" (Artem's Zearth scene, 28.11: gone with this step off, dark band share 0.078 → 0.044)
+// that hides it, in jagged grey "spires" (measured in a city scene: gone with this step off, dark band share 0.078 → 0.044)
 void wallOcclusionStep(inout vec2 sum, float tau, float z, WallLayer wall, float t, float axis) {
     float alpha = sum.x * (1.0 - exp(-tau));
     vec4 s = wall.split;

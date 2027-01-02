@@ -5,13 +5,11 @@ import org.junit.jupiter.api.Test;
 import java.lang.reflect.Field;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SceneDepthTelemetryTest {
     @Test
     void ordinaryLodDescriptionNeedsNoGraphicsContext() throws ReflectiveOperationException {
-        assertFalse(Boolean.getBoolean("incoming.nukeDiag"), "exercise the default timing probe");
         String[] names = {"last", "texture", "width", "height"};
         int[] values = {2, 1, 2, 2};
         Field[] fields = new Field[names.length];

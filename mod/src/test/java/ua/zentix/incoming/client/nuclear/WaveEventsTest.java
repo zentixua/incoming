@@ -49,7 +49,7 @@ class WaveEventsTest {
             }
             assertEquals(List.of(0, 1, 2, 3), ordinals);
             for (int t = 100 + lead; t <= 351; t++)
-                events.drain(t, (batch, pieces) -> pieces.forEach(p -> delivered.add(p.pos().getX())), null);
+                events.drain(t, (batch, pieces) -> pieces.forEach(p -> delivered.add(p.pos().getX())));
             assertEquals(lead <= 20 ? List.of(100, 101, 350) : List.of(350), delivered);
         }
     }
@@ -144,7 +144,7 @@ class WaveEventsTest {
                 Replay.marker((int) position[0], true, ClientNuclear::seekStarted, ClientNuclear::rewound);
                 Replay.marker((int) position[0], false, ClientNuclear::seekStarted, ClientNuclear::rewound);
                 var rebuilt = ClientNuclear.detonations().getFirst();
-                assertTrue(rebuilt.epoch > old.epoch);
+                assertNotSame(old, rebuilt);
                 assertFalse(rebuilt.live);
                 ClientNuclear.anchor(new S2C.NukeTick(d.gameTime() + anchor));
                 ClientNuclear.debris(packet, true);

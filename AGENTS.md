@@ -2,8 +2,8 @@
 
 ID/namespace `incoming`, command `/incoming`, packages `ua.zentix.incoming`, jar `incoming-<version>.jar`, configs
 `incoming-server.toml`/`incoming-client.toml`. Old `airstrike:*` worlds open through `legacy/` (`OldNamespace` aliases
-registries and `data/airstrike_*.dat`; `LegacyMigration` migrates the old datapack). Open Skies is Artem and friends'
-private pack; never mention it in the mod's public text.
+registries and `data/airstrike_*.dat`; `LegacyMigration` migrates the old datapack). The mod's texts are about the
+mod; the Open Skies packs have their own pages.
 
 A Minecraft game mod: cinematic, realistic in-game strikes with weapons under their real names (Shahed-136, Lancet,
 Grad, cruise missile, B-2 bunker-buster, salvos, nuclear ICBM), launched from a remote with binoculars at whatever the
@@ -117,7 +117,7 @@ tick budget.
 - Unsaved server state lives in non-persistent NeoForge world/player attachments, never statics (statics survive
   single-player world changes).
 - `sound/`: Minecraft-free projectile sound shared by server and client; audible reach `strike/Hearing`.
-- New `/incoming` commands or syntax also update Almighty's notes `data/incoming/almighty/notes/strikes.md`. Munition
+- Munition
   recipes use Create with a vanilla fallback via `neoforge:mod_loaded`.
 - Units: block = meter; speeds in blocks/tick (per weapon: `entity.md`; g = 0.0245 blocks/tick²; sound 17.15
   blocks/tick). Shared world air: `util/Air`. Nuclear model in meters/seconds/kilotons, converted by `Detonation` with

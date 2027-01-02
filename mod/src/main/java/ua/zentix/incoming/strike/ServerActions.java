@@ -2,6 +2,7 @@ package ua.zentix.incoming.strike;
 
 import dev.ryanhcode.sable.companion.SubLevelAccess;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
@@ -13,6 +14,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -224,6 +226,8 @@ public final class ServerActions {
     public static MutableComponent routeProblem(ServerLevel level, @Nullable ServerPlayer shooter, boolean rules, WeaponType weapon,
                                                 @Nullable LaunchOrigin from, Waypoints via, Vec3 aim) {
         if (from != null && !inWorld(level, from.at(level))) return outsideWorld(from.at(level));
+        MutableComponent nowhere = aimProblem(aim);
+        if (nowhere != null) return nowhere;
         if (via.isEmpty()) return null;
         WeaponSpec.Route route = weapon.spec().route();
         if (!route.waypoints()) return Component.translatable("incoming.route.unsupported", weapon.displayName());
@@ -243,6 +247,13 @@ public final class ServerActions {
     /** Finite coordinates within world bounds (NaN passes range comparisons; infinity breaks chunks). */
     private static boolean inWorld(ServerLevel level, Vec3 q) {
         return Double.isFinite(q.x) && Double.isFinite(q.z) && level.getWorldBorder().isWithinBounds(q.x, q.z);
+    }
+
+    /** Why nothing can be aimed at {@code aim}, or null: a command takes any number, and a height that fits no block coordinate stops the server. */
+    @Nullable
+    public static MutableComponent aimProblem(Vec3 aim) {
+        if (!Double.isFinite(aim.x) || !Double.isFinite(aim.z) || Math.abs(aim.x) > Level.MAX_LEVEL_SIZE || Math.abs(aim.z) > Level.MAX_LEVEL_SIZE) return outsideWorld(aim);
+        return Level.isInSpawnableBounds(BlockPos.containing(aim)) && Double.isFinite(aim.y) ? null : Component.translatable("incoming.route.outside_height");
     }
 
     private static MutableComponent outsideWorld(Vec3 q) {

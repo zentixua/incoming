@@ -34,8 +34,8 @@ uniform vec3 PallForward;
 uniform float DwDiv;
 // frame counter (wraps), and the march's step cap
 uniform vec2 DwFrame;
-// diagnostics (DustWallDiag.probe): k + 1 — the outputs hold the k-th occupied sample's terms (dustwall.glsl gDwProbe*),
-// 0 — the picture, −1 the ray ends; below −5 (DustWallDiag.split false) the picture with the split at a clear gap alone
+// diagnostics (left at 0 by the game, set by the repository's shader checks): k + 1 — the outputs hold the k-th occupied sample's terms (dustwall.glsl gDwProbe*),
+// 0 — the picture, −1 the ray ends; below −5 the picture with the split at a clear gap alone
 uniform float DwProbe;
 // interleaved rays (DustWallPass): x 1 when on; y this frame's parity; z the full march width.
 // Each frame marches half of the march pixels, a checkerboard alternating by frame (this target holds them packed two to
@@ -114,7 +114,7 @@ void main() {
     wallSplit = vec4(gDwSplit.xy * cover * axisShare, 1.0 - gDwSplit.z, shareA * cover);
     // (a clear ray: no interval; the march returns before closing one)
     if (cover <= 0.0) wallSplit = vec4(0.0);
-    // diagnostics (DustWallDiag.probe −2, the ray ends; RGBA16F, so every value stays under 6·10⁴): (ray end, scene view-axis
+    // diagnostics (DwProbe −1, the ray ends; RGBA16F, so every value stays under 6·10⁴): (ray end, scene view-axis
     // distance, the relief's end, 6·10⁴ where none; the eye above source 0's floor); (the end's height and the floor under it,
     // both from source 0's ground zero, transmittance, samples); (the end from the eye, x and z; source 0's map half side, cell)
     if (DwProbe < -0.5 && DwProbe > -5.0) {

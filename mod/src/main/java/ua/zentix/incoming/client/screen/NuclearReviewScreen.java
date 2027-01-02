@@ -1,11 +1,11 @@
 package ua.zentix.incoming.client.screen;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
-import org.lwjgl.glfw.GLFW;
 import ua.zentix.incoming.client.hud.HudDraw;
 import ua.zentix.incoming.net.C2S;
 import ua.zentix.incoming.net.S2C;
@@ -63,13 +63,15 @@ public final class NuclearReviewScreen extends Screen {
     }
 
     @Override public void tick() {
+        // Whether the key that holds the confirmation is still down. Asked only while this screen is open, and only about Enter, Space
+        // and the key that began the hold. The mouse needs no question: the screen gets its click and its release as events
+        // (the game's own isLeftPressed does not follow the button while a screen is open).
         long window = minecraft.getWindow().getWindow();
-        boolean mouse = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
-        boolean enter = GLFW.glfwGetKey(window, GLFW.GLFW_KEY_ENTER) == GLFW.GLFW_PRESS;
-        boolean space = GLFW.glfwGetKey(window, GLFW.GLFW_KEY_SPACE) == GLFW.GLFW_PRESS;
-        if (!mouse && !enter && !space) inputReady = true;
+        boolean enter = InputConstants.isKeyDown(window, InputConstants.KEY_RETURN);
+        boolean space = InputConstants.isKeyDown(window, InputConstants.KEY_SPACE);
+        if (!enter && !space) inputReady = true;
         if (!holding) return;
-        boolean down = input == 0 ? mouse : GLFW.glfwGetKey(window, input) == GLFW.GLFW_PRESS;
+        boolean down = input == 0 || InputConstants.isKeyDown(window, input);
         if (!minecraft.isWindowActive() || !down || input == 0 && !hold.isHovered() || input != 0 && !hold.isFocused()) {
             release();
             return;
@@ -108,12 +110,12 @@ public final class NuclearReviewScreen extends Screen {
     }
 
     @Override public boolean keyPressed(int key, int scan, int modifiers) {
-        if (key == GLFW.GLFW_KEY_PAGE_DOWN || key == GLFW.GLFW_KEY_PAGE_UP) {
-            scroll = Math.max(0, Math.min(160, scroll + (key == GLFW.GLFW_KEY_PAGE_DOWN ? 40 : -40)));
+        if (key == InputConstants.KEY_PAGEDOWN || key == InputConstants.KEY_PAGEUP) {
+            scroll = Math.max(0, Math.min(160, scroll + (key == InputConstants.KEY_PAGEDOWN ? 40 : -40)));
             release();
             return true;
         }
-        if ((key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_SPACE) && hold.isFocused()) { begin(key); return true; }
+        if ((key == InputConstants.KEY_RETURN || key == InputConstants.KEY_SPACE) && hold.isFocused()) { begin(key); return true; }
         return super.keyPressed(key, scan, modifiers);
     }
 

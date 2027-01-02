@@ -15,6 +15,14 @@ def commitLabel = {
         return 'local' // no git installed
     }
 }
+def sourceCommit = {
+    try {
+        var sha = providers.exec { commandLine 'git', 'rev-parse', 'HEAD'; ignoreExitValue = true }.standardOutput.asText.get().trim()
+        return sha ==~ /[0-9a-f]{40}/ ? sha : 'unknown'
+    } catch (Exception ignored) {
+        return 'unknown' // no git installed
+    }
+}
 def buildVersion = mod_version.contains('-') ? mod_version + '+' + commitLabel() : mod_version
 version = buildVersion
 group = mod_group_id
@@ -96,8 +104,9 @@ repositories {
 // NeoForge 1.21.1 works on mojmap names, so jars from mods/ fit without remapping.
 // Directory — -PmcModsDir=..., otherwise from tools/paths.py (the only place for game paths; MC_DIR overrides it):
 // a separate copy of the path here survived the instance rename and silently pointed at nothing.
-def mcModsDir = file(project.findProperty('mcModsDir')
-        ?: providers.exec { commandLine 'python3', file('../tools/paths.py').path, 'MODS' }.standardOutput.asText.get().trim())
+// Asked for only by a run that needs it: building the jar needs no Python and no game paths.
+def mcModsDir = { file(project.findProperty('mcModsDir')
+        ?: providers.exec { commandLine 'python3', file('../tools/paths.py').path, 'MODS' }.standardOutput.asText.get().trim()) }.memoize()
 def runtimeModPatterns = ['create-1.21.1-*.jar', 'sable-neoforge-1.21.1-*.jar', 'create-aeronautics-bundled-1.21.1-*.jar']
 // spark (the community profiler, in the host's pack) in hand-run clients, servers, scenarios and the sandbox: /spark
 // profiler and tickmonitor without a rerun; not in GameTest and flight scenarios, which run as in CI
@@ -216,14 +225,8 @@ neoForge {
             // effects-layer GPU time per pass and part (drain frames, LayerTimes): INCOMING_FX_DRAIN=1 tools/sandbox.sh
             // start
             if (System.getenv('INCOMING_FX_DRAIN')) systemProperty 'incoming.fx.drain', 'true'
-            // the dust wave counts as not ready for this many frames after it first has visible dust (A3: the WARN, and no other dust)
-            if (System.getenv('INCOMING_DUSTWAVE_NOT_READY')) systemProperty 'incoming.dustwave.notReadyFrames', System.getenv('INCOMING_DUSTWAVE_NOT_READY')
             // smoke-salvo with client-side blasts at fixed places and ticks: frames comparable run to run (ClientScenario.fixedSalvo)
             if (System.getenv('INCOMING_SMOKE_FIXED')) systemProperty 'incoming.smoke.fixed', 'true'
-            // arriving blasts' ground dust built inline on the client thread (A/B against the worker, FarBlasts)
-            if (System.getenv('INCOMING_DUST_INLINE')) systemProperty 'incoming.dust.inline', 'true'
-            // the nuclear diagnostics (clock CSV, dust wave A1/A4 lines) in scenario and sandbox runs
-            if (System.getenv('INCOMING_NUKE_DIAG')) systemProperty 'incoming.nukeDiag', 'true'
         }
         server {
             server()
@@ -354,6 +357,8 @@ dependencies {
     // Jade: only for compilation — the overlay plugin (compat/jade, found by Jade's @WailaPlugin scan); unit tests
     // check its data field against Jade's interfaces
     compileOnly "maven.modrinth:jade:${jade_version}"
+    // Iris: only for compilation, its public API (compat/IrisPack: is a shader pack in use)
+    compileOnly("maven.modrinth:iris:${iris_version}") { transitive = false }
     testImplementation "maven.modrinth:jade:${jade_version}"
     // CC:Tweaked: only the API for compilation — launcher and SAM peripherals (compat/computercraft); unit tests run the
     // adapters against stand-in computers
@@ -398,8 +403,6 @@ dependencies {
     testImplementation 'com.google.code.gson:gson:2.10.1'
     // same version as Veil in the Sable pack (Veil 4.3.2): ShaderSourceTest prints the shaders as Veil does
     testImplementation 'io.github.ocelot:glsl-processor:0.2.3'
-    // the Groovy of Almighty's rule scripts (its build.gradle): AlmightyNoteTest runs the note's rule recipes
-    testImplementation 'org.apache.groovy:groovy:4.0.33'
 }
 
 // CI (build.yml, "Юнит-тесты"): -PtestGroup=slow runs the three slowest classes (@Tag("slow"), 1–3 min each), the rest
@@ -439,7 +442,7 @@ def writeFmlOverrides = { File gameDir ->
         return
     }
     // without Create Aeronautics in the run's pack there is nothing to override
-    if (!(mcModsDir.isDirectory() && mcModsDir.list().any { it.contains('aeronautics') })) return
+    if (!(mcModsDir().isDirectory() && mcModsDir().list().any { it.contains('aeronautics') })) return
     config.parentFile.mkdirs()
     config.text = fmlDependencyOverrides
 }
@@ -509,16 +512,16 @@ def copyRuntimeMods = { String runDir ->
                 : runDir in ['gametest', 'scenario-sweep', 'scenario-record'] ? runtimeModPatterns + lithiumModPatterns : runtimeModPatterns + sparkModPatterns
         // without from() patterns it would take the whole mods directory; the patterns are in this from(): in the
         // each-closure an include would go to the task root and would filter out the sandbox jar as well
-        if (patterns) from(mcModsDir, { CopySpec spec -> spec.include(patterns) } as Action<CopySpec>)
+        if (patterns) from(mcModsDir(), { CopySpec spec -> spec.include(patterns) } as Action<CopySpec>)
         into({ "${runDir == 'scenario' ? scenarioDir : project.findProperty(runDir + 'Dir') ?: 'run/' + runDir}/mods" })
-        onlyIf { (sandbox || System.getenv('INCOMING_VISTA')) && runDir == 'scenario' || mcModsDir.isDirectory() }
+        onlyIf { (sandbox || System.getenv('INCOMING_VISTA')) && runDir == 'scenario' || mcModsDir().isDirectory() }
     }
 }
 ['client', 'server', 'gametest', 'scenario', 'scenario-sweep', 'scenario-record'].each { copyRuntimeMods(it) }
 tasks.register('copyRuntimeMods_stress', Sync) {
-    from(mcModsDir) { runtimeModPatterns.each { include it } }
+    from(mcModsDir()) { runtimeModPatterns.each { include it } }
     into "run/stress/mods"
-    onlyIf { mcModsDir.isDirectory() }
+    onlyIf { mcModsDir().isDirectory() }
 }
 tasks.matching { it.name in ['runStressServer', 'runStressClient'] }.configureEach { dependsOn 'copyRuntimeMods_stress' }
 tasks.matching { it.name == 'runClient' }.configureEach {
@@ -562,6 +565,17 @@ neoForge.ideSyncTask generateModMetadata
 // GPL: a copy of the license — in each jar that goes to players
 tasks.named('jar', Jar) {
     from(file('../LICENSE'))
+    // where it comes from (META-INF/CONTENTS.txt); "unknown" when built from an archive without git
+    manifest.attributes('Implementation-Title': mod_name, 'Implementation-Version': version, 'Implementation-Vendor': mod_authors,
+            'Implementation-URL': mod_url, 'Source-Commit': sourceCommit())
+}
+
+// The same commit built twice gives the same file: no times of the build, one order of entries, no empty
+// folders left by an earlier build
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    includeEmptyDirs = false
 }
 
 tasks.withType(JavaCompile).configureEach {

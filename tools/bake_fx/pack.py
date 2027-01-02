@@ -30,7 +30,7 @@ them at the simulation's own frame rate, "fps"); one exposure for all frames (fi
 "base" the flame base's height below the frame centre in frame half-sizes, "fire" each frame's mean on-screen fire over its
 opaque part (as the fireball's).
 
-Nuclear fireball surface: nukeball.bin next to the atlas (textures/fx; read by client/nuclear/NukeBallSurface):
+Nuclear fireball surface: nukeball.png and nukeball.json next to the atlas (textures/fx; read by client/nuclear/NukeBallSurface):
 each baked frame has a directional map from the ball center (octahedral, {BALL_N}², y axis up); each texel holds pattern p:
 how many times the surface temperature excess here exceeds the mean. The surface is what is seen looking radially at the
 ball from outside: ball gas emission by Kirchhoff's law along the ray toward the center (attenuation ∝ gas fraction,
@@ -39,8 +39,8 @@ converted back to temperature. Gas temperature is a mixture: T = T_air + c·ΔT,
 (FireballModel.temperature; instant by the frame rise path, CloudModel at 15 kt). Frame pattern is normalized by
 Stefan–Boltzmann: mean p⁴ over the sphere is 1; the ball radiates model power (brightness and color remain its blackbody;
 air relative to the ball is negligible: T_air⁴ relative to T⁴ is up to ~1% by the end of roll-up).
-Format (little-endian): int32 N, int32 frames, float32 frame rise path in ball radii × frames, uint16 p/{BALL_P}·65535
-× frames × N × N (row is v, u within a row).
+Format: a 16-bit greyscale PNG of the frames' N × N maps (row is v, u within a row; p/{BALL_P}·65535), "columns" of them in a row of
+the sheet; the JSON has "side" (N), "columns" and "rises", each frame's rise path in ball radii.
 """
 import json
 import math
@@ -415,6 +415,26 @@ def ball_temperature(rise):
     return T_AIR + (T_PEAK - T_AIR) * (t / BALL_TMAX) ** -COOLING
 
 
+BALL_COLUMNS = 8  # maps in a row of nukeball.png
+
+
+def write_nukeball(dest, rises, values):
+    """nukeball.png: the frames' maps, {BALL_COLUMNS} in a row, left to right and top to bottom, and nukeball.json beside it."""
+    from PIL import Image
+    frames, n = len(values), values.shape[1]
+    rows = -(-frames // BALL_COLUMNS)
+    sheet = np.zeros((rows * n, BALL_COLUMNS * n), np.uint16)
+    for k in range(frames):
+        y, x = k // BALL_COLUMNS * n, k % BALL_COLUMNS * n
+        sheet[y:y + n, x:x + n] = values[k]
+    path = os.path.join(dest, "nukeball.png")
+    Image.fromarray(sheet).save(path, optimize=True)
+    with open(os.path.join(dest, "nukeball.json"), "w") as f:
+        json.dump({"side": n, "columns": BALL_COLUMNS, "rises": [float(str(np.float32(r))) for r in rises]}, f, indent=1)
+        f.write("\n")
+    return path
+
+
 def nukeball(src, dest, preview=None):
     from scipy import ndimage
     meta = json.load(open(os.path.join(src, "meta.json")))
@@ -458,12 +478,7 @@ def nukeball(src, dest, preview=None):
         rises.append(pick["rise_radii"])
     maps = np.array(maps)
     assert maps.max() < BALL_P, f"pattern above {BALL_P}: {maps.max()}"
-    import struct
-    path = os.path.join(dest, "nukeball.bin")
-    with open(path, "wb") as f:
-        f.write(struct.pack("<ii", BALL_N, len(maps)))
-        f.write(np.array(rises, "<f4").tobytes())
-        f.write(np.clip(np.round(maps / BALL_P * 65535), 0, 65535).astype("<u2").tobytes())
+    path = write_nukeball(dest, rises, np.clip(np.round(maps / BALL_P * 65535), 0, 65535))
     w = area / area.sum()
     for k in (0, len(maps) // 4, len(maps) // 2, len(maps) - 1):
         m = maps[k]

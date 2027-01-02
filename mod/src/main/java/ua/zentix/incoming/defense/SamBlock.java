@@ -16,8 +16,11 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.SignalGetter;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.RenderShape;
@@ -151,11 +154,35 @@ public class SamBlock extends BaseEntityBlock {
 
     /**
      * Weak power 15 from every face while the radar's latest sweep saw a hostile projectile, like a daylight detector:
-     * it powers what touches it, not through that block.
+     * it powers what touches it, not through that block. A hopper gets none of it, or the alarm would stop its missiles; what
+     * the player sends through this block still locks it.
      */
     @Override
     protected int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
-        return state.getValue(ALARM) ? 15 : 0;
+        if (!state.getValue(ALARM)) return 0;
+        return feeds(level, pos, direction) ? through(level, pos) : 15;
+    }
+
+    /** What the player sends through this block to a hopper is counted in {@link #getSignal} while the alarm is on. */
+    @Override
+    public boolean shouldCheckWeakPower(BlockState state, SignalGetter level, BlockPos pos, Direction side) {
+        return !(state.getValue(ALARM) && feeds(level, pos, side)) && super.shouldCheckWeakPower(state, level, pos, side);
+    }
+
+    /** The block that asks this one for its signal in {@code direction} is a hopper. */
+    private static boolean feeds(BlockGetter level, BlockPos pos, Direction direction) {
+        return level.getBlockState(pos.relative(direction.getOpposite())).getBlock() instanceof HopperBlock;
+    }
+
+    /** Strong power this block passes on, as any full block does, but not from dust, which its own alarm lights. */
+    private static int through(BlockGetter level, BlockPos pos) {
+        int power = 0;
+        for (Direction d : Direction.values()) {
+            BlockPos at = pos.relative(d);
+            BlockState from = level.getBlockState(at);
+            if (!from.is(Blocks.REDSTONE_WIRE)) power = Math.max(power, from.getDirectSignal(level, at, d));
+        }
+        return power;
     }
 
     @Override

@@ -22,12 +22,10 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.net.C2S;
 import ua.zentix.incoming.net.LodBatchFlow;
-import ua.zentix.incoming.net.LodDiag;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.world.FarLods;
 import ua.zentix.incoming.registry.ModAttachments;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -147,12 +145,6 @@ public final class VoxyLods {
         private final LongSupplier clock;
         /** One chunk write outstanding, from hand-over to the write completion callback. Event loop only. */
         private boolean writing, pumping;
-        /** {@link LodDiag}: mark times by batch ID (event loop); chunks and bytes written this second, bytes in flight. */
-        private final ArrayDeque<long[]> diagMarks = new ArrayDeque<>();
-        private volatile long diagInFlight, diagWindow;
-        private volatile int diagChunks;
-        private volatile long diagBytes;
-
         Viewer(@Nullable Channel channel, BiConsumer<CustomPacketPayload, PacketSendListener> transport) {
             this(channel, transport, System::nanoTime);
         }
@@ -276,20 +268,12 @@ public final class VoxyLods {
                     flow.chunkSent(size);
                     written += size;
                     sent.incrementAndGet();
-                    if (LodDiag.ON) {
-                        diagChunks++;
-                        diagBytes += size;
-                    }
                     if (flow.markDue(!stock.isEmpty())) mark();
                 }
                 // A small mark needs no Netty headroom: without it the client could never acknowledge the last chunks.
                 if (flow.markDue(!stock.isEmpty() && (writing || transportWritable(channel)))) mark();
             } finally {
                 pumping = false;
-            }
-            if (LodDiag.ON) {
-                diagInFlight = flow.inFlight();
-                diagWindow = flow.window();
             }
         }
 
@@ -305,22 +289,12 @@ public final class VoxyLods {
 
         private void mark() {
             int id = flow.mark(clock.getAsLong());
-            if (LodDiag.ON) {
-                diagMarks.add(new long[]{id, LodDiag.now()});
-                LodDiag.log("srv mark batch=%d chunks=%d inFlight=%d stock=%d", id, flow.markedChunks(), flow.inFlight(), stockBytes.get());
-            }
             transport.accept(new S2C.LodBatchFinished(id, flow.markedChunks()), null);
         }
 
         /** Event loop: the client acknowledged marks up to {@code id}; send what the freed window allows. */
         void acknowledged(int id) {
             boolean accepted = flow.acknowledge(id, clock.getAsLong());
-            if (LodDiag.ON) {
-                long markedAt = 0;
-                while (!diagMarks.isEmpty() && diagMarks.peek()[0] <= id) markedAt = diagMarks.poll()[1];
-                LodDiag.log("srv ack batch=%d ok=%s markToAckMs=%d inFlight=%d window=%d", id, accepted, markedAt == 0 ? -1 : LodDiag.now() - markedAt,
-                        flow.inFlight(), flow.window());
-            }
             if (accepted) pump();
         }
 
@@ -329,16 +303,6 @@ public final class VoxyLods {
             long room = channel.bytesBeforeUnwritable();
             long pending = channel.config().getWriteBufferHighWaterMark() - room;
             return room >= WRITE_HEADROOM && pending <= MAX_PENDING_BYTES;
-        }
-
-        void diagSecond(String name, int latencyMs) {
-            int chunks = diagChunks;
-            long sentBytes = diagBytes;
-            diagChunks = 0;
-            diagBytes = 0;
-            if (chunks == 0 && queue.isEmpty() && stock.isEmpty()) return;
-            LodDiag.log("srv sec player=%s latencyMs=%d queue=%d/%dKiB stock=%dKiB inFlight=%dKiB window=%dKiB sentChunks=%d sentKiB=%d dropped=%d",
-                    name, latencyMs, queue.size(), bytes >> 10, stockBytes.get() >> 10, diagInFlight >> 10, diagWindow >> 10, chunks, sentBytes >> 10, dropped);
         }
 
         /** How many more LSS-overwritten chunks the player can report ({@link #stale}): {@link #STALE_PER_SECOND} per second. */
@@ -499,10 +463,7 @@ public final class VoxyLods {
                 viewer.clear();
             }
             levels.add(dim);
-            if (server.getTickCount() % 20 == 0) {
-                viewer.staleBudget = STALE_PER_SECOND;
-                if (LodDiag.ON) viewer.diagSecond(p.getGameProfile().getName(), p.connection.latency());
-            }
+            if (server.getTickCount() % 20 == 0) viewer.staleBudget = STALE_PER_SECOND;
             viewer.drain();
         }
         long now = server.getTickCount();

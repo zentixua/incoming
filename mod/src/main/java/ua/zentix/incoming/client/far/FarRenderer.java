@@ -50,10 +50,10 @@ public final class FarRenderer {
      * sources get visibility probes for their glare and veil ({@code probes}).
      */
     public static void collect(FarView view, FxQuads out, FxLights lights, SourceProbes probes, float direct) {
-        // smoke plans off the client thread (-Dincoming.smoke.inline=true: on it, as before, for comparison)
+        // smoke plans off the client thread
         if (!smokePlanner && !ua.zentix.incoming.client.fx.layer.FxViews.secondary()) {
             smokePlanner = true;
-            if (!Boolean.getBoolean("incoming.smoke.inline")) SmokeRibbons.planner(SmokeRibbons.worker());
+            SmokeRibbons.planner(SmokeRibbons.worker());
         }
         SPRITES.begin(view, out, probes, direct);
         if (scenarioHidden) {

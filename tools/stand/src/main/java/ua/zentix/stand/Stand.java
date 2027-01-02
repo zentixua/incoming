@@ -26,7 +26,6 @@ public final class Stand {
 
     public Stand() {
         Path game = FMLPaths.GAMEDIR.get();
-        DiagSwitches.apply();
         if (Boolean.getBoolean("stand.observe")) {
             try {
                 Path root = Files.createDirectories(game.resolve("stand-observe"));

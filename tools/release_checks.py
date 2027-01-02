@@ -2,9 +2,11 @@
 """Release preflight, store configuration and production jar checks (no game launch)."""
 import argparse
 import io
+import json
 import os
 from pathlib import Path
 import re
+import struct
 import subprocess
 import tomllib
 import zipfile
@@ -27,6 +29,107 @@ def properties(root=ROOT):
                 if "=" in line and not line.lstrip().startswith("#"))
 
 
+def constants(data):
+    """Members a class file refers to ("java/lang/System.exit") and its texts, from its constant pool."""
+    pool, at, index, count = {}, 10, 1, struct.unpack_from(">H", data, 8)[0]
+    sizes = {3: 5, 4: 5, 5: 9, 6: 9, 7: 3, 8: 3, 9: 5, 10: 5, 11: 5, 12: 5, 15: 4, 16: 3, 17: 5, 18: 5, 19: 3, 20: 3}
+    while index < count:
+        tag = data[at]
+        if tag == 1:
+            size = struct.unpack_from(">H", data, at + 1)[0]
+            pool[index] = tag, data[at + 3:at + 3 + size].decode("utf-8", "replace")
+            at += 3 + size
+        else:
+            if tag not in sizes:
+                raise ValueError(f"Not a class file: constant of kind {tag}")
+            pool[index] = (tag, *struct.unpack_from(">HH" if sizes[tag] == 5 else ">H", data, at + 1))
+            at += sizes[tag]
+        index += 2 if tag in (5, 6) else 1  # a long or a double takes two places
+    members = {f"{pool[pool[entry[1]][1]][1]}.{pool[pool[entry[2]][1]][1]}" for entry in pool.values() if entry[0] in (9, 10, 11)}
+    return members, {pool[entry[1]][1] for entry in pool.values() if entry[0] in (7, 8)}
+
+
+OURS = "ua/zentix/incoming/"
+# META-INF/CONTENTS.txt says the mod does none of this
+NEVER = re.compile(r"java/net/|java/nio/channels/\w*Socket|io/netty/bootstrap/|javax/net/"
+                   r"|java/lang/Process|java/lang/Runtime\.(exec|load|loadLibrary|addShutdownHook|halt|exit)\b"
+                   r"|java/lang/System\.(load|loadLibrary|exit|getenv|getProperty|getProperties|setProperty)\b"
+                   r"|java/lang/StackWalker|java/lang/Thread\.get(AllStackTraces|StackTrace)\b|/proc/|org/lwjgl/glfw/GLFW\.glfwGet(Key|MouseButton)\b"
+                   r"|java/lang/(Boolean\.getBoolean|Integer\.getInteger|Long\.getLong)\b"
+                   r"|(sun|jdk/internal)/misc/|java/lang/instrument/|javax/script/|java/io/ObjectInputStream|java/util/Base64"
+                   r"|java/security/|javax/crypto/|java/awt/|[\w/$]+\.(defineClass|defineHiddenClass|privateLookupIn)\b"
+                   r"|net/minecraft/client/User\.|net/minecraft/client/KeyboardHandler\.[gs]etClipboard")
+# It says only these classes do this
+ONLY = {
+    "writes files": (re.compile(r"java/nio/file/Files\.(new(Output|Byte)|write|move|copy|delete|create)"
+                                r"|java/io/(FileOutputStream|FileWriter|PrintWriter|PrintStream|RandomAccessFile|File)\.|java/nio/channels/FileChannel"
+                                r"|[\w/$]+NativeImage\.write"),
+                     {"client/map/LssTerrain", "legacy/OldNamespace"}),
+    "opens private members": (re.compile(r"[\w/$]+\.(setAccessible|trySetAccessible|getDeclared\w+)$"),
+                              {"client/render/VoxyDepth", "client/sound/SoundFilters$Spr"}),
+    "finds classes by name": (re.compile(r"java/lang/Class\.forName$|[\w/$]*ClassLoader\.loadClass$"),
+                              {"client/VoxyIngest", "client/map/VoxyTerrain$Access", "client/render/VoxyDepth", "compat/FlashbackReplay",
+                               "client/sound/SoundFilters$Spr", "compat/DynamicLights"}),
+    "asks whether a key is down": (re.compile(r"com/mojang/blaze3d/platform/InputConstants\.isKeyDown$"), {"client/screen/NuclearReviewScreen"}),
+    "stands in the network pipeline": (re.compile(r"io/netty/channel/ChannelPipeline\.(add|replace)"), {"compat/ReplayMaterialDelivery"}),
+    "asks Java's management interface": (re.compile(r"java/lang/management/ManagementFactory\."),
+                                         {"nuclear/world/HeapWatch", "nuclear/world/RuinWorkers", "work/ChunkLoadPace"}),
+}
+KINDS = (".class", ".json", ".png", ".ogg", ".obj", ".mtl", ".fsh", ".vsh", ".glsl", ".txt", ".toml", ".cfg", ".MF")
+KNOWN = {"LICENSE"}
+
+
+def open_contents(jar):
+    """The jar holds what META-INF/CONTENTS.txt says and no more."""
+    contents = jar.read("META-INF/CONTENTS.txt").decode()
+    done = {what: set() for what in ONLY}
+    for name in jar.namelist():
+        if name.endswith("/") or name.startswith("META-INF/jarjar/"):
+            continue
+        if name not in KNOWN and not name.endswith(KINDS):
+            raise ValueError(f"A kind of file CONTENTS.txt does not tell of: {name}")
+        if not name.endswith(".class"):
+            continue
+        if not name.startswith(OURS):
+            raise ValueError(f"A class of somebody else: {name}")
+        members, texts = constants(jar.read(name))
+        for used in sorted(members | texts):
+            if NEVER.match(used):
+                raise ValueError(f"CONTENTS.txt says the mod does not do it: {used} in {name}")
+            for what, (rule, _) in ONLY.items():
+                if rule.match(used):
+                    done[what].add(name[len(OURS):-len(".class")])
+    for what, (_, told) in ONLY.items():
+        if done[what] != told:
+            raise ValueError(f"CONTENTS.txt and the jar differ in what {what}: in the jar only {sorted(done[what] - told)}, "
+                             f"in the text only {sorted(told - done[what])}")
+        untold = [name for name in told if name.partition("$")[0].rpartition("/")[2] not in contents and what != "writes files"]
+        if untold:
+            raise ValueError(f"CONTENTS.txt does not name what {what}: {untold}")
+    mixins = [json.loads(jar.read(name)) for name in jar.namelist() if name.endswith(".mixins.json")]
+    if sum(len(config.get("mixins", [])) + len(config.get("client", [])) for config in mixins) != 4 or "Four, each with its reason" not in contents:
+        raise ValueError("CONTENTS.txt says four mixins")
+
+
+def manifest(jar, version):
+    """META-INF/MANIFEST.MF tells the version, the source and the commit."""
+    lines = dict(line.split(": ", 1) for line in jar.read("META-INF/MANIFEST.MF").decode().replace("\r\n ", "").splitlines() if ": " in line)
+    if lines.get("Implementation-Version") != version or lines.get("Implementation-URL") != "https://github.com/zentixua/incoming" \
+            or not lines.get("Implementation-Vendor"):
+        raise ValueError(f"Unexpected manifest: {lines}")
+    if not re.fullmatch(r"[0-9a-f]{40}", lines.get("Source-Commit", "")):
+        raise ValueError("The manifest does not name the commit")
+
+
+def check_commit(path, commit):
+    """The jar about to be released names the released commit, as META-INF/CONTENTS.txt promises."""
+    with zipfile.ZipFile(path) as jar:
+        text = jar.read("META-INF/MANIFEST.MF").decode().replace("\r\n ", "").splitlines()
+    if f"Source-Commit: {commit}" not in text:
+        raise ValueError(f"The jar was not built from {commit}: {[line for line in text if line.startswith('Source-Commit')]}")
+    print(f"Jar commit: PASS ({commit})")
+
+
 def check_jar(path, version=None):
     with zipfile.ZipFile(path) as jar:
         names = jar.namelist()
@@ -35,7 +138,7 @@ def check_jar(path, version=None):
                or re.search(r"ua/zentix/incoming/(gametest|scenario|rig|stress)/", name)]
         if bad:
             raise ValueError(f"Development or source files in production jar: {bad}")
-        for name in ("LICENSE", "META-INF/LICENSE-FastNoiseLite.txt", "META-INF/ASSET-NOTICES.txt",
+        for name in ("LICENSE", "META-INF/LICENSE-FastNoiseLite.txt", "META-INF/ASSET-NOTICES.txt", "META-INF/CONTENTS.txt",
                      "incoming.png", "assets/incoming/sounds/credits.txt"):
             if name not in names:
                 raise ValueError(f"Missing jar resource: {name}")
@@ -56,6 +159,8 @@ def check_jar(path, version=None):
         with zipfile.ZipFile(io.BytesIO(jar.read(nested[0]))) as companion:
             if "LICENSE" not in companion.namelist():
                 raise ValueError("Missing sable-companion license")
+        open_contents(jar)
+        manifest(jar, mod["version"])
     print(f"Production jar contents and metadata: PASS ({Path(path).name})")
 
 
@@ -122,6 +227,9 @@ def main():
     jar = sub.add_parser("jar")
     jar.add_argument("path", type=Path)
     jar.add_argument("--version")
+    commit = sub.add_parser("commit")
+    commit.add_argument("path", type=Path)
+    commit.add_argument("sha")
     config = sub.add_parser("stores")
     config.add_argument("step", choices=("draft", "submit", "release"))
     sub.add_parser("preflight")
@@ -129,6 +237,8 @@ def main():
     args = parser.parse_args()
     if args.command == "jar":
         check_jar(args.path, args.version)
+    elif args.command == "commit":
+        check_commit(args.path, args.sha)
     elif args.command == "stores":
         modrinth, curseforge = store_config(args.step)
         for name, enabled in (("Modrinth", modrinth), ("CurseForge", curseforge)):

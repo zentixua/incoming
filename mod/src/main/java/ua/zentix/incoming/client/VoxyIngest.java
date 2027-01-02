@@ -16,7 +16,6 @@ import ua.zentix.incoming.client.lod.LodRefreshHints;
 import ua.zentix.incoming.compat.LodSections;
 import ua.zentix.incoming.compat.HandleFailures;
 import ua.zentix.incoming.net.C2S;
-import ua.zentix.incoming.net.LodDiag;
 import ua.zentix.incoming.net.S2C;
 
 import java.lang.invoke.MethodHandle;
@@ -117,22 +116,6 @@ public final class VoxyIngest {
         }
     }
 
-    /** {@link LodDiag}: bytes and {@code rawIngest} time of the current batch (network thread). */
-    private static long diagBytes, diagIngestNanos;
-
-    static void diagReset() {
-        diagBytes = 0;
-        diagIngestNanos = 0;
-    }
-
-    static long diagBytes() {
-        return diagBytes;
-    }
-
-    static long diagIngestNanos() {
-        return diagIngestNanos;
-    }
-
     /** World login: tell the server whether to send chunks. */
     static void login() {
         reset();
@@ -149,7 +132,6 @@ public final class VoxyIngest {
             ingested = level;
             HINTS.begin(level);
         }
-        long diagStart = LodDiag.ON ? System.nanoTime() : 0;
         try {
             Object world = of.invoke((Level) level);
             if (world == null) return;
@@ -158,10 +140,6 @@ public final class VoxyIngest {
                 if (!ok) return;
             }
             HINTS.remember(level, ChunkPos.asLong(p.x(), p.z()));
-            if (LodDiag.ON) {
-                diagBytes += p.sections().length;
-                diagIngestNanos += System.nanoTime() - diagStart;
-            }
         } catch (LinkageError e) {
             broken = true;
             Incoming.LOG.warn("Voxy: rawIngest no longer matches ({}) — strike damage far away shows in Voxy only when you get there", e.toString());

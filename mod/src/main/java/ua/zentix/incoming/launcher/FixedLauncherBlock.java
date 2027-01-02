@@ -116,7 +116,7 @@ public class FixedLauncherBlock extends BaseEntityBlock {
                                               BlockHitResult hit) {
         if (stack.getItem() instanceof DesignatorItem) {
             if (player instanceof ServerPlayer sp && level.getBlockEntity(pos) instanceof FixedLauncherBlockEntity be) {
-                sp.displayClientMessage(LauncherLinks.toggle(sp, stack, be), true);
+                if (LauncherLinks.begins(sp, pos)) sp.displayClientMessage(LauncherLinks.toggle(sp, stack, be), true);
             }
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }

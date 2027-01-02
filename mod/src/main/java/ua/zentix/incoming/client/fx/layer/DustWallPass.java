@@ -51,14 +51,11 @@ public final class DustWallPass {
     private static final float HISTORY = 0.1f;
     /** An eye that moved farther than this between frames (teleport) restarts the history, blocks. */
     private static final double JUMP = 64;
-    /** Diagnostics: {@code -Dincoming.dustwall.history=false} lays each frame's march without the history. */
-    private static final boolean HISTORY_ON = !"false".equals(System.getProperty("incoming.dustwall.history"));
     /**
      * Table nodes ({@code DW_NODES}): arrival is read between nodes linearly, and 1 Mt reaches 26 km; at 128 nodes the wall
      * starts within 0.03 s of the game front's arrival anywhere (DustWallInputsTest), well inside its 0.12 s rise.
      */
     public static final int NODES = 128;
-    private static final Integer FORCED_DIV = Integer.getInteger("incoming.dustwall.div");
     static final GpuTimer GPU = new GpuTimer();
     /** The pass by part: the march, the atlas pack, the temporal resolve. */
     static final GpuTimer GPU_MARCH = new GpuTimer(), GPU_PACK = new GpuTimer(), GPU_RESOLVE = new GpuTimer();
@@ -265,16 +262,10 @@ public final class DustWallPass {
         // once only the haze level is left (no dust younger than its fade's end anywhere on the table), a quarter of the rays:
         // the haze's light and shape are smooth at that scale (no visible difference), the young level's not
         if (hazeOnly) divisor *= 2;
-        if (DustWallDiag.div > 0) divisor = DustWallDiag.div;
         // the ladder's window must not mix frames at both divisors (its estimate scales by this rung's samples)
         if (hazeOnly != preparedHazeOnly) {
             preparedHazeOnly = hazeOnly;
             detail.restart();
-        }
-        if (FORCED_DIV != null) {
-            // A diagnostic override can request finer sampling only while the controller is at the chosen setting.
-            int minimum = detail.floored || detail.level > detail.ceiling ? divisor : 1;
-            divisor = Math.clamp(FORCED_DIV, minimum, 16);
         }
         return targets(FxViews.width(mc.getMainRenderTarget().width), FxViews.height(mc.getMainRenderTarget().height), divisor);
     }
@@ -306,7 +297,7 @@ public final class DustWallPass {
         float dx = f.eye[0] - PREVIOUS_EYE[0], dy = f.eye[1] - PREVIOUS_EYE[1], dz = f.eye[2] - PREVIOUS_EYE[2];
         // the same detonation, its clock running on (not a replay seek), the eye not teleported
         float since = f.eye[3] - previousTime;
-        boolean past = !warming && HISTORY_ON && DustWallDiag.history && history && !transientView() && f.source == previousSource && since >= 0 && since < f.clockJump
+        boolean past = !warming && history && !transientView() && f.source == previousSource && since >= 0 && since < f.clockJump
                 && dx * dx + dy * dy + dz * dz < JUMP * JUMP;
         VIEW_PROJECTION.set(projection).mul(view);
         VIEW_PROJECTION.invert(INVERSE);
@@ -326,8 +317,7 @@ public final class DustWallPass {
             m.safeGetUniform("PallForward").set(FORWARD.x, FORWARD.y, FORWARD.z);
             m.safeGetUniform("DwDiv").set((float) div);
             m.safeGetUniform("DwInterleave").set(builtInterleave ? 1f : 0f, (float) (frame & 1), (float) width, 0f);
-            m.safeGetUniform("DwProbe").set(DustWallDiag.probe == -1 && !DustWallDiag.split ? -9f : (float) (DustWallDiag.probe + 1));
-            m.safeGetUniform("DwFrame").set(DustWallDiag.freeze ? 0f : (float) (frame % 4096), (float) step.wallSteps());
+            m.safeGetUniform("DwFrame").set((float) (frame % 4096), (float) step.wallSteps());
             // every source's table, terrain and material tiles and frame inputs; the outdoor-air window: the dust lies on the
             // local ground, never indoors
             uploadSources(f, warming);
@@ -335,9 +325,8 @@ public final class DustWallPass {
             RenderSystem.setShaderTexture(3, groundAtlas);
             RenderSystem.setShaderTexture(4, materialAtlas);
             if (PallPass.submits(m, warming)) OpenAir.bind(m, true, warming);
-            if (!DustWallDiag.openAir) m.safeGetUniform("PallOpenAt").set(0f, 0f, 0f, 0f);
             m.safeGetUniform("DwSourceCount").set((float) (warming ? 1 : f.count));
-            boolean terrain = !warming && terrainUploaded && DustWallDiag.terrain;
+            boolean terrain = !warming && terrainUploaded;
             m.safeGetUniform("DwTerrain0").set(f.terrain0[0], f.terrain0[1], terrain ? f.terrain0[2] : 0f, f.terrain0[3]);
             m.safeGetUniform("DwTerrain1").set(f.terrain1[0], f.terrain1[1], terrain ? f.terrain1[2] : 0f, f.terrain1[3]);
             m.safeGetUniform("DwSlotsA").set(SLOT_OF[0], SLOT_OF[1], SLOT_OF[2], SLOT_OF[3]);
@@ -365,11 +354,6 @@ public final class DustWallPass {
             int part = warming ? -1 : GPU_MARCH.begin();
             fullScreen(m, () -> Uniform.uploadInteger(Uniform.glGetUniformLocation(m.getId(), "DwNoise"), NOISE_UNIT), true, warming);
             GPU_MARCH.end(part);
-            String sweepTo = DustWallDiag.sweep;
-            if (sweepTo != null && !warming) {
-                DustWallDiag.sweep = null;
-                sweep(m, sweepTo);
-            }
             PallPass.stamp(timing, 6);
             // Pack the three simultaneous outputs into one atlas. The thirds share
             // temporal weights, and all readers need only one texture unit.
@@ -400,7 +384,6 @@ public final class DustWallPass {
                 r.safeGetUniform("DwDiv").set((float) div);
                 r.safeGetUniform("DwInterleave").set(builtInterleave ? 1f : 0f, (float) (frame & 1), 0f, 0f);
                 r.safeGetUniform("DwLow").set((float) width, (float) height);
-                r.safeGetUniform("DwDiag").set(DustWallDiag.clampWidth, DustWallDiag.reprojection ? 0f : 1f);
                 r.safeGetUniform("DwPrevDiv").set((float) historyDiv[latest]);
                 r.safeGetUniform("DwReproject").set(dx, dy, dz, past ? 1f : 0f);
                 r.safeGetUniform("DwHistory").set(HISTORY, f.layerTop - f.eye[1]);
@@ -414,12 +397,6 @@ public final class DustWallPass {
                 previousTime = f.eye[3];
                 history = !warming;
                 if (!warming) frame++;
-                if (DIAG && !warming) readBack();
-                String dumpTo = DustWallDiag.dump;
-                if (dumpTo != null && !warming) {
-                    DustWallDiag.dump = null;
-                    dump(dumpTo);
-                }
             }
         } finally {
             GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, main);
@@ -601,7 +578,7 @@ public final class DustWallPass {
         if (lattice < 0) lattice = lattice();
         int program = march.getId();
         boolean sameFrame = w == fullW && h == fullH && program == marchId;
-        boolean il = !transientView() && DustWallDiag.interleave;
+        boolean il = !transientView();
         boolean sameMarch = target >= 0 && sameFrame && d == div && il == builtInterleave;
         if (sameMarch && historyDiv[1 - latest] == d) return true;
         PallPass.note(String.format(java.util.Locale.ROOT, "dust targets %dx%d div %d (was %d)", lw, lh, d, div));
@@ -805,104 +782,6 @@ public final class DustWallPass {
         }
     }
 
-    private static final boolean DIAG = Boolean.getBoolean("incoming.nukeDiag");
-    private static long lastRead;
-    private static String channel = "none yet";
-
-    /**
-     * A1 readback (only under {@code incoming.nukeDiag}, at most once a second: a synchronous read): the ground-dust channel of
-     * the wave's last resolved image, its first third (light, transmittance): the share of its pixels with opacity above 0.01,
-     * their mean and the largest opacity.
-     */
-    private static void readBack() {
-        long now = net.minecraft.Util.getMillis();
-        if (now - lastRead < 1000) return;
-        lastRead = now;
-        int read = GlStateManager._getInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
-        java.nio.FloatBuffer px = MemoryUtil.memAllocFloat(width * height * 4);
-        try {
-            GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, HISTORY_FBO[latest]);
-            GL11.glReadPixels(0, 0, width, height, GL11.GL_RGBA, GL11.GL_FLOAT, px);
-            int covered = 0;
-            double sum = 0, max = 0;
-            for (int i = 0; i < width * height; i++) {
-                double a = 1 - px.get(4 * i + 3);
-                if (!(a > 0.01)) continue;
-                covered++;
-                sum += a;
-                max = Math.max(max, a);
-            }
-            channel = String.format(java.util.Locale.ROOT, "cover %.2f %% (opacity > 0.01), mean %.3f, max %.3f",
-                    100.0 * covered / Math.max(width * height, 1), covered > 0 ? sum / covered : 0, max);
-        } finally {
-            GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, read);
-            MemoryUtil.memFree(px);
-        }
-    }
-
-    /**
-     * Diagnostics ({@link DustWallDiag#dump}): this frame's march outputs (light, depth span, interval split at the march
-     * lattice, packed two to a column pair while interleaved) and the resolved atlas (three thirds), as little-endian RGBA
-     * float32 files {@code <prefix>_<name>.f32} with their sizes and the frame's lattice in {@code <prefix>_dw.json}.
-     */
-    private static void dump(String prefix) {
-        write(prefix, new int[][] {{target, marchW, height}, {bounds, marchW, height}, {split, marchW, height}, {HISTORY_TEX[latest], 3 * width, height}},
-                new String[] {"march", "span", "split", "atlas"});
-        try {
-            java.nio.file.Files.writeString(java.nio.file.Path.of(prefix + "_dw.json"), String.format(java.util.Locale.ROOT,
-                    "{\"march\": [%d, %d], \"atlas\": [%d, %d], \"div\": %d, \"interleave\": %b, \"parity\": %d, \"frame\": %d, \"history\": %b, \"full\": [%d, %d]}",
-                    marchW, height, 3 * width, height, div, builtInterleave, (frame - 1) & 1, frame - 1, history && DustWallDiag.history, fullW, fullH));
-            Incoming.LOG.info("Nuclear dust wave: diagnostic targets written to {}_*.f32 (div {}, interleave {})", prefix, div, builtInterleave);
-        } catch (java.io.IOException e) {
-            Incoming.LOG.warn("Nuclear dust wave: diagnostic targets not written to {}", prefix, e);
-        }
-    }
-
-    /**
-     * Diagnostics ({@link DustWallDiag#sweep}): this frame's march again once per occupied sample k with the probe on, each pass's
-     * three targets written as {@code <prefix>_p<k>_{march,span,split}.f32}, then the march once more as drawn (the frame's
-     * picture). All passes see the same inputs, so every record walks the same ray.
-     */
-    private static void sweep(ShaderInstance m, String prefix) {
-        int n = Math.max(1, DustWallDiag.sweepSamples);
-        for (int k = 0; k <= n; k++) {
-            m.safeGetUniform("DwProbe").set(k == n ? (float) (DustWallDiag.probe + 1) : (float) (k + 1));
-            fullScreen(m, () -> Uniform.uploadInteger(Uniform.glGetUniformLocation(m.getId(), "DwNoise"), NOISE_UNIT), true, false);
-            if (k < n) {
-                write(prefix + "_p" + k, new int[][] {{target, marchW, height}, {bounds, marchW, height}, {split, marchW, height}},
-                        new String[] {"march", "span", "split"});
-            }
-        }
-        Incoming.LOG.info("Nuclear dust wave: probe sweep of {} samples written to {}_p*_*.f32", n, prefix);
-    }
-
-    private static void write(String prefix, int[][] parts, String[] names) {
-        try {
-            java.nio.file.Path base = java.nio.file.Path.of(prefix);
-            java.nio.file.Files.createDirectories(base.toAbsolutePath().getParent());
-            for (int i = 0; i < parts.length; i++) {
-                int w = parts[i][1], h = parts[i][2];
-                java.nio.FloatBuffer px = MemoryUtil.memAllocFloat(w * h * 4);
-                try {
-                    GlStateManager._bindTexture(parts[i][0]);
-                    GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, GL11.GL_FLOAT, px);
-                    java.nio.ByteBuffer out = java.nio.ByteBuffer.allocate(w * h * 16).order(java.nio.ByteOrder.LITTLE_ENDIAN);
-                    out.asFloatBuffer().put(px);
-                    java.nio.file.Files.write(java.nio.file.Path.of(prefix + "_" + names[i] + ".f32"), out.array());
-                } finally {
-                    MemoryUtil.memFree(px);
-                }
-            }
-        } catch (java.io.IOException | RuntimeException e) {
-            Incoming.LOG.warn("Nuclear dust wave: diagnostic targets not written to {}", prefix, e);
-        }
-    }
-
-    /** The A1 readback's last result ({@link #readBack}). */
-    public static String channel() {
-        return channel;
-    }
-
     /** Forget the failure and the history (shaders reloaded; GL objects stay, the context outlives them). */
     public static void reset() {
         failed = false;
@@ -928,7 +807,7 @@ public final class DustWallPass {
     /** The pass's state for the timing log: resolution, step cap, history. */
     public static String describe() {
         return String.format(java.util.Locale.ROOT, "1/%d (preset 1/%d), march %.3f pack %.3f resolve %.3f ms, history %s, frame %d", div, baseDiv,
-                GPU_MARCH.lastMean, GPU_PACK.lastMean, GPU_RESOLVE.lastMean, history && HISTORY_ON ? "on" : "off", frame);
+                GPU_MARCH.lastMean, GPU_PACK.lastMean, GPU_RESOLVE.lastMean, history ? "on" : "off", frame);
     }
 
     /** No dust wave this frame in this view: its next one starts its history afresh. */

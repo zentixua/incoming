@@ -14,3 +14,27 @@ of Minecraft; no game executable or complete resource pack is included.
 Minecraft content remains subject to Minecraft's terms:
 https://www.minecraft.net/en-us/eula
 https://www.minecraft.net/en-us/usage-guidelines
+
+Fireball and flame images
+
+assets/incoming/textures/fx/particle/fireball_*.png and fireballv_*.png are
+rendered from the "Gasoline Explosion" simulation by JangaFX, flame_*.png and
+flamev_*.png from its "Small Campfire" simulation. Both are CC0:
+https://jangafx.com/software/embergen/download/free-vdb-animations/
+
+Other assets
+
+assets/incoming/textures/fx/nukeball.png is Incoming's own gas simulation, made
+in Blender by tools/bake_fx/bake.py. The remaining textures and the weapon and
+block models are drawn by Incoming's own scripts, tools/gen_*.py. Both are by
+ZentixUA, GPL-3.0-only.
+Sounds: authors, sources and licenses in assets/incoming/sounds/credits.txt.
+
+Libraries
+
+FastNoiseLite by Jordan Peck and contributors, MIT:
+META-INF/LICENSE-FastNoiseLite.txt. sable-companion by RyanHCode and Ocelot, MIT:
+license inside the nested jar.
+
+Not an official Minecraft product. Not approved by or associated with Mojang
+or Microsoft.

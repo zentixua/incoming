@@ -11,6 +11,8 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.GameShuttingDownEvent;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.ServerCacheKey;
@@ -29,10 +31,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
@@ -50,7 +53,7 @@ import java.util.zip.GZIPOutputStream;
  * <p>
  * LSS client remembers received chunks (its own disk timestamp cache), requesting only changes on next login:
  * subscribers store received data themselves (Voxy in its database). Columns are therefore stored on disk too,
- * {@code incoming/lss-terrain/<server>/<dimension>.bin} in the game folder, every {@link #SAVE_TICKS} ticks if anything
+ * {@code incoming/lss-terrain/<server>/world-<seed hash>/<dimension>.bin} in the game folder, every {@link #SAVE_TICKS} ticks if anything
  * arrived, and on world exit. No file (LSS installed before the mod or file lost) leaves distant terrain empty until
  * the server sends chunks again: {@code /lss clearcache} requests everything anew.
  * <p>
@@ -112,19 +115,8 @@ final class LssTerrain implements TerrainSource {
     private static final ExecutorService io = Executors.newSingleThreadExecutor(
             new ThreadFactoryBuilder().setNameFormat("Incoming LSS terrain").setDaemon(true).setPriority(Thread.MIN_PRIORITY).build());
 
-    static {
-        // Game closed while in a world: save data received since the last write before JVM exit (writer is a daemon;
-        // otherwise the write would stop while LSS timestamps remained, leaving holes until /lss clearcache).
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            flush();
-            io.shutdown();
-            try {
-                if (!io.awaitTermination(30, TimeUnit.SECONDS)) Incoming.LOG.warn("LOD Server Support: map terrain not saved in 30 s at exit");
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-        }, "Incoming LSS terrain save"));
-    }
+    /** The game is closing ({@link #onClosing}): leaving the world now waits for its save. Game thread. */
+    private static boolean closing;
     private static int ticks;
     private static volatile boolean coarsening;
     /** Subscriber while LSS API matches the build; null if disabled ({@link #disable}). */
@@ -154,6 +146,31 @@ final class LssTerrain implements TerrainSource {
         };
         LSSApi.registerColumnConsumer(c);
         consumer = c;
+        NeoForge.EVENT_BUS.addListener((GameShuttingDownEvent e) -> onClosing());
+    }
+
+    /**
+     * The player closes the game. NeoForge says so before the client leaves its world, and the client leaves it before the process
+     * ends, so {@link #flush} saves as at any exit from a world, but waits for the file (the writer is a daemon thread: the write
+     * would stop while LSS keeps its timestamps, leaving holes until {@code /lss clearcache}). Here only the save of a world left
+     * a moment ago may still be running. A crash or a killed process loses what arrived since the last timed save.
+     */
+    private static void onClosing() {
+        closing = true;
+        awaitWrites();
+    }
+
+    /** Waits for the file thread to finish everything given to it, 30 s at most. */
+    private static void awaitWrites() {
+        try {
+            io.submit(() -> {}).get(30, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (TimeoutException e) {
+            Incoming.LOG.warn("LOD Server Support: map terrain not saved in 30 s at exit");
+        } catch (ExecutionException e) {
+            Incoming.LOG.warn("LOD Server Support: map terrain not saved at exit", e);
+        }
     }
 
     /**
@@ -242,7 +259,7 @@ final class LssTerrain implements TerrainSource {
             }
             return worlds.computeIfAbsent(seed + "/" + dimension.location(), k -> {
                 World w = new World(now, seed, dimension);
-                submit(() -> load(w));
+                io.execute(() -> load(w));
                 return w;
             });
         }
@@ -307,32 +324,21 @@ final class LssTerrain implements TerrainSource {
         }
     }
 
-    /**
-     * Submit work to the file thread. JVM exiting (shutdown hook closed the thread while tick or LSS thread still runs)
-     * means no task needed: the hook already wrote everything present.
-     */
-    private static void submit(Runnable task) {
-        try {
-            io.execute(task);
-        } catch (RejectedExecutionException e) {
-            // Game exit.
-        }
-    }
-
-    /** Under the {@link #worlds} lock: all worlds to disk (background) and out of memory. No writes accepted after JVM exit. */
+    /** Under the {@link #worlds} lock: all worlds to disk (background) and out of memory. */
     private static void flushLocked() {
         for (World w : worlds.values()) {
-            submit(() -> save(w));
+            io.execute(() -> save(w));
         }
         worlds.clear();
     }
 
-    /** World exit: received data to disk, memory released. */
+    /** World exit: received data to disk, memory released; while the game closes, done only when the data is on disk. */
     static void flush() {
         synchronized (worlds) {
             flushLocked();
             server = null;
         }
+        if (closing) awaitWrites();
     }
 
     /**
@@ -343,7 +349,7 @@ final class LssTerrain implements TerrainSource {
         ticks++;
         if (ticks % SAVE_TICKS == 0) {
             synchronized (worlds) {
-                for (World w : worlds.values()) submit(() -> save(w));
+                for (World w : worlds.values()) io.execute(() -> save(w));
             }
         }
         if (ticks % COARSEN_TICKS != 0 || coarsening) return;
@@ -351,7 +357,7 @@ final class LssTerrain implements TerrainSource {
             for (World w : worlds.values()) {
                 if (w.store.fullChunks() <= FULL_LIMIT && w.store.chunks() <= TOTAL_LIMIT) continue;
                 coarsening = true;
-                submit(() -> {
+                io.execute(() -> {
                     try {
                         w.store.coarsen(playerX, playerZ, FULL_LIMIT, FULL_KEEP);
                         w.store.trim(playerX, playerZ, TOTAL_LIMIT, TOTAL_KEEP);

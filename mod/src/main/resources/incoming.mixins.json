@@ -5,17 +5,9 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "level.BlockEntityTickerRemovalMixin",
-    "net.PlayerChunkSenderMixin",
-    "sable.SubLevelSplitGuardMixin"
+    "net.PlayerChunkSenderMixin"
   ],
   "injectors": {
     "defaultRequire": 0
-  },
-  "client": [
-    "client.ClientTimerMixin",
-    "client.NeoServerTimeMixin",
-    "client.ServerTimeMixin",
-    "level.ClientBlockChangeMixin",
-    "xaero.BlockTextureColorLockMixin"
-  ]
+  }
 }

@@ -49,7 +49,6 @@ import ua.zentix.incoming.target.Target;
 import ua.zentix.incoming.target.TargetPicker;
 import ua.zentix.incoming.target.TargetTracker;
 import ua.zentix.incoming.util.Terrain;
-import ua.zentix.incoming.work.StallWatch;
 
 import java.lang.reflect.Field;
 import java.nio.file.Path;
@@ -817,25 +816,6 @@ public final class LifecycleGameTests {
     private static final int SALVO_DRAIN = 100;
     /** Deadline for checking a salvo on a busy server, tick. */
     private static final int SALVO_TIMEOUT = 2400;
-
-    /** The server thread stands at tick longer than 2 s ({@code StallWatch}): when it moves on, the stop line goes to the log. */
-    @GameTest(template = "range", timeoutTicks = 2000, batch = "stall_watch", skyAccess = true)
-    public static void longStallIsReported(GameTestHelper h) {
-        // observer's response - half a second after stopping: time limit - game
-        StrikeGameTests.gameSpeed(h);
-        int before = StallWatch.reported();
-        boolean[] stalled = {false};
-        h.onEachTick(() -> {
-            if (!stalled[0]) {
-                stalled[0] = true;
-                // parkNanos wakes up earlier (chunk tasks wake up the server thread): wait until the deadline in a loop
-                long deadline = System.nanoTime() + 3_000_000_000L, left;
-                while ((left = deadline - System.nanoTime()) > 0) LockSupport.parkNanos(left);
-                return;
-            }
-            if (StallWatch.reported() > before) h.succeed();
-        });
-    }
 
     /** Chunk in square {@code radius} around {@code c}, where blocks are ticking and the neighbor is not ready - or {@code null}. */
     private static String tickingNextToUnready(ServerLevel level, ChunkPos c, int radius) {

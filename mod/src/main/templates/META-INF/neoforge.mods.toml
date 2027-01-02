@@ -15,14 +15,21 @@ logoBlur = false
 credits = "Sound authors, sources and licenses: assets/incoming/sounds/credits.txt. Bundled: FastNoiseLite and sable-companion (MIT; license notices included). Minecraft-derived assets: META-INF/ASSET-NOTICES.txt."
 description = '''${mod_description}'''
 
-# Opens Channel.source, SoundManager.soundEngine and SoundEngine.instanceToChannel (OpenAL filtering: air,
-# obstacles, deafness), and ChunkMap.getChunks (all loaded chunks).
+# Members of the game the mod reads or calls directly: each line of the file has its reason beside it.
 [[accessTransformers]]
 file = "META-INF/accesstransformer.cfg"
 
-# Mixin configuration, including the Sable craft-splitting crash guard; that guard is inactive without Sable.
+# Four small hooks, each with its reason in its class. Two are crash guards for other mods, read only when that mod is installed.
 [[mixins]]
 config = "incoming.mixins.json"
+
+[[mixins]]
+config = "incoming.sable.mixins.json"
+requiredMods = ["sable"]
+
+[[mixins]]
+config = "incoming.xaerolib.mixins.json"
+requiredMods = ["xaerolib"]
 
 [[dependencies.${mod_id}]]
 modId = "neoforge"
@@ -124,3 +131,54 @@ reason = "Sides: an Open Parties and Claims party spots, shares the SAM and link
 versionRange = "[0.23.4,)"
 ordering = "NONE"
 side = "BOTH"
+
+# The mods below are optional and declared without a version limit: the mod looks for the classes it needs when the game
+# starts and goes on without that part if they differ (META-INF/CONTENTS.txt, "Reflection").
+
+# Voxy: its far terrain for the map, sight lines and depth of distant smoke; chunks a strike changed are handed to it.
+[[dependencies.${mod_id}]]
+modId = "voxy"
+type = "optional"
+reason = "Far terrain from Voxy for the map, sight lines and distant smoke; strike damage in its far terrain"
+ordering = "NONE"
+side = "CLIENT"
+
+# Flashback: effects follow the clock of the replay being played.
+[[dependencies.${mod_id}]]
+modId = "flashback"
+type = "optional"
+reason = "Replays: strikes in a Flashback recording follow its clock, also when seeking and exporting"
+ordering = "NONE"
+side = "CLIENT"
+
+# Iris: asked through its public API whether a shader pack is in use.
+[[dependencies.${mod_id}]]
+modId = "iris"
+type = "optional"
+reason = "Shader packs: the water decal asks Iris whether a pack is on"
+ordering = "NONE"
+side = "CLIENT"
+
+# Sound Physics Remastered: its filter for a sound is read, so that the mod's own filter keeps it.
+[[dependencies.${mod_id}]]
+modId = "sound_physics_remastered"
+type = "optional"
+reason = "Sound: its obstruction filter is kept on the mod's sounds"
+ordering = "NONE"
+side = "CLIENT"
+
+# LambDynamicLights: light carried by entities also lights the nuclear dust.
+[[dependencies.${mod_id}]]
+modId = "lambdynlights"
+type = "optional"
+reason = "Light of held torches on the nuclear dust"
+ordering = "NONE"
+side = "CLIENT"
+
+# Xaero's library (inside his maps): a lock around its block colour cache, which is not safe for two threads.
+[[dependencies.${mod_id}]]
+modId = "xaerolib"
+type = "optional"
+reason = "Crash guard: its block colour cache is used by one thread at a time"
+ordering = "NONE"
+side = "CLIENT"

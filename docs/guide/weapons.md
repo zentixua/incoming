@@ -73,7 +73,7 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   off in a plank roof; a brick or stone wall stops every body, which goes off in the wall. What the body went through
   breaks with the blast. This holds for every block by its material, whatever the building.
 - **Inside a room** the hot gases of the explosion keep pushing on every wall until they escape through windows and
-  doors. A Shahed that flies into a closed room blows the whole room out, the way a hit floor looks on real footage.
+  doors. A Shahed that flies into a closed room blows the whole room out.
   A room is the air around the charge under a roof or a ceiling, a cave or a bunker as much as a house: an empty
   window or door is a vent, not open air, so a room whose windows are already gone still holds the gases long enough.
   The air under an eave, a porch or a bridge is open along a whole side: the gases leave it at once, so it is no room.
@@ -130,7 +130,7 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   3-wide hole loses one brick, an 8-wide one a triangle three rows high); concrete holds as a beam. Natural ground stays as it is, and so does
   a build these spans could not hold even before the hit (a roof wider than about 12 blocks without columns, a floating
   platform): it loses only what the blast broke. A Shahed that
-  flies into a flat blows the flat out, and the storeys above usually still span it; a missile in the same flat takes
+  flies into a room blows the room out, and the floors above usually still span it; a missile in the same room takes
   out more wall than they can span, and the part of the building above comes down right after the blast, in its dust.
   A hit on a roof corner blows out the room under it; the rooms beyond its inner walls stand. Overlapping hits can bring a roof down together by
   cutting several points of its support. A fallen block lands at the foot as rubble of its own material, spread a
@@ -267,7 +267,7 @@ further away. At 1 the B-2 bomb falls for about 50 seconds after the drop, so it
 
 ![Shahed-136 in flight](img/weapon-shahed.jpg)
 
-A kamikaze drone: it takes off from a trailer next to you, flies with a loud engine buzz and dives at the end. Use it
+A one-way drone: it takes off from a trailer next to you, flies with a loud engine buzz and dives at the end. Use it
 on buildings and on moving targets. Its two-stroke engine has no muffler: on a quiet night it can be heard about 6 km away, by day about 3 km, long
 before it arrives. A SAM can shoot it down, so
 against air defense send a salvo or route it around. If a hill or building hides the target, the drone stays in cruise
@@ -429,7 +429,7 @@ over hills (Taylor and Lee 1984); the numbers are estimates. A projectile in fli
   torn up under it, rises a few hundred blocks as a grey-brown cloud on a column of dust from the ground.
 - **Cruise missile**: a bigger flash and a fuel ball about 34 blocks across that burns for about 2.7 seconds; the fuel left
   in the crater burns for about a quarter of an hour on about nine blocks. Its own charge gives little soot, so the smoke is mostly from the burning fuel,
-  with a lot of dust. The cloud is drawn grey-brown, as in footage of such strikes: the soot of the burning fuel is
+  with a lot of dust. The cloud is drawn grey-brown, tuned to look realistic: the soot of the burning fuel is
   drawn lighter than its own colour (a presentation choice, listed among the deviations).
 - **Grad**: a flash and a small grey-brown puff, no fuel ball: mostly dust, a little darker from the charge's smoke (an
   open blast burns nearly all its carbon; measured detonations leave about 1.5 % of it as soot). A salvo leaves a
@@ -550,8 +550,8 @@ moves, and you hear it rumble.
 In sufficiently humid air a white condensation shell appears briefly behind the pressure front, after the air expands
 and cools below its dew point. It evaporates as pressure recovers. Rain makes it much easier to see; dry air may give
 no shell. Its negative-phase history and outer extent are estimates. By day the cloud rises higher than at
-night, when cold air near the ground holds it down. A cloud stays visible for a time that grows with the charge, as in footage of real
-strikes: about 2 minutes for a Lancet or a Grad, 4.5 for a Shahed, 6.5 for a cruise missile, a little longer for a hit on stone or
+night, when cold air near the ground holds it down. A cloud stays visible for a time that grows with the charge, tuned to look
+realistic: about 2 minutes for a Lancet or a Grad, 4.5 for a Shahed, 6.5 for a cruise missile, a little longer for a hit on stone or
 a building. It thins out where it drifts and is never cut off at once; the low dust goes a little sooner. A burst in
 the air that lifts no dust from the ground is gone within a minute. The 256
 largest clouds on screen keep their own shape to the end. Within about half a kilometre of you, the clouds beyond them are

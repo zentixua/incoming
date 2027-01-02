@@ -99,7 +99,7 @@ ribbons and veil: `client-ribbons.md`.
 - Until adopted (`CloudModel.ready`) the event emits condensation, curtain and water only, holds no volume slot, and
   `life()`/`capLife()`/`groundLife()` are NaN: every `FarBlasts` read of dust or lives checks `ready`. Past
   `FarBlasts.DUST_DEADLINE_NANOS` (inside the 0.6 s slot fade-in) the client builds it, one a frame, oldest first
-  (`CloudModel.settleHere`). Inline with `-Dincoming.dust.inline=true` and in a Flashback export.
+  (`CloudModel.settleHere`). Inline in a Flashback export.
 - `CloudLaterTest`: bit-identical lives and clumps against the eager build, no off-thread terrain read, refused,
   cancelled and overdue builds. `FarBlasts.buildDescribe` reports ms per part, worst frame, worker ms, adoption wait,
   overdue. About 7 ms per blast stays on the client thread with no dominant part (relief read-ahead, air, handoff,

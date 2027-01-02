@@ -1,7 +1,7 @@
 ---
 paths:
   - "mod/src/main/java/ua/zentix/incoming/client/fx/layer/DustWallPass.java"
-  - "mod/src/main/java/ua/zentix/incoming/client/fx/layer/DustIntervals.java"
+  - "mod/src/test/java/ua/zentix/incoming/client/fx/layer/DustIntervals.java"
   - "mod/src/main/java/ua/zentix/incoming/client/nuclear/DustSources.java"
   - "mod/src/main/java/ua/zentix/incoming/client/nuclear/DustMaterialTiles.java"
   - "mod/src/main/java/ua/zentix/incoming/client/nuclear/PallField.java"
@@ -92,9 +92,8 @@ paths:
   interval. Haze-only: haze starting within 8 blocks is taken in front of other air in one step, an eye above keeps the
   split (contract `hazeonly`). Quads and probes use `pall_front.glsl` `dustWallThrough` (`DwDiv` 0 = no pass), counting
   only dust in front of the pixel's depth.
-- Diagnostics: undrawn visible dust warns once (`DustSources.undrawn`); `incoming.nukeDiag` per-second summary;
-  `incoming.dustwave.notReadyFrames` (env `INCOMING_DUSTWAVE_NOT_READY`) forces not-ready; `dw:probe=-2` writes each
-  ray's end, scene distance, relief end, floor; `dw:dump`; `dw:ground=` dumps maps, known cells, tick cost.
+- Diagnostics: undrawn visible dust warns once (`DustSources.undrawn`); `dw:probe=-2` draws each ray's end, scene distance,
+  relief end, floor.
 
 ## Budget
 - With the pall ladder: LOW 7, MEDIUM 15, HIGH 24 ms (`PallPass.Quality.budget`); wall divisor and step cap per rung
