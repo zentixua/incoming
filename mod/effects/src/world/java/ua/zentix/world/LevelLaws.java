@@ -193,8 +193,8 @@ final class LevelLaws implements Keeper {
             long at = At.of(p.getX(), p.getY(), p.getZ());
             int before = names.of(was);
             Held now = hand.at(at);
-            // put back within the tick: nobody could have met it
-            if (before == now.code() && now.holds() == null) return;
+            // put back within the tick: nobody could have met it. But what was built where the same block lay as rubble is no rubble, and at rest that may have taken a player a while
+            if (before == now.code() && now.holds() == null && !engine.loose(at, before, engine.world() + 1)) return;
             journal.hear(new Line.Set(at, before, now, onDisk.getOrDefault(At.chunk(at), 0L)));
         });
         took(Took.CHANGES, began);
