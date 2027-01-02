@@ -1,4 +1,4 @@
-package ua.zentix.laws.warm;
+package ua.zentix.fire.law;
 
 import java.util.Arrays;
 
@@ -16,8 +16,12 @@ public final class Draft {
     /** Of an opening's face that a stream fills (Steckler: .68 in, .73 out). */
     private static final double FILLS = .7;
     /** Below so small a difference, Pa, a stream goes by it and not by its root: the solution has no corner at rest. */
-    private static final double CALM = 2e-3;
+    private static final double CALM = Double.parseDouble(System.getProperty("CALM", "2e-3"));
+    /** The same where no wall is between two pieces: nothing holds the air there, so how little it takes is no number of the world. */
+    private static final double OPEN = Double.parseDouble(System.getProperty("OPEN", ".1"));
     private static final int ROUNDS = 40;
+    /** What a step may leave owing, of the greatest heat given to a piece: it stands as pressure and is settled in the next step, for nothing is lost by it. */
+    private static final double CLOSE = Double.parseDouble(System.getProperty("CLOSE", "1e-2"));
 
     /** The world's warmth, K. */
     public double world = 293;
@@ -31,7 +35,7 @@ public final class Draft {
     int[] from = new int[16], to = new int[16];
     /** Of a side opening: width, lower and upper edge. Of one in a floor: its area, its height twice. */
     double[] wide = new double[16], bottom = wide.clone(), top = wide.clone(), fills = wide.clone();
-    boolean[] flat = new boolean[16];
+    boolean[] flat = new boolean[16], free = new boolean[16];
     /** kg/s from {@link #from} to {@link #to} and back, as of the last step. */
     double[] there = new double[16], back = new double[16];
 
@@ -44,7 +48,7 @@ public final class Draft {
     /** J and kg of each kind: given; gone to the yard less come from it. */
     public double given, outJ, outKg;
     public final double[] put = new double[KINDS], out = new double[KINDS];
-    public long steps, rounds;
+    public long steps, rounds, inner;
 
     public int piece(double volume, double low, double high) {
         if (n == mass.length) {
@@ -75,9 +79,9 @@ public final class Draft {
         if (links == from.length) {
             int m = 2 * links;
             from = Arrays.copyOf(from, m); to = Arrays.copyOf(to, m); wide = Arrays.copyOf(wide, m); bottom = Arrays.copyOf(bottom, m); top = Arrays.copyOf(top, m); fills = Arrays.copyOf(fills, m);
-            flat = Arrays.copyOf(flat, m); there = Arrays.copyOf(there, m); back = Arrays.copyOf(back, m);
+            flat = Arrays.copyOf(flat, m); free = Arrays.copyOf(free, m); there = Arrays.copyOf(there, m); back = Arrays.copyOf(back, m);
         }
-        from[links] = a; to[links] = b; wide[links] = w; bottom[links] = z0; top[links] = z1; fills[links] = fill; flat[links] = level;
+        from[links] = a; to[links] = b; wide[links] = w; bottom[links] = z0; top[links] = z1; fills[links] = fill; flat[links] = level; free[links] = fill == 1;
         there[links] = back[links] = 0;
         return links++;
     }
@@ -172,26 +176,29 @@ public final class Draft {
         room();
         for (int i = 0; i < n; i++) { p[i] = over(i); e0[i] = p[i]; first[i] = i; }
         for (int l = 0; l < links; l++) if (to[l] >= 0) { int a = Math.max(from[l], to[l]), b = Math.min(from[l], to[l]); first[a] = Math.min(first[a], b); }
-        for (int i = 0; i < n; i++) if (row[i] == null || row[i].length < i - first[i] + 1) row[i] = new double[i - first[i] + 4];
+        double price = 0;
+        for (int i = 0; i < n; i++) price += (double) (i - first[i]) * (i - first[i]);
+        boolean wide = price > DIRECT * (n + links);
+        for (int i = 0; i < n && !wide; i++) if (row[i] == null || row[i].length < i - first[i] + 1) row[i] = new double[i - first[i] + 4];
         double was = Double.MAX_VALUE, part = 1;
         for (int k = 0; k < ROUNDS; k++) {
             rounds++;
             double big = 0, scale = 1;
-            for (int i = 0; i < n; i++) { double c = volume[i] / ((GAMMA - 1) * h); diag[i] = c; rhs[i] = heat[i] / h - c * (p[i] - e0[i]); scale = Math.max(scale, Math.abs(heat[i] / h)); Arrays.fill(row[i], 0, i - first[i] + 1, 0); }
+            for (int i = 0; i < n; i++) { double c = volume[i] / ((GAMMA - 1) * h); diag[i] = c; rhs[i] = heat[i] / h - c * (p[i] - e0[i]); scale = Math.max(scale, Math.abs(heat[i] / h)); if (!wide) Arrays.fill(row[i], 0, i - first[i] + 1, 0); }
             for (int d = 0; d < drives; d++) { double w = much[d] * CP * warmth(of[d]); rhs[of[d]] -= w; if (into[d] >= 0) rhs[into[d]] += w; }
             for (int l = 0; l < links; l++) {
                 int a = from[l], b = to[l];
                 stream(l);
                 double w = CP * (there[l] * warmth(a) - back[l] * warmth(b)), s = slope[l];
                 rhs[a] -= w; diag[a] += s;
-                if (b >= 0) { rhs[b] += w; diag[b] += s; int i = Math.max(a, b), j = Math.min(a, b); row[i][j - first[i]] -= s; }
+                if (b >= 0) { rhs[b] += w; diag[b] += s; if (!wide) { int i = Math.max(a, b), j = Math.min(a, b); row[i][j - first[i]] -= s; } }
             }
             for (int i = 0; i < n; i++) big = Math.max(big, Math.abs(rhs[i]));
-            if (big < 1e-3 * scale + .5) break;
+            if (big < CLOSE * scale + 5) break;
             // Newton's step may leap over the root of a root: half of it where the last one made it worse
             if (big > was) part = Math.max(.25, part * .5); else part = Math.min(1, part * 1.5);
             was = big;
-            factor();
+            if (wide) together(); else factor();
             for (int i = 0; i < n; i++) p[i] += part * dp[i];
         }
         double most = 0;
@@ -207,11 +214,11 @@ public final class Draft {
         int a = from[l], b = to[l];
         double ra = dense(a), rb = dense(b), r0 = dense(-1);
         double qa = p[a] - (ra - r0) * GRAV * (bottom[l] - low[a]), qb = b < 0 ? 0 : p[b] - (rb - r0) * GRAV * (bottom[l] - low[b]);
-        double d0 = qa - qb, w = fills[l] * wide[l];
+        double d0 = qa - qb, w = fills[l] * wide[l], calm = free[l] ? OPEN : CALM;
         if (flat[l]) {
-            double r = d0 > 0 ? ra : rb, m = w * root(Math.abs(d0)) * Math.sqrt(2 * r);
+            double r = d0 > 0 ? ra : rb, m = w * root(Math.abs(d0), calm) * Math.sqrt(2 * r);
             there[l] = d0 > 0 ? m : 0; back[l] = d0 > 0 ? 0 : m;
-            slope[l] = CP * warmth(d0 > 0 ? a : b) * w * Math.sqrt(2 * r) * steep(Math.abs(d0));
+            slope[l] = CP * warmth(d0 > 0 ? a : b) * w * Math.sqrt(2 * r) * steep(Math.abs(d0), calm);
             return;
         }
         double tall = top[l] - bottom[l], d1 = d0 - (ra - (b < 0 ? r0 : rb)) * GRAV * tall;
@@ -219,14 +226,37 @@ public final class Draft {
         // four heights with the weights of Gauss are as near as the law of openings itself, and have no case for a neutral height
         for (int k = 0; k < 4; k++) {
             double d = d0 + (d1 - d0) * AT[k], area = w * tall * WEIGHT[k];
-            if (d > 0) { up += area * root(d); sa += area * steep(d); } else { down += area * root(-d); sb += area * steep(-d); }
+            if (d > 0) { up += area * root(d, calm); sa += area * steep(d, calm); } else { down += area * root(-d, calm); sb += area * steep(-d, calm); }
         }
         there[l] = up * Math.sqrt(2 * ra); back[l] = down * Math.sqrt(2 * rb);
         slope[l] = CP * (warmth(a) * sa * Math.sqrt(2 * ra) + warmth(b) * sb * Math.sqrt(2 * rb));
     }
     private static final double[] AT = {.0694318442, .3300094782, .6699905218, .9305681558}, WEIGHT = {.1739274226, .3260725774, .3260725774, .1739274226};
-    private static double root(double d) { return d > CALM ? Math.sqrt(d) : d / Math.sqrt(CALM); }
-    private static double steep(double d) { return d > CALM ? .5 / Math.sqrt(d) : 1 / Math.sqrt(CALM); }
+    private static double root(double d, double calm) { return d > calm ? Math.sqrt(d) : d / Math.sqrt(calm); }
+    private static double steep(double d, double calm) { return d > calm ? .5 / Math.sqrt(d) : 1 / Math.sqrt(calm); }
+
+    /** Work of the direct way, by that of one round of the other, from which a wide hall goes by rounds. */
+    private static final double DIRECT = 120;
+    private double[] res = {}, dir, got, pre;
+    /** The same by conjugate gradients, for halls so wide that a skyline fills: what each piece owes. */
+    private void together() {
+        if (res.length < n) { res = new double[mass.length]; dir = new double[mass.length]; got = new double[mass.length]; pre = new double[mass.length]; }
+        double s = 0, end = 0;
+        for (int i = 0; i < n; i++) { dp[i] = 0; res[i] = rhs[i]; pre[i] = res[i] / diag[i]; dir[i] = pre[i]; s += res[i] * pre[i]; }
+        end = s * 1e-8;
+        for (int k = 0; k < 400 && s > end && s > 0; k++) {
+            inner++;
+            for (int i = 0; i < n; i++) got[i] = diag[i] * dir[i];
+            for (int l = 0; l < links; l++) { int a = from[l], b = to[l]; if (b >= 0) { got[a] -= slope[l] * dir[b]; got[b] -= slope[l] * dir[a]; } }
+            double d = 0;
+            for (int i = 0; i < n; i++) d += dir[i] * got[i];
+            double by = s / d, now = 0;
+            for (int i = 0; i < n; i++) { dp[i] += by * dir[i]; res[i] -= by * got[i]; pre[i] = res[i] / diag[i]; now += res[i] * pre[i]; }
+            double keep = now / s;
+            s = now;
+            for (int i = 0; i < n; i++) dir[i] = pre[i] + keep * dir[i];
+        }
+    }
 
     /** Symmetrical and positive: a skyline of Cholesky's, no tolerance. */
     private void factor() {
@@ -290,5 +320,6 @@ public final class Draft {
 
     /** J in all pieces. */
     public double holds() { double s = 0; for (int i = 0; i < n; i++) s += energy[i]; return s; }
-    public double holds(int kind) { double s = 0; for (int i = 0; i < n; i++) s += kg[kind][i]; return s; }
+    /** kg of a kind, of all of it below 0. */
+    public double holds(int kind) { double s = 0; for (int i = 0; i < n; i++) s += kind < 0 ? mass[i] : kg[kind][i]; return s; }
 }

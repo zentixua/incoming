@@ -17,7 +17,7 @@ import org.jetbrains.annotations.Nullable;
  * touches, by its glow over a gap, by the wind and by hot gas under a ceiling. Nothing here is told that it burns a house or a wood. The same blocks,
  * seed and calls burn the same; the outcome hardly depends on the length of a step.
  */
-public final class Fire {
+public final class Fire extends AnyFire {
     /** Down, up, north, south, west, east: the order of {@code Direction}. */
     static final int[][] SIDES = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
 
@@ -145,14 +145,6 @@ public final class Fire {
         int by;
     }
 
-    /** Wind over the place, m/s. */
-    public double windX, windZ;
-    /** How damp what grows is where {@link Place#damp} knows no better: 0 a savanna, 1 a wet wood. */
-    public double damp = .6;
-    public boolean rain;
-    /** Nothing catches; {@link #out} puts out what burns. */
-    public boolean off;
-
     public Fire(Place place, Told told, long seed) {
         this.place = place;
         this.told = told;
@@ -163,11 +155,13 @@ public final class Fire {
 
     // ---- what is asked ----
 
+    @Override
     public Collection<Cell> cells() {
         return Collections.unmodifiableCollection(cells.values());
     }
 
     /** Those that burn, between two steps. */
+    @Override
     public List<Cell> burning() {
         List<Cell> all = new ArrayList<>();
         for (Cell c : active) if (!c.dead && c.stage == Cell.Stage.BURNS) all.add(c);
@@ -175,21 +169,25 @@ public final class Fire {
     }
 
     /** Those that burnt at the end of the last step; some may be out since, and what one lit that was looked at after it comes with the next. {@link #burning} looks for them among all that are warm, ten times as many in a town. */
+    @Override
     public List<Cell> alight() {
         return alight;
     }
 
     /** Those a step looks at, in no step or as one begins; some may be gone. */
+    @Override
     public List<Cell> active() {
         return Collections.unmodifiableList(active);
     }
 
     /** The numbers something is still going on by, between two steps: whatever can light or burn through next. */
+    @Override
     public void acting(IntConsumer by) {
         for (Cell c : active) if (!c.dead) by.accept(c.by);
         rooms.acting(by);
     }
 
+    @Override
     public @Nullable Cell at(int x, int y, int z) {
         return cells.get(Place.key(x, y, z));
     }
@@ -204,6 +202,7 @@ public final class Fire {
     }
 
     /** Heat of the smoke a head at this point is in; 0: the air is good. Any thread, a step under way or not. */
+    @Override
     public double smoke(double x, double y, double z) {
         return rooms.at(x, y, z);
     }
@@ -211,6 +210,7 @@ public final class Fire {
     // ---- what is done to it ----
 
     /** @param by a number for who is behind it, handed on to all it lights */
+    @Override
     public void light(int x, int y, int z, int by) {
         Cell c = cell(x, y, z);
         if (c == null || !c.stuff.fuel() || c.stage == Cell.Stage.BURNT) return;
@@ -231,6 +231,7 @@ public final class Fire {
     }
 
     /** Heat from outside; {@code much}: seconds of a touching flame. */
+    @Override
     public void warm(int x, int y, int z, double much, int by) {
         Cell c = cell(x, y, z);
         if (c == null || !c.stuff.fuel() || c.stage == Cell.Stage.BURNS || c.stage == Cell.Stage.BURNT) return;
@@ -241,6 +242,7 @@ public final class Fire {
     }
 
     /** Water, 0..1 of what soaks a block; three quarters put it out. */
+    @Override
     public void douse(int x, int y, int z, double water) {
         Cell c = cell(x, y, z);
         if (c == null || c.stuff == Stuff.POOL) return;
@@ -249,6 +251,7 @@ public final class Fire {
     }
 
     /** Burning fuel comes to lie in a place of air, enough for {@code seconds}: it lights what is round it, and water does not put it out. */
+    @Override
     public void pour(int x, int y, int z, double seconds, int by) {
         if (off || place.at(x, y, z) != Stuff.AIR) return;
         Cell c = cells.get(Place.key(x, y, z));
@@ -266,6 +269,7 @@ public final class Fire {
     }
 
     /** All of it goes out as the next step begins, a part at a time like the rest of the step; what has charred stays so. */
+    @Override
     public void out() {
         outs = true;
         // the glow and the gas of its rooms are looked at anew in that step, and are gone
@@ -273,12 +277,14 @@ public final class Fire {
     }
 
     /** A short gust: what has just caught goes out, a flame that has hold does not. Fuel that lies burning is no candle. */
+    @Override
     public void puff(int x, int y, int z) {
         Cell c = cells.get(Place.key(x, y, z));
         if (c != null && c.stage == Cell.Stage.BURNS && c.stuff != Stuff.POOL && c.flames() < .6) out(c);
     }
 
     /** It goes out at once, blown or put out; what has charred stays so. */
+    @Override
     public void out(int x, int y, int z) {
         Cell c = cells.get(Place.key(x, y, z));
         if (c != null) out(c);
@@ -306,6 +312,7 @@ public final class Fire {
     }
 
     /** Another part took the block away: its fire goes along. Also for a block that is no longer there. */
+    @Override
     public @Nullable Cell take(int x, int y, int z) {
         Cell c = cells.remove(Place.key(x, y, z));
         if (c != null) drop(c);
@@ -313,11 +320,13 @@ public final class Fire {
     }
 
     /** What was taken came to lie here and burns on. */
+    @Override
     public void lay(int x, int y, int z, Cell was) {
         set(was.at(x, y, z));
     }
 
     /** A cell from a save. Give them back in the order of {@link #cells}: the fire then goes on as it would have. */
+    @Override
     public void put(Cell.Saved saved) {
         set(Cell.of(saved));
     }
@@ -351,6 +360,7 @@ public final class Fire {
     // ---- the law ----
 
     /** Moves on by {@code seconds}, at most one or so. True while anything burns or glows. */
+    @Override
     public boolean step(double seconds) {
         begin(seconds);
         while (!work()) {}
@@ -358,6 +368,7 @@ public final class Fire {
     }
 
     /** Starts a step to be done in parts by {@link #work}. */
+    @Override
     public void begin(double seconds) {
         if (work != Work.NONE) throw new IllegalStateException("the last step is not done");
         dt = seconds;
@@ -381,11 +392,13 @@ public final class Fire {
     }
 
     /** For tests: places of air that are kept. */
+    @Override
     int kept() {
         return rooms.places();
     }
 
     /** Whether a step is under way. */
+    @Override
     public boolean busy() {
         return work != Work.NONE;
     }
@@ -394,6 +407,7 @@ public final class Fire {
      * What stands there is another {@link Stuff} now, or in memory no more. Whoever changes blocks tells it: rooms and what flames reach are kept until then. What this
      * fire itself burns through it knows.
      */
+    @Override
     public void changed(int x, int y, int z) {
         if (active.isEmpty() && known.isEmpty() && !rooms.keeps()) return;
         known.set(x, y, z, null);
@@ -401,6 +415,7 @@ public final class Fire {
     }
 
     /** The same of all blocks of a chunk. */
+    @Override
     public void changed(int chunkX, int chunkZ) {
         if (active.isEmpty() && known.isEmpty() && !rooms.keeps()) return;
         known.forget(chunkX, chunkZ);
@@ -408,6 +423,7 @@ public final class Fire {
     }
 
     /** Nothing burns or smokes: nothing that was read is needed any more. */
+    @Override
     public void rest() {
         alight = List.of();
         known.clear();
@@ -416,16 +432,19 @@ public final class Fire {
     }
 
     /** Whether a step would change anything; smoke of a fire that is gone still has to go. */
+    @Override
     public boolean idle() {
         return active.isEmpty() && !rooms.any() && glow.isEmpty();
     }
 
     /** Whether anything burnt or glowed in the last step. */
+    @Override
     public boolean lives() {
         return lives;
     }
 
     /** Does a small part of the step; true: the step is done. How it is cut up changes nothing. */
+    @Override
     public boolean work() {
         switch (work) {
             case NONE -> {

@@ -37,6 +37,17 @@ public final class Cell {
     int turn;
     /** Under a roof on all its open sides: no wind lays its flames over. */
     boolean still;
+    // ---- of the law of warmth alone
+    /** How much of its faces its flame has come over, below 0: none yet; how much air that has, 0..1; K over the world behind its skin. */
+    double cover = -1, air = 1, deep;
+    /** W/m² on it of what is not its own flame; W/m² net of its room's air and light, as of the clock {@link #faced}. */
+    double on, got, faced = -1;
+    /** Faces to air, those of them to a room; the best oxygen there; J its faces in rooms gave in this step, and how well they breathe. */
+    int free, within;
+    double fresh, spent, breathes, chokes;
+    /** Whose fire fills its room; rooms beside it have to be looked for. */
+    int byRoom = -1;
+    boolean seek;
     /** No flame stands beside its own. */
     boolean alone;
     /** Dampness of the place, for what grows. */
@@ -55,7 +66,7 @@ public final class Cell {
     /** It goes out, and is warm no more: nothing of it can light again by itself. What has charred stays so. */
     public void out() {
         if (stage != Stage.BURNT) stage = Stage.WHOLE;
-        heat = in = 0;
+        heat = in = deep = 0;
         ember = Math.min(ember, .25);
         near = null;
     }
@@ -71,6 +82,8 @@ public final class Cell {
         c.wet = wet;
         c.ember = ember;
         c.by = by;
+        c.cover = cover;
+        c.deep = deep;
         return c;
     }
 
@@ -110,6 +123,7 @@ public final class Cell {
     /** 0..1: how high its flames stand now; they grow in the first eighth of its time and sink in the last third. */
     public double flames() {
         if (stage == Stage.BURNS && stuff == Stuff.POOL) return rise(0, .012, fuel);
+        if (stage == Stage.BURNS && cover >= 0) return cover * rise(0, .3, fuel) * Math.min(1, 2 * air) * (1 - wet);
         return stage != Stage.BURNS ? 0 : (.25 + .75 * rise(0, .12, 1 - fuel) * rise(0, .3, fuel)) * (1 - wet);
     }
 

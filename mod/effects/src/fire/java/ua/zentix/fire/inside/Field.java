@@ -54,6 +54,7 @@ import ua.zentix.base.api.Wind;
 import ua.zentix.base.api.WorkBudget;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.fire.law.Cell;
+import ua.zentix.fire.law.AnyFire;
 import ua.zentix.fire.law.Fire;
 import ua.zentix.fire.law.Marks;
 import ua.zentix.fire.law.Place;
@@ -78,7 +79,7 @@ public final class Field implements Place, Fire.Told {
 
     private final ServerLevel level;
     /** Not to be touched while it runs {@link #beside}, but for the smoke. */
-    private final Fire fire;
+    private final AnyFire fire;
     private final Beside beside;
     /** The step under way is the tick's: no thread was free for it, or a test wants it at once. */
     private boolean here, hurries;
@@ -137,7 +138,7 @@ public final class Field implements Place, Fire.Told {
     private Field(ServerLevel level) {
         this.level = level;
         beside = new Beside(level);
-        fire = new Fire(this, this, level.getSeed());
+        fire = AnyFire.of(this, this, level.getSeed());
         last = level.getGameTime();
     }
 

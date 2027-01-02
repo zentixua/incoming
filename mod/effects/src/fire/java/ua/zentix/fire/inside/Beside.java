@@ -22,7 +22,7 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.BlockWindow;
 import ua.zentix.base.api.WorkBudget;
 import ua.zentix.fire.law.Cell;
-import ua.zentix.fire.law.Fire;
+import ua.zentix.fire.law.AnyFire;
 
 /**
  * The law at work beside the tick, and the world as it has it there: copies of sections, which the server thread hands over. While {@link #runs} all of the law
@@ -126,7 +126,7 @@ final class Beside {
     }
 
     /** Sets the law to work on the rest of its step. */
-    void start(Fire fire) {
+    void start(AnyFire fire) {
         AtomicBoolean mine = begun = new AtomicBoolean();
         halted = over = left = false;
         runs = true;
@@ -367,7 +367,7 @@ final class Beside {
     }
 
     /** Asks at once for all a step is likely to look at: a tick goes by with each question. Flames reach and glow into the sections round theirs. False: it was stopped first. */
-    private boolean look(Fire fire) {
+    private boolean look(AnyFire fire) {
         LongOpenHashSet round = new LongOpenHashSet(), own = new LongOpenHashSet();
         for (Cell c : fire.active()) {
             int x = c.x >> 4, y = c.y >> 4, z = c.z >> 4;

@@ -1,4 +1,4 @@
-import ua.zentix.laws.warm.Draft;
+package ua.zentix.fire.law;
 /** F2: Steckler's room in its own sizes, its layers as many as asked. */
 final class Steckler {
     static final double[][] ROWS = { // width, sill, kW, kg/s, K above, yard
