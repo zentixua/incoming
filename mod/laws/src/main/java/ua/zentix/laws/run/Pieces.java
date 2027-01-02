@@ -99,6 +99,8 @@ final class Pieces {
         int c = s.at(at);
         if (c == 0 || gone.contains(at) || At.y(at) == by.bottom || s.at(At.x(at), At.y(at) - 1, At.z(at)) != 0 || !s.kept(List.of(r.deed()), List.of(at)).isEmpty()) return;
         long mg = by.mg(c) - fires.out(at);
+        gone.add(at);
+        Buildings.over(s, r.deed(), at);
         s.move(r.deed(), Holder.BLOCKS, Holder.PIECES, Holder.KG, mg);
         again(r.deed(), s.take(r.deed(), at, mg), c, mg, at);
     }

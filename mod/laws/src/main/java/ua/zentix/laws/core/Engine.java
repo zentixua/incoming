@@ -20,6 +20,10 @@ public final class Engine {
     /** Land with changes that are still remembered one by one. */
     private final Set<Long> told = new HashSet<>();
     private final Map<Long, List<Kept>> kept = new HashMap<>();
+    /** What our steps laid, by place: tick and code, one pair after the other. By ticks and not with the land, for when that is let go hangs on how quick the machine is. */
+    private final Map<Long, long[]> laid = new java.util.concurrent.ConcurrentHashMap<>();
+    /** So many ticks a block we laid counts as lying loose; then it is part of what it touches. Longer than any building stays awake by itself; it costs some 60 bytes a block. */
+    static final long LOOSE = 12_000;
     private final Map<Long, Map<Long, Boolean>> answers = new HashMap<>();
     /** When a chunk came into memory or left it, by the tick. */
     private final Map<Long, TreeMap<Long, Boolean>> present = new HashMap<>();
@@ -170,6 +174,9 @@ public final class Engine {
     synchronized boolean lost(Write.Piece p, long tick) { return due.lost(p, tick); }
     synchronized List<Kept> kept(long chunk) { return kept.getOrDefault(chunk, List.of()); }
 
+    /** Whether that block was laid there by one of our steps before that tick, and not too long ago. */
+    boolean loose(long at, int code, long tick) { long[] l = laid.get(at); if (l != null) for (int k = 0; k < l.length; k += 2) if (l[k] < tick && tick - l[k] <= LOOSE && l[k + 1] == code) return true; return false; }
+
     // ---- workers ----
 
     /** Takes one step if there is one to take. False: nothing can be done now. */
@@ -223,6 +230,7 @@ public final class Engine {
         Map<Long, Map<Integer, Integer>> by = new HashMap<>();
         for (var e : s.sets.entrySet()) by.computeIfAbsent(At.chunk(e.getKey()), c -> new HashMap<>()).put(At.in(e.getKey()), e.getValue());
         by.forEach((c, m) -> { told.add(c); pages.compute(c, (k, p) -> p.with(Page.ours(s.tick), m, laws)); });
+        for (Write w : s.writes) if (w.what() == Write.What.LAY) laid.merge(w.at(), new long[]{s.tick, w.code()}, (a, b) -> { long[] n = Arrays.copyOf(a, a.length + 2); n[a.length] = b[0]; n[a.length + 1] = b[1]; return n; });
         for (Kept k : s.dropped) for (long c : k.chunks()) kept.computeIfPresent(c, (x, l) -> { List<Kept> n = new ArrayList<>(l); n.remove(k); return n.isEmpty() ? null : n; });
         for (Kept k : s.put) for (long c : k.chunks()) kept.merge(c, List.of(k), (a, b) -> { List<Kept> n = new ArrayList<>(a); n.addAll(b); return n; });
         for (Step.Sent m : s.sent) post(m.tick(), m.mail());
@@ -261,6 +269,7 @@ public final class Engine {
     private void tidy() {
         long f = floor();
         if (world % 20 == 0) forget(f);
+        if (world % 200 == 0) laid.values().removeIf(l -> l[l.length - 2] + LOOSE < f);
         // what is not looked through yet still needs them
         while (fresh.isEmpty() && !recent.isEmpty() && recent.peek().tick < f) recent.poll();
         turned.removeIf(c -> {
@@ -350,6 +359,7 @@ public final class Engine {
         present.forEach((c, m) -> here.put(c, new TreeMap<>(m)));
         List<Change> r = new ArrayList<>(recent);
         Map<Long, Ground> f = new LinkedHashMap<>(fresh);
+        Map<Long, long[]> lies = new HashMap<>(laid);
         Bytes.Writes d = due.write(), b = books.write();
         return o -> {
             o.writeLong(w);
@@ -368,6 +378,8 @@ public final class Engine {
             for (Change c : r) { o.writeLong(c.tick); o.writeLong(c.at); o.writeInt(c.was); o.writeInt(c.now); }
             o.writeInt(f.size());
             for (var e : f.entrySet()) { o.writeLong(e.getKey()); Ground.write(o, e.getValue()); }
+            o.writeInt(lies.size());
+            for (var e : lies.entrySet()) { o.writeLong(e.getKey()); Bytes.longs(o, e.getValue()); }
             d.to(o);
             b.to(o);
         };
@@ -383,6 +395,7 @@ public final class Engine {
         for (int n = i.readInt(); n > 0; n--) { TreeMap<Long, Boolean> m = new TreeMap<>(); long c = i.readLong(); present.put(c, m); turned.add(c); for (int k = i.readInt(); k > 0; k--) m.put(i.readLong(), i.readBoolean()); }
         for (int n = i.readInt(); n > 0; n--) recent.add(new Change(i.readLong(), i.readLong(), i.readInt(), i.readInt()));
         for (int n = i.readInt(); n > 0; n--) fresh.put(i.readLong(), Ground.read(i));
+        for (int n = i.readInt(); n > 0; n--) laid.put(i.readLong(), Bytes.longs(i));
         due.read(i);
         books.read(i);
     }

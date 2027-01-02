@@ -49,6 +49,8 @@ public final class Step {
         return near.at(x, y, z);
     }
     public int at(long at) { return at(At.x(at), At.y(at), At.z(at)); }
+    /** Whether what stands there is rubble: laid by an earlier step, and nobody has built on it yet. */
+    public boolean loose(long at) { int c = at(at); return c != 0 && of.loose(at, c, tick); }
     private View near;
     private int nearX, nearZ;
 

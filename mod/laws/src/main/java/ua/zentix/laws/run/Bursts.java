@@ -31,7 +31,8 @@ final class Bursts {
                 int a = i & 15, e = i >> 4 & 15, h = (q << 4) + (i >> 8);
                 if (!by.built(v.at(a, h, e))) continue;
                 long at = At.of((At.cx(c) << 4) + a, h, (At.cz(c) << 4) + e);
-                if (near(b, at, reach) && !seen.contains(at)) { List<Long> l = by.together(s, List.of(at)); seen.addAll(l); buildings.add(l); }
+                if (!near(b, at, reach) || seen.contains(at)) continue;
+                if (s.loose(at)) buildings.add(List.of(at)); else { List<Long> l = by.together(s, List.of(at)); seen.addAll(l); buildings.add(l); }
             }
         }
         Front.Field front = front(b, curve, low, Math.max(low, Math.min(high, y + reach + 1)));

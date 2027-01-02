@@ -74,7 +74,9 @@ public final class Run implements Laws {
     /** What stands there; under the world's lowest block nothing gives. */
     Stuff stands(Step s, long at) { return At.y(at) < bottom ? FIRM : stuff(s.at(at)); }
     boolean built(int c) { return c != 0 && Hangs.built(facts.stuff(c)); }
-    List<Long> together(Step s, Collection<Long> from) { return Hangs.together(a -> stuff(s.at(a)), from); }
+    /** Of what is built; rubble lies on it and is none of it. */
+    int part(Step s, long at) { int c = s.at(at); return c != 0 && built(c) && s.loose(at) ? 0 : c; }
+    List<Long> together(Step s, Collection<Long> from) { return Hangs.together(a -> stuff(part(s, a)), from); }
     boolean burns(int c) { return facts.turned(c, "burnt") != c; }
     /** What so many mg of that block give as they burn. */
     double joules(int c, long mg) {
