@@ -81,7 +81,7 @@ final class LevelLaws implements Keeper {
     /** What lies about in the chunks. */
     final Things things = new Things(this);
     /** What stood at each place before this tick first changed it. Told to the engine when the tick closes, or before anything is asked that must have it. */
-    private final Map<BlockPos, BlockState> changes = new LinkedHashMap<>();
+    private Map<BlockPos, BlockState> changes = new LinkedHashMap<>(), spare = new LinkedHashMap<>();
     /** At rest: what this very tick has changed, for who says in the same tick that it was he ({@link ua.zentix.laws.v1.Laws#touched}). */
     private final LongArrayList lately = new LongArrayList();
     private final List<BlockState> latelyWas = new ArrayList<>();
@@ -233,8 +233,10 @@ final class LevelLaws implements Keeper {
     private void tell() {
         if (changes.isEmpty()) return;
         long began = System.nanoTime();
-        Map<BlockPos, BlockState> all = new LinkedHashMap<>(changes);
-        changes.clear();
+        // what is told may change the world again
+        Map<BlockPos, BlockState> all = changes;
+        changes = spare;
+        spare = new LinkedHashMap<>();
         told += all.size();
         all.forEach((p, was) -> {
             if (level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) return;
@@ -245,6 +247,8 @@ final class LevelLaws implements Keeper {
             if (before == now.code() && now.holds() == null && !engine.loose(at, before, engine.world() + 1)) return;
             journal.hear(new Line.Set(at, before, now, onDisk.getOrDefault(At.chunk(at), 0L)));
         });
+        all.clear();
+        spare = all;
         took(Took.CHANGES, began);
     }
 
