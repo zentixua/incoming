@@ -27,6 +27,7 @@ final class Due {
         if (e != null) return e;
         if (keys.put(w.key(), w) != null) throw new IllegalStateException("written twice: " + w);
         by.computeIfAbsent(At.chunk(w.at()), c -> new TreeSet<>()).add(w);
+        added++;
         return null;
     }
 
@@ -60,8 +61,16 @@ final class Due {
     long oldest(long chunk) { TreeSet<Write> l = by.get(chunk); return l == null ? Long.MAX_VALUE : l.first().tick(); }
     List<Write> all() { List<Write> l = new ArrayList<>(keys.values()); Collections.sort(l); return l; }
 
-    /** The next so many for these chunks, in order, after that one; null: from the first. What is due elsewhere costs nothing, and what there is no time for costs nothing either. */
-    List<Write> next(Collection<Long> chunks, Write after, int most) {
+    /** Some of what is due, in order, and how much had ever been added by then. */
+    record Portion(List<Write> of, long added) {}
+    private long added;
+
+    /**
+     * The next so many for these chunks, in order, after that portion; null: from the first. What is due elsewhere costs nothing, and what there is no time for costs nothing either. If anything was added meanwhile it is from the first
+     * again: it may belong before what comes next, and two writes to one place go in their order.
+     */
+    Portion next(Collection<Long> chunks, Portion before, int most) {
+        Write after = before == null || before.added != added ? null : before.of.getLast();
         PriorityQueue<Map.Entry<Write, Iterator<Write>>> first = new PriorityQueue<>(Map.Entry.comparingByKey());
         for (long c : chunks) {
             TreeSet<Write> t = by.get(c);
@@ -74,7 +83,7 @@ final class Due {
             l.add(e.getKey());
             if (e.getValue().hasNext()) first.add(Map.entry(e.getValue().next(), e.getValue()));
         }
-        return l;
+        return new Portion(l, added);
     }
 
     Bytes.Writes write() {

@@ -435,7 +435,7 @@ public final class Engine implements Land {
     public synchronized List<Long> wanted() { return List.copyOf(wanted); }
     public synchronized List<Ask> asked() { return List.copyOf(asked); }
     /** What is to be written to these chunks, a portion at a time: {@link Due#next}. */
-    synchronized List<Write> due(Collection<Long> chunks, Write after, int most) { return due.next(chunks, after, most); }
+    synchronized Due.Portion due(Collection<Long> chunks, Due.Portion before, int most) { return due.next(chunks, before, most); }
     synchronized Due.Has has(Write w) { return due.has(w.piece()); }
     synchronized Held hand(Write.Piece p) { return due.hand.get(p); }
     /** Whether the game changed that block after the tick at which we took it or laid something there. */

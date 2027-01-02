@@ -112,7 +112,7 @@ final class LevelLaws implements Keeper {
     /** The last tick before the world was opened. */
     private final long opened;
     /** Gone out of memory, and its save is not known to be sure yet: kept in {@link #onDisk} until then. */
-    private final Set<Long> last = new HashSet<>();
+    private final Set<Long> last = ConcurrentHashMap.newKeySet();
     /** Gone out of memory in this tick. */
     private final List<ChunkPos> left = new ArrayList<>();
     private volatile boolean closed;
@@ -349,6 +349,8 @@ final class LevelLaws implements Keeper {
     /** A chunk was read to come into memory. Any thread. */
     void comes(ChunkPos at, CompoundTag saved) {
         onDisk.put(chunk(at), Stamp.of(saved));
+        // long before the game says that it is there, if it ever does
+        last.remove(chunk(at));
     }
 
     /** The game has made this copy of the chunk and will write it: all that is in it has to be told first. */
@@ -601,6 +603,11 @@ final class LevelLaws implements Keeper {
                 working.decrementAndGet();
             }
         });
+    }
+
+    /** For tests: which copy is on the disk, as far as is known here. */
+    long mark(long chunk, boolean things) {
+        return things ? this.things.mark(chunk) : onDisk.getOrDefault(chunk, 0L);
     }
 
     /** For the measurement: how much is kept of everything that could grow. */

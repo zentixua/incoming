@@ -2,7 +2,7 @@
 """Hours of a server that is lived in, with the engine of consequences on (mod/effects/src/lab, world/Lived): what is lost, what is there twice, what never ends, what grows.
 
   tools/laws_lived.py take                              builds, and puts the classes aside, so that runs go on while the sources change
-  tools/laws_lived.py run <name> [--hours 8] [--without] [--world <folder>] [--keep]
+  tools/laws_lived.py run <name> [--hours 8] [--without] [--way today] [--raid 5000] [--world <folder>] [--keep]
                                                         one world, life after life, each ended by a stop or a cut; several names may run at once (some 2.5 GB each)
   tools/laws_lived.py judge <name>                      the verdict on what it has logged so far
 
@@ -102,7 +102,9 @@ def run(a):
     while True:
         off = a.without and chance.randrange(7) == 0 and (at / "lived.txt").exists()
         args = [x for x in line if not x.startswith("-Xm")]
-        args[1:1] = ["-Xmx2500m", f"-Dlab.lived={ticks}", f"-Dzentix.laws={str(not off).lower()}"]
+        args[1:1] = ["-Xmx2500m", f"-Dlab.lived={ticks}", f"-Dzentix.laws={str(not off and a.way != 'today').lower()}", f"-Dlab.lived.raid={a.raid}"]
+        if a.way != "engine":
+            args[1:1] = ["-Dlab.lived.mods=true", f"-Dzentix.law={'old' if a.way == 'today' else a.way}"]
         # what Gradle wrote into the file of arguments comes later and would win
         for x in list(args):
             if x.startswith("@") and "VmArgs" in x:
@@ -131,8 +133,8 @@ def judge(at):
     bad = []
     kinds = collections.defaultdict(lambda: collections.defaultdict(list))
     n = collections.Counter()
-    for m in re.finditer(r"LIVED judge (plot=\d+ kind=(\d) dim=(\S+) life=(\d+) touched=(\w+) without=(\w+) cut=(\w+) tokens=(\d+)) wrong=\[(.*?)\] more=\[(.*?)\] left=(\d+) of (\d+) stands=(\d+) blocks=(.*)", text):
-        what, kind, dim, life, touched, without, cut, tokens, wrong, more, left, built, stands, blocks = m.groups()
+    for m in re.finditer(r"LIVED judge (plot=\d+ kind=(\d) dim=(\S+) life=(\d+) touched=(\w+) without=(\w+) cut=(\w+)(?: raid=(\w+))? tokens=(\d+)) wrong=\[(.*?)\] more=\[(.*?)\] left=(\d+) of (\d+) stands=(\d+) blocks=(.*)", text):
+        what, kind, dim, life, touched, without, cut, raid, tokens, wrong, more, left, built, stands, blocks = m.groups()
         n["houses"] += 1
         n["tokens"] += int(tokens)
         n["cut"] += cut == "true"
@@ -146,7 +148,7 @@ def judge(at):
         # what a player has built there and what he had of the same kind is no doubling
         if more:
             bad.append(f"blocks: {what}: {more}")
-        if touched == "false" and without == "false":
+        if touched == without == (raid or "false") == "false":
             kinds[kind][cut == "true"].append((int(stands), int(left), int(built)))
     for k, c in sorted(kinds.items()):
         for cut, l in sorted(c.items()):
@@ -174,6 +176,8 @@ r.add_argument("name")
 r.add_argument("--hours", type=float, default=8)
 r.add_argument("--seed", type=int, default=20270102)
 r.add_argument("--without", action="store_true")
+r.add_argument("--way", default="engine", help="engine: charges are given to it; today, new, core: bursts go off as those of the mods do, by that value of -Dzentix.law")
+r.add_argument("--raid", type=int, default=0, help="now and then a house has so many blocks of TNT beside it")
 r.add_argument("--world", help="begins with a copy of this world: most of the first minutes are land being made")
 r.add_argument("--keep", action="store_true")
 s.add_parser("judge").add_argument("name")

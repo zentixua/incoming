@@ -293,9 +293,14 @@ class CoreTest {
         Set<Long> there = new HashSet<>();
         for (long c : d.chunks()) if (At.cx(c) < 3) there.add(c);
         List<Write> got = new ArrayList<>();
-        for (List<Write> l; !(l = d.next(there, got.isEmpty() ? null : got.getLast(), 100)).isEmpty(); ) { assertTrue(l.size() <= 100); got.addAll(l); }
+        for (Due.Portion l = null; !(l = d.next(there, l, 100)).of().isEmpty(); ) { assertTrue(l.of().size() <= 100); got.addAll(l.of()); }
         assertEquals(here, got);
-        assertTrue(d.next(Set.of(At.chunk(99, 99)), null, 100).isEmpty());
+        assertTrue(d.next(Set.of(At.chunk(99, 99)), null, 100).of().isEmpty());
+        // a worker hands in something older between two portions: it does not wait behind what is later at the same place
+        Due.Portion first = d.next(there, null, 5000);
+        Write old = new Write(-1, here.getFirst().at(), Write.What.TAKE, new Write.Piece(here.getFirst().at(), -1), 1, 5, 1000);
+        d.add(old);
+        assertEquals(old, d.next(there, first, 100).of().getFirst());
     }
 
     /** A whole world is saved while something goes on at one place in it: of all that land nothing is kept once it is over, though nobody has said yet which copy is on the disk; of what was touched all is. */

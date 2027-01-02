@@ -117,6 +117,10 @@ final class Things implements Lies, Keeper {
         }
     }
 
+    long mark(long chunk) {
+        return onDisk.getOrDefault(chunk, 0L);
+    }
+
     /** For the measurement. */
     int copies() {
         return onDisk.size();
@@ -128,7 +132,8 @@ final class Things implements Lies, Keeper {
         gone.removeIf(n -> {
             if (!of.there(n)) {
                 if (of.level.areEntitiesLoaded(ChunkPos.asLong(At.cx(n), At.cz(n)))) return false;
-                onDisk.remove(n);
+                // where nothing lies the game does not read again, so nobody would say which copy that was
+                if (!(of.level.entityManager.permanentStorage instanceof Lies.Holder h && h.zentix$unread(ChunkPos.asLong(At.cx(n), At.cz(n))))) onDisk.remove(n);
             }
             return true;
         });

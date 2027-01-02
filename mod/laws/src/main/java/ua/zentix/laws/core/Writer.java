@@ -35,13 +35,13 @@ public final class Writer {
         Engine e = j.engine;
         Set<Long> held = new HashSet<>();
         List<Line.Wrote> done = new ArrayList<>();
-        Write last = null;
         // debts of land that is not there may be many and wait for days
         Set<Long> here = new HashSet<>();
         for (long c : e.owed()) if (g.loaded(c)) here.add(c);
-        for (List<Write> due; !here.isEmpty() && !(due = e.due(here, last, PORTION)).isEmpty(); last = due.getLast()) {
-            g.next(due);
-            for (Write w : due) {
+        Due.Portion due = null;
+        while (!here.isEmpty() && !(due = e.due(here, due, PORTION)).of().isEmpty()) {
+            g.next(due.of());
+            for (Write w : due.of()) {
                 if (!time.getAsBoolean()) return done;
                 boolean lays = w.what() == Write.What.LAY || w.what() == Write.What.DROP || w.what() == Write.What.BITS, block = w.what() != Write.What.DROP && w.what() != Write.What.BITS;
                 // a piece is laid down only after it was taken, and what comes later to that block only after that

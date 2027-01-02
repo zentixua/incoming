@@ -60,6 +60,7 @@ import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.WorldRules;
+import ua.zentix.blast.api.Detonation;
 import ua.zentix.laws.core.At;
 
 /**
@@ -75,6 +76,10 @@ public final class Lived {
     private static final int COUNT = 5;
     private static final int APART = 160, KINDS = 4, NEAR = 5;
     private static final String TOKEN = "lived";
+    /** As any burst of the mods goes off ({@link Detonation}), by whichever law the developer's switch says, today's too: for the same play on both. Else the charge is given to the engine itself. */
+    private static final boolean MODS = Boolean.getBoolean("lab.lived.mods");
+    /** Now and then a house has so many blocks of TNT beside it, all gone off within ten seconds; 0: never. */
+    private static final int RAID = Integer.getInteger("lab.lived.raid", 0);
 
     private enum State { EMPTY, BUILT, SAVED, STRUCK }
 
@@ -86,7 +91,7 @@ public final class Lived {
         State state = State.EMPTY;
         int first, tokens, struck, seen;
         /** Something of it was changed by a player, or played without the engine, since it was struck; a cut fell between. */
-        boolean touched, without, cut;
+        boolean touched, without, cut, raid;
     }
 
     private final Path notes = Path.of("lived.txt");
@@ -148,7 +153,8 @@ public final class Lived {
                         p.first = n[3];
                         p.tokens = n[4];
                         p.touched = n[5] != 0;
-                        p.without = n[6] != 0 || !WorldLaws.ON;
+                        p.without = n[6] != 0 || !WorldLaws.ON && !MODS;
+                        p.raid = n[7] != 0;
                         p.cut = true;
                         // nobody knows whether the land has kept what was built: it is built anew
                         if (p.state == State.BUILT) p.state = State.EMPTY;
@@ -168,7 +174,7 @@ public final class Lived {
 
     private void note() {
         List<String> l = new ArrayList<>(List.of("all " + total + " " + token + " " + life));
-        for (Plot p : plots) l.add("plot " + p.id + " " + p.state.ordinal() + " " + p.kind + " " + p.first + " " + p.tokens + " " + (p.touched ? 1 : 0) + " " + (p.without ? 1 : 0));
+        for (Plot p : plots) l.add("plot " + p.id + " " + p.state.ordinal() + " " + p.kind + " " + p.first + " " + p.tokens + " " + (p.touched ? 1 : 0) + " " + (p.without ? 1 : 0) + " " + (p.raid ? 1 : 0));
         gone.forEach((n, c) -> l.add("gone " + n + " " + c));
         try {
             Path beside = Path.of("lived.new");
@@ -193,6 +199,10 @@ public final class Lived {
         }
         tick++;
         total++;
+        while (!later.isEmpty() && later.peek().tick <= tick) {
+            Later l = later.poll();
+            l.what.go(l.level);
+        }
         // hours go by as fast as they can while nothing is under way; the laws work by the clock, so an event has the ticks it would have
         if (busy && server.tickRateManager().isSprinting()) server.tickRateManager().stopSprinting();
         if (!busy && !server.tickRateManager().isSprinting()) server.tickRateManager().requestGameToSprint(1_000_000);
@@ -219,10 +229,26 @@ public final class Lived {
         }
     }
 
-    private static boolean goes(ServerLevel l) {
+    private boolean goes(ServerLevel l) {
         LevelLaws laws = WorldLaws.of(l);
-        return laws != null && laws.goes();
+        // the ways that are not the engine's do not say whether they go on
+        return laws != null && laws.goes() || MODS && tick - last.getOrDefault(l, -QUIET) < QUIET;
     }
+
+    private static final int QUIET = 300;
+    /** When the last charge went off, or will. */
+    private final Map<ServerLevel, Integer> last = new java.util.HashMap<>();
+
+    private void gives(Plot p, BlockPos at, double kg, int in) {
+        last.merge(p.level, tick + in, Math::max);
+        Cause c = Cause.of(Base.id("lived"), null, null, WorldRules.ALL);
+        if (!MODS) WorldLaws.burst(p.level, at, "tnt", kg, c, in);
+        else later.add(new Later(tick + in, p.level, Detonation.of(net.minecraft.world.phys.Vec3.atCenterOf(at), kg, c)));
+    }
+
+    private record Later(int tick, ServerLevel level, Detonation what) {}
+
+    private final java.util.PriorityQueue<Later> later = new java.util.PriorityQueue<>(java.util.Comparator.comparingInt(Later::tick));
 
     private void saves(MinecraftServer server) {
         // by halves as the game does it, or all there is as a command asks
@@ -346,7 +372,7 @@ public final class Lived {
                 p.first = token;
                 build(p);
                 p.tokens = token - p.first;
-                p.touched = p.without = p.cut = false;
+                p.touched = p.without = p.cut = p.raid = false;
                 p.state = State.BUILT;
             }
             case BUILT -> {
@@ -355,13 +381,19 @@ public final class Lived {
             }
             case SAVED -> {
                 // events fall together, and then the world comes to rest
-                if (laws == null || tick > ends || chance.nextInt(4) != 0 || since.getOrDefault(p.level, 0) > 200) return;
+                if (laws == null && !MODS || tick > ends || chance.nextInt(4) != 0 || since.getOrDefault(p.level, 0) > 200) return;
                 p.state = State.STRUCK;
                 p.struck = total;
                 note();
                 strikes++;
                 int in = chance.nextInt(3) == 0 ? chance.nextInt(100) : 1;
-                WorldLaws.burst(p.level, charge(p), "tnt", KG[p.kind], Cause.of(Base.id("lived"), null, null, WorldRules.ALL), in);
+                if (RAID > 0 && chance.nextInt(8) == 0) {
+                    p.raid = true;
+                    note();
+                    int side = (int) Math.ceil(Math.cbrt(RAID));
+                    Base.LOG.info("LIVED raid: {} charges beside plot {}", RAID, p.id);
+                    for (int i = 0; i < RAID; i++) gives(p, p.at.offset(12 + i % side, i / side / side, i / side % side), 19, 1 + i * 200 / RAID);
+                } else gives(p, charge(p), KG[p.kind], in);
                 // whoever stands there is often gone before it is over
                 for (int i = 0; i < players.length; i++) if (goal[i] == p && chance.nextInt(2) == 0) until[i] = tick + in + chance.nextInt(120);
                 if (cuts && chance.nextInt(6) == 0) {
@@ -370,8 +402,8 @@ public final class Lived {
                 }
             }
             case STRUCK -> {
-                if (laws != null && laws.goes() && chance.nextInt(300) == 0) touches(p);
-                if (laws != null && (laws.goes() || laws.engine.owed().stream().anyMatch(c -> near(p, c)))) {
+                if (goes(p.level) && chance.nextInt(300) == 0) touches(p);
+                if (goes(p.level) || laws != null && (laws.goes() || laws.engine.owed().stream().anyMatch(c -> near(p, c)))) {
                     p.seen = Math.min(p.seen, 20);
                     return;
                 }
@@ -444,7 +476,7 @@ public final class Lived {
                 left += is;
                 all += b.getValue();
             }
-            Base.LOG.info("LIVED judge plot={} kind={} dim={} life={} touched={} without={} cut={} tokens={} wrong={} more={} left={} of {} stands={} blocks={}", p.id, p.kind, p.level.dimension().location().getPath(), life, p.touched, p.without, p.cut, p.tokens, wrong, more, left, all, stands.size(), blocks);
+            Base.LOG.info("LIVED judge plot={} kind={} dim={} life={} touched={} without={} cut={} raid={} tokens={} wrong={} more={} left={} of {} stands={} blocks={}", p.id, p.kind, p.level.dimension().location().getPath(), life, p.touched, p.without, p.cut, p.raid, p.tokens, wrong, more, left, all, stands.size(), blocks);
             if (laws != null) for (long off : laws.engine.audit()) if (off != 0) Base.LOG.warn("LIVED the sum does not close by {} in {}", off, p.level.dimension().location());
             for (int n = p.first; n < p.first + p.tokens; n++) gone.remove(n);
             p.state = State.EMPTY;
@@ -475,10 +507,6 @@ public final class Lived {
     }
 
     private void clear(Plot p) {
-        clearing = true;
-        ChunkPos m = new ChunkPos(p.at);
-        for (ItemEntity e : p.level.getEntities(net.minecraft.world.entity.EntityType.ITEM, Entity::isAlive)) if (e.chunkPosition().getChessboardDistance(m) <= NEAR) e.discard();
-        clearing = false;
         chunks(p, NEAR).forEach(c -> {
             for (BlockEntity e : List.copyOf(c.getBlockEntities().values())) if (e instanceof Container b && e.getBlockPos().getY() > p.at.getY() - 10) b.clearContent();
         });
@@ -487,6 +515,11 @@ public final class Lived {
             BlockPos at = p.at.offset(x, y, z);
             if (p.level.getBlockState(at) != s) p.level.setBlock(at, s, 2);
         }
+        // last, for what hangs on others drops as they go
+        clearing = true;
+        ChunkPos m = new ChunkPos(p.at);
+        for (ItemEntity e : p.level.getEntities(net.minecraft.world.entity.EntityType.ITEM, Entity::isAlive)) if (e.chunkPosition().getChessboardDistance(m) <= NEAR) e.discard();
+        clearing = false;
     }
 
     private void build(Plot p) {
@@ -500,13 +533,13 @@ public final class Lived {
         }
     }
 
-    private static final double[] KG = {200, 60, 30, 100};
+    private static final double[] KG = {200, 60, 150, 100};
 
     private static BlockPos charge(Plot p) {
         return p.at.offset(switch (p.kind) {
             case 0 -> new BlockPos(3, 0, 3);
             case 1 -> new BlockPos(5, 0, 4);
-            case 2 -> new BlockPos(-2, 0, 2);
+            case 2 -> new BlockPos(-1, 0, 2);
             default -> new BlockPos(4, 0, -4);
         });
     }
