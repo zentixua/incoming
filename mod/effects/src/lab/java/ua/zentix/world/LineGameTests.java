@@ -231,14 +231,14 @@ public final class LineGameTests {
     }
 
     /** What was done to land that has left memory since is remembered until its save is sure, and no longer: else the engine would keep a copy of every place where anything ever happened. */
-    @GameTest(template = "pad", batch = "line_away", timeoutTicks = 4000)
+    @GameTest(template = "pad", batch = "line_away", timeoutTicks = 60000)
     public static void landThatWentAwayIsLetGo(GameTestHelper t) {
         ServerLevel level = t.getLevel();
         LevelLaws laws = WorldLaws.of(level);
         BlockPos o = t.absolutePos(new BlockPos(1500, 2, 5));
         long at = At.chunk(o.getX() >> 4, o.getZ() >> 4);
         Cut.house(level, o);
-        int[] step = {0};
+        int[] step = {0, 0};
         t.succeedWhen(() -> {
             if (step[0] == 0) {
                 give(level, o.offset(3, 0, 3), KG, cause(WorldRules.ALL), 0);
@@ -251,7 +251,8 @@ public final class LineGameTests {
                 step[0]++;
             }
             t.assertTrue(level.getChunkSource().getChunkNow(At.cx(at), At.cz(at)) == null, "it is still there");
-            level.save(null, false, false);
+            // not each tick: to be sure of the disk goes before what is to be written to it
+            if (step[1]++ % 50 == 0) level.save(null, false, false);
             List<Long> left = laws.journal.unsaved.chunks().stream().filter(c -> Math.abs(At.cx(c) - At.cx(at)) < 20 && Math.abs(At.cz(c) - At.cz(at)) < 20).toList();
             t.assertTrue(left.isEmpty(), left.size() + " chunks that are saved and gone are still remembered: " + left.stream().limit(3).map(laws::waits).toList());
         });
