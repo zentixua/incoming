@@ -100,6 +100,10 @@ final class QuickAir implements Sky {
     /** What may be asked of the air of a block: half of what it has; of the open air, as much as one likes. */
     @Override public double can(int i) { return i < 0 ? Double.MAX_VALUE : .5 * (e[i] + E0); }
     @Override public void pays(int i, double joules) { if (i < 0) outEnergy -= joules; else e[i] -= (float) joules; }
+    @Override public void cools() {
+        for (int k = 0; k < 3; k++) for (int i = first; i < last; i++) if (u[k][i] != 0) { int j = i + by[k]; float c = RHO0 * (2 + (e[i] + e[j]) / E0); u[k][i] *= (float) Math.sqrt(Math.min(1, (mass[i] + mass[j]) / c)); }
+        for (int i = first; i < last; i++) if (air[i] > 0) mass[i] = RHO0 * (1 + e[i] / E0);
+    }
     @Override public Object fuel() { Fuel f = new Fuel(); f.at = f(); f.d = f(); fuels.add(f); return f; }
     @Override public void burnt(Object f) { fuels.remove(f); }
     @Override public void give(int i, double joules, double kg, Object fuel) { Fuel f = (Fuel) fuel; f.gave += kg; if (i < 0) { outEnergy += joules; f.out += kg; return; } e[i] += (float) joules; mass[i] += (float) kg; f.at[i] += (float) kg; }

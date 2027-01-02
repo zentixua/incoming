@@ -58,6 +58,18 @@ final class Walls {
         }
         l.add(new Scene("control: 4 kg at one side of a wall, later", wall, both, List.of(c(3, 1, 2, 4, 0)), net, .1));
         l.add(new Scene("control: one in a room with a door, later", one, yard, List.of(c(3, 1, 2, 1, 0)), in, .1));
+        // long after: in the first's hot air, and in none
+        int[] near2 = {-4, -1, -3, 11, 8, 9};
+        l.add(new Scene("late: 2 kg in cold air", one, near2, List.of(c(3, 1, 2, 2, 0)), in, 0));
+        Town wide = room(new Town(), 0, 0, 12, 6, 12).box(12, 0, 4, 12, 2, 7, O);
+        int[] far = {-1, -1, -1, 18, 7, 13};
+        for (double d : new double[]{.05, .1, .3, .6, 1.5}) {
+            l.add(new Scene("late: 2 kg where 4 kg was", one, near2, List.of(c(3, 1, 2, 4, 0), c(3, 1, 2, 2, d)), in, d));
+            l.add(new Scene("late: 4 kg alone, later", one, near2, List.of(c(3, 1, 2, 4, 0)), in, d));
+            l.add(new Scene("late: hall, 5 kg where 8 kg was", wide, far, List.of(c(6, 2, 5, 8, 0), c(6, 2, 5, 5, d)), near, d));
+            l.add(new Scene("late: hall, 8 kg alone, later", wide, far, List.of(c(6, 2, 5, 8, 0)), near, d));
+        }
+        l.add(new Scene("late: hall, 5 kg in cold air", wide, far, List.of(c(6, 2, 5, 5, 0)), near, 0));
         return l;
     }
     static final double[] T = {.005, .01, .02, .05, .1};
@@ -93,10 +105,13 @@ final class Walls {
         Stand st = Blown.stand(s.t, at);
         Many m = new Many(s.t, st, s.c, 1);
         m.stop = until[until.length - 1];
-        double[] sum = {0}, r = new double[until.length];
+        double[] sum = {0}, was = {0}, r = new double[until.length];
         m.seen = h -> {
             double p = 0;
             for (Side q : s.p) for (int y = -1; y < 1; y++) for (int z = -1; z < 1; z++) { int i = st.at(q.x - q.way, q.y + y, q.z + z); p += q.sign * m.press[6 * i + (q.way > 0 ? 0 : 1)] / 4; }
+            // it may have rested in between
+            for (int k = 0; k < until.length; k++) if (until[k] <= m.now && until[k] > was[0]) r[k] = sum[0];
+            was[0] = m.now + h + 1e-12;
             for (int k = 0; k < until.length; k++) if (until[k] > m.now && until[k] <= m.now + h + 1e-12) r[k] = sum[0] + p * (until[k] - m.now);
             sum[0] += p * h;
         };
@@ -136,8 +151,8 @@ final class Walls {
             Scene s = l.get(of[i]);
             double[] until = DoubleStream.concat(DoubleStream.of(Math.max(1e-6, s.from)), Arrays.stream(T).map(t -> t + s.from)).toArray();
             double[] ref = equations(s, until, dx, file), law = eq ? new double[until.length] : law(s, until);
-            StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "%2d %-40s %4.1f s", of[i], s.name, s.from));
-            int kind = s.name.startsWith("control") ? 0 : s.from == 0 ? 1 : 2;
+            StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "%2d %-40s %4.2f s", of[i], s.name, s.from));
+            int kind = s.name.startsWith("control") || s.name.startsWith("late") ? 0 : s.from == 0 ? 1 : 2;
             for (int k = 1; k < until.length; k++) {
                 double x = law[k] - law[0], y = ref[k] - ref[0];
                 boolean ok = Math.abs(x - y) < 30 || x / y < 1.5 && y / x < 1.5 && x / y > 0;
@@ -149,13 +164,13 @@ final class Walls {
         });
         for (String s : o) System.out.println(s);
         // what the later charge adds to what the first alone does then
-        String[][] less = {{"two in one room, 3 and 8 m", "one in a room, 3 m, later"}, {"two in one room, both aslant", "one in a room, aslant, later"}, {"5 kg at 8 m and 1 kg at 3 m", "5 kg in a room, 8 m, later"}, {"two rooms and a door, one in each", "one in the near of two rooms, later"}, {"4 kg and 1 kg at two sides of a wall", "4 kg at one side of a wall, later"}, {"one in, one out: the inner side", "one in a room with a door, later"}};
+        String[][] less = {{"two in one room, 3 and 8 m", "one in a room, 3 m, later"}, {"two in one room, both aslant", "one in a room, aslant, later"}, {"5 kg at 8 m and 1 kg at 3 m", "5 kg in a room, 8 m, later"}, {"two rooms and a door, one in each", "one in the near of two rooms, later"}, {"4 kg and 1 kg at two sides of a wall", "4 kg at one side of a wall, later"}, {"one in, one out: the inner side", "one in a room with a door, later"}, {"2 kg where 4 kg was", "4 kg alone, later"}, {"hall, 5 kg where 8 kg was", "hall, 8 kg alone, later"}};
         int fit = 0, every = 0;
         System.out.println("what the later charge adds to the first alone:");
-        for (String[] q : less) for (double d : new double[]{.1, .3}) {
-            double[][] x = rows.get(q[0] + d), y = rows.get("control: " + q[1] + d);
+        for (String[] q : less) for (double d : new double[]{.05, .1, .3, .6, 1.5}) {
+            double[][] x = rows.getOrDefault(q[0] + d, rows.get("late: " + q[0] + d)), y = rows.getOrDefault("control: " + q[1] + d, rows.get("late: " + q[1] + d));
             if (x == null || y == null) continue;
-            StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "   %-40s %4.1f s", q[0], d));
+            StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "   %-40s %4.2f s", q[0], d));
             for (int k = 0; k < 5; k++) { double u = x[0][k] - y[0][k], v = x[1][k] - y[1][k]; boolean ok = Math.abs(u - v) < 30 || u / v < 1.5 && v / u < 1.5 && u / v > 0; every++; if (ok) fit++; b.append(String.format(Locale.ROOT, "  %5.0f/%-5.0f%s", u, v, ok ? " " : "!")); }
             System.out.println(b);
         }

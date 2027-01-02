@@ -29,7 +29,8 @@ final class Pairs {
     /** Each scene's sweep by one way against its sweep by another: per cent of charge in the live scenes. */
     static double[] against(String title, List<Two> sc, double[][] xy, BiFunction<Two, Double, Set<Long>> x, BiFunction<Two, Double, Set<Long>> y) {
         int S = sc.size();
-        List<Set<Long>> p = IntStream.range(0, S * N).parallel().mapToObj(i -> x.apply(sc.get(i / N), kg(i % N))).toList(), q = IntStream.range(0, S * N).parallel().mapToObj(i -> y.apply(sc.get(i / N), kg(i % N))).toList();
+        List<Set<Long>> p = IntStream.range(0, S * N).parallel().mapToObj(i -> x.apply(sc.get(i / N), kg(i % N))).toList(), q; if (xy != null) Many.SUM = xy[0][0] == 1; if (xy != null) Many.KEEP = xy[0][0] == 2; q = IntStream.range(0, S * N).parallel().mapToObj(i -> y.apply(sc.get(i / N), kg(i % N))).toList();
+        Many.SUM = Many.KEEP = false;
         double sum = 0, worst = 0; int live = 0;
         StringBuilder b = new StringBuilder();
         for (int s = 0; s < S; s++) {
@@ -101,6 +102,21 @@ final class Pairs {
             });
             System.out.printf("turned and mirrored: %d of %d out of the mark, at most %d blocks%n", off[1], off[0], off[2]);
         }
+        // for the trial, a switch is thrown between the two sweeps
+        if (part.contains("bare")) {
+            BiFunction<Two, Double, Set<Long>> next = (t, kg) -> lost(t.s.town(), t.s.at(), 1, c(t.a, kg / 2, 0), c(new int[]{t.a[0], t.a[1] + 1, t.a[2]}, kg / 2, 0));
+            against("bare ground of two places added up, against worked together", sc, new double[][]{{1}}, both, both);
+            against("the same for two halves one above the other", places, new double[][]{{1}}, next, next);
+        }
+        // many charges: a heap of eight in a cube of two, a row of ten before the long side of the house
+        if (part.contains("heap")) {
+            BiFunction<Two, Double, Set<Long>> heap = (t, kg) -> { Many.Charge[] l = new Many.Charge[8]; for (int i = 0; i < 8; i++) { int[] q = {t.a[0] + (i & 1), t.a[1] + (i >> 1 & 1), t.a[2] + (i >> 2)}; l[i] = c(t.s.town().at(q[0], q[1], q[2]).solid() ? t.a : q, kg / 8, 0); } return lost(t.s.town(), t.s.at(), 1, l); };
+            against("a heap of eight against one charge of all", single, null, one, heap);
+            against("a heap of eight, bare ground added up against worked together", single, new double[][]{{1}}, heap, heap);
+            BiFunction<Two, Double, Set<Long>> row = (t, kg) -> lost(t.s.town(), t.s.at(), 1, IntStream.range(0, 6).mapToObj(i -> c(new int[]{1 + i, 0, -2}, kg, 0)).toArray(Many.Charge[]::new));
+            against("a row of six before the house, bare ground added up against worked together", single, new double[][]{{1}}, row, row);
+        }
+        if (part.contains("keep")) for (double d : new double[]{1.5, 3}) { BiFunction<Two, Double, Set<Long>> f = (t, kg) -> lost(t.s.town(), t.s.at(), 1, c(t.a, kg / 2, 0), c(t.b, kg, d)); against("the first's hot air kept until the second " + d + " s later, against fresh air", sc, new double[][]{{2}}, f, f); }
         if (part.contains("step")) { against("half the step", sc, null, both, (t, kg) -> lost(t.s.town(), t.s.at(), .5, c(t.a, kg, 0), c(t.b, kg / 2, 0))); }
         if (part.contains("quarter")) { against("a quarter of the step against half", sc, null, (t, kg) -> lost(t.s.town(), t.s.at(), .5, c(t.a, kg, 0), c(t.b, kg / 2, 0)), (t, kg) -> lost(t.s.town(), t.s.at(), .25, c(t.a, kg, 0), c(t.b, kg / 2, 0))); }
         if (part.contains("later")) {
