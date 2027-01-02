@@ -20,7 +20,7 @@ paths:
 
 ## Planning off the client thread
 - `SmokeRibbons.flush` plans with a `Planner`: one daemon thread "Incoming Smoke", started by its first plan, drained
-  and stopped by `SmokeRibbons.reset` on world exit and replay seek; `-Dincoming.smoke.inline=true` plans inline.
+  and stopped by `SmokeRibbons.reset` on world exit and replay seek.
 - The client thread fills one `Draw` (ribbon pieces, veil Gaussians), seals it into a `Recording` and hands it over;
   the other `Draw` plans the previous frame (fill, `fit`). Each frame draws the last completed plan, its ribbons
   re-anchored at the current eye; the veil is merged and laid on the client thread (`VEIL`). The plan lags one frame;

@@ -68,7 +68,7 @@ in its `scenarios.md`. Laptop jobs, GPU lease, nested KWin: `rigs.md`.
 - A plain `nuke` detonates at the take's game time and world wind is a function of it (`Wind.at`): main and branch
   takes in different orders drift the cloud by pixels. Equality claims need the law shown equal by a test.
 - With `incoming.scenario` the nuclear seed derives from the ID (`NuclearWarhead`) and pall detail is pinned
-  (`PallPass.Detail.pin`; llvmpipe's budget would lower it to LOW). A frame-time run measures the game's cost only with
+  (`DustWallDiag.pinned`, set by `ClientScenario`: the mod reads no system property; llvmpipe's budget would lower it to LOW). A frame-time run measures the game's cost only with
   the ladder on (`-Dincoming.pall.adaptive=true`): pinned, a 1 Mt passage at 3 km held 30–59 ms a frame that the game
   steps down from within a second.
 - A single-player frame-time run puts the integrated server and its JIT on the client's CPU (1 Mt at 3 km: 13.2 cores

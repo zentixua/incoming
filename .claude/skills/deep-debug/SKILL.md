@@ -39,9 +39,9 @@ JFR `ExecutionSample` barely works in the cloud VM. Never touch the game servers
 - **spark** (copied from the host's instance into `runClient`, `runServer`, client scenarios and the sandbox; not into
   GameTest, flight sweeps, the stress rig or machines without the instance): `tickmonitor` and the server profiler. Remember: tickmonitor measures intervals between tick **starts**,
   not tick length.
-- **Mod log**: DEBUG for `ua.zentix.incoming`, `-Dincoming.nukeDiag=true` for the nuke. Lines: "Mod work over 30 s"
+- **Mod log**: `logs/debug.log` (DEBUG for `ua.zentix.incoming`). Lines: "Mod work over 30 s"
   (tick, mod lanes, "the rest", unload debt), "Server thread stalled" (StallWatch, stacks), "Can't keep up",
-  "Ruin settlement #", "DIAG", "Ruins for detonation", autosaves, RuinWorkers count changes.
+  "Ruin settlement #", "Ruins for detonation", autosaves, RuinWorkers count changes.
 - **Stacks**: a series of jstack at event moments (detonation, wave arrival, player jump) plus a short JFR window
   around them. Never `jstack -l` or `dumpAllThreads(true, true)` as a periodic probe: finding ownable synchronizers
   walks the heap at a safepoint, 115–250 ms per call on an 8 GB JVM; use plain `jstack`, log `-Xlog:safepoint` and
@@ -93,9 +93,7 @@ measurement (GPU time, shader packs, Voxy), while Artem is not playing (`tools/g
 
 Traps: Dynamic FPS caps to 15 FPS exactly after 300 s (`dynamic_fps.json` `{"idle":{"timeout":0}}`); scenarios pin a
 quality ladder step, compare only equal steps (frame time as in the game: `-Dincoming.pall.adaptive=true`);
-`-Dincoming.nukeDiag=true` logs a client line per debris piece, 170–190 ms/s of the render thread as the wave reaches
-the viewer: frame-time windows at the front run without it; a recorder or a starved client drops debris as late
-(`nukeEvent … drop,server_late`), so its breach dust and their cost vanish from that run; in the `mushroom` scenario the firestorm sometimes dies out (check
+in the `mushroom` scenario the firestorm sometimes dies out (check
 `burning` in SCENARIO lines before comparing); GPU clocks jump; a single-player run adds the integrated server's
 threads and its JIT to the client's CPU, so a hitch seen there is checked on a dedicated server too (`incoming.server`,
 client-scenario.md) before it is called the player's.
@@ -115,7 +113,7 @@ client-scenario.md) before it is called the player's.
 ## Checklist: logic and behavior (not performance)
 
 - Per-object log: tick, chunk/entity, state, reason for the decision.
-- Internal state dump at key moments (`script`, DIAG methods).
+- Internal state dump at key moments (`script`).
 - Truth from outside (world, packets, NBT) compared with what the mod thinks.
 - A GameTest that reproduces the bug before the fix and passes after.
 

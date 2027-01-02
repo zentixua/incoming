@@ -41,7 +41,6 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
 - The world's own changes must not stale plans (a visible city would replan at once): `RuinPlan.normal` ignores daylight
   detector power; `RuinPlan.unburnt` accepts flash fire and burned flammables only in layer-reached chunks no player
   broke a block in (`PLAYER_BROKE`; `PlanCurrentTest`, `minedPlankMakesPlanStaleBeforeTheFlash`).
-  `-Dincoming.nukeDiag=true` logs stale-plan blocks and zone stalls ("DIAG").
 - Neighbours load only per `RuinPlan.neighbourRadius`: world-path positions ≤ 2 blocks from the edge or near Sable craft
   need radius 1; non-vanilla block entities (Create belts remove chains up to 20 blocks) radius 2. Trunks falling into a
   neighbour wait for its ruins.

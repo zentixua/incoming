@@ -52,7 +52,8 @@ paths:
   tickets; one repair holds its source ring at a time.
 - `mixin/level/BlockEntityTickerRemovalMixin` drops replaced tickers in one pass (vanilla removes each from an
   `ArrayList`, MC-117075; ruins with many chests made 200–300 ms ticks): `removedTickersLeaveInOnePass`.
-- `Mod work over 30 s` log line: `tools/logscan.py` shows it under `Work budget`.
+- Timing lines (`Mod work over 30 s`, `Impacts … ms in a tick`, `Nuclear tick`) are DEBUG: `logs/debug.log`; `tools/logscan.py
+  <debug.log>` shows the first under `Work budget`.
   `StallWatch` logs stalls > 2 s with common frames (single-player pause is no stall; vanilla `Can't keep up` is
   accumulated lateness).
 - Client stall sampling: `jstack -l`/`dumpAllThreads(true, true)` stop at a safepoint for 115–250 ms each; sample with

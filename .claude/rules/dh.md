@@ -26,12 +26,12 @@ Voxy reader, depth, `VoxyLods` delivery and LSS's server store: `voxy.md`.
   to ground via `Terrain.canopy`; old columns lack it until `/lss clearcache`). No exception may escape: LSS would
   resend to everyone.
 - LSS sends only changes on reentry, so columns persist (`incoming/lss-terrain/<server>/world-<seed hash>/<dim>.bin`,
-  every 2 min, on exit, shutdown hook waits); file gone but LSS marks kept: empty until `/lss clearcache`. Seed hash
+  every 2 min, on leaving the world, and `GameShuttingDownEvent` makes that last save waited for); file gone but LSS marks kept: empty until `/lss clearcache`. Seed hash
   (`BiomeManager.biomeZoomSeed`, AT) keeps another world at the same address from showing old terrain. Full chunks ≤
   `FULL_LIMIT`, far ones coarse (level-2 columns), total ≤ `TOTAL_LIMIT` (evicted ones are not resent). `peek` reads
   columns from memory, so `height`, `waterDepth`, `wet` know all the server sent.
 - `client/ServerCacheKey`: `ServerAddress.parseString`, lowercase (`Locale.ROOT`), 25565 omitted, else `_port`, no DNS;
-  IPv6 bracketed and `URLEncoder`-encoded (':' → '_' merged servers). Folder chosen on the file thread, new first.
+  IPv6 bracketed and percent-encoded (`percent`, as `URLEncoder` did) (':' → '_' merged servers). Folder chosen on the file thread, new first.
   Legacy candidates: parsed address (no port, then 25565, IPv6 also unbracketed), exact before case variants,
   case-insensitive; last the old `UNSAFE` formula over the typed address (IDNs as underscores). Keep writing the legacy
   folder (a split would hide other dimensions); listing errors abort, never start empty; never move/delete user files;

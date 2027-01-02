@@ -28,7 +28,7 @@ Distant-terrain source stack, DH and the `DhUpdates`/`FarLods`/`FrontLods` chang
   16 blocks hides: `LodDepth.View.world`, `fx_depth` `LodWorld`); with a pack it restores the clear value later. Without
   a pack (or `renderToVanillaDepth`) Voxy copies LODs into vanilla depth, far ones clamped one 24-bit step below 1: such
   a pixel is a LOD, distance from Voxy depth (`pinsWorldDepth`, `PINNED`; else `excludeLodsFromVanillaDepth`). Read
-  nearest-texel (mixing on a hill edge invents a distance). Off: `-Dincoming.lodDepth.voxy=false`. Readout: log "Voxy
+  nearest-texel (mixing on a hill edge invents a distance). Readout: log "Voxy
   depth for the effects layer", `SCENARIO … depth:`; `tools/client_scenario.sh <scenario> voxy`.
 
 ## Terrain (`client/map/VoxyTerrain`)
@@ -83,8 +83,7 @@ Distant-terrain source stack, DH and the `DhUpdates`/`FarLods`/`FrontLods` chang
   delivery off.
 - Batch IDs survive dimension changes (queue and stock drop, window stays), reject old/duplicate/early acks. Netty gates
   each chunk: writable, ≥ 16 KiB headroom, ≤ 32 KiB pending, one write outstanding; an oversized chunk goes alone.
-- Tests: `VoxyLodsTest`, `LodBatchFlowTest`, `ClientLodBatchesTest`, GameTest `voxy_backpressure`;
-  `-Dincoming.lodDiag=true` logs `LODDIAG`.
+- Tests: `VoxyLodsTest`, `LodBatchFlowTest`, `ClientLodBatchesTest`, GameTest `voxy_backpressure`.
 
 ## LOD Server Support store and repair
 - LSS 0.19/0.20 hashes serialized chunks at `ChunkSerializer.write` RETURN (`ChunkSaveDataHook` →
