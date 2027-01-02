@@ -93,7 +93,7 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
   `mp_scenario.sh` (a server and two windowless clients; `house`: both watch a house fall, one leaves and returns, all must end with the same blocks, none hanging; the verdicts: `test_mp_house.sh`; `burst <s>`: one comes back so many seconds after a nuclear burst, and there must be its ball or its cloud at every moment, which wants a card; the rest works in the cloud; `depot`: a hundred TNT beside one player, heard and seen by the other 1000 to 5000 blocks off, judged by `mp_depot.py`), `stray_clients.sh`,
   `headless_mods.py`, `x11_record.py`, `clip_check.py`. Clients (`client-scenario.md`): `dev_client.sh`, `sandbox.sh`, `rented_box.sh`,
   `client_scenario.sh`, `prod_client.py`.
-- A library's scene without Incoming: `lab_film.sh`, `parts_shots.sh` (skill `sandbox`).
+- A library's scene without Incoming: `lab_film.sh`, `parts_shots.sh` (skill `sandbox`); `craft_films.sh`: a struck hull by the new law and by today's.
 - Parts other scripts call: `llvmpipe.py` (the context, includes, textures and targets of every `*_gl.py`; without libEGL, as in the cloud, `xvfb-run -a` before them), `hotswap.sh` (the clients), `renderdoc_ask.py` and `renderdoc_run.py` (`renderdoc.sh`), `portablemc_run.py` (`clean_install.py`), `rig_config.py`.
 - Release: `release_checks.py`, `prepare_publish.py` (the workflows), `clean_install.py`, `old_world.py` (skill `release`).
 - `trailer/`: `trailer.md`. `media/README.md`: clip delivery.

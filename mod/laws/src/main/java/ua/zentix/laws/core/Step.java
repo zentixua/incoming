@@ -70,6 +70,7 @@ public final class Step implements Sees {
                 return near.at(x, y, z);
             }
             @Override public boolean loose(long at) { int c = at(at); return c != 0 && of.loose(at, c, tick); }
+            @Override public List<Mail> rules() { return Step.this.rules(); }
         };
     }
 
@@ -84,6 +85,7 @@ public final class Step implements Sees {
                 return near.at(x, y, z);
             }
             @Override public boolean loose(long at) { int c = at(at); return c != 0 && of.loose(at, c, then); }
+            @Override public List<Mail> rules() { return Step.this.rules(); }
         };
     }
     public View land(long chunk, long then) {
@@ -115,6 +117,8 @@ public final class Step implements Sees {
         return near.at(x, y, z);
     }
     @Override public boolean loose(long at) { int c = at(at); return c != 0 && of.loose(at, c, tick); }
+    private volatile List<Mail> rules;
+    @Override public List<Mail> rules() { List<Mail> l = rules; if (l == null) rules = l = of.rules(tick); return l; }
     /** What stood there before anybody changed it in this tick. */
     public int was(long at) {
         long c = At.chunk(at);
@@ -165,10 +169,19 @@ public final class Step implements Sees {
         return keeps;
     }
 
+    /** Whether what that deed takes away lets anything come down. */
+    public boolean falls(long deed) { return of.falls(deed); }
+
     /** Whether the game had kept what this piece was made of, by now. */
     public boolean lost(Write.Piece p) { return of.lost(p, tick); }
 
     public List<Kept> kept(long chunk) { return of.kept(chunk); }
+
+    /** Nothing that comes of this mail leaves these chunks, as the land is now: whatever lies elsewhere need not wait for it. One that came or that is sent. Not said: it may go as far as the land lets it ({@link Laws#range}). */
+    public void foot(Mail m, Collection<Long> chunks) { feet.put(m, chunks.stream().mapToLong(c -> c).toArray()); }
+    /** Whether that has been said of it and still holds. */
+    public boolean footed(Mail m) { return of.footed(m); }
+    final Map<Mail, long[]> feet = new IdentityHashMap<>();
 
     public void send(long in, Mail m) { if (in < 1) throw new IllegalArgumentException("nothing comes before the next tick"); sent.add(new Sent(tick + in, m)); }
     /** For whoever asks why: no law hears of it. */

@@ -17,8 +17,8 @@ public interface Flown {
      */
     record Body(Object key, BlockPos from, BlockState is, Vec3 speed) {}
 
-    /** The players are shown it from this tick on: its block may go. */
-    void begins(Object key);
+    /** The players are shown it from this tick on: its block may go, if it stands yet. */
+    default void begins(Object key) {}
 
     /** It has come to rest there. {@code as}: how it lies, turned. */
     void lies(Object key, BlockPos at, BlockState as);

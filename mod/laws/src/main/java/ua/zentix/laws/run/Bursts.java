@@ -96,6 +96,8 @@ final class Bursts {
         s.read(chunks);
         Map<Long, List<Long>> known = new HashMap<>();
         for (One o : all) o.finds(known);
+        // what it does it does to these buildings; what comes loose is flown by others, and where it lands they say
+        if (by.outside) for (One o : all) { Set<Long> f = new TreeSet<>(o.chunks); for (List<Long> u : o.buildings) f.addAll(chunks(u)); s.foot(o.b, f); }
         fronts(all);
         for (One o : all) {
             Burst b = o.b;
@@ -129,12 +131,16 @@ final class Bursts {
         }
     }
 
-    /** A lantern, a fence, a chest are in no building: the front has said itself which of them it tears off, and each goes as it gets there. */
+    /** A lantern, a fence, a chest that hangs together with no building: the front has said itself which of them it tears off, and each goes as it gets there. */
     private void loose(One o) {
         Map<Long, List<Long>> when = new TreeMap<>();
-        for (long a : o.takes()) if (!o.firm.contains(a) && by.loose(s.at(a))) when.computeIfAbsent(by.ticks(o.b, Math.sqrt(sq(At.x(a) - At.x(o.b.at())) + sq(At.y(a) - At.y(o.b.at())) + sq(At.z(a) - At.z(o.b.at())))), t -> new ArrayList<>()).add(a);
+        Set<Long> in = new HashSet<>();
+        for (List<Long> l : o.buildings) in.addAll(l);
+        for (long a : o.takes()) if (!o.firm.contains(a) && !in.contains(a) && by.loose(s.at(a))) when.computeIfAbsent(by.ticks(o.b, Math.sqrt(sq(At.x(a) - At.x(o.b.at())) + sq(At.y(a) - At.y(o.b.at())) + sq(At.z(a) - At.z(o.b.at())))), t -> new ArrayList<>()).add(a);
         for (List<Long> l : when.values()) blow(o.b, o.front, l, o.reach, false);
     }
+
+    private static Set<Long> chunks(List<Long> blocks) { Set<Long> s = new TreeSet<>(); for (long a : blocks) s.add(At.chunk(a)); return s; }
 
     private static double off(Burst b, List<Long> l) {
         int[] lo = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE}, hi = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE}, c = {At.x(b.at()), At.y(b.at()), At.z(b.at())};
@@ -170,7 +176,9 @@ final class Bursts {
             double[] v = {Math.rint(g.peak()), Math.rint(g.push() * 1000) / 1000, g.lasts(), g.after(), g.share()};
             for (int q = 0; q < Blow.OF; q++) to[Blow.OF * k + q] = (float) v[q];
         }
-        s.send(by.ticks(b, near), new Blow(b.deed(), b.at(), s.tick, b.substance(), b.kg(), gas, at, face, to));
+        Blow w = new Blow(b.deed(), b.at(), s.tick, b.substance(), b.kg(), gas, at, face, to);
+        if (by.outside) s.foot(w, chunks(blocks));
+        s.send(by.ticks(b, near), w);
     }
     private static double sq(double v) { return v * v; }
 }

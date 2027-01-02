@@ -16,6 +16,16 @@ final class Doing implements Deed {
     /** The tick in which it comes; 0: the world has not heard of it yet. Below 0 it waits for the body that carries it, which is not in memory: so many ticks are left, and one more. */
     volatile long due;
     volatile boolean over;
+    /** A force at work whose body has gone out of memory: so many ticks of its time are over. */
+    volatile long spent;
+    /** Blocks that stand where it pushes, as they were last counted. */
+    int stand;
+    /** Endless, and the world has been closed since: it is there, and does nothing until it is said again. */
+    volatile boolean asleep;
+    boolean pushes() { double[] q = gift.push(); return q[0] != 0 || q[1] != 0 || q[2] != 0; }
+    boolean lasts() { return gift.over() != 0; }
+    /** The first tick in which nothing more is given. */
+    long until() { return Double.isInfinite(gift.over()) ? Long.MAX_VALUE : due + Math.max(1, Math.round(gift.over() * 20)); }
     /** It came, and was not called off before. */
     volatile boolean came;
     /** The block its middle was in when the engine last heard of it. */
@@ -41,21 +51,14 @@ final class Doing implements Deed {
 
     // ---- as it is kept ----
 
-    byte[] bytes() { return bytes(id, due, gift, bored); }
-    static byte[] bytes(UUID id, long due, Values.G g, long... bored) {
+    byte[] bytes() { return bytes(id, due, spent, gift, bored); }
+    static byte[] bytes(UUID id, long due, long spent, Values.G g, long... bored) {
         ByteArrayOutputStream b = new ByteArrayOutputStream();
         try (DataOutputStream o = new DataOutputStream(b)) {
             o.writeByte(1);
             id(o, id);
             o.writeLong(due);
-            Cause c = g.by();
-            o.writeUTF(c.mod());
-            id(o, c.id());
-            o.writeBoolean(c.player() != null);
-            if (c.player() != null) id(o, c.player());
-            Set<String> spared = ((Values.C) c).spared();
-            o.writeShort(spared.size());
-            for (String s : spared) o.writeUTF(s);
+            cause(o, g.by());
             Place p = g.at();
             o.writeUTF(p.world());
             o.writeBoolean(p.frame() != null);
@@ -64,6 +67,7 @@ final class Doing implements Deed {
             o.writeShort(g.put().size());
             for (var e : g.put().entrySet()) { o.writeUTF(e.getKey()); o.writeDouble(e.getValue()); }
             Bytes.longs(o, bored);
+            o.writeLong(spent);
         } catch (IOException e) { throw new UncheckedIOException(e); }
         return b.toByteArray();
     }
@@ -74,9 +78,7 @@ final class Doing implements Deed {
             if (i.readByte() != 1) return null;
             UUID id = id(i);
             long due = i.readLong();
-            String mod = i.readUTF();
-            Cause c = Cause.of(mod, id(i), i.readBoolean() ? id(i) : null);
-            for (int n = i.readShort(); n > 0; n--) c = c.spares(i.readUTF());
+            Cause c = cause(i);
             String world = i.readUTF();
             UUID frame = i.readBoolean() ? id(i) : null;
             Place p = Place.of(world, frame, i.readDouble(), i.readDouble(), i.readDouble());
@@ -87,9 +89,25 @@ final class Doing implements Deed {
             for (int n = i.readShort(); n > 0; n--) put.put(i.readUTF(), i.readDouble());
             Doing d = new Doing(of, id, new Values.G(p, r, c, put, heat, light, push, over), due);
             d.bored = Bytes.longs(i);
+            d.spent = i.readLong();
             return d;
         } catch (IOException e) { throw new UncheckedIOException(e); }
     }
-    private static void id(DataOutput o, UUID u) throws IOException { o.writeLong(u.getMostSignificantBits()); o.writeLong(u.getLeastSignificantBits()); }
-    private static UUID id(DataInput i) throws IOException { return new UUID(i.readLong(), i.readLong()); }
+    static void cause(DataOutput o, Cause c) throws IOException {
+        o.writeUTF(c.mod());
+        id(o, c.id());
+        o.writeBoolean(c.player() != null);
+        if (c.player() != null) id(o, c.player());
+        Set<String> spared = ((Values.C) c).spared();
+        o.writeShort(spared.size());
+        for (String s : spared) o.writeUTF(s);
+    }
+    static Cause cause(DataInput i) throws IOException {
+        String mod = i.readUTF();
+        Cause c = Cause.of(mod, id(i), i.readBoolean() ? id(i) : null);
+        for (int n = i.readShort(); n > 0; n--) c = c.spares(i.readUTF());
+        return c;
+    }
+    static void id(DataOutput o, UUID u) throws IOException { o.writeLong(u.getMostSignificantBits()); o.writeLong(u.getLeastSignificantBits()); }
+    static UUID id(DataInput i) throws IOException { return new UUID(i.readLong(), i.readLong()); }
 }

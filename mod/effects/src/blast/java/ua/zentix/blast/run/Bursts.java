@@ -6,6 +6,8 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -192,6 +194,8 @@ public final class Bursts {
 
     private final Blasts blasts;
     private final ServerLevel level;
+    /** The craft round bursts that are about to be handed over. */
+    final Map<Blasts.Waiting, Aboard> craft = new IdentityHashMap<>();
     final Fuses fuses;
     private final List<Gone> under = new ArrayList<>();
     private final List<Early> early = new ArrayList<>();
@@ -215,6 +219,9 @@ public final class Bursts {
 
     /** One that has gone off in this tick. {@code gone}: told when the last block it takes has left the world. */
     void add(Blasts.Waiting w, Vec3 at, Blast today, BlockWindow window, Runnable gone) {
+        // the walls round it stand for them: the engine has no land that moves yet
+        Aboard moves = craft.remove(w);
+        if (moves != null) moves.alone();
         Houses in = new Houses(land(window));
         boolean near = near(today, in);
         List<Deed> deeds = new ArrayList<>();
@@ -334,6 +341,11 @@ public final class Bursts {
         fuses.tick().forEach((due, l) -> ahead(g, null, l, due));
         for (Said s : said) ahead(g, s.who, List.of(s.what), s.due);
         said.clear();
+        boarded.removeIf(b -> {
+            if (now < b.due) return false;
+            b.drop();
+            return true;
+        });
         early.removeIf(e -> {
             if (now < e.due) return gives(e, now);
             drops(e);
@@ -356,14 +368,66 @@ public final class Bursts {
 
     /** {@link Detonation#ahead}. */
     void ahead(Object who, Detonation d, Vec3 at, int ticks) {
-        // one that goes in deep asks for more land, one on a craft for the craft
+        aboard(who, d, at, ticks);
+        // one that goes in deep asks for more land, one on a craft was for the craft alone
         if (d.deep() > 0 || !Craft.near(level, at, 1).isEmpty()) return;
         said.add(new Said(who, new Fore(at, d.kg(), d), now() + ticks));
+    }
+
+    /** A burst near craft, asked of them: who said it, until when it is kept. */
+    private record Boarded(Object who, int due, CompletableFuture<@Nullable Aboard> asked) {
+        void drop() {
+            asked.thenAccept(a -> {
+                if (a != null) a.drop();
+            });
+        }
+    }
+
+    private final List<Boarded> boarded = new ArrayList<>();
+    /** Ticks an answer for craft is kept after its burst should have come. */
+    private static final int KEPT = 20;
+
+    /** Asks what it will do to the craft round it, as they lie now: whoever flies at one aims at it where it is, so the place in its frame is right though the craft flies on. */
+    private void aboard(Object who, Detonation d, Vec3 at, int ticks) {
+        Crafts crafts = Crafts.round(level, at, d.kg(), d.pierced(), Blast.CRATER);
+        if (crafts == null) return;
+        crafts.early = aboard();
+        BoundingBox box = new BoundingBox(BlockPos.containing(at)).inflatedBy(Wave.FURTHEST + 2);
+        BlockWindow left = BlockWindow.shot(level, box);
+        LongOpenHashSet holes = new LongOpenHashSet();
+        for (BlockPos p : d.pierced()) holes.add(p.asLong());
+        List<Boarded> mine = boarded.stream().filter(b -> b.who.equals(who)).toList();
+        boarded.add(new Boarded(who, now() + ticks + KEPT, WorkBudget.background("craft", () -> {
+            Blast b = Blasts.count(d, at, d.kg(), Blast.CRATER, left, holes.isEmpty() ? left : BlockWindow.without(left, holes), holes, box, Worn.NONE, true);
+            boolean known = !crafts.ask(b, new Sections(left, box), d.way());
+            b.free();
+            // what it said before stands if it is still the same, else it is let go
+            if (!known) for (Boarded o : mine) o.drop();
+            return known ? null : crafts.aboard();
+        }).exceptionally(e -> {
+            BlastMod.LOG.error("Craft could not be asked ahead about a burst at {}", at, e);
+            return null;
+        })));
+    }
+
+    /** All that was asked of craft before its burst and is begun. */
+    List<Aboard> aboard() {
+        List<Aboard> l = new ArrayList<>();
+        for (Boarded b : boarded) {
+            Aboard a = b.asked.isDone() && !b.asked.isCompletedExceptionally() ? b.asked.join() : null;
+            if (a != null && !a.dropped()) l.add(a);
+        }
+        return l;
     }
 
     /** {@link Detonation#off}. */
     void off(Object who) {
         said.removeIf(s -> s.who.equals(who));
+        boarded.removeIf(b -> {
+            if (!b.who.equals(who)) return false;
+            b.drop();
+            return true;
+        });
         early.removeIf(e -> {
             if (!who.equals(e.who)) return false;
             drops(e);
@@ -373,7 +437,7 @@ public final class Bursts {
 
     /** Whether {@code who} has said something ahead that is not over, for tests. */
     public boolean expects(Object who) {
-        return said.stream().anyMatch(s -> s.who.equals(who)) || early.stream().anyMatch(e -> who.equals(e.who));
+        return said.stream().anyMatch(s -> s.who.equals(who)) || boarded.stream().anyMatch(b -> b.who.equals(who)) || early.stream().anyMatch(e -> who.equals(e.who));
     }
 
     private record Said(Object who, Fore what, int due) {}
@@ -386,7 +450,11 @@ public final class Bursts {
         List<Fore> in = new ArrayList<>();
         // TNT beside it goes off with it: that heap is known when it does
         for (Fore f : of) if (f.what != null || Heap.round(blasts.world(level, g, BlockPos.containing(f.at)), BlockPos.containing(f.at)).blocks.isEmpty()) in.add(f);
-        if (who != null) off(who);
+        early.removeIf(e -> {
+            if (who == null || !who.equals(e.who)) return false;
+            drops(e);
+            return true;
+        });
         if (in.isEmpty()) return;
         in.sort(Comparator.comparingDouble((Fore f) -> f.at.y).thenComparingDouble(f -> f.at.x).thenComparingDouble(f -> f.at.z));
         Early e = new Early(who, due);
