@@ -373,6 +373,13 @@ public final class Engine {
 
     /** Chunks that something is still to be written to. */
     public synchronized Set<Long> owed() { return due.chunks(); }
+    /** Those anything here is still done for. */
+    public synchronized Set<Long> deeds() {
+        Set<Long> s = due.deeds();
+        for (var t : mail.values()) for (List<Mail> l : t.values()) for (Mail m : l) s.add(m.deed());
+        for (List<Kept> l : kept.values()) for (Kept k : l) s.add(k.deed());
+        return s;
+    }
     public synchronized long world() { return world; }
     public synchronized long behind() { return world - floor() + 1; }
     public synchronized boolean idle() { return mail.isEmpty() && due.isEmpty(); }

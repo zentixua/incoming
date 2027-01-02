@@ -12,6 +12,6 @@ while [ $n -lt "${1:-5}" ]; do
     for engine in on off on; do LAB_WITHOUT=$engine ./gradlew --daemon -q :effects:runPartsCut >> "$OUT" 2>&1; done
     n=$((n + 1))
 done
-grep -hE "WITHOUT |law failed|stays as it is|error:" "$OUT" | sed 's/.*\]: //' | cut -c1-300
+grep -hE "WITHOUT |law failed|engine failed|stays as it is|error:" "$OUT" | sed 's/.*\]: //' | cut -c1-300
 echo "$(grep -c ': right' "$OUT") houses right, $(grep -c 'WRONG' "$OUT") wrong"
 [ "$(grep -c ': right' "$OUT")" -gt 0 ] && ! grep -q "WRONG" "$OUT"

@@ -13,7 +13,7 @@ while [ $n -le $((LAB_CUT + 2)) ]; do
     [ -d "$D/world/data/zentix_laws" ] && cp -r "$D/world/data/zentix_laws" "$D/laws-$n" && cp -r "$D/world/region" "$D/region-$n"
     ./gradlew --daemon -q :effects:runPartsCut > "$D/life.log" 2>&1
     cat "$D/life.log" >> "$OUT"
-    grep -hE "CUT |law failed|stays as it is|/ERROR\]" "$D/life.log" | sed 's/.*\]: //' | cut -c1-700
+    grep -hE "CUT |law failed|engine failed|stays as it is|/ERROR\]" "$D/life.log" | sed 's/.*\]: //' | cut -c1-700
     n=$((n + 1))
     grep -q "life $LAB_CUT house 3" "$D/life.log" && break
 done

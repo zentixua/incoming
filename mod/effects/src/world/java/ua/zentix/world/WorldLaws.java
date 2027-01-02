@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.storage.EntityStorage;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -79,20 +80,23 @@ public final class WorldLaws {
         return level.hasData(LAWS) ? level.getData(LAWS).laws : null;
     }
 
-    private static void opens(LevelEvent.Load e) {
-        if (!(e.getLevel() instanceof ServerLevel level)) return;
+    private static void opens(LevelEvent.Load opened) {
+        if (!(opened.getLevel() instanceof ServerLevel level)) return;
+        var map = level.getChunkSource().chunkMap;
+        Object storage = level.entityManager.permanentStorage;
+        // without its place in the game's saving a cut of the power would have things twice: then this world goes without the engine
+        if (!(map instanceof Keeper.Holder chunks && (Object) map.worker.storage instanceof Keeper.Holder regions && storage instanceof Lies.Holder things && storage instanceof EntityStorage e
+                && (Object) e.simpleRegionStorage.worker.storage instanceof Keeper.Holder marks)) {
+            Base.LOG.error("The engine of consequences is off in {}: another mod has changed how the game saves it", level.dimension().location());
+            return;
+        }
         LevelLaws l = new LevelLaws(level, names -> new Run(Doors.with(new GameFacts(names)), level.getMinBuildHeight(), level.getMaxBuildHeight()));
         level.getData(LAWS).laws = l;
-        keep(level, l);
-    }
-
-    private static void keep(ServerLevel level, LevelLaws by) {
-        var map = level.getChunkSource().chunkMap;
-        ((Keeper.Holder) map).zentix$keep(by);
-        ((Keeper.Holder) (Object) map.worker.storage).zentix$keep(by);
+        chunks.zentix$keep(l);
+        regions.zentix$keep(l);
         // what lies about is saved by a worker of its own: its mark says no more than the log does by then
-        ((Keeper.Holder) (Object) by.storage().worker.storage).zentix$keep(by.things);
-        ((Lies.Holder) (Object) level.entityManager.permanentStorage).zentix$lies(by.things);
+        marks.zentix$keep(l.things);
+        things.zentix$lies(l.things);
     }
 
     /**

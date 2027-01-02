@@ -10,6 +10,7 @@ import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,12 +23,14 @@ import net.minecraft.nbt.NbtIo;
  * it {@link #sure} first. Any thread.
  */
 final class Ledger implements AutoCloseable {
-    private final FileChannel file;
+    private final Path at;
+    private FileChannel file;
     private final List<CompoundTag> found = new ArrayList<>();
     private boolean unsure;
     private final Object forces = new Object();
 
     Ledger(Path at) {
+        this.at = at;
         try {
             Files.createDirectories(at.getParent());
             byte[] all = Files.exists(at) ? Files.readAllBytes(at) : new byte[0];
@@ -91,15 +94,27 @@ final class Ledger implements AutoCloseable {
         }
     }
 
-    /** Nothing that is kept names any entry. */
-    synchronized void clear() {
-        try {
-            file.truncate(0);
-            file.position(0);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
+    /** These alone are left. After a cut at any moment the file is the old one or the new one. */
+    void replace(List<CompoundTag> all) {
+        Path beside = at.resolveSibling(at.getFileName() + ".new");
+        synchronized (forces) {
+            synchronized (this) {
+                try {
+                    Files.deleteIfExists(beside);
+                    file.close();
+                    file = FileChannel.open(beside, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+                    all.forEach(this::add);
+                    file.force(true);
+                    file.close();
+                    Files.move(beside, at, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                    file = FileChannel.open(at, StandardOpenOption.WRITE);
+                    file.position(file.size());
+                    unsure = false;
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            }
         }
-        unsure = true;
     }
 
     @Override

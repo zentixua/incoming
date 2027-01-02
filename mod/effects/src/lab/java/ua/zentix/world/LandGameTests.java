@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.Set;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -27,6 +28,8 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.storage.ChunkSerializer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import ua.zentix.base.api.WorldRules;
+import ua.zentix.base.api.Cause;
 import ua.zentix.base.Base;
 import ua.zentix.laws.core.Ground;
 
@@ -67,6 +70,28 @@ public final class LandGameTests {
         }
         try (Names n = names(t.getLevel(), at)) {
             t.assertTrue(n.state(n.of(Blocks.STONE.defaultBlockState())).is(Blocks.STONE), "what was added after the cut is lost");
+        }
+        t.succeed();
+    }
+
+    /** At a start the deeds that are over go, and those that are not are the same. */
+    @GameTest(template = "pad")
+    public static void deedsThatAreOverGo(GameTestHelper t) throws IOException {
+        Path at = file(t);
+        Cause one = LineGameTests.cause(WorldRules.ALL), two = LineGameTests.cause(WorldRules.ALL);
+        long a, b;
+        try (Deeds d = new Deeds(at)) {
+            a = d.of(one);
+            b = d.of(two);
+        }
+        long both = Files.size(at);
+        try (Deeds d = new Deeds(at)) {
+            d.keep(Set.of(b));
+            t.assertTrue(d.cause(b).equals(two), "another deed");
+            a = d.of(LineGameTests.cause(WorldRules.ALL));
+        }
+        try (Deeds d = new Deeds(at)) {
+            t.assertTrue(d.cause(b).equals(two) && d.cause(a) != null && Files.size(at) == both, "what was added after is lost");
         }
         t.succeed();
     }

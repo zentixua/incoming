@@ -16,6 +16,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.LongFunction;
@@ -75,6 +76,7 @@ final class LevelLaws implements Keeper {
     private final Set<Long> waits = ConcurrentHashMap.newKeySet();
     private final ConcurrentLinkedQueue<Away.Read> read = new ConcurrentLinkedQueue<>();
     private final AtomicInteger working = new AtomicInteger();
+    private final AtomicLong faults = new AtomicLong();
     private final AtomicBoolean called = new AtomicBoolean();
     /** Since the world was opened. */
     private int ticks;
@@ -118,6 +120,7 @@ final class LevelLaws implements Keeper {
         Laws of = laws.apply(names);
         engine = new Engine(of);
         journal = new Journal(shelf, of, engine);
+        deeds.keep(engine.deeds());
         opened = engine.world();
         hand = new Hand(level, names, deeds, things, n -> onDisk.getOrDefault(n, 0L));
         away = new Away(level, names, WORKERS, this::read);
@@ -454,8 +457,10 @@ final class LevelLaws implements Keeper {
                     kick();
                 }
             } catch (RuntimeException | Error e) {
-                Base.LOG.error("A law failed in {}: what it was asked about goes no further", level.dimension().location(), e);
+                Base.LOG.error("The engine failed in {}", level.dimension().location(), e);
             } finally {
+                // the engine goes on without what failed; whoever reads the log is to know of it
+                if (engine.faults > faults.get() && engine.faults > faults.getAndSet(engine.faults)) Base.LOG.error("A law failed in {} ({} times by now): what it was asked about goes no further", level.dimension().location(), engine.faults, engine.fault);
                 working.decrementAndGet();
             }
         });

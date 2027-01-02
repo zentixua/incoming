@@ -7,10 +7,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -117,6 +119,38 @@ public final class LineGameTests {
             for (BlockPos p : BlockPos.betweenClosed(new BlockPos(-30, 1, -30), new BlockPos(40, 12, 40))) if (t.getBlockState(p).is(Blocks.OAK_PLANKS)) all++;
             t.assertTrue(left < stood - 1, "nothing broke");
             t.assertTrue(all == left, (all - left) + " boards lie about as blocks");
+        });
+    }
+
+    /** What is the game's own stays so: sand that loses its floor falls by the game and is there once, water stays where a block in it goes, none comes with a block that is laid down, and TNT in the wall goes off with the rest. */
+    @GameTest(template = "pad", batch = "line_loose", timeoutTicks = 1200)
+    public static void sandWaterAndDynamite(GameTestHelper t) {
+        int stood = house(t), sand = 0;
+        for (int x = 3; x <= 7; x++) for (int z = 3; z <= 7; z++, sand++) t.setBlock(new BlockPos(x, 6, z), Blocks.SAND);
+        BlockPos wet = new BlockPos(7, 2, 5), tnt = new BlockPos(8, 2, 5);
+        t.setBlock(wet, Blocks.OAK_STAIRS.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, true));
+        t.setBlock(tnt, Blocks.TNT);
+        int all = sand;
+        LevelLaws laws = WorldLaws.of(t.getLevel());
+        WorldLaws.burst(t.getLevel(), t.absolutePos(CHARGE), "tnt", KG, cause(WorldRules.ALL), 0);
+        int[] still = {0};
+        t.succeedWhen(() -> {
+            over(t, laws);
+            AABB near = around(t);
+            t.assertTrue(t.getLevel().getEntitiesOfClass(FallingBlockEntity.class, near).isEmpty() && ++still[0] > 20, "sand is still falling");
+            int lies = 0, springs = 0;
+            for (ItemEntity e : t.getLevel().getEntitiesOfClass(ItemEntity.class, near)) if (e.getItem().is(Items.SAND)) lies += e.getItem().getCount();
+            for (BlockPos p : BlockPos.betweenClosed(new BlockPos(-60, 1, -60), new BlockPos(70, 14, 70))) {
+                if (!t.getLevel().hasChunk(t.absolutePos(p).getX() >> 4, t.absolutePos(p).getZ() >> 4)) continue;
+                if (t.getBlockState(p).is(Blocks.SAND)) lies++;
+                if (t.getBlockState(p).getFluidState().isSource()) springs++;
+            }
+            Base.LOG.info("LINE sand {} of {}, springs {}, {} of {} boards, tnt {}", lies, all, springs, boards(t), stood, t.getBlockState(tnt));
+            t.assertFalse(t.getBlockState(wet).is(Blocks.OAK_STAIRS), "the stairs stand: nothing is tried here");
+            t.assertTrue(lies == all, "sand " + lies + " of " + all);
+            t.assertTrue(springs == 1 && t.getBlockState(wet).getFluidState().isSource(), springs + " springs");
+            t.assertFalse(t.getBlockState(tnt).is(Blocks.TNT), "TNT stands");
+            for (long off : laws.engine.audit()) t.assertTrue(off == 0, "the sum does not close");
         });
     }
 

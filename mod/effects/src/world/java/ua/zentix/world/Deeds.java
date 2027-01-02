@@ -1,8 +1,11 @@
 package ua.zentix.world;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
@@ -23,12 +26,7 @@ final class Deeds implements AutoCloseable {
 
     synchronized long of(Cause cause) {
         long n = number(cause.event());
-        if (of.putIfAbsent(n, cause) == null) {
-            CompoundTag tag = new CompoundTag();
-            tag.putLong("deed", n);
-            tag.put("cause", Cause.CODEC.encodeStart(NbtOps.INSTANCE, cause).getOrThrow());
-            file.add(tag);
-        }
+        if (of.putIfAbsent(n, cause) == null) file.add(tag(n, cause));
         return n;
     }
 
@@ -44,11 +42,19 @@ final class Deeds implements AutoCloseable {
         return c;
     }
 
-    /** Nothing goes on, and the engine's record says so. */
-    synchronized void clear() {
-        if (of.isEmpty()) return;
-        of.clear();
-        file.clear();
+    /** At the start of a world: all others are over and nobody will ask for them. */
+    synchronized void keep(Set<Long> still) {
+        if (!of.keySet().retainAll(still)) return;
+        List<CompoundTag> left = new ArrayList<>();
+        of.forEach((n, c) -> left.add(tag(n, c)));
+        file.replace(left);
+    }
+
+    private static CompoundTag tag(long n, Cause cause) {
+        CompoundTag tag = new CompoundTag();
+        tag.putLong("deed", n);
+        tag.put("cause", Cause.CODEC.encodeStart(NbtOps.INSTANCE, cause).getOrThrow());
+        return tag;
     }
 
     void sure() {
