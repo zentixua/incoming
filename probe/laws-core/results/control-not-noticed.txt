@@ -1,0 +1,21 @@
+without NO_STORES:
+order leap 0..6: bad 0 of 24 {}
+order far 4..8: bad 0 of 16 {}
+order rest 0..8: bad 0 of 32 {}
+order twice 0..4: bad 0 of 12 {}
+order slam 0..15: bad 0 of 60 {}
+order violent 0..6: bad 0 of 18 {}
+without NOT_AS_ONE:
+order leap 0..6: bad 0 of 24 {}
+order far 4..8: bad 0 of 16 {}
+order rest 0..8: bad 0 of 32 {}
+order twice 0..4: bad 0 of 12 {}
+order slam 0..15: bad 0 of 60 {}
+order violent 0..6: bad 0 of 18 {}
+without NO_HEAD:
+order leap 0..6: bad 0 of 24 {}
+order far 4..8: bad 0 of 16 {}
+order rest 0..8: bad 0 of 32 {}
+order twice 0..4: bad 0 of 12 {}
+order slam 0..15: bad 0 of 60 {}
+order violent 0..6: bad 0 of 18 {}

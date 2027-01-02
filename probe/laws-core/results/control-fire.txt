@@ -1,0 +1,2 @@
+CONTROL NONE, fire: noticed in 7 of 8 runs first at tick 240 60 0 53 CLEAR: null, plain DONE 1
+CONTROL SLOW_IS_DONE, fire: noticed in 8 of 8 runs first at tick 240 60 0 53 CLEAR: null, plain DONE 1

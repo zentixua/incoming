@@ -1,0 +1,6 @@
+CONTROL NONE, walk late: noticed in 8 of 8 runs java.lang.IllegalStateException: not what stood there: Write[tick=13, at=58274116292609, what=TAKE, piece=Piece[at=58274116292609, tick=13], deed=1000, code=5, mg=20000000], 0
+CONTROL STRAIGHT, walk late: noticed in 4 of 8 runs java.lang.IllegalStateException: not what stood there: Write[tick=13, at=58274116292608, what=TAKE, piece=Piece[at=58274116292608, tick=13], deed=1000, code=5, mg=20000000], 0
+CONTROL UNREAD_IS_HARMLESS, walk late: noticed in 1 of 8 runs java.lang.IllegalStateException: not what stood there: Write[tick=13, at=58274116292608, what=TAKE, piece=Piece[at=58274116292608, tick=13], deed=1000, code=5, mg=20000000], 0
+CONTROL NONE, walk: noticed in 8 of 8 runs java.lang.IllegalStateException: not what stood there: Write[tick=13, at=58274116292608, what=TAKE, piece=Piece[at=58274116292608, tick=13], deed=1000, code=5, mg=20000000], 0
+CONTROL STRAIGHT, walk: noticed in 2 of 8 runs java.lang.IllegalStateException: not what stood there: Write[tick=13, at=58274116292608, what=TAKE, piece=Piece[at=58274116292608, tick=13], deed=1000, code=5, mg=20000000], 0
+CONTROL UNREAD_IS_HARMLESS, walk: noticed in 3 of 8 runs java.lang.IllegalStateException: not what stood there: Write[tick=13, at=58274116292608, what=TAKE, piece=Piece[at=58274116292608, tick=13], deed=1000, code=5, mg=20000000], 0

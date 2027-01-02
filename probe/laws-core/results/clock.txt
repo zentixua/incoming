@@ -1,0 +1,4 @@
+street, 20 ticks a second, every charge 60 ms: the same, whole: true; the latest step 115 ticks late; over at tick 245; 974 steps, 477 in vain, laws 1.1 s
+street, 7 ticks a second, every charge 60 ms: the same, whole: true; the latest step 59 ticks late; over at tick 245; 974 steps, 483 in vain, laws 1.0 s
+street, 20 ticks a second, every charge 60 ms: the same, whole: true; the latest step 56 ticks late; over at tick 245; 974 steps, 476 in vain, laws 1.0 s
+street, 7 ticks a second, every charge 60 ms: the same, whole: true; the latest step 14 ticks late; over at tick 245; 975 steps, 478 in vain, laws 0.8 s

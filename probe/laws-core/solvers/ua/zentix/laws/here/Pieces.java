@@ -1,0 +1,111 @@
+package ua.zentix.laws.here;
+
+import ua.zentix.laws.core.*;
+import ua.zentix.laws.here.Mails.*;
+
+import java.util.*;
+
+/** Flight of single blocks by weight alone, what they meet and how they lie down. A stand-in for the rigid bodies, as plain as it can be and still hand over all it has. */
+final class Pieces {
+    private static final int[][] D = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+    private final Step s;
+    private final Hits hits;
+    private final Set<Long> laid = new HashSet<>();
+
+    Pieces(Step s, Hits hits) { this.s = s; this.hits = hits; }
+
+    /** What a piece of that weight and speed has of a kind, in the account's numbers. */
+    static long has(long mg, double vx, double vy, double vz, int kind) {
+        double kg = mg / 1e6;
+        return kind == Holder.J ? Math.round(.5 * kg * (vx * vx + vy * vy + vz * vz) * 400 * 100) : Math.round(kg * (kind == Holder.NX ? vx : kind == Holder.NY ? vy : vz) * 20 * 1000);
+    }
+
+    /** It has changed from one speed to this one: what it got, it got from these. */
+    static void gets(Step s, Fly f, double vx, double vy, double vz, Holder heat, Holder push) {
+        for (int k = Holder.J; k < Holder.KINDS; k++) s.move(f.deed(), k == Holder.J ? heat : push, Holder.PIECES, k, has(f.mg(), f.vx(), f.vy(), f.vz(), k) - has(f.mg(), vx, vy, vz, k));
+    }
+
+    private static void stops(Step s, Fly f) { for (int k = Holder.J; k < Holder.KINDS; k++) s.move(f.deed(), Holder.PIECES, k == Holder.J ? Holder.SKY : Holder.GROUND, k, has(f.mg(), f.vx(), f.vy(), f.vz(), k)); }
+
+    /** The game had kept it: there is no such piece. */
+    private static boolean lost(Step s, Fly f) {
+        if (!s.lost(f.piece())) return false;
+        stops(s, f);
+        s.move(f.deed(), Holder.PIECES, Holder.GAME, Holder.KG, f.mg());
+        return true;
+    }
+
+    /** One tick of its way, block by block. */
+    static void flies(Step s, Fly f) {
+        if (lost(s, f)) return;
+        int ox = At.x(f.piece().at()), oy = At.y(f.piece().at()), oz = At.z(f.piece().at());
+        int x = (int) Math.floor(f.x()), y = (int) Math.floor(f.y()), z = (int) Math.floor(f.z());
+        double[] p = {f.x(), f.y(), f.z()}, v = {f.vx(), f.vy(), f.vz()};
+        int[] c = {x, y, z};
+        if (s.at(ox + x, oy + y, oz + z) != Matter.AIR) { s.send(1, new Lies(f, f.cell(), At.of(ox + x, oy + y - 1, oz + z), (byte) 2)); return; }
+        while (true) {
+            // the side by which it leaves this block first
+            int way = -1;
+            double at = 1;
+            for (int k = 0; k < 3; k++) if (v[k] != 0) { double t = ((v[k] > 0 ? c[k] + 1 : c[k]) - p[k]) / v[k]; if (t < at) { at = t; way = k; } }
+            if (way < 0) break;
+            int[] n = c.clone();
+            n[way] += v[way] > 0 ? 1 : -1;
+            if (oy + n[1] < 0 || s.at(ox + n[0], oy + n[1], oz + n[2]) != Matter.AIR) {
+                s.send(1, new Lies(f, At.of(ox + c[0], oy + c[1], oz + c[2]), At.of(ox + n[0], oy + n[1], oz + n[2]), (byte) (2 * way + (v[way] > 0 ? 1 : 0))));
+                return;
+            }
+            c = n;
+        }
+        Fly g = new Fly(f.deed(), f.piece(), f.code(), f.mg(), f.x() + f.vx(), f.y() + f.vy(), f.z() + f.vz(), f.vx(), f.vy() - Here.G, f.vz(), f.hard());
+        gets(s, g, f.vx(), f.vy(), f.vz(), Holder.WEIGHT, Holder.WEIGHT);
+        s.send(1, g);
+    }
+
+    /** It strikes what it met, if that still stands. */
+    void meets(Lies l) {
+        if (!l.f().hard() || s.lost(l.f().piece()) || At.y(l.hit()) < 0 || s.at(l.hit()) == Matter.AIR) return;
+        int k = l.face();
+        double push = l.f().mg() / 1e6 * 20 * Math.abs(k < 2 ? l.f().vx() : k < 4 ? l.f().vy() : l.f().vz());
+        // as the rubble of the solid has it: a blow, all at once
+        hits.add(l.hit(), new Hits.Hit(l.f().deed(), (byte) k, 1e9, push, 0));
+    }
+
+    void lies(Lies l, Set<Long> gone) {
+        Fly f = l.f();
+        if (lost(s, f)) return;
+        stops(s, f);
+        if (At.y(l.hit()) >= 0 && s.at(l.hit()) == Matter.AIR && s.at(l.place()) == Matter.AIR) { again(f.deed(), f.piece(), f.code(), f.mg(), l.place()); return; }
+        // the nearest place over it that is free and allowed
+        for (int up = 0; up < 3; up++) {
+            long at = At.of(At.x(l.place()), At.y(l.place()) + up, At.z(l.place()));
+            if (At.y(at) >= Here.HIGH || s.at(at) != Matter.AIR || laid.contains(at) || !s.kept(List.of(f.deed()), List.of(at)).isEmpty()) continue;
+            laid.add(at);
+            // what has burnt of it stays away: as a block it is whole again, and what it lacks comes from a name of its own
+            s.lay(f.deed(), at, f.piece(), f.code(), f.mg());
+            s.move(f.deed(), Holder.PIECES, Holder.BLOCKS, Holder.KG, f.mg());
+            s.move(f.deed(), Holder.WHOLE, Holder.BLOCKS, Holder.KG, Matter.mg(f.code()) - f.mg());
+            s.send(1, new Rest(f.deed(), at));
+            return;
+        }
+        s.item(f.deed(), l.place(), f.piece(), f.code(), f.mg());
+        s.move(f.deed(), Holder.PIECES, Holder.ITEMS, Holder.KG, f.mg());
+        s.move(f.deed(), Holder.WHOLE, Holder.ITEMS, Holder.KG, Matter.mg(f.code()) - f.mg());
+    }
+
+    void rests(Rest r, Set<Long> gone, Fires fires) {
+        long at = r.at();
+        short c = s.at(at);
+        if (c == Matter.AIR || gone.contains(at) || At.y(at) == 0 || s.at(At.x(at), At.y(at) - 1, At.z(at)) != Matter.AIR || !s.kept(List.of(r.deed()), List.of(at)).isEmpty()) return;
+        long mg = Matter.mg(c) - fires.out(at);
+        s.move(r.deed(), Holder.BLOCKS, Holder.PIECES, Holder.KG, mg);
+        again(r.deed(), s.take(r.deed(), at, mg), c, mg, at);
+    }
+
+    /** From rest, from there. */
+    private void again(long deed, Write.Piece p, short code, long mg, long from) {
+        s.send(1, new Fly(deed, p, code, mg, At.x(from) - At.x(p.at()) + .5, At.y(from) - At.y(p.at()) + .5, At.z(from) - At.z(p.at()) + .5, 0, -Here.G, 0, false));
+        s.move(deed, Holder.WEIGHT, Holder.PIECES, Holder.J, has(mg, 0, -Here.G, 0, Holder.J));
+        s.move(deed, Holder.WEIGHT, Holder.PIECES, Holder.NY, has(mg, 0, -Here.G, 0, Holder.NY));
+    }
+}

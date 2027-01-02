@@ -1,0 +1,1 @@
+kill2 twice 0..6: bad 0 of 120 {}
