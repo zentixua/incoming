@@ -4,8 +4,11 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -27,6 +30,7 @@ import ua.zentix.blast.BlastMod;
 import ua.zentix.blast.law.Chest;
 import ua.zentix.blast.law.Harm;
 import ua.zentix.blast.law.Wave;
+import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Stream;
 import ua.zentix.destruction.law.Stuff;
 
@@ -52,16 +56,21 @@ final class Gases {
         final List<Bodies.Struck> who;
         final BlockWindow.Shot land;
         final LongSet gone;
+        final Hulls hulls;
+        /** What has gone of the walls by all who have answered; how many still have to. */
+        final List<Stream.Opens> opens = new ArrayList<>();
+        int open;
         /** s after the first it is asked about with. */
         double when;
 
-        Shut(Blasts.Waiting w, Vec3 at, double kg, List<Bodies.Struck> who, BlockWindow.Shot land, LongSet gone) {
+        Shut(Blasts.Waiting w, Vec3 at, double kg, List<Bodies.Struck> who, BlockWindow.Shot land, LongSet gone, Hulls hulls) {
             this.w = w;
             this.at = at;
             this.kg = kg;
             this.who = who;
             this.land = land;
             this.gone = gone;
+            this.hulls = hulls;
         }
     }
 
@@ -71,7 +80,6 @@ final class Gases {
     /** Whose walls another law still has to answer for, and those of this tick. */
     private final Map<Blasts.Waiting, List<Shut>> waiting = new IdentityHashMap<>();
     private final List<Shut> fresh = new ArrayList<>();
-    private final List<Stream.Opens> opens = new ArrayList<>();
     private final List<CompletableFuture<List<Did>>> running = new ArrayList<>();
     /** For tests: questions worked, and s of a worker they took. */
     int asked;
@@ -86,9 +94,10 @@ final class Gases {
      *
      * @param struck what its front did, and to whom
      * @param walls  what goes by it and when; null: {@link #known} says it later
+     * @param hulls  craft near it; if there are any, {@link #hulls} says later what goes of them
      */
-    void add(Blasts.Waiting w, Vec3 at, double kg, List<Bodies.Struck> struck, LongSet gone, @Nullable List<Stream.Opens> walls) {
-        if (kg < .1 || !roof(at)) return;
+    void add(Blasts.Waiting w, Vec3 at, double kg, List<Bodies.Struck> struck, LongSet gone, @Nullable List<Stream.Opens> walls, Hulls hulls) {
+        if (kg < .1 || !roof(at) && !hulls.roof(at)) return;
         double far = Math.min(Wave.FURTHEST, FAR * Math.cbrt(kg));
         Map<Entity, Bodies.Struck> known = new IdentityHashMap<>();
         for (Bodies.Struck s : struck) known.put(s.body, s);
@@ -100,24 +109,38 @@ final class Gases {
             who.add(s != null ? s : Bodies.struck(level, b));
         }
         if (who.isEmpty()) return;
-        Shut s = new Shut(w, at, kg, who, BlockWindow.shot(level, new BoundingBox(BlockPos.containing(at)).inflatedBy(Wave.FURTHEST + 2)), gone);
-        if (walls == null) waiting.computeIfAbsent(w, k -> new ArrayList<>()).add(s);
-        else {
-            fresh.add(s);
-            opens.addAll(walls);
+        Shut s = new Shut(w, at, kg, who, BlockWindow.shot(level, new BoundingBox(BlockPos.containing(at)).inflatedBy(Wave.FURTHEST + 2)), gone, hulls);
+        if (walls != null) s.opens.addAll(walls);
+        s.open = (walls == null ? 1 : 0) + (hulls.none() ? 0 : 1);
+        if (s.open == 0) fresh.add(s);
+        else waiting.computeIfAbsent(w, k -> new ArrayList<>()).add(s);
+    }
+
+    /** The law has said what of the ground's buildings these bursts take; {@code when} each went off, s after the first. */
+    void known(List<Blasts.Waiting> of, double[] when, List<Stream.Opens> walls) {
+        for (int i = 0; i < of.size(); i++) for (Shut s : List.copyOf(waiting.getOrDefault(of.get(i), List.of()))) {
+            s.when = when[i];
+            s.opens.addAll(walls);
+            answered(s);
         }
     }
 
-    /** The law has said what all these bursts take, {@code when} each went off, s after the first. */
-    void known(List<Blasts.Waiting> of, double[] when, List<Stream.Opens> walls) {
-        List<Shut> all = new ArrayList<>();
-        for (int i = 0; i < of.size(); i++) {
-            List<Shut> l = waiting.remove(of.get(i));
-            if (l == null) continue;
-            for (Shut s : l) s.when = when[i];
-            all.addAll(l);
+    /** The same of the craft near one: by craft the blocks of its plot, and s after the burst. */
+    void hulls(Blasts.Waiting of, Map<UUID, Map<BlockPos, Double>> gone) {
+        for (Shut s : List.copyOf(waiting.getOrDefault(of, List.of()))) {
+            if (s.hulls.none()) continue;
+            s.opens.addAll(s.hulls.opens(gone));
+            answered(s);
         }
-        ask(all, walls);
+    }
+
+    private void answered(Shut s) {
+        if (--s.open > 0) return;
+        waiting.computeIfPresent(s.w, (k, l) -> {
+            l.remove(s);
+            return l.isEmpty() ? null : l;
+        });
+        fresh.add(s);
     }
 
     private boolean roof(Vec3 at) {
@@ -128,9 +151,8 @@ final class Gases {
     /** Once a tick. */
     void tick() {
         if (!fresh.isEmpty()) {
-            ask(List.copyOf(fresh), List.copyOf(opens));
+            ask(List.copyOf(fresh));
             fresh.clear();
-            opens.clear();
         }
         for (int i = running.size() - 1; i >= 0; i--) {
             if (!running.get(i).isDone()) continue;
@@ -151,7 +173,7 @@ final class Gases {
         return !fresh.isEmpty() || !running.isEmpty() || !waiting.isEmpty();
     }
 
-    private void ask(List<Shut> all, List<Stream.Opens> walls) {
+    private void ask(List<Shut> all) {
         List<List<Shut>> places = new ArrayList<>();
         for (Shut s : all) {
             List<Shut> mine = new ArrayList<>(List.of(s));
@@ -160,14 +182,17 @@ final class Gases {
         }
         for (List<Shut> p : places) {
             asked++;
-            running.add(WorkBudget.background("gas", () -> work(p, walls)));
+            running.add(WorkBudget.background("gas", () -> work(p)));
         }
     }
 
-    private List<Did> work(List<Shut> of, List<Stream.Opens> walls) {
+    private List<Did> work(List<Shut> of) {
         long began = System.nanoTime();
         BoundingBox box = BoundingBox.encapsulatingPositions(of.stream().map(s -> BlockPos.containing(s.at)).toList()).orElseThrow().inflatedBy(Wave.FURTHEST + 2);
-        Sections land = new Sections(BlockWindow.without(of.getFirst().land, of.getFirst().gone), box);
+        // the widest of their copies: all are of this tick or of the one they were asked in together
+        Cells land = of.getFirst().hulls.over(new Sections(BlockWindow.without(of.getFirst().land, of.getFirst().gone), box));
+        Set<Stream.Opens> walls = new LinkedHashSet<>();
+        for (Shut s : of) walls.addAll(s.opens);
         // whoever several bursts reach is asked about once, in the name of the one that is nearest by its size
         Map<Entity, Shut> by = new IdentityHashMap<>();
         Map<Entity, Bodies.Struck> first = new IdentityHashMap<>();
@@ -184,7 +209,7 @@ final class Gases {
         List<Stream.Charge> charges = new ArrayList<>();
         for (Shut s : of) charges.add(new Stream.Charge(Mth.floor(s.at.x), Mth.floor(s.at.y), Mth.floor(s.at.z), s.kg, s.when));
         charges.sort(java.util.Comparator.comparingDouble(Stream.Charge::at));
-        Stream.Felt[] felt = Stream.of((x, y, z) -> shuts(land, x, y, z), charges, walls, who);
+        Stream.Felt[] felt = Stream.of((x, y, z) -> shuts(land, x, y, z), charges, List.copyOf(walls), who);
         List<Did> out = new ArrayList<>();
         LongOpenHashSet open = new LongOpenHashSet();
         for (Stream.Opens o : walls) open.add(BlockPos.asLong(o.x(), o.y(), o.z()));
@@ -203,13 +228,13 @@ final class Gases {
         return s.at.distanceToSqr(b.body.position()) / Math.pow(s.kg, 2 / 3.);
     }
 
-    private static boolean shuts(Sections land, int x, int y, int z) {
+    private static boolean shuts(Cells land, int x, int y, int z) {
         Stuff s = land.at(x, y, z);
         // land that is not in memory lets nothing by
         return s == Stuff.UNKNOWN || s.solid() && s.cover() >= COVERS;
     }
 
-    private static boolean meets(Sections land, LongOpenHashSet open, Stream.Who w, double[] v, double speed) {
+    private static boolean meets(Cells land, LongOpenHashSet open, Stream.Who w, double[] v, double speed) {
         if (speed < 1) return false;
         double far = speed * FLIES, flat = Math.sqrt(v[0] * v[0] + v[2] * v[2]);
         // along the ground it goes over the ground

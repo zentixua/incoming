@@ -423,6 +423,7 @@ public final class Blasts {
         blast.run(cells, at.x, at.y, at.z, w.kg, 0, grounded(world::stuff, at) ? -1 : 0, 0, w.crater());
         law += System.nanoTime() - t0;
         done(level, w, at, w.kg, seen(world, world::stuff, at, w.kg), world, blast, g);
+        g.gases.hulls(w, Map.of());
         blast.free();
     }
 
@@ -505,12 +506,14 @@ public final class Blasts {
         if (blast.wave.radius() == 0) return;
         LongOpenHashSet hole = new LongOpenHashSet();
         for (int i = 0; i < blast.contact.size; i++) hole.add(BlockPos.asLong(blast.contact.x[i], blast.contact.y[i], blast.contact.z[i]));
-        List<Bodies.Struck> struck = bodies.isEmpty() ? List.of() : Bodies.harm(new Bodies.Burst(level, w.author, at, Math.cbrt(blast.out / Charge.PER_POWER)), from, (x, y, z) -> hole.contains(BlockPos.asLong(x, y, z)) ? Stuff.AIR : world.stuff(x, y, z), () -> {
+        Hulls hulls = Hulls.near(level, w.at, Crafts.reach(w.kg));
+        Cells land = hulls.over((x, y, z) -> hole.contains(BlockPos.asLong(x, y, z)) ? Stuff.AIR : world.stuff(x, y, z));
+        List<Bodies.Struck> struck = bodies.isEmpty() ? List.of() : Bodies.harm(new Bodies.Burst(level, w.author, at, Math.cbrt(blast.out / Charge.PER_POWER)), from, land, () -> {
             hole.addAll(g.taken());
             BoundingBox box = new BoundingBox(BlockPos.containing(at)).inflatedBy((int) Math.ceil(Reach.far(from[3])) + 2);
-            return new Sections(BlockWindow.without(BlockWindow.shot(level, box), hole), box);
+            return hulls.over(new Sections(BlockWindow.without(BlockWindow.shot(level, box), hole), box));
         }, bodies, g.beside);
-        if (!wet) g.gases.add(w, at, blast.out, struck, g.taken(), walls);
+        if (!wet) g.gases.add(w, at, blast.out, struck, g.taken(), walls, hulls);
     }
 
     private static List<Stream.Opens> walls(Blast blast, List<BlockPos> goes) {
@@ -630,7 +633,8 @@ public final class Blasts {
                 long[] shared = w.breaks && !other ? Arrays.stream(blast.place, 0, blast.size).filter(g.until::containsKey).toArray() : new long[0];
                 List<BlockPos> blocks = reaches(level, w, w.at, w.kg, c.seen, blast, g);
                 blast.free();
-                if (c.crafts != null) c.crafts.go(level, w, g.beside);
+                if (c.crafts != null) c.crafts.go(level, w, g.beside, g.gases);
+                else g.gases.hulls(w, Map.of());
                 if (!other) for (BlockPos p : blocks) g.take(p.asLong(), level.getGameTime() + Going.TICKS);
                 if (other) for (BlockPos p : blocks) g.heard.add(p.asLong());
                 if (other) breaks.add(() -> {
@@ -748,7 +752,8 @@ public final class Blasts {
                 if (blast == null) return;
                 done(level, w, at, kg, seen, left, blast, g);
                 blast.free();
-                if (crafts != null) crafts.go(level, w, g.beside);
+                if (crafts != null) crafts.go(level, w, g.beside, g.gases);
+                else g.gases.hulls(w, Map.of());
             });
             return true;
         });

@@ -2,8 +2,10 @@ package ua.zentix.blast.run;
 
 import dev.ryanhcode.sable.companion.SubLevelAccess;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
@@ -87,11 +89,15 @@ final class Crafts {
         this.crater = crater;
     }
 
+    /** As far as a craft is looked for round a charge, blocks. */
+    static double reach(double kg) {
+        return Math.min(Wave.FURTHEST, Wave.reach(1.8 * kg));
+    }
+
     /** Server thread. Null: none near, as almost always. */
     static @Nullable Crafts round(ServerLevel level, Vec3 at, double kg, List<BlockPos> pierced, double crater) {
-        double reach = Math.min(Wave.FURTHEST, Wave.reach(1.8 * kg));
         Crafts out = null;
-        for (SubLevelAccess sub : Craft.near(level, at, reach)) {
+        for (SubLevelAccess sub : Craft.near(level, at, reach(kg))) {
             UUID id = Craft.uniqueId(sub);
             if (id == null) continue;
             BoundingBox box = Craft.plotBox(sub);
@@ -202,11 +208,21 @@ final class Crafts {
     }
 
     /** Into the world; server thread. An explosion of the game has pushed them already, by Sable's own hand. */
-    void go(ServerLevel level, Blasts.Waiting w, List<BooleanSupplier> later) {
+    void go(ServerLevel level, Blasts.Waiting w, List<BooleanSupplier> later, Gases gases) {
         if (aboard != null) {
-            later.add(() -> aboard.step(level, w));
+            later.add(() -> {
+                if (!aboard.step(level, w)) return false;
+                gases.hulls(w, w.breaks() ? aboard.went() : Map.of());
+                return true;
+            });
             return;
         }
+        Map<UUID, Map<BlockPos, Double>> went = new HashMap<>();
+        for (Hull h : hulls) {
+            Map<BlockPos, Double> m = went.computeIfAbsent(h.id, k -> new HashMap<>());
+            for (int i = 0; i < h.blast.size; i++) m.put(BlockPos.of(h.blast.place[i]), (double) h.blast.seconds[i]);
+        }
+        gases.hulls(w, w.breaks() ? went : Map.of());
         for (Hull h : hulls) {
             if (w.order() != null && h.push.lengthSqr() > 1e-6) Craft.push(h.sub, h.pushed, h.push);
             if (!w.breaks()) continue;

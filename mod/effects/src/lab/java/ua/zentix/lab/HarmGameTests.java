@@ -127,4 +127,75 @@ public final class HarmGameTests {
             all.forEach(Entity::discard);
         }).thenSucceed();
     }
+
+    /** A wall of brick goes and lets the burst of the next room in; one of obsidian does not. */
+    @GameTest(template = "pad", batch = "harm_next", timeoutTicks = 2400)
+    public static void nextRoom(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        BlastGameTests.on = true;
+        BlockPos o = land(level, 4, 30, 3, -1, Blocks.STONE);
+        LivingEntity[] who = new LivingEntity[4];
+        for (int k = 0; k < 2; k++) {
+            BlockPos c = o.offset(0, 0, k == 0 ? -14 : 14);
+            fill(level, c.offset(-5, 0, -4), c.offset(5, 4, 4), Blocks.OBSIDIAN);
+            fill(level, c.offset(-4, 0, -3), c.offset(4, 3, 3), Blocks.AIR);
+            fill(level, c.offset(0, 0, -3), c.offset(0, 3, 3), k == 0 ? Blocks.BRICKS : Blocks.OBSIDIAN);
+        }
+        boolean[] gone = new boolean[1];
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(level.isPositionEntityTicking(o), "the place is loading")).thenIdle(5).thenExecute(() -> {
+            for (int k = 0; k < 2; k++) {
+                BlockPos c = o.offset(0, 0, k == 0 ? -14 : 14);
+                who[k] = villager(level, c, 3.5, 0, .5, 20);
+                who[2 + k] = villager(level, c, -8.5, 0, .5, 20);
+                tnt(level, c, -2.5, 0, .5, 10);
+            }
+        }).thenWaitUntil(() -> test.assertTrue(level.getBlockState(o.offset(0, 1, -14)).isAir(), "the brick wall stands")).thenIdle(60).thenWaitUntil(() -> test.assertTrue(who[0].getHealth() < 17, "nothing came through the wall that went: " + who[0].getHealth())).thenExecute(() -> {
+            System.out.printf("LAB next room: behind brick lost %.1f, behind obsidian %.1f, outside %.1f and %.1f%n", 20 - who[0].getHealth(), 20 - who[1].getHealth(), 20 - who[2].getHealth(), 20 - who[3].getHealth());
+            test.assertTrue(who[1].getHealth() == 20 && who[3].getHealth() == 20, "hurt through obsidian");
+            for (Entity e : who) e.discard();
+        }).thenSucceed();
+    }
+
+    /** A great heap is felt past the sixty-four blocks its blocks are looked for in. */
+    @GameTest(template = "pad", batch = "harm_great", timeoutTicks = 1200)
+    public static void greatChargeReachesFar(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        BlockPos o = land(level, 6, 20, 1, -1, Blocks.OBSIDIAN);
+        for (int x = 0; x <= 100; x += 16) for (int z = -16; z <= 16; z += 16) level.setChunkForced(o.getX() + x >> 4, o.getZ() + z >> 4, true);
+        fill(level, o.offset(68, -1, -3), o.offset(92, -1, 3), Blocks.OBSIDIAN);
+        fill(level, o.offset(84, 0, -3), o.offset(86, 6, 3), Blocks.OBSIDIAN);
+        LivingEntity[] who = new LivingEntity[2];
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(level.isPositionEntityTicking(o) && level.isPositionEntityTicking(o.offset(88, 0, 0)), "the place is loading")).thenIdle(5).thenExecute(() -> {
+            who[0] = villager(level, o, 72.5, 0, .5, 20);
+            who[1] = villager(level, o, 88.5, 0, .5, 20);
+            ua.zentix.blast.api.Detonation.of(Vec3.atBottomCenterOf(o).add(0, .1, 0), 20_000, ua.zentix.base.api.Cause.of(Base.id("lab_harm"), null, null, new ua.zentix.base.api.WorldRules(false, false, false, false, false))).go(level);
+        }).thenIdle(20).thenWaitUntil(() -> test.assertTrue(who[0].getHealth() < 20, "nobody feels 20 t at 72 blocks")).thenIdle(20).thenExecute(() -> {
+            System.out.printf("LAB great: 72 off lost %.1f, 88 off behind a wall %.1f%n", 20 - who[0].getHealth(), 20 - who[1].getHealth());
+            for (Entity e : who) e.discard();
+        }).thenSucceed();
+    }
+
+    /** In a craft the burst is as in a room of the ground: who is in it is struck off its walls and by its gas, who stands behind its hull is not. Without Sable there is nothing to see. */
+    @GameTest(template = "pad", batch = "harm_hull", timeoutTicks = 1200)
+    public static void inAHull(GameTestHelper test) {
+        if (Own.noCraft(test)) return;
+        ServerLevel level = test.getLevel();
+        BlastGameTests.on = true;
+        BlockPos o = land(level, 8, 20, 3, -1, Blocks.OBSIDIAN), c = o.offset(-5, 0, -3);
+        LivingEntity[] who = new LivingEntity[2];
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(level.isPositionEntityTicking(o), "the place is loading")).thenIdle(5).thenExecute(() -> {
+            fill(level, c, c.offset(10, 5, 6), Blocks.OBSIDIAN);
+            fill(level, c.offset(1, 1, 1), c.offset(9, 4, 5), Blocks.AIR);
+            var server = level.getServer();
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withLevel(level), "sable assemble area %d %d %d %d %d %d".formatted(c.getX(), c.getY(), c.getZ(), c.getX() + 10, c.getY() + 5, c.getZ() + 6));
+        }).thenWaitUntil(() -> test.assertTrue(!ua.zentix.base.api.Craft.near(level, Vec3.atCenterOf(o), 10).isEmpty(), "no craft yet")).thenIdle(20).thenExecute(() -> {
+            who[0] = villager(level, c, 8.5, 1.1, 3.5, 20);
+            who[1] = villager(level, c, 14.5, 0, 3.5, 20);
+            tnt(level, c, 2.5, 1.1, 3.5, 2);
+        }).thenIdle(10).thenWaitUntil(() -> test.assertTrue(who[0].getHealth() < 10, "a burst in a shut hull hardly hurts: " + who[0].getHealth())).thenIdle(40).thenExecute(() -> {
+            System.out.printf("LAB hull: in it lost %.1f, outside %.1f%n", 20 - who[0].getHealth(), 20 - who[1].getHealth());
+            test.assertTrue(who[1].getHealth() == 20, "hurt through the hull: " + who[1].getHealth());
+            for (Entity e : who) e.discard();
+        }).thenSucceed();
+    }
 }

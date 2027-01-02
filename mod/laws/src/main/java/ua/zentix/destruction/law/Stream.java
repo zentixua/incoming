@@ -49,7 +49,10 @@ public final class Stream {
 
     /** Null: none of the charges is shut in, or nobody is in the same air; the front alone comes to them. */
     public static Felt[] of(Gas.Land land, List<Charge> charges, List<Opens> opens, List<Who> who) {
-        int[] box = box(land, charges, who);
+        // the air that will be one when all has gone that goes
+        java.util.HashSet<Long> gone = new java.util.HashSet<>();
+        for (Opens o : opens) gone.add(key(o.x, o.y, o.z));
+        int[] box = box(gone.isEmpty() ? land : (x, y, z) -> land.solid(x, y, z) && !gone.contains(key(x, y, z)), charges, who);
         if (box == null) return null;
         int[] b = {box[0] - 2, box[1] - 1, box[2] - 2, box[3] + 2, box[4] + 2, box[5] + 2};
         if (charges.stream().noneMatch(c -> out(land, c, b) < SHUT)) return null;
@@ -59,15 +62,15 @@ public final class Stream {
         air.carries = true;
         List<Opens> doors = opens.stream().sorted(java.util.Comparator.comparingDouble(Opens::at)).toList();
         List<Charge> todo = charges.stream().sorted(java.util.Comparator.comparingDouble(Charge::at)).toList();
-        int n = who.size(), steps = 0, door = 0, gone = 0;
+        int n = who.size(), steps = 0, door = 0, went = 0;
         int[] at = new int[n];
         double[] seconds = new double[1024], heat = new double[n], most = new double[n];
         double[][] over = new double[n][1024], v = new double[n][3];
         for (int i = 0; i < n; i++) at[i] = air.at(who.get(i).x, who.get(i).y, who.get(i).z);
         double now = 0, last = 0, since = 0, kg = 0;
-        while (now < since + END && (gone < todo.size() || now < last + QUIET || now < since + Blown.BURNS)) {
-            for (; gone < todo.size() && todo.get(gone).at <= now; gone++) {
-                Charge c = todo.get(gone);
+        while (now < since + END && (went < todo.size() || now < last + QUIET || now < since + Blown.BURNS)) {
+            for (; went < todo.size() && todo.get(went).at <= now; went++) {
+                Charge c = todo.get(went);
                 air.give(air.at(c.x, c.y, c.z), c.kg * Blown.HEAT, c.kg);
                 kg = since == now ? kg + c.kg : c.kg;
                 since = last = now;

@@ -2,6 +2,7 @@ package ua.zentix.blast.run;
 
 import dev.ryanhcode.sable.companion.SubLevelAccess;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
@@ -10,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
@@ -85,6 +87,13 @@ final class Aboard {
     private final List<One> all = new ArrayList<>();
     private final CompletableFuture<Void> work;
     private volatile Known known;
+    /** Full once it is {@link Known#over}. */
+    private final Map<UUID, Map<BlockPos, Double>> went = new ConcurrentHashMap<>();
+
+    /** By craft what has gone of it as it lay at the burst, and when, s after that; empty until {@link #step} has said it is over. */
+    Map<UUID, Map<BlockPos, Double>> went() {
+        return went;
+    }
 
     /** Any thread. @param land the world as it was */
     Aboard(ServerLevel level, List<Hull> hulls, Cells land, Blast burst) {
@@ -126,6 +135,12 @@ final class Aboard {
                 for (int k = 0; k < all.size(); k++) {
                     lost.add(t.craft(k).stream().map(w -> new BlockPos(w.x(), w.y(), w.z())).toList());
                     pressed.add(t.pressed(k));
+                }
+                if (over) for (int k = 0; k < all.size(); k++) {
+                    Map<BlockPos, Double> m = new HashMap<>();
+                    for (BlockPos p : all.get(k).hull.gone) m.put(p, 0.);
+                    for (var w : t.craft(k)) m.put(new BlockPos(w.x(), w.y(), w.z()), w.when());
+                    went.put(all.get(k).hull.id, m);
                 }
                 known = new Known(lost, pressed, over);
             }

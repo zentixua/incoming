@@ -16,6 +16,8 @@ public final class Harm {
     public static final double BLOW_DEATH = 16.5, BLOW_DEATH_B = .4, BLOW_HURT = 5.5, BLOW_HURT_B = .12, TUMBLE_HURT = 22.9, TUMBLE_HURT_B = .4, TUMBLE_DEATH = 69;
     /** Burns of the second degree in half of all skins by a short heat, J/m² (fig. 12.64, 4 cal/cm²), and death by burns through the skin over much of the body (est.). */
     public static final double BURN_HURT = 1.67e5, BURN_DEATH = 4e5, BURN_B = .18;
+    /** J of a piece that strikes, and the share of a body where it kills (est.). */
+    public static final double STRUCK_HURT = 79, STRUCK_DEATH = 150, STRUCK_B = .5, VITAL = .45;
     /** Most a survivor loses. */
     private static final double WORST = .95;
     /** Half the drag area over the mass of a standing human, m²/kg; wider bodies weigh more for their area. */
@@ -46,9 +48,26 @@ public final class Harm {
     /** Share of its health a body loses; 1: it dies. */
     public static double share(Felt f, double luck) {
         double dies = either(either(part(f.chest, CHEST_DEATH, CHEST_DEATH_B), f.meets ? part(f.thrown, BLOW_DEATH, BLOW_DEATH_B) : part(f.thrown, TUMBLE_DEATH, BLOW_DEATH_B)), part(f.heat, BURN_DEATH, BURN_B));
-        if (luck < dies) return 1;
         double hurt = either(either(part(f.chest, CHEST_HURT, CHEST_HURT_B), f.meets ? part(f.thrown, BLOW_HURT, BLOW_HURT_B) : part(f.thrown, TUMBLE_HURT, TUMBLE_HURT_B)), part(f.heat, BURN_HURT, BURN_B));
-        return Math.min(WORST, Math.max(dies, hurt) / Math.max(luck, 1e-9));
+        return loses(dies, hurt, luck);
+    }
+
+    /** What a body of that luck loses when so many of all die by it and so many are gravely hurt; 1: it dies. */
+    public static double loses(double dies, double hurt, double luck) {
+        return luck < dies ? 1 : Math.min(WORST, Math.max(dies, hurt) / Math.max(luck, 1e-9));
+    }
+
+    /**
+     * Share of bodies gravely hurt by one piece of so many kilograms that strikes at so many metres a second, a splinter as a brick: half by 79 J (DoD 6055.09-M takes that for the threshold; the spread est.). Of several each leaves
+     * {@code 1 - hurt} of those before it.
+     */
+    public static double hurts(double kg, double speed) {
+        return part(.5 * kg * speed * speed, STRUCK_HURT, STRUCK_B);
+    }
+
+    /** The same of those who die: it has to strike head, chest or belly, and deep. */
+    public static double kills(double kg, double speed) {
+        return VITAL * part(.5 * kg * speed * speed, STRUCK_DEATH, STRUCK_B);
     }
 
     /** Speed, m/s, the wind behind the front gives a body {@code width} metres wide. */
