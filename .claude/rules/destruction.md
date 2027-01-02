@@ -10,11 +10,11 @@ paths:
 Calls: `docs/design/modules.md`.
 
 ## Parts
-- `api/Destruction`: what others call. `cells(window)` for the laws; `open(level, at, cause)` → `remove`…, `close`; `weakened`, `falls`, `finish`; `sweep` for a wave far away, where only glass gives way.
+- `api/Destruction`: what others call. `cells(window)`; `open(level, at, cause)` → `remove`…, `close`; `weakened`, `falls`, `finish`; `sweep` for far glass.
 - `law/`: pure, no game classes, any thread. `Break` (wave or gas on a block), `Opening` (a charge that touches), `Frame` (support), `Fall` (the end of a fall without motion).
-- With the engine in a world what comes down is its to say (`api/Support`, `laws-world.md`).
+- With the engine what comes down is its to say (`api/Support`, `laws-world.md`).
 - `run/`: the running fall, no game classes. `Collapse` steps it at 1/60 s; `Track` turns a tick into bytes, `Shown` reads them, both go on between by `Flight`. `Physics` loads Jolt, only `jolt/` names it.
-- `game/`: `Wreck` one running fall in the world, `Falls` all of them, `Seen` its window, `Materials` the base's facts as the laws read them, `Panes` the far glass.
+- `game/`: `Wreck` one running fall, `Falls` all of them, `Seen` its window, `Materials` the base's facts as the laws read them, `Panes` the far glass.
 - `client/`: `CracksShown`, `FallsShown` (pieces), `PieceMesh`, `Struck` (dust and sound of blows), `InTheWay` (big pieces as walls to smoke).
   A piece of a house is hollow to smoke: floors and walls are boxes of their own, eight a body, as many bodies as it takes; past `InTheWay.MANY` bodies a new piece is one coarse block. One that breaks up in the air vanishes (`Scene.vanish`), one that comes to rest is removed when its blocks stand (`Scene.remove`).
   A block's model is asked in the world as it was before those that leave with it went (`Before`) and keeps that look: char, a frame's filling, joined pictures. A quad's own colour and full light count too.
