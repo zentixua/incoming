@@ -6,6 +6,7 @@ import java.util.*;
  * The air of {@link Gas} by steps that ask nobody: the same box of blocks, the same equations and the same borders, but speeds are worked from the pressure as it is and the air then goes by these speeds (leapfrog, as sound is
  * worked in Yee's grid and as blast codes do). {@code Gas} solves for the pressure of a step's end by rounds, which pays where a step is many times longer than sound needs over a block; beside a wall under a blow it never
  * is. No rounds, no tolerance, nothing added up over the box: turned or mirrored the same numbers come out.
+ * <p>With what several charges ask: the gas of each moment burns on by itself, the rim is moved from every charge, another box takes over what goes on in this one, and large cells go back to single blocks where a further charge comes.
  * <p>One plain index in every loop, a neighbour's numbers copied beside it first: only so does the compiler work eight or sixteen at once.
  */
 public class Air {
@@ -31,8 +32,11 @@ public class Air {
     private boolean sleeps, mirrored, below;
     /** What a way is in the arrays. */
     final int[] by;
-    /** Energy over the open air's, J; mass and smoke, kg; whether it is air of ours; the speed of sound. */
-    final float[] e, mass, smoke, air, snd;
+    /** Energy over the open air's, J; mass, kg; whether it is air of ours; the speed of sound. */
+    final float[] e, mass, air, snd;
+    /** What has not burnt yet of the charges of one moment, kg, with how much of it was given and how much has left the box. */
+    static final class Fuel { float[] at; double gave, out; }
+    private final List<Fuel> fuels = new ArrayList<>();
     final float[][] open = new float[3][], u = new float[3][], un = new float[3][], part = new float[3][], flux = new float[3][], massflux = new float[3][], smokeflux = new float[3][];
     float[] sum, now;
     /**
@@ -44,7 +48,7 @@ public class Air {
     static final float EDGE = .075f;
     /** Whether air of ours has a way out of its block at all: what is shut in one block goes nowhere, however hot, and asks for no short step. */
     final float[] ways, inner, press, motion, dm, ds, a, b, c, d, f, g, worst, least;
-    double outEnergy, outSmoke, gave;
+    double outEnergy;
     long steps, again;
     double fine = 1;
     /** Whether the smoke goes along. Nothing presses by it: it is wanted while it burns, and by whoever wants to see it. */
@@ -61,7 +65,7 @@ public class Air {
         all = n * (ny + 2);
         run = Math.min(all, RUN);
         by = new int[]{nz, n, 1};
-        e = f(); mass = f(); smoke = f(); air = f(); snd = f(); inner = f(); ways = f(); sum = f(); now = f(); press = f(); motion = f(); dm = f(); ds = f(); a = f(); b = f(); c = f(); d = f(); f = f(); g = f(); thru = f();
+        e = f(); mass = f(); air = f(); snd = f(); inner = f(); ways = f(); sum = f(); now = f(); press = f(); motion = f(); dm = f(); ds = f(); a = f(); b = f(); c = f(); d = f(); f = f(); g = f(); thru = f();
         worst = new float[run]; least = new float[run];
         Arrays.fill(mass, RHO0);
         first = last = 2 * n;
@@ -166,6 +170,7 @@ public class Air {
     /** The one block has gone. */
     void opens(int x, int y, int z) {
         x -= x0; y -= y0; z -= z0;
+        // what goes past the box is no matter of this air
         if (x <= 0 || y <= 0 || z <= 0 || x >= nx - 1 || y >= ny - 1 || z >= nz - 1) return;
         air[i(x, y, z)] = there[i(x, y, z)] = 1;
         if (rooms != null) rooms.opens(x, y, z);
@@ -187,18 +192,53 @@ public class Air {
     /** What may be asked of the air of a block: half of what it has; of the open air, as much as one likes. */
     double can(int i) { return i < 0 ? Double.MAX_VALUE : .5 * (rooms != null ? rooms.has(i) : e[i] + E0); }
     void pays(int i, double joules) { if (rooms != null && i >= 0) rooms.pays(i, joules); else if (i < 0) outEnergy -= joules; else { e[i] -= (float) joules; wakes(i); } }
-    public void give(int i, double joules, double kg) { if (rooms != null && i >= 0) rooms.gives(i, joules, kg); else if (i < 0) { outEnergy += joules; return; } e[i] += (float) joules; mass[i] += (float) kg; smoke[i] += (float) kg; gave += kg; wakes(i); }
+    public void give(int i, double joules, double kg) { give(i, joules, kg, fuels.isEmpty() ? fuel() : fuels.getFirst()); }
+    void give(int i, double joules, double kg, Fuel f) {
+        if (rooms != null) fine();
+        f.gave += kg;
+        if (i < 0) { outEnergy += joules; f.out += kg; return; }
+        e[i] += (float) joules; mass[i] += (float) kg; f.at[i] += (float) kg;
+        if (air[i] == 0) f.out += kg;
+        wakes(i);
+    }
+    /** The gas of the charges of one moment, that burns on together, until it is {@link #burnt}. */
+    Fuel fuel() { Fuel f = new Fuel(); f.at = f(); fuels.add(f); return f; }
+    void burnt(Fuel f) { fuels.remove(f); }
+    /** All that goes on in another box, as far as it is in this one; the rest has gone out. */
+    void takes(Air o) {
+        o.fine();
+        for (int y = 0; y < o.ny; y++) for (int x = 0; x < o.nx; x++) for (int z = 0; z < o.nz; z++) {
+            int i = o.i(x, y, z), a = x + o.x0 - x0, b = y + o.y0 - y0, c = z + o.z0 - z0;
+            boolean out = a < 0 || b < 0 || c < 0 || a >= nx || b >= ny || c >= nz, rim = o.sky(x, y, z);
+            if (!rim && (out || sky(a, b, c))) outEnergy += o.e[i] + o.motion[i];
+            if (out) continue;
+            int j = i(a, b, c);
+            for (int k = 0; k < 3; k++) u[k][j] = o.u[k][i];
+            if (rim || sky(a, b, c)) continue;
+            e[j] = o.e[i]; mass[j] = o.mass[i]; motion[j] = o.motion[i]; sum[j] = o.sum[i];
+        }
+        for (Fuel f : o.fuels) {
+            float[] t = f();
+            for (int y = 1; y < o.ny - 1; y++) for (int x = 1; x < o.nx - 1; x++) for (int z = 1; z < o.nz - 1; z++) { float q = f.at[o.i(x, y, z)]; if (q == 0) continue; int a = x + o.x0 - x0, b = y + o.y0 - y0, c = z + o.z0 - z0; if (a <= 0 || b <= 0 || c <= 0 || a >= nx - 1 || b >= ny - 1 || c >= nz - 1) f.out += q; else t[i(a, b, c)] = q; }
+            f.at = t; fuels.add(f);
+        }
+        outEnergy += o.outEnergy; for (float[] v : o.gone) for (float q : v) outEnergy += q;
+        before = o.before;
+        // what was awake there is awake here
+        if (sleeps && o.parts > 0) { int y = o.y0 - y0, x = o.x0 - x0, z = o.z0 - z0; wakes(o.lowY + y, o.highY + y, o.lowX + x, o.highX + x, o.lowZ + z, o.highZ + z); }
+    }
     /** What its gas burns with the room's air, J, where the gas is; what has left the box burns outside it. */
-    double burn(double joules) {
-        if (gave <= 0) return 0;
-        for (int p = 0; p < parts; p++) burns(lows[p], highs[p], (float) (joules / gave), smoke, e);
-        return joules * (1 - outSmoke / gave);
+    double burn(double joules) { return fuels.isEmpty() ? 0 : burn(joules, fuels.getFirst()); }
+    double burn(double joules, Fuel f) {
+        if (f.gave <= 0) return 0;
+        for (int p = 0; p < parts; p++) burns(lows[p], highs[p], (float) (joules / f.gave), f.at, e);
+        return joules * (1 - f.out / f.gave);
     }
     public double over(int i) { return i < 0 ? 0 : rooms != null ? rooms.over(i) : G1 * e[i]; }
     /** The same at many blocks; by {@link #over(int)}, for who shares his air answers there himself. */
     void over(int n, int[] at, double[] to) { for (int q = 0; q < n; q++) to[q] = over(at[q]); }
     /** What the air has over the open air's, with its motion and what has gone out, J. */
-    double energy() { double s = outEnergy; for (float[] v : gone) for (float o : v) s += o; if (rooms != null) return s + rooms.energy(); for (int i = 0; i < all; i++) s += air[i] * e[i] + motion[i]; return s; }
+    double energy() { double s = outEnergy; for (float[] v : gone) for (float o : v) s += o; if (rooms != null) return s + rooms.energy(); for (int i = 0; i < all; i++) s += e[i] + motion[i]; return s; }
 
     /** Goes on by dt, in as many steps as sound and wind ask for. */
     public void on(double dt) {
@@ -241,9 +281,11 @@ public class Air {
 
     /** False, and nothing has changed, if a block would give more than it has. */
     private boolean step(float dt) {
+        if (waves != null) comes(clock + dt / 2);
         // what presses is the pressure and, for tau, the way it has been going
         float ahead = before > 0 ? (float) (tau / before) : 0;
         do for (int p = 0; p < parts; p++) going(lows[p], highs[p], e, sum, air, ahead, press); while (spreads());
+        if (waves != null) for (int k = 0; k < 3; k++) for (int j = 0; j < rim[k].length; j++) press[beyond[k][j]] = e[beyond[k][j]];
         for (int p = 0; p < parts; p++) {
             int lo = lows[p], hi = highs[p];
             for (int k = 0; k < 3; k++) {
@@ -265,20 +307,26 @@ public class Air {
                 lets(lo, hi, un[k], wide[k], thru);
                 copy(e, by[k], a, lo, hi); goes(lo, hi, dt * G, thru, e, a, E0, flux[k]);
                 copy(mass, by[k], a, lo, hi); goes(lo, hi, dt, thru, mass, a, 0, massflux[k]);
-                if (carries) { copy(smoke, by[k], a, lo, hi); goes(lo, hi, dt, thru, smoke, a, 0, smokeflux[k]); }
             }
             leaves(lo, hi, flux, now);
             leaves(lo, hi, massflux, dm);
-            if (carries) leaves(lo, hi, smokeflux, ds);
             tooMuch(lo, hi, now, e, air, d);
             most(hi - lo, lo, d, worst);
         }
         if (fold(worst) > 0) return false;
+        if (carries) for (Fuel q : fuels) {
+            for (int p = 0; p < parts; p++) {
+                int lo = lows[p], hi = highs[p];
+                for (int k = 0; k < 3; k++) { lets(lo, hi, un[k], wide[k], thru); copy(q.at, by[k], a, lo, hi); goes(lo, hi, dt, thru, q.at, a, 0, smokeflux[k]); }
+                leaves(lo, hi, smokeflux, ds);
+            }
+            for (int k = 0; k < 3; k++) if (!still(k)) { double g = 0; for (int j = 0; j < rim[k].length; j++) g += Math.max(way[k][j] * smokeflux[k][rim[k][j]], 0); q.out += g; }
+            for (int p = 0; p < parts; p++) keeps(lows[p], highs[p], ds, air, 0, 0, q.at);
+        }
         for (int k = 0; k < 3; k++) out(k, dt);
         for (int p = 0; p < parts; p++) {
             gives(lows[p], highs[p], now, air, e);
             keeps(lows[p], highs[p], dm, air, RHO0, 1e-4f, mass);
-            if (carries) keeps(lows[p], highs[p], ds, air, 0, 0, smoke);
         }
         // what motion has gained its air has lost: a face's is of both its blocks, half and half, and at the rim all of the inner one's
         for (int p = 0; p < parts; p++) {
@@ -291,6 +339,7 @@ public class Air {
         for (int k = 0; k < 3; k++) { float[] t = u[k]; u[k] = un[k]; un[k] = t; }
         float[] t = sum; sum = now; now = t;
         before = dt;
+        clock += dt;
         if (half >= 0) mirror();
         return true;
     }
@@ -300,7 +349,8 @@ public class Air {
     /** The box begins three blocks below x = z = 0, whose middle is the mirror. */
     void mirrored() { half = 4; mirrored = true; }
     private void mirror() {
-        for (float[] v : new float[][]{e, mass, smoke, sum, motion, u[Y]}) { side(v, X, 0, 1); side(v, Z, 0, 1); }
+        for (float[] v : new float[][]{e, mass, sum, motion, u[Y]}) { side(v, X, 0, 1); side(v, Z, 0, 1); }
+        if (carries) for (Fuel q : fuels) { side(q.at, X, 0, 1); side(q.at, Z, 0, 1); }
         side(u[X], X, 1, -1); side(u[X], Z, 0, 1); side(u[Z], X, 0, 1); side(u[Z], Z, 1, -1);
     }
     /** Cell -j is cell j; the face before it is the face after that one, the other way. */
@@ -319,7 +369,7 @@ public class Air {
     /** What has gone out by each face of the rim, J. */
     private final float[][] gone = new float[3][];
     private final float[] ra, rb;
-    private double[] from;
+    private double[][] from;
     private void rims(int k) {
         int[] l = new int[all];
         int t = 0;
@@ -329,17 +379,56 @@ public class Air {
         way[k] = new float[t]; gone[k] = new float[t];
         for (int j = 0; j < t; j++) { int y = l[j] / n - 1, x = l[j] % n / nz, z = l[j] % nz; way[k][j] = sky(x, y, z) ? -1 : 1; if (k == Y && way[k][j] < 0) below = true; }
     }
-    public void from(double x, double y, double z) {
-        from = new double[]{x - x0, y - y0, z - z0};
+    public void from(double x, double y, double z) { from(new double[][]{{x, y, z, 1}}); }
+    /** Where what comes to the rim comes from: x, y, z, kg of each charge that has gone off. */
+    void from(double[][] of) {
+        from = new double[of.length][];
+        for (int q = 0; q < of.length; q++) from[q] = new double[]{of[q][0] - x0, of[q][1] - y0, of[q][2] - z0, of[q][3]};
         for (int k = 0; k < 3; k++) {
             int[] m = rim[k];
-            away[k] = new float[m.length]; cos[k] = new float[m.length]; moved[k] = new float[m.length];
+            away[k] = new float[m.length]; cos[k] = new float[m.length]; if (moved[k] == null) moved[k] = new float[m.length];
             for (int j = 0; j < m.length; j++) {
                 int b = m[j] / n - 1, i = m[j] % n;
-                double[] d = {i / nz + (k == X ? 1 : .5) - from[0], b + (k == Y ? 1 : .5) - from[1], i % nz + (k == Z ? 1 : .5) - from[2]};
-                double l = Math.max(1, Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]));
-                away[k][j] = (float) l; cos[k][j] = (float) Math.max(.2, Math.abs(d[k]) / l);
+                double[] d = beyond(from, i / nz + (k == X ? 1 : .5), b + (k == Y ? 1 : .5), i % nz + (k == Z ? 1 : .5), k);
+                away[k][j] = (float) d[0]; cos[k][j] = (float) d[1];
             }
+        }
+    }
+    /**
+     * How far off and how aslant at a place of the rim the open air outside is moved. One charge: its distance and the cosine of its way to the face. Several: what each moves there adds up, a ball's pressure falling as kg / r and its flow as kg / r², so the
+     * rim of a box with two houses in it is right beside either.
+     */
+    static double[] beyond(double[][] from, double x, double y, double z, int k) {
+        double w = 0, c = 0, a = 0;
+        for (double[] q : from) {
+            double[] d = {x - q[0], y - q[1], z - q[2]};
+            double l = Math.max(1, Math.sqrt(d[0] * d[0] + d[2] * d[2] + d[1] * d[1])), s = Math.max(.2, Math.abs(d[k]) / l), v = q[3] / l;
+            if (from.length == 1) return new double[]{l, s};
+            w += v; c += v * s; a += v * s / l;
+        }
+        return new double[]{c / a, c / w};
+    }
+    /** From large cells back to single blocks, with all that goes on: where a further charge comes its waves have yet to cross. */
+    void fine() {
+        if (rooms == null) return;
+        float[][] to = {new float[all], new float[all], new float[all]};
+        outEnergy += rooms.back(to);
+        before = (float) rooms.before();
+        rooms = null;
+        for (int k = 0; k < 3; k++) for (int j = 0; j < rim[k].length; j++) moved[k][j] = to[k][rim[k][j]];
+        for (int k = 0; k < 3; k++) for (int i = 0; i < all; i++) if (open[k][i] == 0) u[k][i] = 0;
+        if (sleeps) wakes(0, ny + 2, 0, nx, 0, nz);
+        // the motion is counted by blocks again
+        for (int p = 0; p < parts; p++) {
+            int lo = lows[p], hi = highs[p];
+            for (int k = 0; k < 3; k++) { copy(mass, by[k], a, lo, hi); moves(lo, hi, mass, a, u[k], part[k], flux[k]); }
+        }
+        for (int p = 0; p < parts; p++) {
+            int lo = lows[p], hi = highs[p];
+            copy(flux[X], -nz, a, lo, hi); copy(flux[Z], -1, b, lo, hi); copy(flux[Y], -n, c, lo, hi);
+            sums(lo, hi, flux[X], a, flux[Z], b, flux[Y], c, d);
+            Arrays.fill(motion, lo, hi, 0);
+            pay(lo, hi, d, motion, air, e);
         }
     }
     /** Speed through the rim: pushed on by the inside alone, held back by what the air outside answers to it. */
@@ -349,7 +438,11 @@ public class Air {
         int l = m.length, step = by[k];
         float[] v = un[k], r = ra, t = rb;
         for (int j = 0; j < l; j++) { int i = m[j]; r[j] = v[i]; t[j] = mass[i] + mass[i + step]; }
+        // what answers is only what the house makes of the wave, not the wave
+        float[] own = waves == null ? null : blows[k];
+        if (own != null) for (int j = 0; j < l; j++) r[j] -= own[j];
         holds(l, dt, t, away[k], cos[k], moved[k], way[k], r);
+        if (own != null) for (int j = 0; j < l; j++) r[j] += own[j];
         for (int j = 0; j < l; j++) v[m[j]] = r[j];
     }
     private static void holds(int l, float dt, float[] m, float[] r, float[] q, float[] s, float[] w, float[] v) {
@@ -362,11 +455,52 @@ public class Air {
         if (still(k)) return;
         int[] m = rim[k];
         int l = m.length;
-        float[] w = way[k], f = flux[k], s = smokeflux[k], v = un[k], r = ra, t = rb;
+        float[] w = way[k], f = flux[k], v = un[k], r = ra, t = rb;
         for (int j = 0; j < l; j++) { int i = m[j]; r[j] = f[i]; t[j] = v[i]; }
         adds(l, w, r, gone[k]);
+        if (waves != null) for (int j = 0; j < l; j++) t[j] -= blows[k][j];
         if (from != null) answers(l, dt, away[k], cos[k], w, t, moved[k]);
-        if (carries) { double g = 0; for (int j = 0; j < l; j++) g += Math.max(w[j] * s[m[j]], 0); outSmoke += g; }
+    }
+    // ---- a wave from without: what is beyond the rim is the open's air with that wave in it, and only what comes back from the house goes out through it
+    /** What a wave is at a place of the open: when it comes, s by this air's clock; its peak, Pa; how long, s; and which way it blows. */
+    interface Wave { void at(double x, double y, double z, double[] comesPeakLastsWay); }
+    private Wave waves;
+    private double clock;
+    private final int[][] beyond = new int[3][];
+    private final float[][] arrives = new float[3][], peaks = new float[3][], lengths = new float[3][], winds = new float[3][], blows = new float[3][];
+    /** (1 - u) exp(-u), the course of a wave by its length, to twelve of them, as the front's ({@link Blown}). */
+    private static final float[] COURSE = new float[12 * 128 + 2];
+    static { for (int i = 0; i < COURSE.length; i++) COURSE[i] = (float) ((1 - i / 128.) * StrictMath.exp(-i / 128.)); }
+    static double course(double u) { if (u < 0 || u >= 12) return 0; double at = u * 128; int i = (int) at; return COURSE[i] + (at - i) * (COURSE[i + 1] - COURSE[i]); }
+    /** Begins at that moment of the clock. */
+    void washed(Wave w, double since) {
+        waves = w; clock = since;
+        double[] a = new double[6];
+        for (int k = 0; k < 3; k++) {
+            int l = rim[k].length;
+            beyond[k] = new int[l]; arrives[k] = new float[l]; peaks[k] = new float[l]; lengths[k] = new float[l]; winds[k] = new float[l]; blows[k] = new float[l];
+            for (int j = 0; j < l; j++) {
+                int i = rim[k][j], o = way[k][j] > 0 ? i + by[k] : i, y = o / n - 1, x = o % n / nz, z = o % nz;
+                beyond[k][j] = o;
+                w.at(x + x0, y + y0, z + z0, a);
+                arrives[k][j] = (float) (a[0] - since); peaks[k][j] = (float) a[1]; lengths[k][j] = (float) (1 / a[2]);
+                winds[k][j] = (float) (a[3 + k] * (a[1] > 0 ? ua.zentix.base.api.Shock.wind(a[1]) / a[1] : 0));
+            }
+        }
+        since0 = since;
+    }
+    private double since0;
+    private void comes(double now) {
+        float t = (float) (now - since0);
+        for (int k = 0; k < 3; k++) {
+            float[] c = arrives[k], p = peaks[k], l = lengths[k], w = winds[k], b = blows[k];
+            int[] to = beyond[k];
+            for (int j = 0; j < to.length; j++) {
+                float u = (t - c[j]) * l[j], q = 0;
+                if (u >= 0 && u < 12) { float at = u * 128; int i = (int) at; q = p[j] * (COURSE[i] + (at - i) * (COURSE[i + 1] - COURSE[i])); }
+                e[to[j]] = q / G1; mass[to[j]] = RHO0 * (1 + q * (1 / (G * P0))); b[j] = q * w[j];
+            }
+        }
     }
     private static void adds(int l, float[] w, float[] f, float[] to) { for (int j = 0; j < l; j++) to[j] += w[j] * f[j]; }
 
