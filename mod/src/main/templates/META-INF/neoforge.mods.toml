@@ -19,9 +19,27 @@ description = '''${mod_description}'''
 [[accessTransformers]]
 file = "META-INF/accesstransformer.cfg"
 
-# Hooks into the game and, where they are installed, into Sodium, Voxy, Sable and Xaero's library (META-INF/CONTENTS.txt).
+# Hooks into the game.
 [[mixins]]
 config = "incoming.mixins.json"
+
+# Hooks into other mods, each set read only where its mod is installed (META-INF/CONTENTS.txt).
+[[mixins]]
+config = "incoming.sable.mixins.json"
+requiredMods = ["sable"]
+
+[[mixins]]
+config = "incoming.sodium.mixins.json"
+requiredMods = ["sodium"]
+
+[[mixins]]
+config = "incoming.voxy.mixins.json"
+requiredMods = ["voxy"]
+
+# the library inside Xaero's Minimap and World Map
+[[mixins]]
+config = "incoming.xaero.mixins.json"
+requiredMods = ["xaerolib"]
 
 [[dependencies.${mod_id}]]
 modId = "neoforge"
