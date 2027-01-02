@@ -407,7 +407,8 @@ public final class MatterEngine {
 
     /** How much farther off a box counts than it is: by the views that held it. */
     private float counts(float x, float y, float z, float s, float t) {
-        if (views.isEmpty()) return 1; float dx = x + s / 2 - eyeX, dy = y + t / 2 - eyeY, dz = z + s / 2 - eyeZ; double r = .5 * Math.sqrt(2 * s * s + t * t), d = Math.sqrt(dx * dx + dy * dy + dz * dz); float least = UNSEEN; if (d <= r) { for (float[] v : views) least = Math.min(least, v[5]); return Math.min(least, 1); }
+        if (views.isEmpty() || !others.isEmpty()) return 1;      // another view draws it too (a mirror, a camera's screen), and only where that one stands is known
+        float dx = x + s / 2 - eyeX, dy = y + t / 2 - eyeY, dz = z + s / 2 - eyeZ; double r = .5 * Math.sqrt(2 * s * s + t * t), d = Math.sqrt(dx * dx + dy * dy + dz * dz); float least = UNSEEN; if (d <= r) { for (float[] v : views) least = Math.min(least, v[5]); return Math.min(least, 1); }
         double wide = Math.asin(r / d); for (float[] v : views) if (v[5] < least && Math.acos(Math.clamp((dx * v[1] + dy * v[2] + dz * v[3]) / d, -1, 1)) < v[4] + wide) least = v[5];
         return least;
     }

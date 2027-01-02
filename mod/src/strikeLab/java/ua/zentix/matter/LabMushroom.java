@@ -36,7 +36,7 @@ final class LabMushroom {
             "slots", "angle", "rolls", "stable", "hold", "rate", "shape", "like",                                                                                                                                      // settings; trials of a law
             "strikes", "ages", "slice", "second", "burst", "end", "film", "fps", "truth", "state", "states", "where", "since", "cost",
             "lag", "dist", "stand", "azimuth", "far", "shots", "cams", "eye", "crop", "yaw", "light", "haze", "shine", "dim", "run", "per", "past", "count", "define",
-            "hearths", "rooms", "tally", "small", "wide", "parts", "quarter", "breaks", "opens", "apart", "last", "tell", "dye", "air", "alone", "afloat", "cap", "plain", "gaze", "take");                                                                                                                             // a quarter of real blocks in the land
+            "hearths", "rooms", "tally", "small", "wide", "parts", "quarter", "breaks", "opens", "apart", "last", "tell", "dye", "air", "alone", "afloat", "cap", "plain", "gaze", "take", "fly");                                                                                                                             // a quarter of real blocks in the land
     /** What the scene had before it ran the game's code. */
     private static final java.util.Set<String> GAMES = java.util.Set.of("dt", "calm", "pace", "vast", "finest", "game", "turn", "keep", "fine", "lobed", "hotter", "stirs", "dust", "reach", "warm", "about", "owes", "water");
 
@@ -97,7 +97,7 @@ final class LabMushroom {
         LabStorm storm = LabScenes.f(set, "storm", 0) > 0 ? new LabStorm(d) : null; double fed = air.now;
 
         if (set.containsKey("light")) lab.light = MatterLab.Light.of(set.get("light"));
-        lab.haze = LabScenes.f(set, "haze", lab.haze); String[] shots = set.getOrDefault("shots", "3,6,12,20,30,45,60,90,120,180,240,300").split(","); int shot = 0, n = 0, run = (int) LabScenes.f(set, "run", 0), drawn = 0; long t0 = System.nanoTime();
+        lab.haze = LabScenes.f(set, "haze", lab.haze); String[] shots = set.getOrDefault("shots", "3,6,12,20,30,45,60,90,120,180,240,300").split(","); int shot = 0, n = 0, run = (int) LabScenes.f(set, "run", 0), drawn = 0; double started = air.now; long t0 = System.nanoTime();
         while (shot < shots.length && Float.parseFloat(shots[shot]) <= air.now) shot++;
         // film=: so many seconds from a state on, fps= a second, frame after frame with its past, as the game draws them; cams= its first word
         if (set.containsKey("film")) {
@@ -119,6 +119,8 @@ final class LabMushroom {
             // gaze=second/degrees/times,...: from then on the player looks so many degrees aside of the burst, through a glass that makes it so many times larger; the pictures are taken as ever
             if (set.containsKey("gaze")) { double[] at = null; for (String g : set.get("gaze").split(",")) { double[] v = java.util.Arrays.stream(g.split("/")).mapToDouble(Double::parseDouble).toArray(); if (v[0] <= air.now + 1e-6) at = v; }
                 if (at != null) { double turn = Math.atan2(X - (eye.x - ox), Z - (eye.z - oz)) + Math.toRadians(at[1]), rise = e.whole.length > 0 ? Math.atan2(e.whole[1] - eye.y, Math.hypot(X - (eye.x - ox), Z - (eye.z - oz))) : 0; float half = .7002f / (float) at[2]; e.view((float) (Math.sin(turn) * Math.cos(rise)), (float) Math.sin(rise), (float) (Math.cos(turn) * Math.cos(rise)), half, half * 2.04f); } }
+            // fly=m/s: the player flies straight at the burst, no nearer than 1.5 km
+            if (set.containsKey("fly") && e.whole.length > 0) { double wx = X - (eye.x - ox), wz = Z - (eye.z - oz), gone = Math.min(LabScenes.f(set, "fly", 0) * (air.now - started), Math.hypot(wx, wz) - 1500), span = Math.hypot(wx, wz); play.eye = new Vec3(eye.x + wx * gone / span, eye.y, eye.z + wz * gone / span); }
             float dt = play.step(); if (dt == 0) break; t = (float) (e.time() - burst); n++;
             if (LabScenes.f(set, "cost", 0) > 0) { if (MatterGl.watch == null) MatterGl.watch = new MatterGl.Watch(); else if (n % 10 == 1) System.out.println(LabBench.line("COST of a step", MatterGl.watch.sum(), 10)); }
             if (tally != null && t > tally[0] && t <= tally[1]) { int[] by = e.bricksByLevel(); for (int l = 0; l < by.length; l++) sums[l] += by[l]; sums[MatterGrid.LEVELS] += e.tight(); sums[MatterGrid.LEVELS + 1]++; sums[MatterGrid.LEVELS + 2] += e.inParts; }
@@ -145,6 +147,12 @@ final class LabMushroom {
                 String[] c = set.get("cams").split(",")[shot].split("/"); float[] at = aim(c, X, Z, far * east, far * south), from = {X + far * east, up, Z + far * south, at[0], base + Float.parseFloat(c[0]), at[1], Float.parseFloat(c[1])}; boolean last = t >= Float.parseFloat(shots[shot]) - 1e-3;
                 if (drawn == 0) lab.screen().forget(); int per = (int) LabScenes.f(set, "per", 1), keep = e.picture.keep; e.picture.keep = (int) LabScenes.f(set, "past", keep); boolean film = LabScenes.f(set, "film", 0) > 0; BufferedImage seen = null;
                 if (film) play.lit(LabScenes.f(set, "shine", 1)); for (int k = 1; k <= per; k++) { lab.relight = k == 1; e.picture.since(k == 1 ? dt / per : dt * (k - per) / per); seen = lab.frame(from, drawn == 0 ? null : from, drawn, dt / per, film || last && k == per); if (film) javax.imageio.ImageIO.write(seen, "png", new File(out, String.format("f%03d.png", drawn))); drawn++; } e.picture.keep = keep; if (last) { lab.sheet.add(seen); drawn = 0; }
+            }
+            // count=1 with take=: what the march reads a pixel where the cap is half of the frame's width, a sixth, a twentieth, and with the back turned to it, from this eye; the steps' bricks beside it
+            if (set.containsKey("count") && set.containsKey("take") && e.whole.length > 0 && e.whole[3] > 0 && n % 4 == 0) {
+                float ex = X + far * east, ez = Z + far * south, dx = e.whole[0] - ex, dy = e.whole[1] - up, dz = e.whole[2] - ez, away = (float) Math.sqrt(dx * dx + dy * dy + dz * dz); double[] shares = {.5, 1 / 6., .05, -.5}; play.lit(1); StringBuilder line = new StringBuilder();
+                for (double share : shares) { float fov = (float) Math.toDegrees(2 * Math.atan(e.whole[3] / away / Math.abs(share) * 9 / 16)), k = share < 0 ? -1 : 1; float[] c = {ex, up, ez, ex + k * dx, up + k * dy, ez + k * dz, fov}; lab.screen().forget(); lab.relight = share == .5; lab.frame(c, null, 0, 0, false); e.picture.counted(); lab.relight = false; lab.frame(c, c, 1, 0, false); int[] got = e.picture.counted(); line.append(String.format(Locale.ROOT, "; %.3f of the width: %.1f a pixel, %.0f in matter (%.0f %%)", share, got[3] / (double) Math.max(got[2], 1), got[5] / (double) Math.max(got[4], 1), 100. * got[4] / Math.max(got[2], 1))); }
+                System.out.printf(Locale.ROOT, "READS %.2f s, %.0f m off, %d bricks %s%s%n", t, away, e.bricksInUse(), java.util.Arrays.toString(e.bricksByLevel()), line);
             }
             // take=: an unbroken film of the cap, so many frames a second of the matter's time from the flash on, each on the past of those before: near-*.png, where the cap fills the frame, and far-*.png, where it is a sixteenth of its width. The camera goes by the cloud's law, so two engines are seen by the same one
             if (set.containsKey("take") && e.whole.length > 0 && e.whole[3] > 0 && Math.floor((t + 1e-3) * LabScenes.f(set, "take", 10)) > Math.floor((t - dt + 1e-3) * LabScenes.f(set, "take", 10))) {
