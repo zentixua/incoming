@@ -114,14 +114,20 @@ final class Due {
     record Early(Write.How how, long tick) {}
 
     /** Another step of the same tick has answered for one of these: the laws are at fault, and it is known before anything is in the account. */
-    void fits(List<Write> l) { for (Write w : l) { Pile p = by.get(At.chunk(w.at())); if (p != null && p.of[p.to - 1].tick() >= w.tick() && p.find(w.key()) >= 0) throw new IllegalStateException("written twice: " + w); } }
+    void fits(Map<Long, List<Write>> by) {
+        by.forEach((c, l) -> {
+            for (int i = 1; i < l.size(); i++) if (l.get(i - 1).compareTo(l.get(i)) == 0) throw new IllegalStateException("written twice: " + l.get(i));
+            Pile p = this.by.get(c);
+            // as a rule all that is there is of ticks before
+            if (p != null && p.of[p.to - 1].compareTo(l.getFirst()) >= 0) for (Write w : l) if (p.find(w.key()) >= 0) throw new IllegalStateException("written twice: " + w);
+        });
+    }
 
     /** All of one chunk, in order, where nothing is known of them yet. False: they are to be added one by one. */
     boolean add(List<Write> l) {
         if (!before.isEmpty()) return false;
         Pile p = pile(At.chunk(l.getFirst().at()));
         if (p.size() > 0 && p.of[p.to - 1].compareTo(l.getFirst()) >= 0) return false;
-        for (int i = 1; i < l.size(); i++) if (l.get(i - 1).compareTo(l.get(i)) == 0) throw new IllegalStateException("written twice: " + l.get(i));
         int n = 0;
         for (int i = 0; i < l.size(); i++) { p.add(l.get(i)); n++; if (i + 1 == l.size() || l.get(i + 1).deed() != l.get(i).deed()) { counts(l.get(i).deed(), n); n = 0; } }
         changed(At.chunk(l.getFirst().at()), p);

@@ -331,10 +331,10 @@ public final class Engine implements Land {
         lets();
         // what can be asked is asked first, or the line would not know what is in it
         Step s = next();
-        if (s == null) return answers() || !late && ahead.work();
+        if (s == null) return answers() || readies() || !late && ahead.work();
         // not under the lock: the world's thread would wait while hundreds of bursts are read through
         sort(s.mail);
-        try { laws.step(s); synchronized (this) { due.fits(s.writes); } } catch (Parts.Later l) { return true; } catch (Missing m) { lacks(s, m); return true; } catch (RuntimeException | StackOverflowError | AssertionError e) { fails(s, e); return true; }
+        try { laws.step(s); s.due(); synchronized (this) { due.fits(s.due()); } } catch (Parts.Later l) { return true; } catch (Missing m) { lacks(s, m); return true; } catch (RuntimeException | StackOverflowError | AssertionError e) { fails(s, e); return true; }
         lets();
         done(s);
         return true;
@@ -409,11 +409,8 @@ public final class Engine implements Land {
         Map<Long, Map<Integer, Integer>> by = s.sets;
         Map<Long, Page> was = new HashMap<>(), is = new HashMap<>();
         by.forEach((c, m) -> { Page p = pages.get(c); was.put(c, p); is.put(c, p.with(Page.ours(s.tick), m, laws)); });
-        Map<Long, List<Write>> due = new HashMap<>();
-        for (Write w : s.writes) due.computeIfAbsent(At.chunk(w.at()), c -> new ArrayList<>()).add(w);
-        due.values().forEach(Collections::sort);
-        done(s, by, was, is, due.values());
-        for (long c : due.keySet()) synchronized (this) { readied(c); }
+        done(s, by, was, is, s.due().values());
+        synchronized (this) { s.due().keySet().forEach(this::readied); }
     }
 
     private synchronized void done(Step s, Map<Long, Map<Integer, Integer>> by, Map<Long, Page> was, Map<Long, Page> is, Collection<List<Write>> writes) {
@@ -576,7 +573,16 @@ public final class Engine implements Land {
     /** From so many writes in a chunk on they are looked through as soon as they are due, by a worker. {@code plain}: as {@link Writer.Game#plain(int)}, by any thread; it must hold no world, for an engine may be remembered longer than one. */
     public void ahead(int many, java.util.function.IntPredicate plain) { this.many = many; this.plain = plain; }
 
-    private void readied(long chunk) { if (due.size(chunk) >= many) chores.add(() -> readies(chunk)); }
+    /** To be looked through by who has no step to take: the writer can do it himself, but nobody else makes up for a late step. */
+    private final Set<Long> ready = new LinkedHashSet<>();
+    private void readied(long chunk) { if (due.size(chunk) >= many) ready.add(chunk); }
+    private boolean readies() {
+        long c;
+        lets();
+        synchronized (this) { if (ready.isEmpty()) return false; var i = ready.iterator(); c = i.next(); i.remove(); }
+        readies(c);
+        return true;
+    }
 
     /** What goes at once of what is due there, if all stands as the laws know it: the writer has only to see that it does. */
     private void readies(long chunk) {

@@ -137,7 +137,8 @@ public final class Writer {
                 rests(again);
             }
         } finally { heard(); }
-        if (!over && !again.isEmpty()) e.sleep(again);
+        // also when there was no time for all: else they would be gone through again and again, and nobody came to the rest
+        if (!again.isEmpty()) e.sleep(again);
     }
     private void again(Open o, List<Long> again) { waits = false; chunk(o); if (waits) again.add(o.chunk); }
 

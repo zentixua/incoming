@@ -22,6 +22,17 @@ public final class Step implements Sees {
     private Map<Integer, Integer> last;
     final List<Sent> sent = new ArrayList<>();
     final List<Write> writes = new ArrayList<>();
+    private Map<Long, List<Write>> due;
+    /** What is due of it by chunk, each in order; asked when it is over. */
+    Map<Long, List<Write>> due() {
+        if (due != null) return due;
+        due = new HashMap<>();
+        long last = 0;
+        List<Write> l = null;
+        for (Write w : writes) { long c = At.chunk(w.at()); if (l == null || c != last) { last = c; l = due.computeIfAbsent(c, k -> new ArrayList<>()); } l.add(w); }
+        due.values().forEach(Collections::sort);
+        return due;
+    }
     final List<Kept> dropped = new ArrayList<>(), put = new ArrayList<>();
     final List<Moved> moved = new ArrayList<>();
     final List<Loose> loosed = new ArrayList<>();

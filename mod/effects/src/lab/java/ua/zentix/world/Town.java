@@ -136,11 +136,17 @@ public final class Town {
     private record Comes(long deed, int i, int j, long first, int turn, int part, int parts) implements Laws.Mail {
         @Override
         public long[] chunks() {
+            return CHUNKS.computeIfAbsent(i * SIDE + j, k -> under());
+        }
+
+        private long[] under() {
             House h = House.of(i, j);
             List<Long> l = new ArrayList<>();
             for (int x = h.x - 3 >> 4; x <= h.x + h.w + 2 >> 4; x++) for (int z = h.z - 3 >> 4; z <= h.z + h.d + 2 >> 4; z++) l.add(At.chunk(x, z));
             return l.stream().mapToLong(c -> c).toArray();
         }
+
+        private static final Map<Integer, long[]> CHUNKS = new ConcurrentHashMap<>();
 
         @Override
         public void write(DataOutput o) throws IOException {
