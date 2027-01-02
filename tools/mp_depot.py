@@ -45,12 +45,13 @@ def main(near, far):
         by = [e for e in n if e[1] == "shown"]
         print(f"{off} m: told {len(seen)} times of {sum(e[2] for e in seen):.0f} kg (beside it {len(by)} times of {sum(e[2] for e in by):.0f} kg); "
               f"heard {len(played)} of {len(heard)} beats, the first after {late:.1f} s, loudest at {max((e[3] for e in heard), default=0):.3f}")
-        if not 1 <= len(seen) <= 8 or len(by) < 3 * len(seen):
+        # the first at once, then two a second at most; a second over, for packets come in bursts to a slow client
+        if not 1 <= len(seen) <= 4 + 2 * (by[-1][0] - by[0][0]) or len(by) < 3 * len(seen):
             bad.append(f"{off} m: told {len(seen)} times")
         if abs(sum(e[2] for e in seen) - sum(e[2] for e in by)) > 1:
             bad.append(f"{off} m: not the same kilograms")
-        # a client on a processor is late by its frames, never early
-        if not played or not off / SOUND - .5 < late < off / SOUND + 3:
+        # never early; a client on a processor loses ticks, by which the sound comes, and is late by them
+        if not played or not off / SOUND - .5 < late < 1.3 * off / SOUND + 3:
             bad.append(f"{off} m: the sound after {late:.1f} s")
     sys.exit("\n".join(bad))
 

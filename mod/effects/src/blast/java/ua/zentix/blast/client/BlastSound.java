@@ -10,6 +10,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -299,6 +300,9 @@ public final class BlastSound {
                 if (echoes != null) echoes.tick();
                 return echoes == null || echoes.settled();
             }
+            // the view is still that of the world left, or none: nobody is here yet
+            Entity eye = Minecraft.getInstance().gameRenderer.getMainCamera().getEntity();
+            if (eye == null || eye.level() != level) return false;
             Vec3 ear = ear();
             double d = ear.distanceTo(at);
             double since = clock.ticks(0) + late - 20 * arrival(charge.works(), d), moved = was == null ? late > 0 ? Double.POSITIVE_INFINITY : 0 : was.distanceTo(ear);
