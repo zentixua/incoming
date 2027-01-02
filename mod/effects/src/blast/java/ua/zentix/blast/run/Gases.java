@@ -104,7 +104,7 @@ final class Gases {
         List<Bodies.Struck> who = new ArrayList<>();
         for (Entity b : Bodies.round(level, w.x(), at, far, true, BlockWriter.of(level, w.cause()))) {
             // a cannon of the game shoots as it did
-            if (w.author().spares(b) || b instanceof PrimedTnt && w.order() == null) continue;
+            if (!b.isAlive() || w.author().spares(b) || b instanceof PrimedTnt && w.order() == null) continue;
             Bodies.Struck s = known.get(b);
             who.add(s != null ? s : Bodies.struck(level, b));
         }

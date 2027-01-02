@@ -22,7 +22,7 @@ public final class Stream {
      * What came to one of them.
      *
      * @param seconds  moments, s after the first charge, and {@code over}: the pressure over the open air's at each, Pa
-     * @param v        m/s, the speed the wind gives him by the end
+     * @param v        m/s, the most speed the wind gives him
      * @param heat     J a square metre of his skin
      */
     public record Felt(double[] seconds, double[] over, double[] v, double heat) {}
@@ -32,7 +32,9 @@ public final class Stream {
     /** Blocks of a box at most: 12 ns a block and step were measured, some 1500 steps, so five seconds of one worker. */
     private static final int MOST = 300_000;
     /** s: nobody is thrown by what comes later; and how long nothing new has to have come to anybody for it to be over. */
-    private static final double END = 1.5, QUIET = .1;
+    private static final double END = .6, QUIET = .1;
+    /** J/m² that a skin does not tell. */
+    private static final double WARMS = 3000;
     /** K of skin; W/(m² K) in still air and by the wind's speed (Hilpert, a man across the wind; est.); how black hot sooty gas is (est.). */
     private static final double SKIN = 306, STILL = 10, BLOWN = 6.2, BLACK = .8, STEFAN = 5.67e-8;
 
@@ -64,11 +66,13 @@ public final class Stream {
         List<Charge> todo = charges.stream().sorted(java.util.Comparator.comparingDouble(Charge::at)).toList();
         int n = who.size(), steps = 0, door = 0, went = 0;
         int[] at = new int[n];
-        double[] seconds = new double[1024], heat = new double[n], most = new double[n];
-        double[][] over = new double[n][1024], v = new double[n][3];
+        double[] seconds = new double[1024], heat = new double[n], press = new double[n], quick = new double[n], hot = new double[n], top = new double[n];
+        double[][] over = new double[n][1024], v = new double[n][3], thrown = new double[n][3];
         for (int i = 0; i < n; i++) at[i] = air.at(who.get(i).x, who.get(i).y, who.get(i).z);
-        double now = 0, last = 0, since = 0, kg = 0;
-        while (now < since + END && (went < todo.size() || now < last + QUIET || now < since + Blown.BURNS)) {
+        double now = 0, last = 0, since = 0, kg = 0, way = 0;
+        // till the sound of it is there
+        for (Who w : who) for (Charge c : charges) if (air.at(w.x, w.y, w.z) >= 0) way = Math.max(way, Math.sqrt((w.x - c.x) * (w.x - c.x) + (w.y - c.y) * (w.y - c.y) + (w.z - c.z) * (w.z - c.z)) / Air.SOUND);
+        while (now < since + END && (went < todo.size() || now < last + QUIET || now < since + way + QUIET || door < doors.size() || now < since + Blown.BURNS)) {
             for (; went < todo.size() && todo.get(went).at <= now; went++) {
                 Charge c = todo.get(went);
                 air.give(air.at(c.x, c.y, c.z), c.kg * Blown.HEAT, c.kg);
@@ -77,7 +81,9 @@ public final class Stream {
             }
             for (; door < doors.size() && doors.get(door).at <= now; door++) {
                 Opens o = doors.get(door);
-                if (air.at(o.x, o.y, o.z) >= 0) air.opens(o.x, o.y, o.z);
+                if (air.at(o.x, o.y, o.z) < 0) continue;
+                air.opens(o.x, o.y, o.z);
+                last = now;
             }
             double h = Blown.step(now - since, 1);
             if (now - since < Blown.BURNS) air.burn(kg * Blown.AFTER * Math.min(h, Blown.BURNS - now + since) / Blown.BURNS);
@@ -108,16 +114,23 @@ public final class Stream {
                 }
                 double kelvin = (Air.P0 + p) / (287 * rho);
                 heat[i] += Math.max(0, (STILL + BLOWN * Math.pow(wind, .4)) * (kelvin - SKIN) + BLACK * STEFAN * (kelvin * kelvin * kelvin * kelvin - SKIN * SKIN * SKIN * SKIN)) * h;
-                double felt = Math.sqrt(speed) + Math.abs(p) / 20_000 + heat[i] / 20_000;
-                if (felt > most[i] * 1.01 + .02) {
-                    most[i] = felt;
-                    last = now;
+                // the quickest he was is how he is thrown: what sucks the air back in finds him gone
+                speed = Math.sqrt(speed);
+                if (speed > top[i]) {
+                    top[i] = speed;
+                    System.arraycopy(v[i], 0, thrown[i], 0, 3);
                 }
+                // something he would tell has come since
+                if (p <= 1.01 * press[i] + 100 && speed <= quick[i] + .2 && heat[i] <= hot[i] + WARMS) continue;
+                press[i] = Math.max(press[i], p);
+                quick[i] = Math.max(quick[i], speed);
+                hot[i] = heat[i];
+                last = now;
             }
             steps++;
         }
         Felt[] out = new Felt[n];
-        for (int i = 0; i < n; i++) out[i] = new Felt(Arrays.copyOf(seconds, steps), Arrays.copyOf(over[i], steps), v[i], heat[i]);
+        for (int i = 0; i < n; i++) out[i] = new Felt(Arrays.copyOf(seconds, steps), Arrays.copyOf(over[i], steps), thrown[i], heat[i]);
         worked = steps;
         cells = air.all;
         return out;
