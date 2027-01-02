@@ -10,10 +10,16 @@ import java.util.*;
  * What goes is written to {@code build/heap/<name>.txt} if a name follows: two runs are held against each other by {@code Heap against a b}.
  */
 final class Heap {
+    private static final String HOUSE = System.getProperty("house", "brick");
     static Scene scene(int charges, int each, int off, double kg) {
         Scene s = new Scene("heap");
         s.land(-96, -96, 111, 111);
-        s.house(0, 0, 11, 9, 2, PlainFacts.BRICK, PlainFacts.BOARDS);
+        switch (HOUSE) {
+            // build-endure's: boards all round, and nothing in it
+            case "cabin" -> { s.box(4, 0, 1, 10, 3, 7, PlainFacts.BOARDS); s.box(5, 0, 2, 9, 2, 6, PlainFacts.AIR); }
+            case "concrete" -> s.house(0, 0, 11, 9, 2, PlainFacts.CONCRETE, PlainFacts.CONCRETE);
+            default -> s.house(0, 0, 11, 9, 2, PlainFacts.BRICK, PlainFacts.BOARDS);
+        }
         int side = (int) Math.ceil(Math.cbrt(charges));
         for (int i = 0; i < charges; i++) s.burst(3 + i / each, 0, 10 + off + i % side, i / side / side, i / side % side, kg);
         s.until = 5; s.back = 1;

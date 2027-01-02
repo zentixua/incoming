@@ -198,6 +198,12 @@ public final class WorldLaws {
         return l != null && l.goes();
     }
 
+    /** By how many ticks the engine is behind the world there; 1: it keeps up. */
+    public static long behind(ServerLevel level) {
+        LevelLaws l = of(level);
+        return l == null ? 0 : l.engine.behind();
+    }
+
     /** For whoever looks why it does not end: what the engine is at, and what it waits for. */
     public static String doing(ServerLevel level) {
         LevelLaws l = of(level);

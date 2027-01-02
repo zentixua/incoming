@@ -82,7 +82,8 @@ public final class Doors {
             OneFront.Wave wave = wave(c);
             record At(int x, int y, int z, Stuff stuff) {}
             List<At> breaks = new ArrayList<>();
-            int reach = reach(c);
+            // it goes outwards shell by shell, so what is near hangs on nothing further off
+            int reach = Math.min(reach(c), land.far());
             OneFront front = new OneFront(new OneFront.Land() {
                 @Override public Stuff at(int a, int b, int d) { return land.at(a + x, b + y, d + z); }
                 @Override public int top(int a, int d) { return land.top(a + x, d + z) - y; }

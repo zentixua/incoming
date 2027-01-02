@@ -298,6 +298,58 @@ public final class RuinGameTests {
         });
     }
 
+    /**
+     * Charges of a block of TNT beside a brick house, one a tick, or as many a tick as all go off in ten seconds: how late the last block goes, and the longest tick. In the log; what is asked here is that it comes to its end. {@code LAB_HEAP="5000 old"}: how many, and by
+     * today's way; only when asked for by that.
+     */
+    @GameTest(template = "pad", batch = "ruin_heap", timeoutTicks = 60000)
+    public static void heapBesideAHouse(GameTestHelper test) {
+        String said = System.getenv("LAB_HEAP");
+        String[] ask = said == null ? new String[]{"60"} : said.split(" ");
+        ServerLevel level = test.getLevel();
+        switched(test);
+        if (ask.length > 1) Bursts.on = ask[1].equals("new");
+        Own.paced(test);
+        int many = Integer.parseInt(ask[0]), side = (int) Math.ceil(Math.cbrt(many)), ticks = Math.min(many, 200);
+        BlockPos o = new BlockPos(-24_000, 0, 24_000);
+        Own.hold(test, (o.getX() >> 4) - 6, (o.getZ() >> 4) - 6, (o.getX() >> 4) + 8, (o.getZ() >> 4) + 8);
+        for (int x = -6; x <= 8; x++) for (int z = -6; z <= 8; z++) level.getChunk((o.getX() >> 4) + x, (o.getZ() >> 4) + z);
+        Put put = (x, y, z, b) -> level.setBlock(o.offset(x, y, z), b.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        put.box(-60, -3, -60, 80, -1, 80, Blocks.STONE);
+        put.house(0, 0, 0, 10, 8, 2, Blocks.BRICKS, Blocks.OAK_PLANKS);
+        Set<BlockPos> house = new HashSet<>();
+        for (BlockPos p : BlockPos.betweenClosed(o, o.offset(12, 8, 10))) if (!level.getBlockState(p).isAir()) house.add(p.immutable());
+        int all = house.size();
+        long[] began = {0}, ended = {0}, most = {0}, last = {0};
+        double[] spent = {0};
+        int[] still = {0};
+        Own.watch(test, (l, places) -> {
+            for (BlockPos p : places) if (began[0] != 0 && house.remove(p)) last[0] = System.nanoTime();
+        });
+        for (int t = 0; t < ticks; t++) {
+            int tick = t;
+            test.runAfterDelay(60 + t, () -> {
+                if (tick == 0) began[0] = System.nanoTime();
+                for (int i = (int) ((long) tick * many / ticks); i < (long) (tick + 1) * many / ticks; i++)
+                    Detonation.of(Vec3.atBottomCenterOf(o.offset(14 + i % side, i / side / side, i / side % side)).add(0, .5, 0), 19, Cause.of(Base.id("lab_ruin"), null, null, WorldRules.ALL)).go(level);
+                if (tick == ticks - 1) ended[0] = System.nanoTime();
+            });
+        }
+        test.onEachTick(() -> {
+            if (test.getTick() <= 61) return;
+            long took = level.getServer().getTickTimesNanos()[(level.getServer().getTickCount() - 1) % 100];
+            most[0] = Math.max(most[0], took);
+            spent[0] += took / 1e9;
+            if (test.getTick() % 100 == 0) Base.LOG.info("RUIN heap: {} ticks, {} of {} blocks left, {} ticks behind", test.getTick() - 60, house.size(), all, WorldLaws.behind(level));
+        });
+        test.succeedWhen(() -> {
+            if (ended[0] == 0 || Blasts.ALL.bursts(level).busy() || WorldLaws.goes(level) || Destruction.falls(level, o.offset(5, 0, 5), 60)) still[0] = 0;
+            test.assertTrue(++still[0] > 20, "still at work");
+            Base.LOG.info("RUIN heap of {}, {}: {} of {} blocks gone, the last {} s after the last charge; over {} s after it; the longest tick {} ms, all ticks {} s", many, Bursts.on ? "new" : "old", all - house.size(), all, String.format(Locale.ROOT, "%.1f", (last[0] - ended[0]) / 1e9),
+                String.format(Locale.ROOT, "%.1f", (System.nanoTime() - ended[0]) / 1e9 - 1), most[0] / 1_000_000, String.format(Locale.ROOT, "%.1f", spent[0]));
+        });
+    }
+
     /** A chain, a charge a tick along a street: how late its last block is, and that its account closes. In the log: how often the law had to work. */
     @GameTest(template = "pad", batch = "ruin_chain", timeoutTicks = 60000)
     public static void chainComesToItsEnd(GameTestHelper test) {

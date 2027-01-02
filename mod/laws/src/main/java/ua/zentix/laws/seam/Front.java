@@ -14,6 +14,8 @@ public interface Front {
         int top(int x, int z);
         int low();
         int high();
+        /** So many blocks from the charge to each side: nobody will ask about anything beyond. */
+        default int far() { return Integer.MAX_VALUE; }
     }
 
     /** Blocks beyond which it breaks nothing, a pane neither. */
