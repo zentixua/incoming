@@ -89,10 +89,8 @@ public final class FarBlastGameTests {
 
     private static Vec3 place(GameTestHelper t, int n) {
         Vec3 at = new Vec3(1000 + 400 * n, 200, 20_000);
-        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {
-            t.getLevel().setChunkForced((int) at.x / 16 + x, (int) at.z / 16 + z, true);
-            t.getLevel().getChunk((int) at.x / 16 + x, (int) at.z / 16 + z);
-        }
+        int x = (int) at.x >> 4, z = (int) at.z >> 4;
+        Own.hold(t, x - 2, z - 2, x + 2, z + 2);
         return at;
     }
 

@@ -62,6 +62,17 @@ public final class Shown {
             return new Seen((float) Charge.held(kg + s.kg), (float) Mth.lerp(f, high, s.high), big.water, (float) Mth.lerp(f, digs, s.digs), big.ground, Math.max(away, s.away), beats);
         }
 
+        /** Whether the two may be one from afar: what is shut in and what goes off in the open are not, however near. */
+        boolean like(Seen s) {
+            return water > 0 == s.water > 0 && out() < 1 == s.out() < 1;
+        }
+
+        /** The same for who is far: of each as much gets out as did. */
+        Seen gathered(Seen s, double f) {
+            Seen both = with(s, f);
+            return new Seen(both.kg, both.high, both.water, both.digs, both.ground, (float) Mth.lerp(f, away, s.away), beats);
+        }
+
         Seen beats(List<Beat> beats) {
             return new Seen(kg, high, water, digs, ground, away, beats);
         }
@@ -117,7 +128,8 @@ public final class Shown {
         }
 
         void add(News n, long now) {
-            sum = both(sum, n);
+            double f = n.seen.kg / (sum.seen.kg + n.seen.kg);
+            sum = new News(sum.cause, sum.at.lerp(n.at, f), sum.seen.gathered(n.seen, f), sum.under);
             beat(n, now);
         }
 
@@ -150,7 +162,7 @@ public final class Shown {
         /** Whether who is not near sees the smoke of both as one. */
         boolean takes(News n) {
             News here = more == null ? last : more.sum;
-            return alike(here, n) && here.at.distanceTo(n.at) <= Fireball.cloud(here.seen.kg + n.seen.kg);
+            return here.under == n.under && here.seen.like(n.seen) && here.at.distanceTo(n.at) <= Fireball.cloud(here.seen.kg + n.seen.kg);
         }
     }
 
@@ -214,7 +226,7 @@ public final class Shown {
             p.until = now + GATHERS;
             return false;
         });
-        if (clouds.isEmpty()) return;
+        if (clouds.isEmpty() && places.isEmpty()) return;
         // who leaves this world comes back to clean air, and is told like anyone who comes later
         Set<UUID> here = level.players().stream().map(ServerPlayer::getUUID).collect(Collectors.toSet());
         places.forEach(p -> {

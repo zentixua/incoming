@@ -134,7 +134,11 @@ final class MultiplayerScenario {
             for (String c : new String[]{"gamemode spectator @a", "time set noon", "gamerule doDaylightCycle false", "tp Alpha 0 -40 90 180 10"}) cmd(mc, c);
         }
         if (ordered < 0) return;
-        int of = (t - ordered) / EACH, at = (t - ordered) % EACH;
+        // one alone first: a processor makes the smoke's programs at the first blast, and the client stands for seconds
+        if (t == ordered + 10) cmd(mc, "tp Bravo " + OFF[0] + " -40 0 90 0");
+        if (t == ordered + 60) cmd(mc, "summon tnt 0 -60 0 {fuse:20}");
+        int of = Math.floorDiv(t - ordered - EACH, EACH), at = Math.floorMod(t - ordered, EACH);
+        if (of < 0) return;
         if (of >= OFF.length) finish(mc, "done");
         else if (at == 10) cmd(mc, "tp Bravo " + OFF[of] + " -40 0 90 0");
         else if (at == 110) {

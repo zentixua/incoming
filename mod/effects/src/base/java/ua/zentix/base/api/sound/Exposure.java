@@ -103,7 +103,7 @@ public final class Exposure {
 
     /**
      * How far off a blast is told of and played, whoever's it is, m: as far as it is heard on a quiet night ({@link #audible}). Its smoke is not seen from further through the
-     * haze of clear air ({@code ExposureTest.smokeIsNotSeenFromFurtherThanItIsHeard}); what hills, day, rain and distance leave of both is each client's to work out.
+     * haze of clear air ({@code ShownTest.toldAsFarAsItIsHeardOrSeen}); what hills, day, rain and distance leave of both is each client's to work out.
      *
      * @param kg of TNT in free air, more over ground ({@link Shock#GROUND}): what of the charge works in the open
      */

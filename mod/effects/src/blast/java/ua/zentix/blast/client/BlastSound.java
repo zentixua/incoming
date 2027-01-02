@@ -253,6 +253,7 @@ public final class BlastSound {
         private final OwnSources.Clock clock = Ear.clock();
         private final @Nullable BlastEchoes echoes;
         private boolean here;
+        private @Nullable Vec3 was;
 
         /**
          * @param out  share of its wave that gets past what stands round it ({@link ua.zentix.blast.run.Shown.Seen#out})
@@ -300,7 +301,13 @@ public final class BlastSound {
             }
             Vec3 ear = ear();
             double d = ear.distanceTo(at);
-            if (20 * arrival(charge.works(), d) > clock.ticks(0) + late) {
+            double since = clock.ticks(0) + late - 20 * arrival(charge.works(), d), moved = was == null ? late > 0 ? Double.POSITIVE_INFINITY : 0 : was.distanceTo(ear);
+            was = ear;
+            if (BlastMix.missed(since, moved)) {
+                if (echoes != null) echoes.release();
+                return true;
+            }
+            if (since < 0) {
                 if (echoes != null) echoes.approach(ear);
                 return false;
             }

@@ -35,9 +35,10 @@ def depots(events):
 def main(near, far):
     bad = []
     near, far = depots(told(near)), depots(told(far))
-    if len(near) != len(OFF) or len(far) != len(OFF):
-        sys.exit(f"depots: {len(near)} near, {len(far)} far, not {len(OFF)}")
-    for off, n, f in zip(OFF, near, far):
+    # before them one TNT alone, at which a client without a card stands for seconds
+    if len(near) != len(OFF) + 1 or len(far) != len(OFF) + 1:
+        sys.exit(f"blasts: {len(near)} near, {len(far)} far, not one and {len(OFF)} depots")
+    for off, n, f in zip(OFF, near[1:], far[1:]):
         seen, heard = [e for e in f if e[1] == "shown"], [e for e in f if e[1] == "wave"]
         played = [e for e in heard if "too faint" not in e[4]]
         late = heard[0][0] - seen[0][0] if heard else float("nan")
