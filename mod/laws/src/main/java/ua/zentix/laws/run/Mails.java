@@ -22,21 +22,22 @@ final class Mails {
         public void write(DataOutput o) throws IOException { o.writeByte(0); o.writeLong(deed); o.writeLong(at); o.writeUTF(substance); o.writeDouble(kg); o.writeBoolean(given); }
     }
     /**
-     * A burst comes to one building: what its front brings to each face that is open, at the tick at which it first gets there, and what the gas behind it is made of. {@code from}, {@code since}: where and in which tick it went off.
+     * A burst comes to one building: what its front brings to each face that is open, at the tick at which it first gets there, and what the gas behind it is made of. {@code from}, {@code since}: where and in which tick it went off; {@code gas}: whether its gas is this building's affair ({@link ua.zentix.laws.seam.Struck#LINK}).
      * {@code peak} to {@code share}: {@link Front.Brings}, in this order, five numbers a face.
      */
-    record Blow(long deed, long from, long since, String substance, double kg, long[] at, byte[] face, float[] brings) implements Mail {
+    record Blow(long deed, long from, long since, String substance, double kg, boolean gas, long[] at, byte[] face, float[] brings) implements Mail {
         static final int OF = 5;
         public long[] chunks() { return Mails.chunks(at); }
-        public void write(DataOutput o) throws IOException { o.writeByte(1); o.writeLong(deed); o.writeLong(from); o.writeLong(since); o.writeUTF(substance); o.writeDouble(kg); o.writeInt(at.length); for (int k = 0; k < at.length; k++) { o.writeLong(at[k]); o.writeByte(face[k]); for (int q = 0; q < OF; q++) o.writeFloat(brings[OF * k + q]); } }
+        public void write(DataOutput o) throws IOException { o.writeByte(1); o.writeLong(deed); o.writeLong(from); o.writeLong(since); o.writeUTF(substance); o.writeDouble(kg); o.writeBoolean(gas); o.writeInt(at.length); for (int k = 0; k < at.length; k++) { o.writeLong(at[k]); o.writeByte(face[k]); for (int q = 0; q < OF; q++) o.writeFloat(brings[OF * k + q]); } }
         static Blow read(DataInput i) throws IOException {
             long d = i.readLong(), from = i.readLong(), since = i.readLong();
             String s = i.readUTF();
             double kg = i.readDouble();
+            boolean gas = i.readBoolean();
             int n = i.readInt();
             long[] at = new long[n]; byte[] f = new byte[n]; float[] b = new float[OF * n];
             for (int k = 0; k < n; k++) { at[k] = i.readLong(); f[k] = i.readByte(); for (int q = 0; q < OF; q++) b[OF * k + q] = i.readFloat(); }
-            return new Blow(d, from, since, s, kg, at, f, b);
+            return new Blow(d, from, since, s, kg, gas, at, f, b);
         }
     }
     /** In this tick something goes of a building that was answered for before ({@link Awake#goes}). */
