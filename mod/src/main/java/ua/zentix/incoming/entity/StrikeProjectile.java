@@ -27,7 +27,6 @@ import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 import ua.zentix.base.api.Trace;
-import ua.zentix.blast.run.Bursts;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.entity.flight.ChunkHold;
 import ua.zentix.incoming.entity.flight.ProximityFuse;
@@ -1414,7 +1413,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
 
     /** Says its burst ahead ({@link Warheads#ahead}): at the first thing between it and its aim, else at the aim, as {@link #advance} will have it. */
     private void foresee(ServerLevel level, Vec3 dir) {
-        if (!Bursts.on || nuclear != null || !armed() || !onFinalLeg() || tracker == null || !(speed > 0)) return;
+        if (!Warheads.foresees() || nuclear != null || !armed() || !onFinalLeg() || tracker == null || !(speed > 0)) return;
         Vec3 pos = position(), aim = tracker.point(), to = aim.subtract(pos);
         double ticks = to.length() / speed;
         int stage = foreseen;
