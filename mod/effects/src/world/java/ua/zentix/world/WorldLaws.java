@@ -97,7 +97,7 @@ public final class WorldLaws {
         }
         LevelLaws l;
         try {
-            l = new LevelLaws(level, names -> new Run(Doors.with(new GameFacts(names)), level.getMinBuildHeight(), level.getMaxBuildHeight(), ANSWERS));
+            l = new LevelLaws(level, names -> new Run(Doors.with(new GameFacts(names)), level.getMinBuildHeight(), level.getMaxBuildHeight(), ANSWERS, true));
         } catch (UncheckedIOException x) {
             // what it has saved stays as it is, for a version that can read it
             Base.LOG.error("The engine of consequences is off in {}: what it has saved cannot be read", level.dimension().location(), x);

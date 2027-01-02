@@ -32,6 +32,8 @@ public final class LineGameTests {
 
     /** Five by five inside, a roof over it, a chest with seven diamonds. */
     static int house(GameTestHelper t) {
+        // what the tests before have left lying about is none of it
+        for (ItemEntity e : t.getLevel().getEntitiesOfClass(ItemEntity.class, around(t))) e.discard();
         int n = 0;
         for (int x = 2; x <= 8; x++) for (int z = 2; z <= 8; z++) for (int y = 2; y <= 5; y++)
             if (x == 2 || x == 8 || z == 2 || z == 8 || y == 5) {
@@ -205,6 +207,32 @@ public final class LineGameTests {
         t.succeedWhen(() -> {
             over(t, laws);
             t.assertTrue(boards(t) == stood && diamonds(t) == had, boards(t) + " of " + stood + " boards left");
+        });
+    }
+
+    /** What comes loose is flown by today's falls: it lies down elsewhere than straight under where it stood, each block once, and nothing is left in the air. */
+    @GameTest(template = "pad", batch = "line_flown", timeoutTicks = 2400)
+    public static void whatComesLooseFliesAsFallsDo(GameTestHelper t) {
+        int stood = house(t), had = diamonds(t);
+        LevelLaws laws = WorldLaws.of(t.getLevel());
+        t.assertTrue(ua.zentix.base.api.Falling.by() != null, "nobody is there who flies them");
+        WorldLaws.burst(t.getLevel(), t.absolutePos(CHARGE), "tnt", KG, cause(WorldRules.ALL), 0);
+        int[] most = {0};
+        long began = System.nanoTime();
+        t.succeedWhen(() -> {
+            most[0] = Math.max(most[0], laws.engine.aloft().size());
+            over(t, laws);
+            int left = boards(t), aside = 0;
+            for (BlockPos p : BlockPos.betweenClosed(new BlockPos(-30, 1, -30), new BlockPos(40, 12, 40))) {
+                boolean in = p.getX() >= 2 && p.getX() <= 8 && p.getZ() >= 2 && p.getZ() <= 8;
+                if (!in && (t.getBlockState(p).is(Blocks.OAK_PLANKS) || t.getBlockState(p).is(Blocks.OAK_SLAB))) aside++;
+            }
+            Base.LOG.info("LINE flown: {} boards stood, {} are in the house yet, {} lie outside it, {} were in the air at most, {} s", stood, left, aside, most[0], (System.nanoTime() - began) / 1e9);
+            t.assertTrue(most[0] > 0, "nothing was in the air");
+            t.assertTrue(aside > 0, "all came down where it stood");
+            t.assertTrue(laws.engine.aloft().isEmpty(), "some are in the air yet");
+            t.assertTrue(diamonds(t) == had, diamonds(t) + " diamonds of " + had);
+            for (long off : laws.engine.audit()) t.assertTrue(off == 0, "the sum does not close");
         });
     }
 }

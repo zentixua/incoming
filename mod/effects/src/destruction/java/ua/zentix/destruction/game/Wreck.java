@@ -11,6 +11,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -21,6 +22,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Function;
@@ -53,6 +55,7 @@ import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.Craft;
+import ua.zentix.base.api.Falling;
 import ua.zentix.base.api.Running;
 import ua.zentix.base.api.Unopened;
 import ua.zentix.base.api.WorkBudget;
@@ -137,6 +140,13 @@ public final class Wreck {
     /** Null: no physics on this machine, falls end at once by {@link Fall}. */
     @Nullable private final Collapse run;
     @Nullable private final Track track;
+    /** Who has let go what flies here, and is told what becomes of it; null: this fall sees to all of it itself. */
+    private final Falling.@Nullable Told hands;
+    /** What is in the air for them, by its number. */
+    private final Map<Integer, Falling.Let> handed = new ConcurrentHashMap<>();
+    /** What they were told lies there, and when: the world shows it a little later. */
+    private final Map<Long, Integer> laying = new ConcurrentHashMap<>();
+    private static final int LAYING = 100;
     /** What each block of the event looks like, by its number. */
     private BlockState[] looks = new BlockState[256];
     private int known;
@@ -203,6 +213,11 @@ public final class Wreck {
     private boolean beside;
 
     Wreck(Falls falls, int id, ServerLevel level, BlockPos centre, Cause cause) {
+        this(falls, id, level, centre, cause, null);
+    }
+
+    Wreck(Falls falls, int id, ServerLevel level, BlockPos centre, Cause cause, Falling.@Nullable Told hands) {
+        this.hands = hands;
         this.falls = falls;
         this.id = id;
         this.level = level;
@@ -214,7 +229,8 @@ public final class Wreck {
         shot = new Seen(level, centre, SEEN, writer, halted);
         if (Physics.ready()) {
             run = new Collapse(shot, centre.getX(), centre.getY(), centre.getZ(), REACH, PIECES, id * 31L + centre.asLong());
-            run.falls = cause.may().falls();
+            run.handed = hands != null;
+            run.falls = hands == null && cause.may().falls();
             if (WHY) run.why = s -> DestructionMod.LOG.info("Fall {} at {}, {} s: {}", id, centre.toShortString(), String.format(Locale.ROOT, "%.2f", run.time), s);
             track = new Track(run, b -> Block.getId(look(b)));
         } else {
@@ -257,7 +273,7 @@ public final class Wreck {
      * whoever began it, unless claims there answer the two causes differently.
      */
     boolean takes(ServerLevel l, BlockPos p, Cause c) {
-        if (broken || settles || l != level || !c.origin().equals(cause.origin()) || !c.may().equals(cause.may()) || !shot.holds(p, REACH / 2)) return false;
+        if (hands != null || broken || settles || l != level || !c.origin().equals(cause.origin()) || !c.may().equals(cause.may()) || !shot.holds(p, REACH / 2)) return false;
         return Objects.equals(c.player(), cause.player()) && c.by() == cause.by() || shot.same(BlockWriter.of(level, c));
     }
 
@@ -280,7 +296,7 @@ public final class Wreck {
 
     /** A fall beside this one has come to rest: each saw the other's end of a bridge stand. It looks again when it rests itself: a long look would hold up what is in the air. */
     void again() {
-        beside = run != null;
+        beside = run != null && hands == null;
     }
 
     /** Whether one of its events was within this many blocks of a place. */
@@ -310,6 +326,60 @@ public final class Wreck {
         doubt(x, y, z);
         if (run != null) orders.add(() -> run.remove(x, y, z, vx, vy, vz, crushed));
         else still.add(x, y, z, vx, vy, vz, crushed, false);
+    }
+
+    /** Whether it can take up more of what these have let go there. */
+    boolean takes(ServerLevel l, BlockPos p, Cause c, Falling.Told to) {
+        return hands == to && !broken && !settles && l == level && c.equals(cause) && shot.holds(p, REACH / 2);
+    }
+
+    /** They are out of the world already, and fly from the next step on. */
+    void fly(List<Falling.Let> blocks) {
+        drops = Math.max(drops, DROPS);
+        told = ticks;
+        idle = 0;
+        stays = true;
+        if (run == null) {
+            down(blocks);
+            return;
+        }
+        // what was taken is not in the world any more, and others may have gone with it
+        old = true;
+        int n = blocks.size();
+        int[] at = new int[3 * n];
+        float[] v = new float[3 * n];
+        Stuff[] is = new Stuff[n];
+        for (int i = 0; i < n; i++) {
+            Falling.Let b = blocks.get(i);
+            at[3 * i] = b.from().getX();
+            at[3 * i + 1] = b.from().getY();
+            at[3 * i + 2] = b.from().getZ();
+            is[i] = Materials.of(b.is());
+            if (b.speed() == null) continue;
+            v[3 * i] = (float) b.speed().x;
+            v[3 * i + 1] = (float) b.speed().y;
+            v[3 * i + 2] = (float) b.speed().z;
+        }
+        orders.add(() -> {
+            int[] number = run.let(at, is, v);
+            for (int i = 0; i < n; i++) handed.put(number[i], blocks.get(i));
+        });
+    }
+
+    /** No physics here: they come down where they stood, the lowest first. */
+    private void down(List<Falling.Let> blocks) {
+        Map<Long, Integer> high = new HashMap<>();
+        for (Falling.Let b : blocks.stream().sorted(Comparator.comparingInt(b -> b.from().getY())).toList()) {
+            BlockPos.MutableBlockPos p = b.from().mutable();
+            while (p.getY() > level.getMinBuildHeight() && p.getY() > high.getOrDefault(ChunkPos.asLong(p.getX(), p.getZ()), Integer.MIN_VALUE) && !Materials.of(level.getBlockState(p.below())).solid()) p.move(0, -1, 0);
+            if (Materials.of(b.is()).rubble() == 0 || !cause.may().rubbleStays()) {
+                drop(b.is(), Vec3.atCenterOf(p));
+                hands.bits(b, Vec3.atCenterOf(p));
+                continue;
+            }
+            high.put(ChunkPos.asLong(p.getX(), p.getZ()), p.getY() + 1);
+            hands.lies(b, p.immutable(), b.is());
+        }
     }
 
     /** A wave has come this far ({@link Collapse#gust}). */
@@ -458,6 +528,8 @@ public final class Wreck {
 
     /** What the world has given up and nobody has a place for goes to bits, where it is or where it stood. */
     private void strays(Map<Integer, Vec3> at) {
+        for (var e : handed.entrySet()) shatters(e.getValue(), at.getOrDefault(e.getKey(), Vec3.atCenterOf(e.getValue().from())));
+        handed.clear();
         for (int b : aloft.keySet().toIntArray()) bits(b, look(b), at.getOrDefault(b, Vec3.atCenterOf(BlockPos.of(aloft.get(b)))));
     }
 
@@ -469,7 +541,7 @@ public final class Wreck {
 
     /** The looks of the blocks that left since. */
     private void looks() {
-        for (; known < run.count; known++) look(known, shot.state(run.fromX[known], run.fromY[known], run.fromZ[known]));
+        for (; known < run.count; known++) look(known, hands != null && handed.containsKey(known) ? handed.get(known).is() : shot.state(run.fromX[known], run.fromY[known], run.fromZ[known]));
     }
 
     private void unclosed() {
@@ -626,6 +698,8 @@ public final class Wreck {
         Seen was = shot, after = shot = new Seen(level, centre, SEEN, writer, halted);
         LongOpenHashSet owed = new LongOpenHashSet();
         for (Change c : changes) if (c.kind != Kind.BITS) owed.add(c.at);
+        laying.values().removeIf(t -> ticks - t > LAYING);
+        owed.addAll(laying.keySet());
         orders.addFirst(() -> {
             run.refresh(after, (x, y, z, b) -> owed.contains(BlockPos.asLong(x, y, z)) || b >= 0 && after.state(x, y, z).is(look(b).getBlock()));
             was.old();
@@ -671,6 +745,11 @@ public final class Wreck {
         blows();
         aboard();
         carried();
+        if (hands != null) {
+            handed();
+            run.taken();
+            return;
+        }
         // from the cell it left: at the end of a fall it may lie again by now
         for (int i = 0; i < run.left.size(); i++) {
             int b = run.left.getInt(i);
@@ -683,6 +762,33 @@ public final class Wreck {
         }
         for (Collapse.Crumb c : run.crumbs) bits(c.block(), look(c.block()), new Vec3(run.x0 + c.x(), run.y0 + c.y(), run.z0 + c.z()));
         run.taken();
+    }
+
+    /** They hear what became of what they let go. */
+    private void handed() {
+        for (Collapse.Knock k : run.knocks) hands.struck(new BlockPos(k.x(), k.y(), k.z()), k.face(), k.push(), k.speed());
+        for (Collapse.Rest r : run.rests) {
+            Falling.Let b = handed.remove(r.block());
+            if (b == null) continue;
+            BlockPos p = new BlockPos(r.x(), r.y(), r.z());
+            BlockState lies = Materials.lies(b.is(), r.turn(), r.block());
+            look(r.block(), lies);
+            if (!cause.may().rubbleStays()) {
+                shatters(b, Vec3.atCenterOf(p));
+                continue;
+            }
+            laying.put(p.asLong(), ticks);
+            hands.lies(b, p, lies);
+        }
+        for (Collapse.Crumb c : run.crumbs) {
+            Falling.Let b = handed.remove(c.block());
+            if (b != null) shatters(b, new Vec3(run.x0 + c.x(), run.y0 + c.y(), run.z0 + c.z()));
+        }
+    }
+
+    private void shatters(Falling.Let b, Vec3 at) {
+        drop(b.is(), at);
+        hands.bits(b, at);
     }
 
     private void lies(int block, int x, int y, int z, BlockState was, BlockState lies) {
