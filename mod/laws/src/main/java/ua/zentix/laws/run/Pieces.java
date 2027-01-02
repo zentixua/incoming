@@ -76,7 +76,7 @@ final class Pieces {
     void asks(List<Lies> lies, List<Landed> landed, List<Rest> rests, Set<Long> gone) {
         Map<Long, Set<Long>> ask = new TreeMap<>();
         for (Lies l : lies) for (int up = 0; up < UP; up++) { long at = At.of(At.x(l.place()), At.y(l.place()) + up, At.z(l.place())); if (At.y(at) < by.top && s.at(at) == 0) ask.computeIfAbsent(l.deed(), d -> new TreeSet<>()).add(at); }
-        for (Landed l : landed) if (l.how() == Mails.How.LIES) for (int up = 0; up < UP; up++) { long at = At.of(At.x(l.place()), At.y(l.place()) + up, At.z(l.place())); if (At.y(at) < by.top && s.at(at) == 0) ask.computeIfAbsent(l.deed(), d -> new TreeSet<>()).add(at); }
+        for (Landed l : landed) if (l.how() == Mails.How.LIES) for (int up = 0; up < UP; up++) { long at = At.of(At.x(l.place()), At.y(l.place()) + up, At.z(l.place())); if (At.y(at) < by.top && !by.stuff(s.at(at)).solid()) ask.computeIfAbsent(l.deed(), d -> new TreeSet<>()).add(at); }
         for (Rest r : rests) if (s.at(r.at()) != 0 && !gone.contains(r.at())) ask.computeIfAbsent(r.deed(), d -> new TreeSet<>()).add(r.at());
         s.kept(ask);
     }
@@ -87,27 +87,38 @@ final class Pieces {
         if (lost(s, f)) return;
         stops(s, f);
         if (At.y(l.hit()) >= by.bottom && s.at(l.hit()) == 0 && s.at(l.place()) == 0) { again(f.deed(), f.piece(), f.code(), f.mg(), l.place()); return; }
-        down(f.deed(), f.piece(), f.code(), f.mg(), l.place());
+        down(f.deed(), f.piece(), f.code(), f.code(), f.mg(), l.place());
     }
 
     /** What was flown outside comes back: its motion has ended there, and what it struck was told by itself. */
-    void landed(Landed l) {
+    void landed(Landed l, Set<Long> gone, Fires fires) {
         Loose p = l.piece();
+        int there = s.at(l.place());
+        // grass, a torch, water: it is crushed or gives way first, and the piece lies down a tick later
+        if (l.how() == Mails.How.LIES && there != 0 && !by.stuff(there).solid() && by.facts.store(there) == null && s.kept(List.of(p.deed()), List.of(l.place())).isEmpty()) {
+            if (!gone.contains(l.place()) && laid.add(l.place())) {
+                long mg = by.mg(there) - fires.out(l.place());
+                s.bits(p.deed(), l.place(), s.take(p.deed(), l.place(), mg), there, mg);
+                s.move(p.deed(), Holder.BLOCKS, Holder.GROUND, Holder.KG, mg);
+            }
+            s.send(1, l);
+            return;
+        }
         for (int k = Holder.J; k < Holder.KINDS; k++) s.move(p.deed(), Holder.PIECES, k == Holder.J ? Holder.SKY : Holder.GROUND, k, by.has(p, k));
         if (l.how() == Mails.How.BITS) { s.bits(p.deed(), l.place(), p.piece(), p.code(), p.mg()); s.move(p.deed(), Holder.PIECES, Holder.GROUND, Holder.KG, p.mg()); return; }
-        if (l.how() == Mails.How.LIES) down(p.deed(), p.piece(), p.code(), p.mg(), l.place()); else drops(p.deed(), p.piece(), p.code(), p.mg(), l.place());
+        if (l.how() == Mails.How.LIES) down(p.deed(), p.piece(), p.code(), l.as(), p.mg(), l.place()); else drops(p.deed(), p.piece(), p.code(), p.mg(), l.place());
     }
 
     /** The nearest place over it that is free and allowed, else as an item. */
-    private void down(long deed, Write.Piece p, int code, long mg, long place) {
+    private void down(long deed, Write.Piece p, int code, int as, long mg, long place) {
         for (int up = 0; up < UP; up++) {
             long at = At.of(At.x(place), At.y(place) + up, At.z(place));
             if (At.y(at) >= by.top || s.at(at) != 0 || laid.contains(at) || !s.kept(List.of(deed), List.of(at)).isEmpty()) continue;
             laid.add(at);
             // what has burnt of it stays away: as a block it is whole again, and what it lacks comes from a name of its own
-            s.lay(deed, at, p, code, mg);
+            s.lay(deed, at, p, as, mg);
             s.move(deed, Holder.PIECES, Holder.BLOCKS, Holder.KG, mg);
-            s.move(deed, Holder.WHOLE, Holder.BLOCKS, Holder.KG, by.mg(code) - mg);
+            s.move(deed, Holder.WHOLE, Holder.BLOCKS, Holder.KG, by.mg(as) - mg);
             s.send(1, new Rest(deed, at));
             return;
         }
