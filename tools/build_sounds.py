@@ -1812,7 +1812,7 @@ if __name__ == "__main__":
     if alone:
         with open(os.path.join(ROOT, "SOUND-CREDITS.md"), encoding="utf-8") as fh:
             credited = fh.read()
-        if any(isinstance(i, str) or f"/s/{i}/" not in credited for i in USED):
+        if any((f"<{EXTERNAL[i][3]}>" if isinstance(i, str) else f"/s/{i}/") not in credited for i in USED):
             sys.exit("--alone: sections use recordings not credited yet, which would change SOUND-CREDITS.md attribution; build without --alone")
         stale = {f["name"].split(":")[1] + ".ogg" for ev in EVENTS if ev in old for f in old[ev]["sounds"]}
         old = {ev: entry for ev, entry in old.items() if ev not in EVENTS}
