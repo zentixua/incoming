@@ -46,7 +46,7 @@ void main() {
         // the correction, and any lasting draught between walls or hills would go ever faster
         ivec3 e = ivec3(0); e[a] = 1; float w = sign(own[a]);
         if (w * (own[a] - texelFetch(U, tex(bi, c - e), 0)[a]) > 0. && w * (own[a] - (only < 0 ? texelFetch(U, tex(bi, c + e), 0)[a] : speed(U, p + vec3(e), a))) > 0. && (beside(c) || beside(c - e))) more = 0.;
-        if (TRIAL == 1) more = 0.; float off = length(2. * p - q - on); if (TRIAL == 2) more *= clamp(2. - 2. * off, 0., 1.); if (TRIAL == 3) more *= clamp(2. - off, 0., 1.);
+        if (TRIAL == 1) more = 0.; float off = length(2. * p - q - on); if (TRIAL == 2) more *= clamp(2. - 2. * off, 0., 1.); if (TRIAL == 4) more *= clamp(2. - 8. * off, 0., 1.); if (TRIAL == 3) more *= clamp(2. - off, 0., 1.);
         float f = one + more;
         int b = bi; bool own1 = mine(q, a) && q[a] >= 0.;
         if (!own1 && (!locate(b, q) || br[b].org.w != br[bi].org.w)) { r[a] = one; continue; }      // the coarser cells round it are no bounds for finer ones
