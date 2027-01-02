@@ -68,13 +68,13 @@ final class Tremors {
         return l;
     }
 
-    /** Rock with a hole under it that comes down, by how far off it is, m. */
+    /** Rock with a hole under it that comes down, but for what a building stands on, by how far off it is, m. */
     Map<Long, List<Long>> sheds() {
         Map<Long, List<Long>> l = new TreeMap<>();
         double r = 0;
         while (GroundShock.standing(source, r + .5).peakVelocityMps() >= SPALLS) r += .5;
         int n = (int) r;
-        for (int b = Math.max(-n, by.bottom + 1 - y); b <= n; b++) for (int a = -n; a <= n; a++) for (int c = -n; c <= n; c++) if (a * a + b * b + c * c <= r * r && rock(x + a, y + b, z + c) && y + b < by.top && s.at(x + a, y + b - 1, z + c) == 0) l.computeIfAbsent((long) Math.sqrt(a * a + b * b + c * c), k -> new ArrayList<>()).add(At.of(x + a, y + b, z + c));
+        for (int b = Math.max(-n, by.bottom + 1 - y); b <= n; b++) for (int a = -n; a <= n; a++) for (int c = -n; c <= n; c++) if (a * a + b * b + c * c <= r * r && rock(x + a, y + b, z + c) && y + b < by.top && s.at(x + a, y + b - 1, z + c) == 0 && !by.built(s.at(x + a, y + b + 1, z + c))) l.computeIfAbsent((long) Math.sqrt(a * a + b * b + c * c), k -> new ArrayList<>()).add(At.of(x + a, y + b, z + c));
         return l;
     }
 }

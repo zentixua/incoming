@@ -117,6 +117,45 @@ class StirredTest {
         assertEquals(0, in.gone(land));
         in.balanced();
     }
+    /** Houses that share the gas of a charge are one question, and still each is shaken by its own ground: 200 kg on rock beside a hut are nothing to the ground under a house of bricks 20 off. */
+    @Test
+    void aNeighboursShakeIsHisAlone() {
+        long[] far = new long[2];
+        for (int k = 0; k < 2; k++) {
+            Scene s = new Scene("neighbours " + k);
+            s.land(-64, -64, 127, 79);
+            s.box(-20, 0, -10, 60, 3, 20, PlainFacts.ROCK);
+            if (k == 0) s.house(-9, 4, 0, 7, 7, 1, PlainFacts.BOARDS, PlainFacts.BOARDS);
+            s.house(20, 4, 0, 9, 9, 1, PlainFacts.BRICK, PlainFacts.BOARDS);
+            s.burst(3, 0, 0, 4, 4, 200);
+            Set<Long> house = blocks(s, 20, 4, 28);
+            In in = new In(s);
+            in.ticks(150);
+            far[k] = in.gone(house);
+        }
+        // the hut may shelter it; it may not shake it
+        assertTrue(far[0] <= far[1] + 10, far[0] + " with a hut beside the charge, " + far[1] + " without");
+    }
+
+    /** A storm that a guard has refused takes nothing when somebody else touches the house in it, and what it takes of a house nobody guards is its own doing, whoever touches that. */
+    @Test
+    void whatAStormTakesIsAskedAndToldInItsName() {
+        Cause other = Cause.of("other", new UUID(5, 6), null);
+        for (boolean guarded : new boolean[]{true, false}) {
+            In in = new In(houses());
+            if (guarded) in.laws.guard(n -> n.cause().id().equals(BY.id()), "broken");
+            List<News> broken = new ArrayList<>();
+            in.ticks(3);
+            in.laws.hold(round(20).plus("wind", 60, 0, 25));
+            if (guarded) in.ticks(100);
+            assertTrue(in.g.history.isEmpty());
+            in.laws.told("broken", broken::add);
+            in.laws.give(Gift.at(Place.of("world", null, .5, 7.5, .5), 0, other).push(3000, 0, 0), 0);
+            in.ticks(100);
+            if (guarded) assertEquals(List.of(), broken); else assertTrue(broken.size() > 100 && broken.stream().filter(n -> n.cause().equals(BY)).count() > broken.size() - 5, broken.size() + " broken");
+            in.balanced();
+        }
+    }
     /** Lost of the house, and of the land. */
     private static long[] ground(double kg, int what, int wall) {
         int y = 2;

@@ -213,15 +213,16 @@ public final class Doors {
 
                 /** {@code from}: nothing of it goes before that. */
                 private void stir(Came c, double from) {
-                    int[] of = IntStream.range(0, n).filter(i -> !gone[i]).toArray();
-                    if (of.length == 0) return;
-                    Stand s = new Stand(b.found(), b.x().clone(), b.y().clone(), b.z().clone());
-                    for (int i = 0; i < n; i++) if (gone[i]) s.here[i] = false;
+                    List<Integer> on = c instanceof Shake k ? k.on() : ((Wind) c).on();
+                    int[] of = on == null ? IntStream.range(0, n).toArray() : on.stream().mapToInt(i -> i).toArray();
+                    if (Arrays.stream(of).allMatch(i -> gone[i])) { known.put(c, went.size() + lost); return; }
+                    Stand s = new Stand(b.found(), Arrays.stream(of).map(i -> b.x()[i]).toArray(), Arrays.stream(of).map(i -> b.y()[i]).toArray(), Arrays.stream(of).map(i -> b.z()[i]).toArray());
+                    for (int k = 0; k < of.length; k++) if (gone[of[k]]) s.here[k] = false;
                     if (b.now() != null) s.becomes(b.now());
                     for (Stirs.Gone g : c instanceof Shake k ? Stirs.shake(s, k.g(), k.way(), k.beat(), k.seconds()) : Stirs.wind(s, ((Wind) c).pa(), ((Wind) c).wx(), ((Wind) c).wz(), ((Wind) c).seconds())) {
                         double when = Math.max(from, c.when() + g.when());
-                        gone[g.block()] = true;
-                        went.add(new Gone(g.block(), when, g.fell(), g.vx(), 0, g.vz()));
+                        gone[of[g.block()]] = true;
+                        went.add(new Gone(of[g.block()], when, g.fell(), g.vx(), 0, g.vz(), c));
                         last = Math.max(last, when);
                     }
                     known.put(c, went.size() + lost);

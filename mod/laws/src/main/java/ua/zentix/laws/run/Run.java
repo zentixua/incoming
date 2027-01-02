@@ -172,21 +172,29 @@ public final class Run implements Laws {
     private volatile Index last = new Index(List.of());
     private Index index(List<Mail> l) { Index i = last; if (i.all != l) last = i = new Index(l); return i; }
 
-    /** What goes by or under a building that stands there, in s from now. Of several winds the air has one speed, their sum, and so has the ground; a building that reaches out of a ball is in it whole. */
-    List<Struck.Came> stirs(Step s, Collection<Long> at, Collection<Tremor> under) {
-        List<Struck.Came> l = new ArrayList<>();
+    boolean stirring(Step s, Hits h) { return !h.shakes.isEmpty() || !index(s.rules()).stirs.isEmpty(); }
+    /** What goes by or under these blocks, and by whose deeds. */
+    record Stirs(List<Long> at, Struck.Came came, List<Long> deeds) {}
+    /**
+     * What goes by or under a building that stands there, in s from now. Of several winds the air has one speed, their sum, and so has the ground; a building that reaches out of a ball is in it whole.
+     * @param at all that hangs together
+     */
+    List<Stirs> stirs(Step s, List<Long> at, Collection<Tremor> under) {
+        List<Stirs> l = new ArrayList<>();
+        List<Ruled> here = index(s.rules()).stirs.stream().filter(r -> at.stream().anyMatch(r::holds)).toList();
         for (String w : List.of("ground", "wind")) {
             double x = 0, z = 0, ends = 0;
             long since = Long.MIN_VALUE;
-            for (Ruled r : index(s.rules()).stirs) if (r.plus().containsKey(w) && at.stream().anyMatch(r::holds)) { x += r.plus().get(w)[0]; z += r.plus().get(w)[2]; since = Math.max(since, r.since()); ends = Math.max(ends, r.since() / 20. + r.seconds()); }
+            List<Long> deeds = new ArrayList<>();
+            for (Ruled r : here) if (r.plus().containsKey(w)) { deeds.add(r.deed()); x += r.plus().get(w)[0]; z += r.plus().get(w)[2]; since = Math.max(since, r.since()); ends = Math.max(ends, r.since() / 20. + r.seconds()); }
             if (x == 0 && z == 0) continue;
             double when = (since - s.tick) / 20., lasts = Double.isInfinite(ends) ? Struck.STAYS : ends - since / 20., all = Math.sqrt(x * x + z * z);
             if (!(lasts > 0)) continue;
-            if (w.equals("wind")) { l.add(new Struck.Wind(when, .6 * all * all, x / all, z / all, lasts)); continue; }
-            if (x != 0) l.add(new Struck.Shake(when, Math.abs(x) / 9.81, 0, BEAT, lasts));
-            if (z != 0) l.add(new Struck.Shake(when, Math.abs(z) / 9.81, 4, BEAT, lasts));
+            if (w.equals("wind")) { l.add(new Stirs(at, new Struck.Wind(when, .6 * all * all, x / all, z / all, lasts), deeds)); continue; }
+            if (x != 0) l.add(new Stirs(at, new Struck.Shake(when, Math.abs(x) / 9.81, 0, BEAT, lasts), deeds));
+            if (z != 0) l.add(new Stirs(at, new Struck.Shake(when, Math.abs(z) / 9.81, 4, BEAT, lasts), deeds));
         }
-        for (Tremor t : under) l.add(new Struck.Shake(-t.seconds(), t.g(), t.way(), t.beat(), t.seconds()));
+        for (Tremor t : under) l.add(new Stirs(at, new Struck.Shake(-t.seconds(), t.g(), t.way(), t.beat(), t.seconds()), List.of(t.deed())));
         return l;
     }
     /** So often a second the ground goes to and fro when nobody says how often: where an earthquake is strongest. */
