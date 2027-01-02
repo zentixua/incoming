@@ -1449,7 +1449,7 @@ final class Stand {
     }
 
     /**
-     * What a plate bore until it broke what holds it had to bear with it: the walls and floors that cross it ({@link Break#holds}), the nearer the more. A wall leans on them no harder than it can bend itself, however hard it was struck, but so much the longer. So a corner
+     * What a plate bore until it broke what holds it had to bear with it: the walls and floors that cross it ({@link Break#holds}), the nearer the more. A wall leans on them no harder and no longer than it can bear itself, however hard it was struck ({@link #most}). So a corner
      * that no air looks at, for a wall stood on each side of it, gets its push, from both walls at once, and is asked as it stands now, its walls gone; what gives leans in its turn. What falls by weight is asked afterwards as ever.
      */
     private void leans(boolean[] broken, Push[] by) {
@@ -1458,7 +1458,7 @@ final class Stand {
         boolean[] gone = broken, stood = here.clone();
         for (int i = 0; i < n; i++) stood[i] |= broken[i];
         Cells before = (px, py, pz) -> { int i = at(px, py, pz); return i >= 0 && !stood[i] ? Stuff.AIR : cells.at(px, py, pz); };
-        for (int k = 0; k < w; k++) for (int i = 0; i < n; i++) if (broken[i]) { hf[k][i] = most(before, i, by[k].alongX, by[k].force[i]); hi[k][i] = by[k].blow[i]; }
+        for (int k = 0; k < w; k++) for (int i = 0; i < n; i++) if (broken[i]) { hf[k][i] = most(before, i, by[k].alongX, by[k].force[i], 0); hi[k][i] = most(before, i, by[k].alongX, 0, by[k].blow[i]); }
         while (true) {
             for (int k = 0; k < w; k++) for (int i = 0; i < n; i++) if (gone[i] && hi[k][i] != 0) {
                 boolean x0 = by[k].alongX;
@@ -1489,11 +1489,9 @@ final class Stand {
                     qi[k] = im[k][i] + (by[k].blow[i] * im[k][i] > 0 ? by[k].blow[i] : 0);
                     q[k] = f[k][i] * qi[k] / im[k][i];
                 }
-                if (!leant || !gives(i, by, q, qi, 1)) continue;
+                if (!leant || !gives(i, by, q, qi)) continue;
                 next[i] = any = true;
-                double lo = 0, up = 1;
-                for (int r = 0; r < 20; r++) { double mid = (lo + up) / 2; if (gives(i, by, q, qi, mid)) up = mid; else lo = mid; }
-                for (int k = 0; k < w; k++) { hi[k][i] = qi[k] * lo; hf[k][i] = most(hollow, i, by[k].alongX, q[k] * lo); }
+                for (int k = 0; k < w; k++) { hi[k][i] = most(hollow, i, by[k].alongX, 0, qi[k]); hf[k][i] = most(hollow, i, by[k].alongX, q[k], 0); }
             }
             if (!any) return;
             for (int i = 0; i < n; i++) if (next[i]) here[i] = fell[i] = false;
@@ -1501,21 +1499,23 @@ final class Stand {
         }
     }
     private static int side(boolean alongX, double push) { return (alongX ? 0 : 4) + (push > 0 ? 0 : 1); }
-    /** Whether that share of what leans on it, evenly until it has given, uses it up: what both ways take of it is taken of the one block. */
-    private boolean gives(int i, Push[] by, double[] q, double[] qi, double share) {
+    /** Whether what leans on it, evenly until it has given, uses it up: what both ways take of it is taken of the one block. */
+    private boolean gives(int i, Push[] by, double[] q, double[] qi) {
         double used = 0;
-        for (int k = 0; k < by.length; k++) if (q[k] != 0) used += Break.strain(Break.stays(hollow, x[i], y[i], z[i], Math.abs(q[k]) * share, qi[k] / q[k], side(by[k].alongX, q[k])));
+        for (int k = 0; k < by.length; k++) if (q[k] != 0) used += Break.strain(Break.stays(hollow, x[i], y[i], z[i], Math.abs(q[k]), qi[k] / q[k], side(by[k].alongX, q[k])));
         return used >= 1;
     }
-    /** The push by which a plate leans on what holds it: what it can bend under, if it was struck harder. */
-    private double most(Cells c, int i, boolean alongX, double force) {
-        if (force == 0) return 0;
-        double lo = 0, hi = 1;
+    /**
+     * The push, or the blow, with which a plate leans on what holds it: what it was struck with, and no more than it can bend under for long, or can take at once. So what it hands on is its own and not the charge's: a greater one breaks it sooner and would else ask less of its corners.
+     */
+    private double most(Cells c, int i, boolean alongX, double force, double blow) {
+        double of = force + blow, lo = 0, hi = 1;
+        if (of == 0) return 0;
         for (int k = 0; k < 20; k++) {
-            double mid = (lo + hi) / 2;
-            if (Break.breaks(Break.press(c, x[i], y[i], z[i], Math.abs(force) * mid, 1e9, side(alongX, force)))) hi = mid; else lo = mid;
+            double mid = (lo + hi) / 2, a = Math.abs(of) * mid;
+            if (Break.breaks(Break.press(c, x[i], y[i], z[i], force == 0 ? 1e9 : a, force == 0 ? a : 1e9, side(alongX, of)))) hi = mid; else lo = mid;
         }
-        return force * hi;
+        return of * hi;
     }
 
     int lost() {
