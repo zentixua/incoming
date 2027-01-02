@@ -293,6 +293,13 @@ void main() {
             if (DONE.x + DONE.y + DONE.z == 2) {
                 q1.w -= DT * LAW.y * .5 * (texelFetch(U, base + c, 0).y + texelFetch(U, base + c + ivec3(0, 1, 0), 0).y);
                 q1.w *= exp(-DT * LAW.z * abs(q1.w));
+                // Warmth belongs to the air: where air gives way to a pressure it cannot leave by (GIVE, parted.csh), its heat goes with it, into the walls. Hot air under a ceiling has such a pressure for as long as it is hot, by its lift alone: it gave way there
+                // and left its heat, 600 m/s2 became 6000 in two seconds with nothing given, and broke loose at 300 m/s.
+                if (roofed(bi) && q1.w > 0.) {
+                    ivec3 t = base + c; const ivec3 X = ivec3(1, 0, 0), Y = ivec3(0, 1, 0), Z = ivec3(0, 0, 1); vec4 u0 = texelFetch(U, t, 0), a0 = texelFetch(A, t, 0); a0 = whole(bi, t, a0);
+                    vec3 u1 = vec3(texelFetch(U, t + X, 0).x, texelFetch(U, t + Y, 0).y, texelFetch(U, t + Z, 0).z), a1 = vec3(whole(bi, t + X, texelFetch(A, t + X, 0)).x, whole(bi, t + Y, texelFetch(A, t + Y, 0)).y, whole(bi, t + Z, texelFetch(A, t + Z, 0)).z);
+                    q1.w /= 1. + max(u0.w * a0.w * DT - dot(a1 * u1 - a0.xyz * u0.xyz, k), 0.);
+                }
 #ifdef SLOW
                 if (AX == 1 && br[bi].thin > 0) { float left = exp(-LONG / LAID.z * float(br[bi].thin) / STEPS); gone.zw = q1.xy * (1. - left); q1.xyz *= left; q2 *= left; }
 #endif
