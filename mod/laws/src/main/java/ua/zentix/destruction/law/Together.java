@@ -75,8 +75,33 @@ public final class Together {
         for (One o : crafts) o.at = Arrays.asList(s.of).indexOf(o.land);
         world.at = boxes.length - 1;
         for (One o : all) if (o.view != null) o.view.look(false);
-        // by its block and not by its place in the world, which a fast hull has left by the middle of the tick
-        shared.give(shared.node(in.at, shared.box[in.at].at(in.c[0], in.c[1], in.c[2])), in.at, kg * Blown.HEAT, kg);
+        gives(in);
+    }
+
+    /** The gas where its straight flight has brought it ({@link Straight}), in the land it begins in: by its blocks and not by places in the world, which a fast hull has left by the middle of the tick. */
+    private void gives(One in) {
+        if (in.solid == null) in.sees((int) Math.ceil(Straight.far(kg)) + 2);
+        int[] c = in.c;
+        Gas.Land shut = (x, y, z) -> in == world && y + c[1] < 0 || in.at(x + c[0], y + c[1], z + c[2]).solid();
+        Straight to = new Straight(kg, Straight.lies(Arrays.copyOfRange(c, 3, 6), kg, shut), shut, (x, y, z) -> { Its b = its(in, x + c[0], y + c[1], z + c[2]); return b == null ? null : b.of.stand.stuff[b.i]; });
+        for (var e : to.out.entrySet()) { Its b = its(in, e.getKey().get(0) + c[0], e.getKey().get(1) + c[1], e.getKey().get(2) + c[2]); if (!b.of.solid.broken[b.i]) b.of.solid.throwsOut(b.i, e.getValue()); }
+        if (!opened.isEmpty()) {
+            shared.opened(0, opened);
+            opened.clear();
+            for (One o : all) if (o.view != null) o.view.look(false);
+        }
+        View v = in.view != null ? in.view : new View(in);
+        for (int q = 0; q < to.at.length; q++) v.gives(v.at(to.at[q][0] + c[0], to.at[q][1] + c[1], to.at[q][2] + c[2]), to.share[q] * kg * Blown.HEAT, to.share[q] * kg);
+    }
+    /** A block of one of the lands that are asked. */
+    private record Its(One of, int i) {}
+    /** Whose block stands at that place of {@code in}; null: nobody's that could go. */
+    private Its its(One in, int x, int y, int z) {
+        double[] w = new double[3], o = new double[3];
+        in.land.pose.world(x + .5, y + .5, z + .5, w);
+        Its b = in.its(x, y, z);
+        for (One q : all) if (b == null && q != in) { q.land.pose.own(w[0], w[1], w[2], o); b = q.its((int) Math.floor(o[0] + 1e-7), (int) Math.floor(o[1] + 1e-7), (int) Math.floor(o[2] + 1e-7)); }
+        return b;
     }
 
     /** A charge on a face may by rounding lie in the block behind it, where its gas would be shut in: it is put before the nearest face that is open. One set deep into something stays. */
@@ -188,8 +213,8 @@ public final class Together {
     private final class One implements Blown.With {
         Land land;
         final Stand stand;
-        /** The charge, in its blocks; and how much its places are moved against its owner's. */
-        final int[] c = new int[3];
+        /** The charge, in its blocks, and its place in that one as {@link Blown} has it; and how much its places are moved against its owner's. */
+        final int[] c = new int[6];
         final int dx, dy, dz;
         Blown solid;
         double[] got;
@@ -207,7 +232,7 @@ public final class Together {
             Stance p = f.pose.later(0);
             p = p.moved(dx, dy, dz);
             land = new Land("craft", (x, y, z) -> f.blocks.at(x - dx, y - dy, z - dz), new int[]{0, f.y0 + dy, 0, f.x1 + dx, f.y1 + dy, f.z1 + dz}, p, true);
-            for (int k = 0; k < 3; k++) c[k] = (int) Math.floor(o[k] + 1e-7) + (k == 0 ? dx : k == 1 ? dy : dz);
+            for (int k = 0; k < 3; k++) { c[k] = (int) Math.floor(o[k] + 1e-7) + (k == 0 ? dx : k == 1 ? dy : dz); c[k + 3] = Straight.part(o[k]); }
             List<int[]> l = new ArrayList<>();
             for (int i = 0; i < land.holds.length; i++) if (land.cells.at(land.x(i), land.y(i), land.z(i)) != Stuff.AIR) l.add(new int[]{land.x(i), land.y(i), land.z(i)});
             stand = l.isEmpty() ? null : Blown.stand((x, y, z) -> land.cell(x, y, z) < 0 ? Stuff.AIR : land.cells.at(x, y, z), l);
@@ -215,7 +240,7 @@ public final class Together {
         }
         One(Cells found, Collection<int[]> blocks, double[] charge) {
             dx = dy = dz = 0;
-            for (int k = 0; k < 3; k++) c[k] = (int) Math.floor(charge[k] + 1e-7);
+            for (int k = 0; k < 3; k++) { c[k] = (int) Math.floor(charge[k] + 1e-7); c[k + 3] = Straight.part(charge[k]); }
             any = !blocks.isEmpty();
             stand = any ? Blown.stand(found, blocks) : null;
             int[] b = {c[0], Math.max(0, c[1]), c[2], c[0], Math.max(0, c[1]), c[2]};
@@ -224,8 +249,12 @@ public final class Together {
             this.found = found;
         }
         private Cells found;
+        Its its(int x, int y, int z) {
+            int i = solid == null || box == null ? -1 : stand.at(x, y, z);
+            return i < 0 || stand.ground[i] ? null : new Its(this, i);
+        }
         void begin() {
-            sees();
+            sees(2);
             got = new double[6 * stand.n];
             solid = new Blown(this::at, stand, c, kg, 1, false, this);
             // a charge set into a block has that block first
@@ -238,9 +267,9 @@ public final class Together {
         private int[] tops;
         private int high = -1;
         private final double[] w = new double[3], o = new double[3];
-        private void sees() {
+        /** @param reach blocks from the charge, if its land is smaller */
+        private void sees(int reach) {
             double[] lo = {1e9, 1e9, 1e9}, hi = {-1e9, -1e9, -1e9};
-            int reach = 2;
             for (int k = 0; k < 3; k++) { int a = k == 0 ? land.x0 : k == 1 ? land.y0 : land.z0, n = k == 0 ? land.nx : k == 1 ? land.ny : land.nz; reach = Math.max(reach, Math.max(c[k] - a, a + n - 1 - c[k]) + 3); }
             for (One q : crafts) if (q != this && q.any) bounds(q.land, lo, hi);
             if (this != world) {
@@ -339,6 +368,10 @@ public final class Together {
             }
         }
         private void add(int i, int p, int l) { who[i * LOOKS + many[i]] = p; whose[i * LOOKS + many[i]++] = l; }
+        void gives(int i, double joules, double kg) {
+            if (many[i] == 0) { shared.give(Airs.SKY, one.at, joules, kg); return; }
+            for (int k = i * LOOKS, m = k + many[i]; k < m; k++) shared.give(shared.node(whose[k], who[k]), whose[k], joules / many[i], kg / many[i]);
+        }
         @Override public double over(int i) {
             if (i < 0 || many[i] == 0) return 0;
             double s = 0;

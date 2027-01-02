@@ -44,6 +44,8 @@ final class Straight {
     }
     /** Parts of a block its place is told in. */
     static final int FINE = 16;
+    /** The same of a place along one way; on the border itself it would be in two blocks. */
+    static int part(double v) { v += 1e-7; int most = FINE / 2 - 1; return Math.clamp(Math.round((v - Math.floor(v) - .5) * FINE), -most, most); }
     /** {@code in}: where in its block the charge lies, sixteenths of it from the middle. */
     Straight(double kg, int[] in, Gas.Land solid, Gives gives) {
         double far = far(kg), flight = 0;

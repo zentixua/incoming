@@ -45,12 +45,12 @@ class TogetherTest {
         List<Blown.Gone> law = Blown.burst(h, blocks(h, 8, 4, 8), 3, 1, 3, 1);
         Together t = Together.begin(h, blocks(h, 8, 4, 8), List.of(), 3.5, 1.5, 3.5, 1);
         t.on(10);
-        // the law goes on by large cells once the waves have crossed, which air that is shared does not: the same blocks, and all but a few in the same tick (5 of 204, by .2 s at most)
+        // the law goes on by large cells once the waves have crossed, which air that is shared does not: the same blocks, and of those the push takes all but a few in the same tick (5 of 189, by .2 s at most); what falls goes with the last that bore it, a whole corner by one block
         Map<List<Integer>, Double> when = new HashMap<>();
         for (Together.Went w : t.building()) when.put(List.of(w.x(), w.y(), w.z()), w.when());
         assertEquals(law.stream().map(g -> List.of(g.x(), g.y(), g.z())).collect(java.util.stream.Collectors.toSet()), when.keySet());
-        long late = law.stream().filter(g -> Math.abs(g.when() - when.get(List.of(g.x(), g.y(), g.z()))) > .05).count();
-        assertTrue(20 * late <= law.size(), late + " of " + law.size() + " by more than a tick");
+        long late = law.stream().filter(g -> !g.fell() && Math.abs(g.when() - when.get(List.of(g.x(), g.y(), g.z()))) > .05).count();
+        assertTrue(20 * late <= law.stream().filter(g -> !g.fell()).count(), late + " of " + law.size() + " by more than a tick");
     }
 
     @Test
