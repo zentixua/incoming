@@ -62,9 +62,12 @@ public final class Shown {
             return new Seen((float) Charge.held(kg + s.kg), (float) Mth.lerp(f, high, s.high), big.water, (float) Mth.lerp(f, digs, s.digs), big.ground, Math.max(away, s.away), beats);
         }
 
-        /** Whether the two may be one from afar: what is shut in and what goes off in the open are not, however near. */
+        /** It is shut in if less of it gets out (est.): in a cave or a closed cellar, not in a pit. */
+        private static final double SHUT = .1;
+
+        /** Whether the two may be one: what is shut in and what goes off in the open are not, however near. */
         boolean like(Seen s) {
-            return water > 0 == s.water > 0 && out() < 1 == s.out() < 1;
+            return water > 0 == s.water > 0 && away < SHUT == s.away < SHUT;
         }
 
         /** The same for who is far: of each as much gets out as did. */
@@ -107,7 +110,7 @@ public final class Shown {
     private static final int GATHERS = 10;
     /** The ear sums what comes within this, ticks: one beat. */
     private static final int BEAT = (int) Math.round(20 * Exposure.INTEGRATION_S);
-    /** Clouds of a world who comes later is told of, at most; a player who enters gets all at once, some 15 kB. */
+    /** Clouds of a world who comes later is told of, at most; a player who enters gets all at once, some 30 kB. */
     private static final int KEPT = 256;
 
     private record News(Cause cause, Vec3 at, Seen seen, boolean under) {}
@@ -162,7 +165,7 @@ public final class Shown {
         /** Whether who is not near sees the smoke of both as one. */
         boolean takes(News n) {
             News here = more == null ? last : more.sum;
-            return here.under == n.under && here.seen.like(n.seen) && here.at.distanceTo(n.at) <= Fireball.cloud(here.seen.kg + n.seen.kg);
+            return alike(here, n) && here.at.distanceTo(n.at) <= Fireball.cloud(here.seen.kg + n.seen.kg);
         }
     }
 
@@ -175,7 +178,7 @@ public final class Shown {
     public static void load() {}
 
     private static boolean alike(News a, News b) {
-        return a.under == b.under && a.seen.water > 0 == b.seen.water > 0;
+        return a.under == b.under && a.seen.like(b.seen);
     }
 
     private static News both(News a, News b) {
@@ -248,7 +251,11 @@ public final class Shown {
     private void cloud(ServerLevel level, News n, Set<UUID> near, long now) {
         Running.Hearers within = Running.Hearers.within(n.at, n.seen.reach());
         clouds.add(new Cloud(Running.start(level, TYPE, n.cause, n.at, (p, told) -> !near.contains(p.getUUID()) && within.tells(p, told), n.seen), near, now + n.seen.lasts()));
-        if (clouds.size() > KEPT) clouds.poll().event.end();
+        if (clouds.size() <= KEPT) return;
+        // a place that never rests gives up its own, not the smoke of others
+        Cloud old = clouds.stream().filter(c -> c != clouds.peekLast() && c.event.at().distanceTo(n.at) < Fireball.cloud(n.seen.kg)).findFirst().orElse(clouds.peek());
+        clouds.remove(old);
+        old.event.end();
     }
 
     private static void write(RegistryFriendlyByteBuf to, Seen s) {

@@ -47,9 +47,9 @@ class ShownTest {
     /** Nearly two tonnes in a closed cave and a creeper on the grass over it a moment later stay two; and what is shut in is not let out by what it is gathered with. */
     @Test
     void aBlastInTheOpenDoesNotLetOutWhatIsShutIn() {
-        assertTrue(!on(1920, 0).like(on(8.1, 1)) && on(19.2, .6).like(on(19.2, 1)));
-        Shown.Seen two = on(1920, 0).gathered(on(8.1, .4), 8.1 / 1928.1);
-        assertEquals(8.1 * .4, two.kg() * two.out(), .1);
+        assertTrue(!on(1920, 0).like(on(8.1, 1)) && on(19.2, .4).like(on(19.2, 1)));
+        Shown.Seen two = on(1920, 0).gathered(on(8.1, .05), 8.1 / 1928.1);
+        assertEquals(8.1 * .05, two.kg() * two.out(), .1);
     }
 
     /** From a hundred metres beyond the near model to ten kilometres: farther, smaller, behind a hill and by day is quieter. */
