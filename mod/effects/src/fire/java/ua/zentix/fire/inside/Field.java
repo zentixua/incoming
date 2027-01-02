@@ -199,7 +199,7 @@ public final class Field implements Place, Fire.Told {
         LevelChunk in = chunk(at.getX(), at.getZ());
         Stuff s = in == null || fire.at(at.getX(), at.getY(), at.getZ()) != null ? Stuff.AIR : Stuffs.of(in.getBlockState(at));
         if (!s.fuel()) return;
-        fire.put(new Cell.Saved(at.getX(), at.getY(), at.getZ(), s, s == Stuff.LEAVES || s == Stuff.GRASS, Cell.Stage.BURNS, 1, 1, 0, 0, 0, 1, number(cause)));
+        fire.put(new Cell.Saved(at.getX(), at.getY(), at.getZ(), s, s == Stuff.LEAVES || s == Stuff.GRASS, Cell.Stage.BURNS, 1, 1, 0, 0, 0, 1, number(cause), (float) Cell.CAUGHT, (float) Cell.CAUGHT, 0));
         changed(fire.at(at.getX(), at.getY(), at.getZ()));
         show();
     }
@@ -306,6 +306,8 @@ public final class Field implements Place, Fire.Told {
         chunk = in;
         chunkAt = in.getPos().toLong();
         for (Cell c : List.copyOf(in.getData(Burnt.TYPE).cells.values())) fire.out(c.x, c.y, c.z);
+        fire.left(in.getPos().x, in.getPos().z);
+        airless(in);
         fresh();
     }
 
@@ -518,6 +520,7 @@ public final class Field implements Place, Fire.Told {
         // lit since the last step; its block may be gone already, but the step still asks and tells of it
         for (Cell c : news) used.add(c.by());
         fire.acting(used::add);
+        for (LevelChunk c : aired) if (c.hasData(Burnt.TYPE)) for (Halls.Air a : c.getData(Burnt.TYPE).airs) used.add(a.by());
         writers.keySet().removeIf((int n) -> !used.contains(n));
         for (Cell c : fire.cells()) used.add(c.by());
         numbers.values().removeIf(n -> {
@@ -726,12 +729,10 @@ public final class Field implements Place, Fire.Told {
         for (Cell.Saved s : read.cells())
             fire.put(new Cell.Saved(c.getPos().getBlockX(s.x()), s.y(), c.getPos().getBlockZ(s.z()), s.stuff(), s.alive(), s.stage(), s.heat(), s.fuel(), s.charred(), s.soot(), s.wet(), s.ember(),
                     s.by() < by.length ? by[s.by()] : 0, s.cover(), s.outer(), s.deep()));
-        for (Halls.Air air : read.airs()) {
-            double[] holds = air.holds().clone();
-            int last = holds.length - 1, who = (int) holds[last];
-            if (who >= 0) holds[last] = who < by.length ? by[who] : 0;
-            fire.put(new Halls.Air(air.first(), air.size(), holds));
-        }
+        // a save may come before the law's next look at them
+        b.airs = read.airs().stream().map(a -> a.by() < 0 ? a : a.by(a.by() < by.length ? by[a.by()] : 0)).toList();
+        b.airs.forEach(fire::put);
+        if (!b.airs.isEmpty()) aired.add(c);
         for (Cell.Saved s : read.cells()) {
             Cell cell = fire.at(c.getPos().getBlockX(s.x()), s.y(), c.getPos().getBlockZ(s.z()));
             if (cell == null) continue;
@@ -753,6 +754,7 @@ public final class Field implements Place, Fire.Told {
         // those beside it cannot be changed now
         for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) anew(new ChunkPos(c.getPos().x + x, c.getPos().z + z));
         aired.remove(c);
+        fire.left(c.getPos().x, c.getPos().z);
         if (!c.hasData(Burnt.TYPE)) return;
         leaving = true;
         for (Cell x : new ArrayList<>(c.getData(Burnt.TYPE).cells.values())) {
@@ -826,6 +828,8 @@ public final class Field implements Place, Fire.Told {
             writers.clear();
             if (!toldFar.isEmpty()) far(List.of());
             toldFar.clear();
+            aired.forEach(Field::airless);
+            aired.clear();
             fire.rest();
             beside.clear();
             return false;
@@ -864,14 +868,20 @@ public final class Field implements Place, Fire.Told {
             LevelChunk in = chunk(Place.x(a.first()), Place.z(a.first()));
             if (in != null) by.computeIfAbsent(in, k -> new ArrayList<>()).add(a);
         }
-        for (LevelChunk c : aired) if (!by.containsKey(c) && c.hasData(Burnt.TYPE)) c.getData(Burnt.TYPE).airs = List.of();
+        for (LevelChunk c : aired) if (!by.containsKey(c)) airless(c);
         by.forEach((c, l) -> {
             Burnt b = c.getData(Burnt.TYPE);
             b.airs = l;
             b.causes = causes;
             c.setUnsaved(true);
         });
-        aired = by.keySet();
+        aired = new HashSet<>(by.keySet());
+    }
+
+    private static void airless(LevelChunk c) {
+        if (!c.hasData(Burnt.TYPE) || c.getData(Burnt.TYPE).airs.isEmpty()) return;
+        c.getData(Burnt.TYPE).airs = List.of();
+        c.setUnsaved(true);
     }
 
     /** What the step did goes into the world. */
@@ -1049,7 +1059,7 @@ public final class Field implements Place, Fire.Told {
                 unit();
                 beside.await();
             }
-            begin(fire.every() / 20.);
+            begin(Math.min(seconds - t, fire.every() / 20.));
         }
         hurries = false;
     }

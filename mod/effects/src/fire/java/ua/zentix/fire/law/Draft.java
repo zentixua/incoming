@@ -135,7 +135,7 @@ public final class Draft {
         return at;
     }
     /** What the draught of a room adds to what a flame draws in still air: 2 to 3 times in the middle of a room, little in a corner (Steckler). */
-    public static double LEANS = 1.5;
+    static final double LEANS = 1.5;
     /** kg/s past a height over a flame's foot, by kW (Heskestad; in the flame itself it grows with the height). */
     private static double drawn(double q, double z, double start, double tall) {
         double c = Math.max(tall, z), m = .071 * StrictMath.cbrt(q) * StrictMath.pow(c - start, 5 / 3.) + .00192 * q;
@@ -329,7 +329,6 @@ public final class Draft {
         // up and down in turn, for that is how most of it goes
         for (int r = 0; r < SWEEPS; r++) {
             double off = 0;
-            sweeps++;
             for (int c = 0; c < n; c++) {
                 int i = (r & 1) == 0 ? c : n - 1 - c;
                 sum[KINDS] = mass[i];
@@ -355,11 +354,9 @@ public final class Draft {
         }
     }
     private static final int SWEEPS = 60;
-    public long sweeps;
 
     /** kg/s that came back through a link in the last step. */
     public double in(int link) { return back[link]; }
-    public double goes(int link) { return there[link]; }
 
     /** J in all pieces. */
     public double holds() { double s = 0; for (int i = 0; i < n; i++) s += energy[i]; return s; }

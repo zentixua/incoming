@@ -24,7 +24,7 @@ import ua.zentix.fire.law.Cell;
 import ua.zentix.fire.law.Halls;
 import ua.zentix.fire.law.Stuff;
 
-/** What fire left in a chunk and what burns in it, saved with it. Only blocks the fire touched: twelve bytes each. */
+/** What fire left in a chunk and what burns in it, saved with it. Only blocks the fire touched: twelve bytes each, and forty more for one that is warm. */
 public final class Burnt {
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, Base.ID);
     static final Supplier<AttachmentType<Burnt>> TYPE = ATTACHMENTS.register("burnt", () -> AttachmentType.builder(() -> new Burnt()).serialize(new Nbt()).build());
@@ -63,7 +63,7 @@ public final class Burnt {
                 int p = a[i], q = a[i + 1], r = a[i + 2], stuff = p >>> 20 & 15, at = (p & 1 << 27) != 0 ? next : -1;
                 if (at >= 0) next += WARM;
                 if (stuff >= stuffs.length) continue;
-                if (at >= 0 && next <= warm.length) {
+                if (at >= 0 && next <= warm.length && sound(warm, at)) {
                     cells.add(new Cell.Saved(p & 15, (p >> 8 & 4095) - 2048, p >> 4 & 15, stuffs[stuff], (p >> 24 & 1) != 0, stages[p >> 25 & 3], two(warm[at], 0), two(warm[at], 1),
                             two(warm[at + 1], 0), two(warm[at + 1], 1), two(warm[at + 2], 0), two(warm[at + 2], 1), r >>> 16, two(warm[at + 3], 0), two(warm[at + 3], 1), two(warm[at + 4], 0)));
                     continue;
@@ -78,7 +78,8 @@ public final class Burnt {
                 long[] l = air.getLongArray("holds");
                 double[] holds = new double[l.length];
                 for (int i = 0; i < l.length; i++) holds[i] = Double.longBitsToDouble(l[i]);
-                if (air.getInt("size") > 0) airs.add(new Halls.Air(air.getLong("first"), air.getInt("size"), holds));
+                Halls.Air was = new Halls.Air(air.getLong("first"), air.getInt("size"), holds);
+                if (was.sound()) airs.add(was);
             }
             b.read = new Read(cells, causes, airs);
             return b;
@@ -99,7 +100,7 @@ public final class Burnt {
             LongArrayList warm = new LongArrayList();
             int i = 0;
             for (Cell.Saved c : cells) {
-                boolean all = c.stage() != Cell.Stage.BURNT || c.heat() > .05;
+                boolean all = c.stage() == Cell.Stage.BURNS || c.heat() > .05 || c.deep() > 5;
                 Cause cause = c.by() < from.size() ? from.get(c.by()) : null;
                 int by = causes.indexOf(cause);
                 if (by < 0) {
@@ -119,7 +120,7 @@ public final class Burnt {
             }
             List<Halls.Air> named = new ArrayList<>();
             for (Halls.Air air : airs) {
-                int last = air.holds().length - 1, by = (int) air.holds()[last];
+                int by = air.by();
                 if (b.read == null && by >= 0) {
                     Cause cause = by < from.size() ? from.get(by) : null;
                     by = causes.indexOf(cause);
@@ -128,9 +129,7 @@ public final class Burnt {
                         causes.add(cause);
                     }
                 }
-                double[] holds = air.holds().clone();
-                holds[last] = by;
-                named.add(new Halls.Air(air.first(), air.size(), holds));
+                named.add(air.by(by));
             }
             airs = named;
             ListTag list = new ListTag();
@@ -161,7 +160,12 @@ public final class Burnt {
             return (long) Float.floatToRawIntBits(a) << 32 | Float.floatToRawIntBits(b) & 0xFFFFFFFFL;
         }
 
-        private static float two(long l, int which) {
+        private static boolean sound(long[] warm, int at) {
+        for (int i = at; i < at + WARM; i++) if (!Float.isFinite(two(warm[i], 0)) || !Float.isFinite(two(warm[i], 1))) return false;
+        return true;
+    }
+
+    private static float two(long l, int which) {
             return Float.intBitsToFloat((int) (which == 0 ? l >> 32 : l));
         }
 

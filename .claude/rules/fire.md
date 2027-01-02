@@ -32,7 +32,7 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
   - Whoever needs the law at once (heat, a chunk with fire that comes or goes, `/clearfire`, the stop of the server) calls `mine` first: the step stands still at the end of its unit and goes on from there afterwards, so a unit stays short. What
     needs no answer is put off till then (`Beside.after`). Never call `mine` for what comes every tick: a step taken back
     waits for a thread again, and a large fire then loses its time (pieces that move are put off, a save reads the cells as they are, `burns` and `smoke` answer beside it). Measure it by the time lost between steps in the biggest fire (raid100, 300 s after), not by ms a tick alone.
-  - A step that has not got to work for ten ticks, however often it was given and taken back meanwhile (the falls keep them all busy, or the machine is small) is done in the tick, in units of the lane, as is `finishOut`. Both ways give the same fire (`aHouseBurnsTheSameBesideTheTickAndInIt`).
+  - A step that has not got to work for as long as lies between two (`Fire.every`), however often it was given and taken back meanwhile (the falls keep them all busy, or the machine is small) is done in the tick, in units of the lane, as is `finishOut`. Both ways give the same fire (`aHouseBurnsTheSameBesideTheTickAndInIt`).
   So ms a tick is reading and writing alone; what a step costs is seen in how many ticks lie between two.
 - One lit block must light the next before it is burnt out (`oneBlockIsEnough`): its flame creeps over it and on by itself (`creeps`), quicker under others' heat. Quicker by itself it doubles the first minute, which has to stay small.
 - Flames go up; the way down is what falls (`fall`): a block that burnt through drops burning on the first block under it. Without it a fire on a roof or on top of a heap in a wind
@@ -41,13 +41,13 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
 - A puff (`Fire.puff`, a wind charge) ends flames below .6 of full strength and leaves the rest and poured fuel: a fire just lit can be blown out, a wall on fire cannot.
 - Whether a fire lights others is asked once for each `by` (`Told.spreads`, `Consequences.spreads`): one that may not burns where it was lit and dies.
 - Every cell carries `by`, the caller's number for who is behind it, from block to block. `Cell.Saved` is all a save needs. A block that is no longer what the cell says drops its cell.
-- A hall has no size at which its smoke goes: a larger one spreads the same smoke thinner. Past 400 000 places of air it is the yard (`Halls.MOST`, by its measured price). Its roof is looked for 64 blocks up (`Roofs`): a hall higher than that is out of doors. `Place.top` ends the look at once where nothing stands above.
+- A hall has no size at which its smoke goes: a larger one spreads the same smoke thinner. Past 130 000 places of air, by the way from where the hall was found, it is the yard (`Halls.MOST`, by its measured price), and a large hall is read anew the seldomer the larger it is. Its roof is looked for 64 blocks up (`Roofs`): a hall higher than that is out of doors. `Place.top` ends the look at once where nothing stands above.
 - `glow` carries fire over a gap; blocks lose warmth all the time, which is what makes a distance safe. Raise `GLOW` and whole villages burn.
 - A trunk is told from a post by leaves over it (`grows`): only what grows burns by the dampness of the place.
 
 ## The world's half (`Fires`, `inside/`) and the client's (`client/`)
 - `Fires.warm` is a flame that is not ours touching a block; a block of the game that answers fire itself (`onCaughtFire`: TNT) is told, not burnt.
-- A cause is numbered only with what it warms, for every explosion is a cause; a number nothing carries is taken back and given out again (`Field.forget`), so whatever carries one is looked through there: `Fire`'s cells and gas, `aloft`, `gone`, `news`.
+- A cause is numbered only with what it warms, for every explosion is a cause; a number nothing carries is taken back and given out again (`Field.forget`), so whatever carries one is looked through there: `Fire`'s cells and halls, the airs kept for the save, `aloft`, `gone`, `news`.
 - `Fires` is all others may call. One `Field` a level, in a non-persistent attachment, steps every `Fire.every` ticks on the lane `fire` of `WorkBudget`; a place whose chunk is not ready
   waits. The save is `Burnt`, an attachment of the chunk: three ints a cell, five longs more for one that is warm, the airs of rooms, and the causes once.
 - `light` where the chunks round a place are not in memory stands lit in the save and starts when they are. A caller that writes whole sections past the world tells it with

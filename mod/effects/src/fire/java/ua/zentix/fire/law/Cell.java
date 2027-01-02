@@ -2,6 +2,9 @@ package ua.zentix.fire.law;
 
 /** One block the fire has touched. */
 public final class Cell {
+    /** Of a block's faces what its flame has when it has just caught. */
+    public static final double CAUGHT = .05;
+
     public enum Stage {WHOLE, SMOULDERS, BURNS, BURNT}
 
     public final int x, y, z;

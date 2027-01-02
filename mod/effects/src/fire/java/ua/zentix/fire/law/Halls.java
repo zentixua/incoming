@@ -4,6 +4,7 @@ import it.unimi.dsi.fastutil.bytes.ByteArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2IntLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import java.util.ArrayList;
@@ -17,8 +18,10 @@ import ua.zentix.base.api.Roofs;
  * and at the edge of one, is the yard: it has no state. When blocks round a hall change it is read anew, and its air goes over place by place.
  */
 public final class Halls {
-    /** Air past this many blocks of one hall is the yard's. Measured: a hall of 225 000 takes 22 ms of each half second of the fire's own thread, of 100 000 8. */
-    static final int MOST = 400_000;
+    /** Air past this many blocks of one hall, by its way from where the hall was found, is the yard's. A step of so great a hall takes some 10 ms and reading it some 200, and whoever needs the law meanwhile waits for that. */
+    static final int MOST = 130_000;
+    /** A hall of more blocks than this is read anew the seldomer the larger it is. */
+    static final int LARGE = 10_000;
     /** A piece of fewer blocks goes to one beside it: the quickest stream through the smallest piece says how long a step is. */
     private static final int SMALL = 16;
     /** A passage one wide is an opening and no room where it is no longer than this. */
@@ -38,6 +41,9 @@ public final class Halls {
         int n;
         /** Of each piece: blocks of air, the piece over most of it or -1, its walls that do not burn, and of them the floor. */
         int[] size, above, inert, floor;
+        /** The first place of each, by which a save finds it again; where the hall itself was found. */
+        long[] first;
+        long from;
         /** How warm those are, K over the world. */
         double[] wall;
         /** W of flames' light in each, for what stands round it. */
@@ -64,7 +70,7 @@ public final class Halls {
         double watts;
 
         void rest() {
-            size = new int[n]; above = new int[n]; inert = new int[n]; floor = new int[n]; wall = new double[n]; light = new double[n];
+            size = new int[n]; first = new long[n]; above = new int[n]; inert = new int[n]; floor = new int[n]; wall = new double[n]; light = new double[n];
             cell = new Cell[face.size()];
         }
     }
@@ -81,8 +87,8 @@ public final class Halls {
     private boolean blind;
     private int high;
     private volatile Long2ObjectOpenHashMap<List<Smoke>> smoke = new Long2ObjectOpenHashMap<>();
-    /** What changes of blocks took from the air or gave to it, J. */
-    double byBlocks;
+    /** Halls a new one took a part of: the rest of each is read anew. */
+    private final List<Hall> torn = new ArrayList<>();
 
     Halls(Place place, Changes changes) {
         this.place = place;
@@ -127,11 +133,6 @@ public final class Halls {
         return true;
     }
 
-    @Nullable Hall at(long key) {
-        Hall h = halls.get(key);
-        return h == null || h.gone ? null : h;
-    }
-
     boolean any() {
         return !all.isEmpty() || !saved.isEmpty();
     }
@@ -139,6 +140,7 @@ public final class Halls {
     void clear() {
         for (Hall h : all) h.gone = true;
         saved.clear();
+        torn.clear();
         all.clear();
         halls.clear();
         roofs.clear();
@@ -159,6 +161,8 @@ public final class Halls {
     /** Blocks round it are others now: what is left of it is read anew and has its air. */
     void anew(Hall h) {
         drop(h);
+        // from the same place first: a hall with no end is then the same part of it again
+        if (halls.get(h.from) == h) seek(h.from);
         for (int i = 0; i < h.cells.size(); i++) {
             long at = h.cells.getLong(i);
             Hall now = halls.get(at);
@@ -169,18 +173,17 @@ public final class Halls {
             if (halls.get(at) != h) continue;
             // no room any more: its air is the yard's
             halls.remove(at, h);
-            int p = h.piece.get(at);
-            byBlocks -= h.air.energy[p] / h.size[p] - rests(h.air);
         }
+    }
+
+    /** What is left of halls that lost a part to others. */
+    void mend() {
+        while (!torn.isEmpty()) anew(torn.removeLast());
     }
 
     /** Those that are no more leave the list: never while somebody goes through it. */
     void sweep() {
         all.removeIf(h -> h.gone);
-    }
-
-    private static double rests(Draft d) {
-        return Draft.P0 / (Draft.GAMMA - 1);
     }
 
     private void drop(Hall h) {
@@ -210,6 +213,7 @@ public final class Halls {
         Hall h = new Hall();
         h.read = changes.step();
         h.found = clock;
+        h.from = at;
         flood(h, at);
         if (h.cells.size() < NOOK && opens(h)) return null;
         cut(h);
@@ -249,6 +253,9 @@ public final class Halls {
                 Stuff s = place.at(x + d[0], y + d[1], z + d[2]);
                 blind |= s == null;
                 if (s == null || walls(s) || s == Stuff.WATER || !inside(x + d[0], y + d[1], z + d[2])) continue;
+                // what belongs to a hall without an end stays with it, and is the yard to this one
+                Hall has = halls.get(to);
+                if (has != null && !has.gone && has.cells.size() >= MOST) continue;
                 in.put(to, 0);
                 l.add(to);
             }
@@ -333,7 +340,10 @@ public final class Halls {
         }
         h.n = n;
         h.rest();
-        for (int i = 0; i < all; i++) h.size[part[i]]++;
+        for (int i = all - 1; i >= 0; i--) {
+            h.size[part[i]]++;
+            h.first[part[i]] = h.cells.getLong(i);
+        }
         int[] level = new int[n];
         for (int i = 0; i < all; i++) level[part[i]] = Place.y(h.cells.getLong(i));
         for (int p = 0; p < n; p++) h.air.piece(h.size[p], level[p] - h.y0, level[p] + 1 - h.y0);
@@ -419,17 +429,34 @@ public final class Halls {
     }
 
     /** The air of a piece as a save has it: its first place, how many it had, and all it holds ({@link #NUMBERS}). */
-    public record Air(long first, int size, double[] holds) {}
+    public record Air(long first, int size, double[] holds) {
+        /** Whether it is air at all: a save may be broken. */
+        public boolean sound() {
+            if (size <= 0 || holds.length != NUMBERS) return false;
+            for (double d : holds) if (!Double.isFinite(d)) return false;
+            for (int k = 0; k < Draft.KINDS; k++) if (holds[k] < 0) return false;
+            return holds[Draft.KINDS] > 0 && holds[Draft.KINDS + 1] > 0 && holds[Draft.KINDS + 2] >= 0;
+        }
+
+        /** The number of whose flames filled it; -1: nobody's. */
+        public int by() {
+            return (int) holds[NUMBERS - 1];
+        }
+
+        public Air by(int by) {
+            double[] d = holds.clone();
+            d[NUMBERS - 1] = by;
+            return new Air(first, size, d);
+        }
+    }
 
     private static final int NUMBERS = Draft.KINDS + 4;
     /** Read from a save, until its hall is found. */
-    final Long2ObjectOpenHashMap<Air> saved = new Long2ObjectOpenHashMap<>();
+    final Long2ObjectLinkedOpenHashMap<Air> saved = new Long2ObjectLinkedOpenHashMap<>();
 
     List<Air> airs() {
         List<Air> l = new ArrayList<>(saved.values());
         for (Hall h : all) {
-            long[] first = new long[h.n];
-            for (int i = h.cells.size() - 1; i >= 0; i--) first[h.piece.get(h.cells.getLong(i))] = h.cells.getLong(i);
             for (int p = 0; p < h.n; p++) {
                 double[] d = new double[NUMBERS];
                 for (int k = 0; k < Draft.KINDS; k++) d[k] = h.air.kg[k][p];
@@ -437,7 +464,7 @@ public final class Halls {
                 d[Draft.KINDS + 1] = h.air.energy[p];
                 d[Draft.KINDS + 2] = h.wall[p];
                 d[Draft.KINDS + 3] = h.by;
-                l.add(new Air(first[p], h.size[p], d));
+                l.add(new Air(h.first[p], h.size[p], d));
             }
         }
         return l;
@@ -445,10 +472,9 @@ public final class Halls {
 
     /** What a save had of the pieces that are found again by their first place. */
     private void wakes(Hall h) {
-        for (int i = h.cells.size() - 1; i >= 0 && !saved.isEmpty(); i--) {
-            Air a = saved.get(h.cells.getLong(i));
-            if (a == null || a.holds.length != NUMBERS) continue;
-            saved.remove(a.first);
+        for (long at : saved.keySet().toLongArray()) {
+            if (!h.piece.containsKey(at)) continue;
+            Air a = saved.remove(at);
             int p = h.piece.get(a.first);
             double k = h.size[p] / (double) a.size;
             for (int j = 0; j < Draft.KINDS; j++) h.air.kg[j][p] = a.holds[j] * k;
@@ -471,7 +497,10 @@ public final class Halls {
             int p = h.piece.get(c);
             Hall was = halls.put(c, h);
             if (was == null) continue;
-            if (!was.gone) drop(was);
+            if (!was.gone) {
+                drop(was);
+                torn.add(was);
+            }
             any = true;
             int o = was.piece.get(c);
             double part = 1. / was.size[o];

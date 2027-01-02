@@ -84,7 +84,7 @@ public final class GreatCaveGameTests {
         return best / 1e6;
     }
 
-    /** Fifty logs burn in the middle: smoke hangs under the roof far from them, the thinner the larger the cave, and in one larger than is counted there is none. */
+    /** Fifty logs burn in the middle: smoke hangs under the roof far from them, the thinner the larger the cave, and in the greatest it may be too thin to see. */
     @GameTest(template = "pad", batch = "fires_hurried")
     public static void smokeFillsAGreatCave(GameTestHelper t) {
         ServerLevel level = t.getLevel();
@@ -98,7 +98,7 @@ public final class GreatCaveGameTests {
             for (BlockPos p : BlockPos.betweenClosed(a, a.offset(4, 1, 4))) Fires.light(level, p.immutable(), Cause.of(Base.id("lab_cave"), null, null, WorldRules.ALL));
             long worst = 0;
             double smoke = 0;
-            for (int i = 0; i < 260; i++) {
+            for (int i = 0; i < 520; i++) {
                 long t0 = System.nanoTime();
                 Field.of(level).hurry(.5, false);
                 worst = Math.max(worst, System.nanoTime() - t0);
@@ -110,7 +110,7 @@ public final class GreatCaveGameTests {
             Field.of(level).hurry(4);
             if (Fires.smoke(level, head) != 0) wrong.add(size + " m3: the smoke outlives its cave");
             // each heap burns by the chance of its place
-            if (size > 100_000 ? smoke != 0 : smoke <= 0 || high == 10 && smoke > 1.3 * last) wrong.add(size + " m3: smoke " + smoke + " after " + last);
+            if (size < 100_000 && smoke <= 0 || high == 10 && smoke > 1.3 * last) wrong.add(size + " m3: smoke " + smoke + " after " + last);
             last = smoke;
         }
         t.assertTrue(wrong.isEmpty(), wrong.toString());

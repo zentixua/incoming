@@ -7,7 +7,6 @@ final class Steckler {
     public static void main(String[] a) {
         int layers = Integer.parseInt(a[0]);
         double loss = Double.parseDouble(a[1]), dt = Double.parseDouble(a[2]);
-        if (a.length > 3) Draft.LEANS = Double.parseDouble(a[3]);
         int good = 0, fair = 0;
         for (double[] r : ROWS) {
             Draft d = new Draft();

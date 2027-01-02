@@ -3,7 +3,7 @@ package ua.zentix.fire.law;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -135,7 +135,7 @@ public final class Fire {
     /** And out of that through the rest of the wall, W/(m² K): a board of 4 cm of .12 W/(m K). */
     private static final double PASSES = 3;
     /** A flame that has just caught has a tenth of a face, and creeps on: shares a second by itself, and by the square of the heat on it over 25 kW/m² (est., by lined rooms). */
-    private static final double CAUGHT = .05, DRIVEN = .005;
+    private static final double CAUGHT = Cell.CAUGHT, DRIVEN = .005;
     /** kg of a block from which on fire does not go through it, and W/m² below which its char gives no flame any more (the cone: 3 to 4 g of gas a m² and second; est. for what stands free). */
     private static final double THICK = 50, LAST = 30e3;
     private static final double LEAST_FROM = 300;
@@ -175,7 +175,7 @@ public final class Fire {
     private final Long2ObjectLinkedOpenHashMap<Cell> cells = new Long2ObjectLinkedOpenHashMap<>();
     /** Those something happens to; a burnt wood costs nothing once it is cold. */
     private final List<Cell> active = new ArrayList<>();
-    private final LongOpenHashSet pools = new LongOpenHashSet();
+    private final LongLinkedOpenHashSet pools = new LongLinkedOpenHashSet();
     private final Halls halls;
     /** Seconds this fire has gone on. */
     private double clock;
@@ -260,20 +260,11 @@ public final class Fire {
     public void acting(IntConsumer by) {
         for (Cell c : active) if (!c.dead) by.accept(c.by);
         for (Halls.Hall h : halls.all) if (h.by >= 0) by.accept(h.by);
-        for (Halls.Air h : halls.saved.values()) if (h.holds()[h.holds().length - 1] >= 0) by.accept((int) h.holds()[h.holds().length - 1]);
+        for (Halls.Air a : halls.saved.values()) if (a.by() >= 0) by.accept(a.by());
     }
 
     public @Nullable Cell at(int x, int y, int z) {
         return cells.get(Place.key(x, y, z));
-    }
-
-    /** Whether any of a cell's sides sees air. */
-    private static boolean open(Place in, Cell c) {
-        for (int[] s : SIDES) {
-            Stuff there = in.at(c.x + s[0], c.y + s[1], c.z + s[2]);
-            if (there != null && !there.shuts) return true;
-        }
-        return false;
     }
 
     /** Heat of the smoke a head at this point is in; 0: the air is good. Any thread, a step under way or not. */
@@ -303,7 +294,8 @@ public final class Fire {
             return;
         }
         c.stage = Cell.Stage.BURNS;
-        c.heat = Math.max(1, c.heat);
+        // what lit it may have given more: that is spent, and its own flame keeps it where it is
+        c.heat = 1;
         c.ember = 1;
         // no room has been looked for beside it yet: this step finds out
         int has = (c.within > 0 || c.faced < 0 ? ROOM : 0) | (c.free > c.within ? YARD : 0);
@@ -358,7 +350,7 @@ public final class Fire {
     /** All of it goes out as the next step begins, a part at a time like the rest of the step; what has charred stays so. */
     public void out() {
         outs = true;
-        // the glow and the gas of its rooms are looked at anew in that step, and are gone
+        // glow is looked at anew in that step, and is gone
         sinceSlow = SLOW;
     }
 
@@ -378,15 +370,6 @@ public final class Fire {
         c.out();
         if (c.stuff == Stuff.POOL) take(c.x, c.y, c.z);
         else tell(c);
-    }
-
-    @Nullable Cell at(long key) {
-        return cells.get(key);
-    }
-
-    /** What takes soot there; null: nothing does. */
-    @Nullable Cell sooted(long key) {
-        return cell(known, Place.x(key), Place.y(key), Place.z(key));
     }
 
     /** Smoke went by. */
@@ -487,8 +470,13 @@ public final class Fire {
         return halls.airs();
     }
 
+    /** A chunk leaves: the air a save gave for rooms not found yet goes with it. */
+    public void left(int chunkX, int chunkZ) {
+        halls.saved.keySet().removeIf((long p) -> Place.x(p) >> 4 == chunkX && Place.z(p) >> 4 == chunkZ);
+    }
+
     public void put(Halls.Air air) {
-        halls.saved.put(air.first(), air);
+        if (air.sound()) halls.saved.put(air.first(), air);
     }
 
     private final Long2DoubleOpenHashMap burners = new Long2DoubleOpenHashMap();
@@ -568,6 +556,8 @@ public final class Fire {
                     out(c);
                 }
                 if (next < count) return false;
+                // and the air of its rooms with it: what is hot there would light them again
+                halls.clear();
                 outs = false;
                 start(Work.TOUCH);
             }
@@ -1021,16 +1011,9 @@ public final class Fire {
             double alight = (c.cover > 0 ? c.within : 0) + (c.outer > 0 ? yards : 0), most = Math.max(c.cover > 0 ? gives(c, f, OWN, c.on, 1) : 0, c.outer > 0 ? gives(c, f, OWN, outer, 1) : 0);
             c.air = alight > 0 ? Math.clamp(((c.outer > 0 ? yards : 0) + c.breathes) / alight, 0, 1) : 0;
             c.charred = Math.max(c.charred, .55 + .45 * Cell.rise(1, .35, c.fuel));
-            c.heat = Math.max(1, c.heat);
+            c.heat = 1;
             if (c.fuel <= 0 || f.chars < NEVER && Math.max(c.cover, c.outer) >= 1 && c.air > .5 && most < (f.kg >= THICK ? LAST : .7 * LAST)) {
-                if (chance(c, 2) < c.stuff.stays) {
-                    c.stage = Cell.Stage.BURNT;
-                    c.charred = 1;
-                    c.near = null;
-                } else {
-                    go(c);
-                    if (c.stuff != Stuff.LEAVES && c.stuff != Stuff.GRASS) fall(c);
-                }
+                spent(c);
             } else if (c.wet >= .7) {
                 // put out: what is left of it still holds, and can burn again when it is dry
                 c.stage = Cell.Stage.WHOLE;
@@ -1048,8 +1031,15 @@ public final class Fire {
             return;
         }
         net += c.glows / dt;
-        c.fuel -= c.glows / (f.kg > 0 ? f.kg * f.joules : 1);
-        c.glows = 0;
+        if (c.glows > 0) {
+            // nothing new lights by a glow: the day takes of it as well
+            c.fuel -= c.glows * pace(c) / (f.kg * f.joules);
+            c.glows = 0;
+            if (c.fuel <= 0) {
+                spent(c);
+                return;
+            }
+        }
         c.spent = c.breathes = 0;
         c.ember = Math.max(0, c.ember - dt * (.007 + .004 * chance(c, 3)));
         if (c.stuff != Stuff.GLASS) {
@@ -1122,7 +1112,7 @@ public final class Fire {
     private void find() {
         halls.clock = clock;
         halls.begin();
-        for (Halls.Hall h : List.copyOf(halls.all)) if (!h.gone && clock - h.found >= REREAD && !halls.holds(h)) halls.anew(h);
+        for (Halls.Hall h : List.copyOf(halls.all)) if (!h.gone && clock - h.found >= REREAD * Math.max(1, h.cells.size() / (double) Halls.LARGE) && !halls.holds(h)) halls.anew(h);
         for (var e : burners.long2DoubleEntrySet()) {
             // it touches what stands beside and over it, as a block that burns does
             int x = Place.x(e.getLongKey()), y = Place.y(e.getLongKey()), z = Place.z(e.getLongKey());
@@ -1145,6 +1135,7 @@ public final class Fire {
         for (long p : halls.saved.keySet().toLongArray()) {
             if (place.ready(Place.x(p), Place.z(p)) && halls.seek(p) == null) halls.saved.remove(p);
         }
+        halls.mend();
         halls.sweep();
     }
 
@@ -1449,6 +1440,18 @@ public final class Fire {
         }
     }
 
+    /** It has burnt out: it stays as char, or is gone. */
+    private void spent(Cell c) {
+        if (chance(c, 2) < c.stuff.stays) {
+            c.stage = Cell.Stage.BURNT;
+            c.charred = 1;
+            c.near = null;
+        } else {
+            go(c);
+            if (c.stuff != Stuff.LEAVES && c.stuff != Stuff.GRASS) fall(c);
+        }
+    }
+
     private void go(Cell c) {
         changes.at(c.x, c.y, c.z);
         if (!c.stuff.fuel()) opens.at(c.x, c.y, c.z);
@@ -1472,10 +1475,6 @@ public final class Fire {
         // it lies there in a heap, not on a corner
         if (o.stage == Cell.Stage.BURNS && o.cover > 0) o.cover = Math.max(o.cover, .7);
         if (o.stage == Cell.Stage.BURNS && o.outer > 0) o.outer = Math.max(o.outer, .7);
-    }
-
-    boolean spreads(int by) {
-        return told.spreads(by);
     }
 
     /** What sap leaves of the heat: dry leaves flare up, wet ones hardly catch. */
