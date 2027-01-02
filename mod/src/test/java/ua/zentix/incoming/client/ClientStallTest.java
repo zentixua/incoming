@@ -119,22 +119,36 @@ class ClientStallTest {
         assertEquals(0, p.lost.dropped(), "what the server did not run is forgotten");
     }
 
-    /** Random play: steady frames, stalls of any length, jitter, a server that skips or not. The packets alone would say the same. */
+    /**
+     * Random play: steady frames, stalls of any length, jitter, a server that skips or not. The effects end no farther behind the
+     * server than a rule told of every packet would leave them, often nearer: that one forgot the dropped ticks when the first packet of
+     * the queue was older than the level, though the next ones confirmed them. Ahead of it they are by the ticks vanilla catches up after
+     * each stall at most, as before.
+     */
     @Test
     void theLevelsTimeTellsWhatThePacketsWould() {
+        int nearer = 0;
         for (int seed = 0; seed < 300; seed++) {
             Random r = new Random(seed);
             Play p = new Play();
             p.latency = 20 + r.nextInt(150);
             p.jitter = r.nextInt(20);
             if (r.nextBoolean()) p.skipBehind = 2000;
+            int stalls = 0;
             for (int n = 0; n < 12; n++) {
                 p.play(1 + r.nextInt(4), 8 + r.nextInt(60));
-                if (r.nextInt(3) == 0) p.frame(200 + r.nextInt(20_000));
+                if (r.nextInt(3) == 0) {
+                    p.frame(200 + r.nextInt(20_000));
+                    stalls++;
+                }
+                long off = p.server - p.effects, toldOff = off + p.moved - p.toldMoved;
+                String how = "seed " + seed + ": " + off + " ticks behind, by the packets " + toldOff;
+                assertTrue(off <= Math.max(toldOff, 0) + 3, how);
+                assertTrue(off >= -(ClientStall.CATCH_UP * stalls + 3), how);
+                if (off + 3 < toldOff) nearer++;
             }
-            p.play(4, 16);
-            assertEquals(p.toldMoved, p.moved, 2, "seed " + seed);
         }
+        assertTrue(nearer > 0);
     }
 
     /** Dropped ticks that no packet ever confirmed do not wait for a later jitter of the server's time. */

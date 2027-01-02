@@ -72,7 +72,7 @@ ONLY = {
                                "client/sound/SoundFilters$Spr", "compat/DynamicLights"}),
     "asks whether a key is down": (re.compile(r"com/mojang/blaze3d/platform/InputConstants\.isKeyDown$"), {"client/screen/NuclearReviewScreen"}),
     "stands in the network pipeline": (re.compile(r"io/netty/channel/ChannelPipeline\.(add|replace)"), {"compat/ReplayMaterialDelivery"}),
-    "asks Java's management interface": (re.compile(r"java/lang/management/ManagementFactory\\."),
+    "asks Java's management interface": (re.compile(r"java/lang/management/ManagementFactory\."),
                                          {"nuclear/world/HeapWatch", "nuclear/world/RuinWorkers", "work/ChunkLoadPace"}),
 }
 KINDS = (".class", ".json", ".png", ".ogg", ".obj", ".mtl", ".fsh", ".vsh", ".glsl", ".txt", ".toml", ".cfg", ".MF")
