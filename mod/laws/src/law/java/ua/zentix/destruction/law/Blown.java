@@ -362,7 +362,7 @@ public final class Blown {
                 int x = f.x + d * D[f.way][0], y = f.y + d * D[f.way][1], z = f.z + d * D[f.way][2];
                 if (!solid(x, y, z)) continue;
                 int q = s.at(x, y, z);
-                if (q >= 0 && !s.ground[q]) { int o = 6 * q + (f.way ^ 1); hit[q] = true; landed = false; struck[o] += Math.rint(f.blow); hits[o] = Math.max(hits[o], Math.rint(f.peak)); }
+                if (q >= 0 && !s.ground[q]) { int o = 6 * q + (f.way ^ 1); hit[q] = true; landed = false; if (wash != null) wash.struck(o); struck[o] += Math.rint(f.blow); hits[o] = Math.max(hits[o], Math.rint(f.peak)); }
                 ends = true;
                 break;
             }
@@ -377,7 +377,6 @@ public final class Blown {
     private static final double FALLS = Math.sqrt(2 / 9.81);
     /** A wall gives way to that side at that speed, m/s. */
     void gives(int i, int k, double speed) { pace[i] = gives[i] ? Math.max(pace[i], speed) : speed; gives[i] = true; flew[i] |= 1 << k; }
-    boolean struck(int i) { return hit[i]; }
     /** N s that something has brought to that face since it was last asked. */
     double thrown(int o) { double v = struck[o]; if (v > 0) { struck[o] = hits[o] = 0; } return v; }
     /** Whether the push has taken that block. */

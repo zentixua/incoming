@@ -1,0 +1,32 @@
+nine storeys of panels 12 kPa 1.0 s 0: lost  215 (panes 215 roof 0 fell 0) end 0.513, loop 207 ms all 238
+nine storeys of panels 12 kPa 1.0 s 1: lost  215 (panes 215 roof 0 fell 0) end 0.571, loop 237 ms all 270
+nine storeys of panels 35 kPa 0.9 s 0: lost  215 (panes 215 roof 0 fell 0) end 0.485, loop 208 ms all 237
+nine storeys of panels 35 kPa 0.9 s 1: lost  215 (panes 215 roof 0 fell 0) end 0.539, loop 256 ms all 287
+nine storeys of panels 35 kPa 3.0 s 0: lost  215 (panes 215 roof 0 fell 0) end 0.485, loop 202 ms all 231
+nine storeys of panels 35 kPa 3.0 s 1: lost  215 (panes 215 roof 0 fell 0) end 0.540, loop 259 ms all 288
+nine storeys of panels 70 kPa 0.7 s 0: lost  215 (panes 215 roof 0 fell 0) end 0.455, loop 236 ms all 274
+nine storeys of panels 70 kPa 0.7 s 1: lost  215 (panes 215 roof 0 fell 0) end 0.504, loop 274 ms all 310
+nine storeys on posts  12 kPa 1.0 s 0: lost  252 (panes 252 roof 0 fell 0) end 0.512, loop 176 ms all 208
+nine storeys on posts  12 kPa 1.0 s 1: lost  252 (panes 252 roof 0 fell 0) end 0.570, loop 230 ms all 257
+nine storeys on posts  35 kPa 0.9 s 0: lost 1610 (panes 252 roof 80 fell 1254) end 0.583, loop 294 ms all 776
+nine storeys on posts  35 kPa 0.9 s 1: lost  274 (panes 252 roof 0 fell 0) end 0.570, loop 312 ms all 358
+nine storeys on posts  35 kPa 3.0 s 0: lost 1610 (panes 252 roof 80 fell 1250) end 0.537, loop 277 ms all 753
+nine storeys on posts  35 kPa 3.0 s 1: lost  280 (panes 252 roof 0 fell 0) end 0.570, loop 296 ms all 327
+nine storeys on posts  70 kPa 0.7 s 0: lost 1624 (panes 252 roof 80 fell 885) end 0.826, loop 538 ms all 887
+nine storeys on posts  70 kPa 0.7 s 1: lost 1669 (panes 252 roof 72 fell 1183) end 0.578, loop 398 ms all 862
+five storeys of brick  12 kPa 1.0 s 0: lost   79 (panes 79 roof 0 fell 0) end 0.516, loop 89 ms all 103
+five storeys of brick  12 kPa 1.0 s 1: lost   79 (panes 79 roof 0 fell 0) end 0.565, loop 100 ms all 115
+five storeys of brick  35 kPa 0.9 s 0: lost   79 (panes 79 roof 0 fell 0) end 0.477, loop 89 ms all 103
+five storeys of brick  35 kPa 0.9 s 1: lost   79 (panes 79 roof 0 fell 0) end 0.534, loop 113 ms all 127
+five storeys of brick  35 kPa 3.0 s 0: lost   79 (panes 79 roof 0 fell 0) end 0.477, loop 100 ms all 115
+five storeys of brick  35 kPa 3.0 s 1: lost   79 (panes 79 roof 0 fell 0) end 0.533, loop 113 ms all 128
+five storeys of brick  70 kPa 0.7 s 0: lost  236 (panes 79 roof 0 fell 0) end 0.664, loop 214 ms all 228
+five storeys of brick  70 kPa 0.7 s 1: lost  121 (panes 79 roof 0 fell 0) end 0.528, loop 136 ms all 153
+wood                   12 kPa 1.0 s 0: lost   91 (panes 24 roof 30 fell 18) end 0.870, loop 42 ms all 61
+wood                   12 kPa 1.0 s 1: lost   62 (panes 24 roof 22 fell 1) end 0.651, loop 31 ms all 49
+wood                   35 kPa 0.9 s 0: lost  830 (panes 24 roof 187 fell 23) end 1.248, loop 100 ms all 150
+wood                   35 kPa 0.9 s 1: lost  854 (panes 24 roof 187 fell 141) end 1.369, loop 108 ms all 161
+wood                   35 kPa 3.0 s 0: lost  851 (panes 24 roof 187 fell 35) end 1.026, loop 88 ms all 138
+wood                   35 kPa 3.0 s 1: lost  854 (panes 24 roof 187 fell 97) end 1.278, loop 110 ms all 159
+wood                   70 kPa 0.7 s 0: lost  852 (panes 24 roof 187 fell 78) end 0.875, loop 76 ms all 128
+wood                   70 kPa 0.7 s 1: lost  854 (panes 24 roof 187 fell 21) end 0.950, loop 82 ms all 116

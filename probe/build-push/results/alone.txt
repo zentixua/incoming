@@ -1,0 +1,15 @@
+five storeys of brick   19 kg | z4   15   37 210/1058ms | z5   17   38 115/308ms | z6   17   37 108/219ms | z8   18   36 105/254ms | z11   15   27  51/113ms
+wood                   19 kg | z4   13   61  13/ 94ms | z5    8    8   7/ 22ms | z6    4    4   8/ 23ms | z8    4    4   7/ 19ms | z11    4    4   7/ 19ms
+brick                  19 kg | z4   10   12   8/ 21ms | z5    8    8   6/ 20ms | z6    4    4   6/ 23ms | z8    4    4   7/ 19ms | z11    4    4   7/ 19ms
+masonry                19 kg | z4   10   12   7/ 21ms | z5    8    8   7/ 19ms | z6    4    4   6/ 23ms | z8    4    4   7/ 20ms | z11    4    4   6/ 19ms
+cabin of boards        19 kg | z4    3    5   2/  7ms | z5    2    2   2/  6ms | z6    2    0   2/  5ms | z8    0    0   2/  5ms | z11    0    0   2/  5ms
+five storeys of brick  180 kg | z4   39   53  24/132ms | z5   39   44  26/117ms | z6   39   40  24/115ms | z8   39   39  24/115ms | z11   39   39  23/118ms
+wood                  180 kg | z4   84   77   7/ 80ms | z5   71   24   9/ 26ms | z6   48   24   8/ 27ms | z8   19   11   6/ 20ms | z11    8    4   7/ 15ms
+brick                 180 kg | z4   20   20   4/ 19ms | z5   20   20   4/ 20ms | z6   20   20   5/ 19ms | z8   19   11   4/ 16ms | z11    8    4   4/ 16ms
+masonry               180 kg | z4   20   20   5/ 18ms | z5   20   20   5/ 20ms | z6   20   20   5/ 19ms | z8   19   11   4/ 16ms | z11    8    4   4/ 16ms
+cabin of boards       180 kg | z4    7    6   1/  6ms | z5    4    4   1/  4ms | z6    4    4   1/  4ms | z8    4    3   1/  4ms | z11    0    0   1/  5ms
+five storeys of brick  900 kg | z4   40   77  23/127ms | z5   39   74  23/140ms | z6   70   58  24/112ms | z8   67   40  24/107ms | z11   60   39  22/ 95ms
+wood                  900 kg | z4  146  101   7/ 51ms | z5  101   77   6/ 79ms | z6   86   56   7/ 68ms | z8   54   22   5/ 20ms | z11   12    4   4/ 16ms
+brick                 900 kg | z4   24   24   5/ 19ms | z5   20   24   5/ 19ms | z6   24   24   5/ 19ms | z8   24   22   4/ 21ms | z11   12    4   5/ 18ms
+masonry               900 kg | z4   37   30   5/ 23ms | z5   20   24   4/ 18ms | z6   24   24   4/ 19ms | z8   24   22   4/ 20ms | z11   12    4   4/ 16ms
+cabin of boards       900 kg | z4   16    6   1/  5ms | z5    7    4   1/  5ms | z6    5    4   1/  4ms | z8    4    4   1/  4ms | z11    4    0   1/  4ms

@@ -46,7 +46,7 @@ final class Wash implements Air.Wave {
     boolean comes(Blown b, int[] lo, int[] hi) {
         this.b = b;
         int n = b.s.n;
-        speed = new double[6 * n]; way = new double[6 * n]; asleep = new byte[n];
+        speed = new double[6 * n]; way = new double[6 * n]; bears = new double[6 * n];
         double cx = (lo[0] + hi[0]) / 2. - charge[0], cy = hi[1] / 2. - charge[1], cz = (lo[2] + hi[2]) / 2. - charge[2], flat = Math.sqrt(cx * cx + cz * cz), l = Math.sqrt(cx * cx + cz * cz + cy * cy);
         // a burst near the ground comes along it
         to = new double[]{cx / l, cy / l, cz / l};
@@ -127,42 +127,44 @@ final class Wash implements Air.Wave {
     // ---- a wall: how quick its middle goes that way, m/s, and how far it has gone. The law of Break, followed in time: pushed on by what presses, held back by what it bears, and lost when it has gone as far as it can. Of one triangle of a push
     // that is Break's own sum; and a blow with a long wind after it, a push that turns, a neighbour that goes meanwhile need no other
     private double[] speed, way;
-    /** 1: no push of this wave can move it on any side; 2: one may. */
-    private byte[] asleep;
-    /** The greatest that has pressed on any face is under this, Pa. */
-    private double bound;
+    /** {@link Break.Plate#least} of each face that has been asked for its plate; 0: not yet. */
+    private double[] bears;
+    /** In the order of the list, for plain loops: what has to press more than so much on a face to move it, nothing if it moves; how much more that is now; the most that pressed it since it was last looked at. */
+    private double[] least, over, lately;
+    /** Faces something was thrown at in this step. */
+    private int[] struck = new int[16];
+    private int many;
 
-    private boolean sleeps(int i) {
-        if (asleep[i] != 0) return asleep[i] == 1;
-        asleep[i] = 1;
-        for (int o = 6 * i; o < 6 * i + 6; o++) if (b.node[o] != -2 && plate(o).least <= bound) asleep[i] = 2;
-        return asleep[i] == 1;
-    }
-    private Break.Plate plate(int o) { Break.Plate p = b.plates[o]; if (p == null) { int i = o / 6; p = b.plates[o] = Break.plate(b.t, b.s.x[i], b.s.y[i], b.s.z[i], o % 6 ^ 1); } return p; }
+    private Break.Plate plate(int o) { Break.Plate p = b.plates[o]; if (p == null) { int i = o / 6; p = b.plates[o] = Break.plate(b.t, b.s.x[i], b.s.y[i], b.s.z[i], o % 6 ^ 1); bears[o] = p.least; } return p; }
+    void struck(int o) { if (many == struck.length) struck = Arrays.copyOf(struck, 2 * many); struck[many++] = o; }
 
     void moves(double h) {
-        if (on == null) { on = new double[2][b.s.n]; all = new double[2][b.s.n]; peakOn = new double[2][b.s.n]; blowOn = new double[2][b.s.n]; allOn = new double[2][b.s.n]; mean = new double[2][b.s.n]; late = new double[2][b.s.n]; lately = new double[6 * b.s.n]; }
-        double most = 0;
-        for (int q = 0; q < b.looks; q++) most = Math.max(most, b.net[q]);
-        if (most > bound) { bound = 1.25 * most; for (int i = 0; i < asleep.length; i++) if (asleep[i] == 1) asleep[i] = 0; }
-        for (int w = 0; w < b.walls; w++) {
-            int from = b.wall[w], i = b.list[from] / 6;
-            if (sleeps(i) && !b.struck(i) || b.gone(i)) continue;
-            int to = b.wall[w + 1];
-            for (int q = from; q < to; q++) {
-                int o = b.list[q];
-                double p = b.net[q], thrown = b.thrown(o);
-                lately[o] = Math.max(lately[o], p);
-                Break.Plate m = plate(o);
-                if (speed[o] == 0 && thrown == 0 && p <= m.least) continue;
-                double holds = m.holds(Math.max(1, b.top[q]), b.got[q]), v = Math.max(0, speed[o] + ((p - holds) * h + thrown) / m.moving());
-                way[o] += .5 * (speed[o] + v) * h;
-                speed[o] = v;
-                if (v > 0 && way[o] >= m.lost()) { b.gives(i, o % 6, Break.Plate.leaves(v)); listed = false; }
-            }
+        if (on == null) { int n = b.s.n; on = new double[2][n]; all = new double[2][n]; peakOn = new double[2][n]; blowOn = new double[2][n]; allOn = new double[2][n]; mean = new double[2][n]; late = new double[2][n]; least = new double[6 * n]; over = new double[6 * n]; lately = new double[6 * n]; }
+        if (!listed) lists();
+        for (int k = 0; k < many; k++) {
+            int o = struck[k], q = Arrays.binarySearch(b.list, 0, b.looks, o);
+            double thrown = b.thrown(o);
+            if (q < 0 || b.gone(o / 6) || thrown == 0) continue;
+            speed[o] += thrown / plate(o).moving();
+            least[q] = -Double.MAX_VALUE;
+        }
+        many = 0;
+        overs(b.looks, b.net, least, over, lately);
+        int given = -1;
+        for (int q = 0; q < b.looks; q++) {
+            if (!(over[q] > 0)) continue;
+            int o = b.list[q], i = o / 6;
+            if (b.gone(i) && i != given) continue;
+            Break.Plate m = plate(o);
+            double holds = m.holds(Math.max(1, b.top[q]), b.got[q]), v = Math.max(0, speed[o] + (b.net[q] - holds) * h / m.moving());
+            way[o] += .5 * (speed[o] + v) * h;
+            speed[o] = v;
+            least[q] = v > 0 ? -Double.MAX_VALUE : m.least;
+            if (v > 0 && way[o] >= m.lost()) { b.gives(i, o % 6, Break.Plate.leaves(v)); given = i; leaves(i); }
         }
         loads(h);
     }
+    private static void overs(int n, double[] net, double[] least, double[] over, double[] lately) { for (int q = 0; q < n; q++) { over[q] = net[q] - least[q]; lately[q] = Math.max(lately[q], net[q]); } }
 
     /**
      * Walls have gone: a push of seconds outlasts that, so who was held by them is held from now on as he stands now, and has gone as far of his way as he had. {@link Break} looks along the lines of a plate through the block, and as deep as a plate
@@ -172,22 +174,29 @@ final class Wash implements Air.Wave {
         listed = false;
         this.went = b.now();
         for (int k = 0; k < 2; k++) { System.arraycopy(all[k], 0, late[k], 0, all[k].length); lateSum[k] = lateTurn[k] = 0; }
-        java.util.Set<Long> x = new java.util.HashSet<>(), y = new java.util.HashSet<>(), z = new java.util.HashSet<>();
+        int[] lo = b.box;
+        int w = lo[3] - lo[0], t = lo[4] - lo[1], d = lo[5] - lo[2];
+        // by the line along x, along y, along z
+        boolean[] x = new boolean[t * d], y = new boolean[w * d], z = new boolean[w * t];
         for (int j = 0; j < many; j++) {
-            int i = went[j], a = b.s.x[i], c = b.s.y[i], d = b.s.z[i];
+            int i = went[j], p = b.s.x[i] - lo[0], q = b.s.y[i] - lo[1], r = b.s.z[i] - lo[2];
             b.goes(i);
-            for (int e = -Break.DEEP - 1; e <= Break.DEEP + 1; e++) { x.add(key(c + e, d)); x.add(key(c, d + e)); y.add(key(a + e, d)); y.add(key(a, d + e)); z.add(key(a + e, c)); z.add(key(a, c + e)); }
+            for (int e = -Break.DEEP - 1; e <= Break.DEEP + 1; e++) {
+                if (p + e >= 0 && p + e < w) y[(p + e) * d + r] = z[(p + e) * t + q] = true;
+                if (q + e >= 0 && q + e < t) x[(q + e) * d + r] = z[p * t + q + e] = true;
+                if (r + e >= 0 && r + e < d) x[q * d + r + e] = y[p * d + r + e] = true;
+            }
         }
-        for (int i = 0; i < b.s.n; i++) if (!b.gone(i) && (x.contains(key(b.s.y[i], b.s.z[i])) || y.contains(key(b.s.x[i], b.s.z[i])) || z.contains(key(b.s.x[i], b.s.y[i])))) {
-            asleep[i] = 0;
-            for (int o = 6 * i; o < 6 * i + 6; o++) {
+        for (int i = 0; i < b.s.n; i++) if (!b.gone(i) && !b.s.ground[i]) {
+            int p = b.s.x[i] - lo[0], q = b.s.y[i] - lo[1], r = b.s.z[i] - lo[2];
+            if (x[q * d + r] || y[p * d + r] || z[p * t + q]) for (int o = 6 * i; o < 6 * i + 6; o++) {
                 Break.Plate was = b.plates[o];
                 b.plates[o] = null;
+                bears[o] = 0;
                 if (way[o] > 0) way[o] *= plate(o).lost() / was.lost();
             }
         }
     }
-    private static long key(int a, int b) { return (long) a << 32 | b & 0xffffffffL; }
 
     // ---- the building
     private final double[] sums = new double[2], turns = new double[2], greatest = new double[2], farthest = new double[2];
@@ -219,18 +228,26 @@ final class Wash implements Air.Wave {
     /** Along x and along z: the blocks that stand in the air, and by their places in the list the faces before and behind each; where there is none, the place past the last, which nothing presses on. */
     private final int[][] of = new int[2][], ahead = new int[2][], behind = new int[2][];
     private boolean listed;
+    /** Of a block: its place in these, or -1. */
+    private final int[][] place = new int[2][];
+    /** A block that gives way takes what presses on it along, and hands the building no more of it. */
+    private void leaves(int i) { for (int k = 0; k < 2; k++) { int j = place[k][i]; if (j >= 0) { ahead[k][j] = behind[k][j] = b.looks; on[k][i] = 0; } } }
     private void lists() {
         listed = true;
-        int n = b.s.n;
+        for (int q = 0; q < b.looks; q++) { int o = b.list[q]; least[q] = speed[o] > 0 ? -Double.MAX_VALUE : bears[o] > 0 ? bears[o] : plate(o).least; }
+        looks();
         for (int k = 0; k < 2; k++) {
             int c = 0, up = 4 * k;
             int[] i1 = new int[b.walls], a = new int[b.walls], z = new int[b.walls];
             Arrays.fill(on[k], 0);
+            if (place[k] == null) place[k] = new int[b.s.n];
+            Arrays.fill(place[k], -1);
             for (int w = 0; w < b.walls; w++) {
                 int i = b.list[b.wall[w]] / 6, p = b.looks, q = b.looks;
                 if (b.gone(i)) continue;
                 for (int j = b.wall[w]; j < b.wall[w + 1]; j++) { int f = b.list[j] - 6 * i; if (f == up) q = j; else if (f == up + 1) p = j; }
                 if (p == q) continue;
+                place[k][i] = c;
                 i1[c] = i; a[c] = p; z[c++] = q;
             }
             of[k] = Arrays.copyOf(i1, c); ahead[k] = Arrays.copyOf(a, c); behind[k] = Arrays.copyOf(z, c);
@@ -273,8 +290,7 @@ final class Wash implements Air.Wave {
 
     // ---- the end
     private double since, crossing;
-    /** The most that pressed each face since it was last looked at; the sum of what pressed on the building. */
-    private double[] lately;
+    /** The sum of what pressed on the building since it was last looked at. */
     private double[][] mean;
     private static final double LOOK = .03, MOST = 4;
 
@@ -289,7 +305,7 @@ final class Wash implements Air.Wave {
         if (since < LOOK) return false;
         double l = Math.E * curve.push(rNear) / curve.peak(rNear), u = (t - tNear) / l, left = u >= 1 ? 0 : l * rest(u) / Air.course(u);
         boolean goes = false;
-        for (int i = 0; i < b.s.n && !goes; i++) if (!b.gone(i) && asleep[i] == 2) for (int o = 6 * i; o < 6 * i + 6 && !goes; o++) goes = b.node[o] != -2 && goes(o, left);
+        for (int q = 0; q < b.looks && !goes; q++) goes = !b.gone(b.list[q] / 6) && goes(b.list[q], lately[q], left);
         if (!goes || t - begins > MOST) {
             for (int k = 0; k < 2; k++) {
                 double f = 0;
@@ -300,14 +316,14 @@ final class Wash implements Air.Wave {
             }
             return true;
         }
-        Arrays.fill(lately, 0);
-        for (double[] m : mean) Arrays.fill(m, 0);
-        since = 0;
+        looks();
         return false;
     }
+    /** From now on anew. */
+    private void looks() { Arrays.fill(lately, 0); for (double[] m : mean) Arrays.fill(m, 0); since = 0; }
     /** Whether what pressed it at most lately would still take it, dying away with so much to come. */
-    private boolean goes(int o, double left) {
-        double p = lately[o], v = speed[o], x = way[o];
+    private boolean goes(int o, double p, double left) {
+        double v = speed[o], x = way[o];
         if (v == 0 && p < 300) return false;
         Break.Plate m = plate(o);
         double holds = m.least, lost = m.lost(), last = 2 * left, h = Math.max(.002, last / 64);
