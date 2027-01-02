@@ -25,16 +25,16 @@ The recordings and how `tools/build_sounds.py` builds them: Incoming's own, and 
   a nuclear flash are `"preload": true` (else first use decodes at start), impact from the first sample; what a nuke sounds with after its flash is long
   (30 MB decoded) and is decoded when a strike is announced (`NukeSounds.COMING`).
 - Motor loops and starts: EBU R128 1.5 dB under their ceiling (`MOTOR_LUFS`, build events `MOTOR`; MLRS rail exit 2 dB lower,
-  separation pop and catapult at reference: never louder than `REF` where a player can stand). Crushed loops play
-  louder than explosions.
+  separation pop and catapult at reference: never louder than `REF` where a player can stand).
+- Only far files and `missile_whistle` carry air of their own; the game adds the path's (all of it for a launch: `ClientSounds.launch`), and both
+  dulled near SAM launches (`SoundAssetsTest.launchesCarryNoAirOfTheirOwn`).
 - Loops are steady stationary-engine recordings, not flybys (Doppler jumps back every loop) nor stitched short
   segments (they wobble). `engine()` checks steadiness (momentary loudness std ≤ 1 dB); without a steady recording use noise
-  with the recordings' mean spectrum (`noise_loop`).
+  with the recordings' mean spectrum (`noise_loop`), a near exhaust's with its tearing (`tear`).
 - Native speed: the build rejects `speed()` shifts beyond `SHIFT_MAX` (±25 %) without a `why` (Sachs for explosions, or
   "not physical"); nuclear sections (`NATIVE`: `sirens`, `nuke`, `after`) allow none, and their client pitches stay
   within ±25 % (`NukeTonesTest`): nuclear scale comes from the laws (`BlastPulse`, echo, wind, destruction, storm).
-  Another pitch needs another recording: body and exhaust resonances move with pitch (a Shahed sped up to blade pitch
-  sounded like flies). The Shahed loop is a powered paraglider (single cylinder firing at the MD-550 shaft frequency);
+  Another pitch needs another recording: body and exhaust resonances move with pitch. The Shahed loop is a powered paraglider (single cylinder firing at the MD-550 shaft frequency);
   `SoundAssetsTest` pins its strongest tone to the spec's shaft rate.
 - Perspectives of one explosion share a seed (vanilla picks a weighted `nextInt` variant), so `explosion.near`/`mid`/`far`
   have equal variant counts (`SoundAssetsTest`).
@@ -68,14 +68,13 @@ The recordings and how `tools/build_sounds.py` builds them: Incoming's own, and 
 
 ## Builds
 - Committed files are not bit-reproducible: a rebuild of unchanged code leaves a residual of −12 to −22 dB re the
-  committed file (inputs outside the tree: Freesound downloads, library versions). `EXTERNAL` media are pinned by
+  committed file. `EXTERNAL` media are pinned by
   SHA-256; Freesound files are not. A section build rewrites every file of the section: commit the files your change
   targets and `git checkout` the rest with their `Spectra` lines.
 - Synthesis draws from its section's generator in call order (`syn.rng`): adding or removing a call changes every later
-  take in that section; a new take must pass `SoundAssetsTest` (`bomb.drill` measured −14.3 LUFS circular in a fresh
-  take against −13.5 ± 0.5).
-- Without Freesound (cloud): `uv run tools/build_sounds.py --alone <sections>` builds only those sections, keeping other
-  `sounds.json` events and credits; a section may use recordings already in SOUND-CREDITS.md (previews need no login).
+  take in that section; a new take must pass `SoundAssetsTest`.
+- Without Freesound (cloud): `uv run tools/build_sounds.py --alone --previews <sections>` builds only those, from recordings already in
+  SOUND-CREDITS.md, and keeps the rest; a new recording needs one build without `--alone`.
 
 ## Measuring takes
 - Minecraft → OpenAL Soft → the WAV plays a mono file into stereo ~4 dB below file loudness, for every sound:
