@@ -33,7 +33,7 @@ public final class Together {
     private final List<int[]> opened = new ArrayList<>();
     /** s since the air was last looked at; till it has to be. */
     private double since, looked, now;
-    private boolean over;
+    private volatile boolean over;
 
     /**
      * @param blocks what is a building of the world's, as {@link Blown} has it: ground is below y = 0; none: only the craft are asked
@@ -122,6 +122,8 @@ public final class Together {
         return over;
     }
     private static final double BURNS = Blown.BURNS;
+    /** For another thread while {@link #on} goes on, if there is one free: works what the gas does in the open before it is asked for. Nothing hangs on it but time. */
+    public void ahead() { Blown.Bare b = open; if (b != null) while (!over && b.ahead()) Thread.onSpinWait(); }
     public double now() { return now; }
 
     /** What the world's building lost; by time. */
@@ -358,9 +360,9 @@ public final class Together {
             int l = 0;
             while (l < one.c[1] && one.at(one.c[0], l, one.c[2]).natural()) l++;
             lift = l;
-            // so high that the ground sends nothing back it is as if it were at that height
+            // what the ground sends back from farther off than the gas is worked comes late and weak: it is as if it were that high
             int y = Math.max(0, (int) Math.floor(begins[1]) - Together.this.lift), wide = (int) Math.ceil(5 * Math.cbrt(kg)) + 1;
-            high = Math.min(y, 2 * wide);
+            high = Math.min(y, wide);
             of = open == null ? open = Blown.Bare.of(kg, high, 1) : open;
         }
         /** From the charge; over the ground, as Blown counts. */

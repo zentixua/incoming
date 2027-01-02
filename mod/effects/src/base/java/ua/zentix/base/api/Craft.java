@@ -170,6 +170,16 @@ public final class Craft {
         }
     }
 
+    /** Whether its mod still has it: one whose last block has gone is no more. */
+    public static boolean there(SubLevelAccess sub) {
+        try {
+            return !Body.removed(sub);
+        } catch (RuntimeException | LinkageError e) {
+            fail(e);
+            return false;
+        }
+    }
+
     /** What a craft's frame is at a moment: a point of it, where that lies in the world, its axes there (columns), m/s of that point, rad/s. */
     public record Pose(Vec3 point, Vec3 at, double[] axes, Vec3 speed, Vec3 spin) {
         /** Where a point of the craft lies, {@code ahead} s later if it goes on as it does, its turning left out. */
@@ -282,6 +292,10 @@ public final class Craft {
         static BoundingBox cells(SubLevelAccess sub) {
             if (!(sub instanceof dev.ryanhcode.sable.sublevel.SubLevel craft)) return null;
             return box(craft.getPlot().getBoundingBox());
+        }
+
+        static boolean removed(SubLevelAccess sub) {
+            return sub instanceof dev.ryanhcode.sable.sublevel.SubLevel craft && craft.isRemoved();
         }
 
         static void push(SubLevelAccess sub, Vec3 plot, Vec3 speed) {

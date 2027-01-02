@@ -101,6 +101,10 @@ final class Aboard {
                 for (int i = 0; i < o.mass.length; i++) o.mass[i] = Matter.of(o.hull.window.at(blocks.get(i)[0], blocks.get(i)[1], blocks.get(i)[2])).mass();
                 o.blocks = blocks;
             }
+            WorkBudget.background("craft", () -> {
+                t.ahead();
+                return null;
+            });
             boolean over = false;
             long told = System.nanoTime();
             while (!over) {
@@ -183,6 +187,7 @@ final class Aboard {
                 o.parts.add(new Part(s, id, there, away, Craft.pose(level, s, middle(box))));
             }
         }
+        o.parts.removeIf(p -> !Craft.there(p.sub));
         for (Part p : o.parts) p.pose = Craft.pose(level, p.sub, p.pose.point());
     }
     private static final double TICK = .05;

@@ -69,6 +69,7 @@ public final class CraftGameTests {
         BlockPos c = new BlockPos(1000 + place * 400, 200, 3000);
         for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) level.setChunkForced((c.getX() >> 4) + x, (c.getZ() >> 4) + z, true);
         int[] t = {0};
+        long[] at0 = {0};
         List<String> told = new ArrayList<>();
         test.startSequence().thenWaitUntil(() -> test.assertTrue(level.isPositionEntityTicking(c), "the place is loading")).thenIdle(5).thenExecute(() -> {
             ship(level, c);
@@ -84,10 +85,11 @@ public final class CraftGameTests {
             told.add("was " + planks(level, at)[0]);
             Detonation.of(at, kg, Cause.of(Base.id("lab_craft"), null, null, WorldRules.ALL)).go(level);
             t[0] = 1;
+            at0[0] = System.nanoTime();
         }).thenExecuteFor(60, () -> {
             int[] n = planks(level, Vec3.atCenterOf(c));
             String now = n[0] + " in " + n[1];
-            if (told.size() < 2 || !told.getLast().endsWith(now)) told.add("tick " + t[0] + ": " + now);
+            if (told.size() < 2 || !told.getLast().endsWith(now)) told.add("tick " + t[0] + ", " + (System.nanoTime() - at0[0]) / 1_000_000 + " ms: " + now);
             t[0]++;
         }).thenExecute(() -> {
             System.out.println("LAB craft " + name + ": " + String.join("; ", told));
