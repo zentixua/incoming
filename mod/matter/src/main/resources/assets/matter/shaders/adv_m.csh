@@ -293,6 +293,9 @@ void main() {
             if (DONE.x + DONE.y + DONE.z == 2) {
                 q1.w -= DT * LAW.y * .5 * (texelFetch(U, base + c, 0).y + texelFetch(U, base + c + ivec3(0, 1, 0), 0).y);
                 q1.w *= exp(-DT * LAW.z * abs(q1.w));
+                // Warmth belongs to the air, so air evenly warm stays so in a cell of any shape. What the three axes brought is heat of as much air as their speeds brought (as M counts it); a cell half closed, as over a slab, has twice the speed through its half open sides,
+                // and one that gives way (parted.csh) has more come in than go: both kept the heat of air that is not there. In a shut cavity with rubble on its floor that stirred the air for ever, at 100 m/s and more, from the third second on after it had come to rest.
+                if (roofed(bi)) { ivec3 t = base + c; vec4 u0 = texelFetch(U, t, 0); vec3 u1 = vec3(texelFetch(U, t + ivec3(1, 0, 0), 0).x, texelFetch(U, t + ivec3(0, 1, 0), 0).y, texelFetch(U, t + ivec3(0, 0, 1), 0).z); q1.w /= clamp(1. + u0.w * DT - dot(u1 - u0.xyz, k), .5, 2.); }
 #ifdef SLOW
                 if (AX == 1 && br[bi].thin > 0) { float left = exp(-LONG / LAID.z * float(br[bi].thin) / STEPS); gone.zw = q1.xy * (1. - left); q1.xyz *= left; q2 *= left; }
 #endif
