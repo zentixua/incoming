@@ -118,3 +118,4 @@ Measured against the law of `b94c516` and the cases of #1699 (`751b38c`): 36 of 
 | A1 | All together | 42 of 49, 12 of 15, 28 of 28; the other roads' 110 rows no fewer than now |
 | P1 | 250 houses, wind all day | the first question for all of them within 2 s on three workers; afterwards, below what they are known to bear, under 0.1 ms a tick |
 | P2 | 250 houses in one shake | 2 s on three workers |
+| S3 (added 2 January, before its run) | Tall things in a shake: what swings slower than the ground is pushed less (EN 1998-1, own swing 0.05 H^(3/4) s, weaker as 0.5 s over it) | tower 38 high and chimney 28 high lose a twentieth first between 0.17 and 0.3 g (0.14, 0.13); nothing under 20 high moves; the real cases, the twenty and the 110 as before |
