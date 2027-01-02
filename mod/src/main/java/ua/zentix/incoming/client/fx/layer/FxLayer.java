@@ -16,6 +16,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.client.LeftWorld;
 import ua.zentix.scene.Scene;
 import ua.zentix.scene.view.LateWeather;
 import ua.zentix.scene.view.LodDepth;
@@ -68,6 +69,10 @@ import java.util.stream.Stream;
  * off for it). Glow of fire, fireball, flash and torch — {@link FxBloom}.
  */
 public final class FxLayer {
+    static {
+        LeftWorld.session(FxLayer::reset);
+    }
+
     /** Light map at open sky and the tint correction of its sky share ({@code FxSkyFix}) — per frame. */
     private static final Vector3f SKY_MAP = new Vector3f(), SKY_FIX = new Vector3f();
     private static final FxQuads QUADS = new FxQuads();

@@ -38,6 +38,7 @@ import ua.zentix.base.api.Material;
 import ua.zentix.base.api.WorkBudget;
 import ua.zentix.destruction.DestructionMod;
 import ua.zentix.destruction.api.Destruction;
+import ua.zentix.destruction.api.Support;
 import ua.zentix.destruction.law.Break;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Frame;
@@ -221,7 +222,7 @@ public final class Panes {
         ChunkPos c = s.next();
         CompletableFuture<Glass> glass = c == null ? null : glass(s.level, c.x, c.z);
         if (glass != null) {
-            boolean falls = s.cause.may().breaks() && s.cause.may().falls();
+            boolean falls = s.cause.may().breaks() && s.cause.may().falls(), told = Support.of(s.level) != null;
             // at once behind the look and not in the tick after it: far off a town of hundreds of chunks meets the wave within a second.
             CompletableFuture<Went> broken = glass.thenCompose(g -> WorkBudget.background("glass", () -> breaks(g, s.field, s.began, falls, told)));
             s.looks.add(new Look(c.toLong(), broken));

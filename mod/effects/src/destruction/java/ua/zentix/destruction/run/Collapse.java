@@ -627,8 +627,12 @@ public final class Collapse {
             piece(0, new int[]{b}, new int[1], new int[1], new int[1], new int[]{0}, 1, c, 0, 0, 0, new Quaternionf(), new Vector3f(vx, vy, vz).mul(slow), spin);
             broke = speed * speed / 2 * (1 - slow * slow * (1 - SCUFFED));
         }
-        // what tore it out is heard as the event itself; thrown soil is dust of the crater, which whoever dug it gives
-        if (s.natural() || !struck) broke = 0;
+        torn(b, s, c, crushed, struck ? broke : 0);
+    }
+
+    /** What its breaking gives, J/kg. What tore it out is heard as the event itself; thrown soil is dust of the crater, which whoever dug it gives. */
+    private void torn(int b, Stuff s, Vector3f c, boolean crushed, double broke) {
+        if (s.natural()) broke = 0;
         if (crushed || broke > 0) blows.add(new Blow(c.x, c.y, c.z, b, crushed ? (float) s.mass() * CRUSH : 0, (float) (s.mass() * Math.min(FINEST, broke))));
     }
 
@@ -640,6 +644,14 @@ public final class Collapse {
     /** It was pushed off, m/s. */
     public void fly(int block, float vx, float vy, float vz) {
         thrown(block, stuff[block], fromX[block], fromY[block], fromZ[block], vx, vy, vz, false, true);
+    }
+
+    /** It went to bits as it was sent off, m/s. */
+    public void breaks(int block, float vx, float vy, float vz, boolean crushed) {
+        Stuff s = stuff[block];
+        Vector3f c = new Vector3f(fromX[block] - x0 + .5f, fromY[block] - y0 + .5f, fromZ[block] - z0 + .5f);
+        crumbs.add(new Crumb(block, c.x, c.y, c.z, vx, vy, vz));
+        torn(block, s, c, crushed, Math.max(CRUSH, (vx * vx + vy * vy + vz * vz) / 2));
     }
 
     /** These have lost their hold together: those that touch go as one piece. What has something firm under it and more of them on it was crushed by that. */

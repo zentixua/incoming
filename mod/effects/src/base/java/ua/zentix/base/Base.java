@@ -20,6 +20,7 @@ import ua.zentix.base.inside.Hush;
 import ua.zentix.base.inside.Lanes;
 import ua.zentix.base.inside.Refusals;
 import ua.zentix.base.inside.SeaLevels;
+import ua.zentix.base.inside.Spills;
 import ua.zentix.base.inside.TickTrace;
 
 /**
@@ -47,6 +48,7 @@ public final class Base {
         Cleared.AIR.register(bus);
         Grains.register(bus);
         Hung.register(bus);
+        Spills.register();
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, WorldClock::onServerTick);
         NeoForge.EVENT_BUS.addListener(WorldClock::onServerTickPre);
         NeoForge.EVENT_BUS.addListener(WorldClock::onCommand);

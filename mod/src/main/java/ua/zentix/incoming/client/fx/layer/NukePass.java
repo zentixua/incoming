@@ -23,6 +23,7 @@ import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.system.MemoryUtil;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.client.nuclear.FireStorm;
 import ua.zentix.incoming.client.nuclear.NukeBallSurface;
 import ua.zentix.incoming.client.nuclear.NukeLight;
 import ua.zentix.scene.view.FxViews;
@@ -45,14 +46,14 @@ public final class NukePass {
         public final Matrix4f params = new Matrix4f().zero();
         /** Ground zero from the eye. */
         public final Vector3f at = new Vector3f();
-        /** The map, four floats a cell, {@code side} cells wide; it is uploaded when its source or version changes. */
+        /** The map, {@link FireStorm#CHANNELS} floats a cell, {@code side} cells wide; its flame is uploaded when its source or version changes. */
         @Nullable public float[] map;
         public int side, version;
         @Nullable public Object source;
 
         public void clear() { params.zero(); map = null; source = null; side = 0; }
 
-        boolean on() { return params.m00() > 0 && map != null && side > 0 && map.length >= side * side * 4; }
+        boolean on() { return params.m00() > 0 && map != null && side > 0 && map.length >= side * side * FireStorm.CHANNELS; }
     }
 
     /** One frame's. Colours and lights are linear, a white wall at noon 1, unless said otherwise. */
@@ -359,12 +360,13 @@ public final class NukePass {
             GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_T, GL13.GL_CLAMP_TO_BORDER);
         }
         if (f.source != FIRE_SOURCE[k] || f.version != FIRE_VERSION[k] || f.side != FIRE_SIDE[k]) {
-            int n = f.side * f.side * 4;
+            int n = f.side * f.side;
             if (fires == null || fires.capacity() < n) { if (fires != null) MemoryUtil.memFree(fires); fires = MemoryUtil.memAllocFloat(n); }
-            fires.clear(); fires.put(f.map, 0, n).flip();
+            fires.clear(); for (int i = 0; i < n; i++) fires.put(f.map[i * FireStorm.CHANNELS]); fires.flip();
             GlStateManager._bindTexture(FIRE[k]);
             GlStateManager._pixelStore(GL11.GL_UNPACK_ROW_LENGTH, 0); GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_ROWS, 0); GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_PIXELS, 0);
-            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, f.side, f.side, 0, GL11.GL_RGBA, GL11.GL_FLOAT, fires); GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D);
+            GlStateManager._pixelStore(GL11.GL_UNPACK_ALIGNMENT, 4);
+            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_R16F, f.side, f.side, 0, GL11.GL_RED, GL11.GL_FLOAT, fires); GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D);
             FIRE_SOURCE[k] = f.source; FIRE_VERSION[k] = f.version; FIRE_SIDE[k] = f.side;
         }
         return FIRE_NOW[k] = FIRE[k];

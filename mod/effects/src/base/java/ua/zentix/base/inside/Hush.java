@@ -2,11 +2,15 @@ package ua.zentix.base.inside;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.BlockSnapshot;
@@ -26,12 +30,32 @@ public final class Hush {
     /** The world a question is going round in; set for the length of one call on the server's thread, so nothing of a world is kept. */
     private static @Nullable ServerLevel asking;
 
+    /** A place whose things are in the hand already: what falls out there is another copy of them. Set for the length of one call, as the world is. */
+    private static @Nullable ServerLevel emptying;
+    private static @Nullable AABB emptied;
+
     private Hush() {}
+
+    /** Does the work; nothing falls out at that one place meanwhile. */
+    public static void empty(ServerLevel level, BlockPos at, Runnable work) {
+        ServerLevel outer = emptying;
+        AABB place = emptied;
+        emptying = level;
+        // what a block spills lies in its place, or on it as a lectern's book does
+        emptied = new AABB(at).expandTowards(0, 1e-3, 0);
+        try {
+            work.run();
+        } finally {
+            emptying = outer;
+            emptied = place;
+        }
+    }
 
     public static void register() {
         var bus = NeoForge.EVENT_BUS;
         bus.addListener(EventPriority.HIGHEST, (EntityJoinLevelEvent e) -> {
             if (e.getLevel() == asking && !e.loadedFromDisk()) e.setCanceled(true);
+            if (e.getLevel() == emptying && (e.getEntity() instanceof ItemEntity || e.getEntity() instanceof ExperienceOrb) && emptied.contains(e.getEntity().position())) e.setCanceled(true);
         });
         bus.addListener(EventPriority.HIGHEST, (PlayLevelSoundEvent.AtPosition e) -> {
             if (e.getLevel() == asking) e.setCanceled(true);

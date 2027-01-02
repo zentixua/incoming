@@ -6,6 +6,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import ua.zentix.base.api.Sea;
+import ua.zentix.incoming.client.LeftWorld;
 import ua.zentix.incoming.client.fx.layer.FxLayer;
 import ua.zentix.incoming.client.fx.layer.HeatPass;
 import ua.zentix.incoming.client.fx.layer.FxLights;
@@ -25,6 +26,10 @@ import java.util.Arrays;
  * models render into their own atlas ({@code FarModels}), tiles as quads in the same pass.
  */
 public final class FarRenderer {
+    static {
+        LeftWorld.session(FarRenderer::reset);
+    }
+
     private static final FarSprites SPRITES = new FarSprites();
     /** Dots, lights and models in last frame (scenario line). */
     private static int[] LAST_FRAME = new int[3];

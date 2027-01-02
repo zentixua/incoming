@@ -154,8 +154,8 @@ class FireStormTest {
             FireStorm.fill(g, ticks, null, map);
             int c = g.index()[k];
             double age = (ticks - g.start()[k]) / 20;
-            assertEquals(g.before()[k] * FireStormLaw.flame(age, g.peak()[k]), map[4 * c], 1e-5);
-            assertTrue(map[4 * c] > 0, "burns until the wave");
+            assertEquals(g.before()[k] * FireStormLaw.flame(age, g.peak()[k]), map[FireStorm.CHANNELS * c], 1e-5);
+            assertTrue(map[FireStorm.CHANNELS * c] > 0, "burns until the wave");
         }
         assertTrue(checked > 0, "there are cells that the wave knocks down already burning");
     }
@@ -207,7 +207,7 @@ class FireStormTest {
             for (int k = 0; k < g.index().length; k++) {
                 int c = g.index()[k];
                 double strongest = Math.pow(Math.max(g.before()[k], g.strength()[k]), FireStorm.COLUMN_POWER);
-                assertTrue(map[4 * c + 1] <= strongest * Math.pow(seconds / FireStormLaw.GROW_S, 2) + 1e-7, "smoke at " + seconds + " s");
+                assertTrue(map[FireStorm.CHANNELS * c + 1] <= strongest * Math.pow(seconds / FireStormLaw.GROW_S, 2) + 1e-7, "smoke at " + seconds + " s");
             }
         }
         // the column reaches its top after top / updraft and stands there afterwards
@@ -230,8 +230,8 @@ class FireStormTest {
                 double flame = s * FireStormLaw.flame(age, g.peak()[k]) * fuel[k], smoke = Math.pow(s, FireStorm.COLUMN_POWER) * FireStormLaw.smoke(age, g.peak()[k]) * fuel[k];
                 // a cell that has just caught fire has no digits to compare yet
                 double least = 1e-9;
-                assertEquals(flame, map[4 * g.index()[k]], 1e-4 * flame + least, "flame at " + seconds + " s");
-                assertEquals(smoke, map[4 * g.index()[k] + 1], 1e-4 * smoke + least, "smoke at " + seconds + " s");
+                assertEquals(flame, map[FireStorm.CHANNELS * g.index()[k]], 1e-4 * flame + least, "flame at " + seconds + " s");
+                assertEquals(smoke, map[FireStorm.CHANNELS * g.index()[k] + 1], 1e-4 * smoke + least, "smoke at " + seconds + " s");
             }
         }
     }
@@ -247,10 +247,10 @@ class FireStormTest {
             int c = g.index()[k];
             cell[c] = true;
             double age = (ticks - g.start()[k]) / 20;
-            assertEquals(g.strength()[k] * FireStormLaw.flame(age, g.peak()[k]), map[4 * c], 1e-5);
-            assertEquals(g.column()[k] * FireStormLaw.smoke(age, g.peak()[k]), map[4 * c + 1], 1e-5);
+            assertEquals(g.strength()[k] * FireStormLaw.flame(age, g.peak()[k]), map[FireStorm.CHANNELS * c], 1e-5);
+            assertEquals(g.column()[k] * FireStormLaw.smoke(age, g.peak()[k]), map[FireStorm.CHANNELS * c + 1], 1e-5);
         }
-        for (int c = 0; c < cell.length; c++) if (!cell[c]) assertEquals(0, map[4 * c] + map[4 * c + 1], 0, "outside the zone is empty");
+        for (int c = 0; c < cell.length; c++) if (!cell[c]) assertEquals(0, map[FireStorm.CHANNELS * c] + map[FireStorm.CHANNELS * c + 1], 0, "outside the zone is empty");
         // before the flash - nothing; once the city has burnt out (detonation clock) - nothing
         FireStorm.fill(g, 0, null, map);
         for (float v : map) assertEquals(0, v, 0);
@@ -486,7 +486,7 @@ class FireStormTest {
         double half = g.side() * g.cell() / 2, west = 0, east = 0, middle = 0;
         for (int c = 0; c < g.side() * g.side(); c++) {
             double x = (c % g.side() + 0.5) * g.cell() - half;
-            double v = map[4 * c] + map[4 * c + 1];
+            double v = map[FireStorm.CHANNELS * c] + map[FireStorm.CHANNELS * c + 1];
             if (x < -100 - g.cell()) west += v;
             else if (x > 100 + g.cell()) east += v;
             else if (Math.abs(x) < 100 - g.cell()) middle += v;

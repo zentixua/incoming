@@ -23,6 +23,7 @@ import org.lwjgl.glfw.GLFW;
 import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.client.LeftWorld;
 import ua.zentix.incoming.client.aim.Designator;
 import ua.zentix.incoming.client.hud.Alerts;
 import ua.zentix.incoming.client.hud.ClientFlights;
@@ -79,6 +80,10 @@ import java.util.function.Supplier;
  * earlier launches nothing.
  */
 public class MapScreen extends Screen {
+    static {
+        LeftWorld.session(MapScreen::reset);
+    }
+
     /** Pixels per block: from 1024 blocks per pixel to 8 pixels per block. */
     private static final double MIN_SCALE = 1.0 / 1024, MAX_SCALE = 8, ZOOM_STEP = 1.25;
     /** Mouse movement beyond this, pixels, drags instead of clicking; a sign answers the pointer within {@link #PICK}. */
@@ -137,6 +142,8 @@ public class MapScreen extends Screen {
     private int slotH = SLOT;
     /** Panels over the map in this frame (x0, y0, x1, y1): words of the map keep out of them. */
     private final List<int[]> panels = new ArrayList<>();
+    /** Words of the map in this frame, as rectangles: the next ones keep off them where they have another place ({@link #say}). */
+    private final List<int[]> words = new ArrayList<>();
     @Nullable
     private PopupMenu menu;
     /** Yield under the slider's handle, not yet let go; −1 when none. */
@@ -320,36 +327,44 @@ public class MapScreen extends Screen {
         if (legendW > 0) panels.add(new int[]{legendX, legendY, legendX + legendW, height - Ui.MARGIN});
     }
 
-    /** Words of the map at the first of {@code tops} where they are whole on the screen and clear of the panels; moved sideways off the screen's edge. */
+    /**
+     * Words of the map at the first of {@code tops} where they are whole on the screen and clear of the panels, off the words there already if one of the
+     * places allows it; moved sideways off the screen's edge.
+     */
     private void say(GuiGraphics g, Component text, int cx, int color, int... tops) {
         int half = font.width(text) / 2 + 2, x = Mth.clamp(cx, half, Math.max(half, width - half));
-        for (int y : tops) {
-            int[] p = under(x, y, half);
-            if (p == null && fits(y)) {
-                Ui.label(g, text, x, y, color);
+        for (boolean apart : new boolean[]{true, false}) {
+            for (int y : tops) {
+                if (under(panels, x, y, half) != null || !fits(y) || apart && under(words, x, y, half) != null) continue;
+                put(g, text, x, y, half, color);
                 return;
             }
         }
         // a sign at a panel's edge: the words step aside, no farther than their own width
         for (int y : tops) {
-            int[] p = under(x, y, half);
+            int[] p = under(panels, x, y, half);
             if (p == null || !fits(y)) continue;
             for (int aside : new int[]{p[2] + half, p[0] - half}) {
-                if (Math.abs(aside - cx) > 2 * half || aside < half || aside > width - half || under(aside, y, half) != null) continue;
-                Ui.label(g, text, aside, y, color);
+                if (Math.abs(aside - cx) > 2 * half || aside < half || aside > width - half || under(panels, aside, y, half) != null) continue;
+                put(g, text, aside, y, half, color);
                 return;
             }
         }
+    }
+
+    private void put(GuiGraphics g, Component text, int x, int y, int half, int color) {
+        words.add(new int[]{x - half, y - 1, x + half, y + 10});
+        Ui.label(g, text, x, y, color);
     }
 
     private boolean fits(int y) {
         return y >= 2 && y <= height - 11;
     }
 
-    /** The panel words of half-width {@code half} centred at {@code x} would lie over; null if none. */
+    /** Which of {@code taken} words of half-width {@code half} centred at {@code x} would lie over; null if none. */
     @Nullable
-    private int[] under(int x, int y, int half) {
-        for (int[] p : panels) if (x + half > p[0] && x - half < p[2] && y + 10 > p[1] && y - 1 < p[3]) return p;
+    private static int[] under(List<int[]> taken, int x, int y, int half) {
+        for (int[] p : taken) if (x + half > p[0] && x - half < p[2] && y + 10 > p[1] && y - 1 < p[3]) return p;
         return null;
     }
 
@@ -849,6 +864,7 @@ public class MapScreen extends Screen {
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partial) {
+        words.clear();
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
         g.fill(0, 0, width, height, BG);
@@ -1029,7 +1045,8 @@ public class MapScreen extends Screen {
             boolean aimed = order.craft().map(m.id::equals).orElse(false);
             if (aimed) MapSymbols.ring(g, c[0], c[1], 12, Ui.RED);
             MapSymbols.square(g, c[0], c[1], 4, near(c, mouseX, mouseY) ? Ui.WHITE : 0xFFC58B4A);
-            Ui.label(g, aimed ? Component.translatable("incoming.map.named_distance", m.name, Ui.distance(Math.hypot(m.at.x - me().x, m.at.z - me().z))) : m.name, c[0], c[1] + (aimed ? 15 : 7), Ui.WHITE);
+            Component name = aimed ? Component.translatable("incoming.map.named_distance", m.name, Ui.distance(Math.hypot(m.at.x - me().x, m.at.z - me().z))) : m.name;
+            put(g, name, c[0], c[1] + (aimed ? 15 : 7), font.width(name) / 2 + 2, Ui.WHITE);
         }
     }
 

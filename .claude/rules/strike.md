@@ -125,7 +125,7 @@ Advancements and statistics: `progress.md`. Every friend-or-foe test asks `Sides
 - Attacker: blast, shockwave, kinetic, fragments, debris (wreck pieces carry the downed round's owner), nuclear wave,
   light, prompt radiation, burn shock. None: radiation sickness, fallout, rain, `LateExposure`, the wave's craft blasts,
   spreading fire, crash before arming. Burn shock drops an attacker the damage rules now refuse.
-- `ClaimQuery` direct source is the projectile, never the owner; nuclear queries have none. `OwnerGameTests`.
+- `ClaimQuery` direct source is the projectile, never the owner; a nuclear one's is a stand-in of the ICBM (`claims.md`). `OwnerGameTests`.
 
 ## Authorization (`strike/Authority`)
 - One policy for every entry, key turn, linking and second key: `check(Action, Actor)` → null or `Denial`. Rights are
