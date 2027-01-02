@@ -187,18 +187,20 @@ public final class FireGameTests {
                 })
                 .thenExecute(() -> {
                     burns.run();
-                    // a room of stone with a door and a fire of boards on its floor: most such fires leave some of it marked too faintly to be seen
+                    // a room of stone with a door and a fire of boards on its floor: most such fires leave some of it marked too faintly to be seen. Chance comes from the place: each room is higher than the last
                     int unseen = 0;
                     for (int k = 0; k < 8 && unseen == 0; k++) {
-                        for (BlockPos p : BlockPos.betweenClosed(far.offset(-4, -1, -4), far.offset(4, 5, 4))) {
+                        int top = 3 + k;
+                        // char of the last one does not burn again
+                        for (BlockPos p : BlockPos.betweenClosed(far.offset(-4, 0, -4), far.offset(4, 12, 4))) level.setBlockAndUpdate(p, Blocks.AIR.defaultBlockState());
+                        Field.of(level).hurry(1);
+                        for (BlockPos p : BlockPos.betweenClosed(far.offset(-4, -1, -4), far.offset(4, top, 4))) {
                             int x = Math.abs(p.getX() - far.getX()), y = p.getY() - far.getY(), z = Math.abs(p.getZ() - far.getZ());
-                            boolean wall = x == 4 || z == 4 || y == -1 || y == 5, door = p.getX() == far.getX() + 4 && z == 0 && y >= 0 && y < 2;
+                            boolean wall = x == 4 || z == 4 || y == -1 || y == top, door = p.getX() == far.getX() + 4 && z == 0 && y >= 0 && y < 2;
                             level.setBlockAndUpdate(p, (wall && !door ? Blocks.STONE : x < 2 && z < 2 && y == 0 ? Blocks.OAK_PLANKS : Blocks.AIR).defaultBlockState());
                         }
-                        // what the last one burnt through is out of the world first
-                        Field.of(level).hurry(1);
                         Fires.light(level, far, cause(true));
-                        t.assertTrue(Fires.burns(level, far), "the far fire does not burn");
+                        t.assertTrue(Fires.burns(level, far), "the far fire does not burn, time " + k);
                         Field.of(level).hurry(600);
                         for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) unseen += Field.of(level).unseen(new net.minecraft.world.level.ChunkPos(at.x + x, at.z + z));
                     }
