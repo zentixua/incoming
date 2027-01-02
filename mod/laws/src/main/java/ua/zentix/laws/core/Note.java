@@ -15,6 +15,7 @@ public record Note(long at, long tick, long deed, Why why, double pressure, doub
         /** It was met with at least what it bears; whether it went another note says. */ STRUCK,
         /** What came to it took it. */ PUSHED,
         /** What held it is gone. */ FELL,
+        /** What is said of this place makes it bear less than it has to, or something that held it. */ WEAKENED,
         /** It lay loose, and what it lay on is gone. */ SLID,
         /** A charge that touched it crushed it. */ CRUSHED,
         BURNT,
