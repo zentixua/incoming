@@ -150,7 +150,7 @@ public final class Blown {
         if (air != null) {
             air.fine = fine;
             if (with == null) air.sleeps();
-            hand = with == null ? road.to(far) + Math.max(SOON, HAND * longest(house) / Air.SOUND) : Double.MAX_VALUE;
+            hand = with == null ? (far > 0 ? last : 0) + Math.max(SOON, HAND * longest(house) / Air.SOUND) : Double.MAX_VALUE;
             if (RIM) air.from(c[0] + .5, c[1] + .5, c[2] + .5);
             air.give(air.at(c[0], c[1], c[2]), kg * HEAT, kg);
             given = kg * HEAT;
@@ -629,7 +629,7 @@ public final class Blown {
     /** What burns on after the burst takes as long as its gas needs to find air: a wave four and a half times across some 8 m (after Oswald 2018; est.). Measured along lines through the charge, one log before the door changed it. */
     static final double BURNS = .08;
     /**
-     * The air is worked by large cells ({@link Rooms}) from when a wave could have run so many times over the free way in the building, from wall to wall, since it came to it: by then it has been thrown back from everything there is and what is left swings as large
+     * The air is worked by large cells ({@link Rooms}) from when a wave could have run so many times over the free way in the building, from wall to wall, and if the charge is outside since its front has gone over the last of it: by then it has been thrown back from everything there is and what is left swings as large
      * cells can. In a hall that takes as much longer as the hall is long; a wave along it is sharp as long as it is loud. It goes finer with the step.
      */
     static double HAND = Double.parseDouble(System.getProperty("hand", "3.5"));
