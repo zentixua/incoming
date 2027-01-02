@@ -164,6 +164,8 @@ public final class Break {
             // what is mortared bears by its arch between two holds; where it has one it holds by a tenth of that, as in the joints, and by its weight
             boolean arches = s.turn() == 0 && !s.natural();
             double moment = strong * thick / 6, own = s.bend() * s.thickness() * s.thickness();
+            // planks are nailed at their ends and turn there; what is one piece or an arch is held in by them, and bears twice as much
+            double ends = s.cut() == Cut.POOR && s.thickness() < .1 ? 8 : 16;
             // the two directions of the plate
             double stays = 0, held = 0, middle = 1, span = 0, drain = SPAN;
             for (int axis = 0; axis < 3; axis++) {
@@ -176,7 +178,7 @@ public final class Break {
                 if (a > 0 && b > 0) {
                     // an arch needs abutments that do not give: between floors of wood the wall is no arch, and bends as what is mortared does, held down by half its height
                     boolean gives = arches && (wood(cells, x, y, z, axis * 2, a, way, layers) || wood(cells, x, y, z, axis * 2 + 1, b, way, layers));
-                    held += (gives ? 16 * .1 : 16) / (l * l);
+                    held += (gives ? 16 * .1 : ends) / (l * l);
                     if (gives && axis == 1) stays += 2 * mass * 9.81 * thick / l;
                     double u = (a - .5) / l;
                     middle *= 4 * u * (1 - u);
