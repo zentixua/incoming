@@ -166,7 +166,10 @@ neoForge {
         partsCut {
             server()
             sourceSet = sourceSets.lab
-            gameDirectory = project.file('run/cut')
+            // LAB_COST=1: what the engine takes of the world's thread: lab, world/Cost
+            gameDirectory = project.file(System.getenv('LAB_COST') ? 'run/cost' : 'run/cut')
+            systemProperty 'lab.cost', System.getenv('LAB_COST') ?: '0'
+            if (System.getenv('LAB_JVM')) jvmArguments.addAll(System.getenv('LAB_JVM').split(' '))
             systemProperty 'zentix.laws', 'true'
             systemProperty 'lab.cut', System.getenv('LAB_CUT') ?: '0'
             programArgument '--nogui'

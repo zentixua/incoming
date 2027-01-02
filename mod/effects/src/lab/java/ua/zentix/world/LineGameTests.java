@@ -102,6 +102,48 @@ public final class LineGameTests {
         });
     }
 
+    /** Glass that may not be broken stands, and where rubble may not stay what comes down lies there as things. */
+    @GameTest(template = "pad", batch = "line_rules", timeoutTicks = 1200)
+    public static void theWorldsRulesHold(GameTestHelper t) {
+        int stood = house(t);
+        BlockPos glass = new BlockPos(5, 3, 2);
+        t.setBlock(glass, Blocks.GLASS);
+        LevelLaws laws = WorldLaws.of(t.getLevel());
+        WorldLaws.burst(t.getLevel(), t.absolutePos(CHARGE), "tnt", KG, cause(new WorldRules(true, false, true, false, true)), 0);
+        t.succeedWhen(() -> {
+            over(t, laws);
+            t.assertBlockPresent(Blocks.GLASS, glass);
+            int left = boards(t), all = 0;
+            for (BlockPos p : BlockPos.betweenClosed(new BlockPos(-30, 1, -30), new BlockPos(40, 12, 40))) if (t.getBlockState(p).is(Blocks.OAK_PLANKS)) all++;
+            t.assertTrue(left < stood - 1, "nothing broke");
+            t.assertTrue(all == left, (all - left) + " boards lie about as blocks");
+        });
+    }
+
+    /** While the laws are late a player empties the chest and mends the wall: he has what he took, the mended place is his and stands, and nothing is there twice. */
+    @GameTest(template = "pad", batch = "line_meddled", timeoutTicks = 1200)
+    public static void whatAPlayerDoesMeanwhileIsHis(GameTestHelper t) {
+        house(t);
+        int had = diamonds(t);
+        LevelLaws laws = WorldLaws.of(t.getLevel());
+        WorldLaws.burst(t.getLevel(), t.absolutePos(CHARGE), "tnt", KG, cause(WorldRules.ALL), 0);
+        BlockPos wall = new BlockPos(5, 3, 2);
+        int[] took = {0};
+        t.runAfterDelay(4, () -> {
+            t.assertTrue(laws.engine.behind() > 2 && t.getBlockState(wall).is(Blocks.OAK_PLANKS), "the laws are not late: nothing is tried here");
+            took[0] = ((Container) t.getBlockEntity(CHEST)).removeItem(0, 3).getCount();
+            t.setBlock(wall, Blocks.STONE_BRICKS);
+            t.setBlock(wall.above(), Blocks.AIR);
+        });
+        t.succeedWhen(() -> {
+            t.assertTrue(took[0] == 3, "nobody has come yet");
+            over(t, laws);
+            t.assertTrue(t.getBlockState(wall).is(Blocks.STONE_BRICKS), "the mended place is " + t.getBlockState(wall));
+            t.assertTrue(diamonds(t) == had - 3, diamonds(t) + " diamonds of " + (had - 3));
+            for (long off : laws.engine.audit()) t.assertTrue(off == 0, "the sum does not close");
+        });
+    }
+
     /** Who may not break blocks breaks none, and nobody is asked twice. */
     @GameTest(template = "pad", batch = "line_kept", timeoutTicks = 1200)
     public static void whatTheWorldKeepsStands(GameTestHelper t) {

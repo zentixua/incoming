@@ -8,6 +8,8 @@ public final class Writer {
     /** The game's side of it. A value is a block with all it holds. */
     public interface Game {
         boolean loaded(long chunk);
+        /** What comes next, in order, as far as there is time: to ask the guards about many at once. */
+        default void next(List<Write> due) {}
         /** Whether a guard keeps that block now, for one of these deeds. */
         boolean keeps(long deed, long at);
         /** The time of the chunk's last save. */
@@ -26,7 +28,9 @@ public final class Writer {
         Engine e = j.engine;
         Set<Long> held = new HashSet<>();
         List<Line.Wrote> done = new ArrayList<>();
-        for (Write w : e.due()) {
+        List<Write> due = e.due();
+        g.next(due);
+        for (Write w : due) {
             if (!time.getAsBoolean()) break;
             boolean lays = w.what() == Write.What.LAY || w.what() == Write.What.DROP;
             // a piece is laid down only after it was taken, and what comes later to that block only after that

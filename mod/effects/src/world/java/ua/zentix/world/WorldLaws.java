@@ -106,6 +106,12 @@ public final class WorldLaws {
         l.give(cause, in, deed -> Run.burst(deed, At.of(at.getX(), at.getY(), at.getZ()), substance, kg));
     }
 
+    /** Whether anything is under way in that world that can go on as it is. */
+    public static boolean goes(ServerLevel level) {
+        LevelLaws l = of(level);
+        return l != null && l.goes();
+    }
+
     /** What is due in all worlds, within the one budget of a tick. */
     private static final class Lane implements WorkBudget.Lane {
         /** One server runs in a game at a time; what it holds are measurements, not the world's state. */
@@ -128,23 +134,25 @@ public final class WorldLaws {
             for (ServerLevel level : levels) {
                 LevelLaws l = of(level);
                 if (l == null || !l.goes()) continue;
-                long began = clock.begin();
-                l.serve();
-                clock.end(began, SERVE);
-                l.write(new BooleanSupplier() {
-                    private boolean writes;
-                    private long began;
-
-                    /** Asked before each write, so the one before it is over. */
-                    @Override
-                    public boolean getAsBoolean() {
-                        if (writes) clock.end(began, WRITE);
-                        writes = clock.canStart(WRITE);
-                        began = clock.begin();
-                        return writes;
-                    }
-                });
+                l.serve(each(clock, SERVE));
+                l.write(each(clock, WRITE));
             }
+        }
+
+        /** Asked before each unit, so the one before it is over. The last one's time is not told, which costs the estimate nothing. */
+        private static BooleanSupplier each(WorkClock clock, int kind) {
+            return new BooleanSupplier() {
+                private boolean works;
+                private long began;
+
+                @Override
+                public boolean getAsBoolean() {
+                    if (works) clock.end(began, kind);
+                    works = clock.canStart(kind);
+                    began = clock.begin();
+                    return works;
+                }
+            };
         }
 
         /** After the last world: all that was told since the last tick is of one moment. */

@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.LongUnaryOperator;
@@ -15,9 +16,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
+import ua.zentix.base.api.BlockFacts;
 import ua.zentix.base.api.BlockWriter;
+import ua.zentix.base.api.Material;
+import ua.zentix.base.api.WorldRules;
 import ua.zentix.laws.core.At;
 import ua.zentix.laws.core.Held;
 import ua.zentix.laws.core.Write;
@@ -65,17 +70,40 @@ final class Hand implements Writer.Game {
         return true;
     }
 
+    /** Places in one question at most, as many as {@code Claims} puts into one; what more there is comes in a later tick, or is asked one by one. */
+    private static final int AT_ONCE = 1024;
+
+    /** Each question wakes every claim mod, so they are asked about the next ones together; the writer keeps the answers for this tick. */
+    @Override
+    public void next(List<Write> due) {
+        Map<Long, List<BlockPos>> by = new LinkedHashMap<>();
+        Map<Long, Boolean> there = new HashMap<>();
+        for (Write w : due.size() > AT_ONCE ? due.subList(0, AT_ONCE) : due)
+            if (w.what() != Write.What.DROP && there.computeIfAbsent(At.chunk(w.at()), this::loaded)) by.computeIfAbsent(w.deed(), d -> new ArrayList<>()).add(pos(w.at()));
+        by.forEach(this::may);
+    }
+
     @Override
     public boolean keeps(long deed, long at) {
         this.deed = deed;
-        return !deeds.cause(deed).may().breaks() || !writer(deed).may(pos(at));
+        return !may(deeds.cause(deed).may(), pos(at)) || !writer(deed).may(pos(at));
     }
 
     /** Which of these a claim or a rule keeps from the deed: asked at once, for each question wakes every claim mod. */
     List<BlockPos> may(long deed, List<BlockPos> at) {
         List<BlockPos> left = new ArrayList<>(at);
-        if (deeds.cause(deed).may().breaks()) writer(deed).filter(left); else left.clear();
+        WorldRules rules = deeds.cause(deed).may();
+        left.removeIf(p -> !may(rules, p));
+        if (!left.isEmpty()) writer(deed).filter(left);
         return left;
+    }
+
+    /** The world's own rules for that deed: what stands there may be broken, or a piece may stay there as a block. */
+    private boolean may(WorldRules rules, BlockPos p) {
+        if (!rules.breaks()) return false;
+        if (rules.glass() && rules.rubbleStays()) return true;
+        BlockState there = level.getBlockState(p);
+        return there.isAir() ? rules.rubbleStays() : rules.glass() || BlockFacts.of(there).material() != Material.GLASS;
     }
 
     @Override
@@ -112,7 +140,6 @@ final class Hand implements Writer.Game {
         }
     }
 
-    /** Somebody wrote past the game's own ways: no event tells of it, and it stays. */
     @Override
     public long saved(long chunk) {
         return saved.applyAsLong(chunk);

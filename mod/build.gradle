@@ -287,6 +287,8 @@ neoForge {
             programArguments.addAll '--mixin.config', 'incoming-gametest.mixins.json', '--mixin.config', 'incoming-rig.mixins.json'
             // only batches matching a regular expression, manualOnly tests too: -PgametestOnly='nuke_scorch|nuke_fresh' (devtest GameTestSelection)
             systemProperty 'incoming.gametest.only', (project.findProperty('gametestOnly') ?: '').toString()
+            // -Pengine: the engine of consequences in the world (effects, world/WorldLaws)
+            systemProperty 'zentix.laws', project.hasProperty('engine').toString()
             // with -PgametestOnly: each selected batch N times in one server (a flake's rate): -PgametestRepeat=100
             systemProperty 'incoming.gametest.repeat', (project.findProperty('gametestRepeat') ?: '1').toString()
         }

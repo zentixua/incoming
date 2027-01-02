@@ -85,6 +85,17 @@ final class LevelLaws implements Keeper {
     /** Chunks that came from a save nobody here knows. */
     private final Set<Long> strange = ConcurrentHashMap.newKeySet();
     private volatile boolean closed;
+    /** For the measurement: nanoseconds of the world's thread, by what they went to. */
+    final long[] took = new long[Took.values().length];
+
+    /** Changes told. */
+    long told;
+
+    enum Took { LAND, CHANGES, CLAIMS, TICK, SAVING, RECORD }
+
+    private void took(Took what, long since) {
+        took[what.ordinal()] += System.nanoTime() - since;
+    }
 
     static Path folder(ServerLevel level) {
         return DimensionType.getStorageFolder(level.dimension(), level.getServer().getWorldPath(LevelResource.ROOT)).resolve("data").resolve("zentix_laws");
@@ -144,8 +155,10 @@ final class LevelLaws implements Keeper {
     /** All changes up to now, each place once: what stood there before the tick, and what stands there now with all it keeps. */
     private void tell() {
         if (changes.isEmpty()) return;
+        long began = System.nanoTime();
         Map<BlockPos, BlockState> all = new LinkedHashMap<>(changes);
         changes.clear();
+        told += all.size();
         all.forEach((p, was) -> {
             if (level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) return;
             long at = At.of(p.getX(), p.getY(), p.getZ());
@@ -155,6 +168,7 @@ final class LevelLaws implements Keeper {
             if (before == now.code() && now.holds() == null) return;
             journal.hear(new Line.Set(at, before, now, onDisk.getOrDefault(At.chunk(at), 0L)));
         });
+        took(Took.CHANGES, began);
     }
 
     static long chunk(ChunkPos p) {
@@ -223,7 +237,7 @@ final class LevelLaws implements Keeper {
         away.saved(at);
         long n = chunk(at);
         tell();
-        long stamp;
+        long stamp, began = System.nanoTime();
         if (goes || journal.unsaved.concerns(n)) {
             // until this one is written the older one is there, and a cut may leave it so
             if (!journal.unsaved.concerns(n)) journal.saving(n, onDisk.getOrDefault(n, 0L), false);
@@ -231,6 +245,7 @@ final class LevelLaws implements Keeper {
             journal.saving(n, stamp, false);
         } else stamp = Stamp.of(copy);
         onWay.put(n, stamp);
+        took(Took.SAVING, began);
     }
 
     @Override
@@ -287,23 +302,33 @@ final class LevelLaws implements Keeper {
         things.again();
         if (!goes) return;
         tell();
+        long began = System.nanoTime();
         journal.tick();
         kick();
+        took(Took.TICK, began);
         rests();
     }
 
     /** With the game's own saving: the record takes the place of the log. */
     void saved() {
         if (closed) return;
+        long began = System.nanoTime();
         Map<Long, Long> there = new HashMap<>(onDisk);
         // what is written is sure only when the disk says so
         things.saved();
         level.getChunkSource().chunkMap.worker.synchronize(true).thenRun(() -> there.forEach((n, stamp) -> journal.unsaved.saved(n, stamp, false)));
         if (goes || !journal.unsaved.chunks().isEmpty()) journal.record();
+        took(Took.RECORD, began);
     }
 
-    /** Land and answers the laws wait for. In a tick and, as what they wait for is what makes an event late, between two ticks as well. */
-    void serve() {
+    /** Between two ticks, as what the laws wait for is what makes an event late: a millisecond, and again if the server still has time then. */
+    private void between() {
+        long until = System.nanoTime() + 1_000_000;
+        serve(() -> System.nanoTime() < until);
+    }
+
+    /** Land and answers the laws wait for; land for as long as there is time. */
+    void serve(BooleanSupplier time) {
         called.set(false);
         if (closed || !goes) return;
         for (Away.Read r; (r = read.poll()) != null; ) {
@@ -314,13 +339,23 @@ final class LevelLaws implements Keeper {
         }
         List<Long> wanted = engine.wanted();
         if (!wanted.isEmpty()) tell();
-        for (long n : wanted) hand(n);
+        long began = System.nanoTime();
+        for (long n : wanted) {
+            if (!time.getAsBoolean()) {
+                call();
+                break;
+            }
+            hand(n);
+        }
+        took(Took.LAND, began);
         List<Laws.Ask> asks = engine.asked();
+        began = System.nanoTime();
         if (!asks.isEmpty()) answer(asks);
+        took(Took.CLAIMS, began);
         kick();
     }
 
-    private void hand(long n) {
+    void hand(long n) {
         ChunkPos at = new ChunkPos(At.cx(n), At.cz(n));
         LevelChunk now = level.getChunkSource().getChunkNow(at.x, at.z);
         if (now == null) {
@@ -364,7 +399,7 @@ final class LevelLaws implements Keeper {
 
     /** The world's thread is to look in when it has time. Any thread. */
     void call() {
-        if (!closed && called.compareAndSet(false, true)) level.getServer().execute(this::serve);
+        if (!closed && called.compareAndSet(false, true)) level.getServer().execute(this::between);
     }
 
     /** Any thread. */
