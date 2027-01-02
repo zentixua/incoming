@@ -224,6 +224,8 @@ public final class FireGameTests {
         int[] told = new int[1];
         t.startSequence().thenWaitUntil(() -> t.assertTrue(level.isPositionEntityTicking(yard.o), "the place is loading")).thenExecute(() -> logs.forEach(p -> {
             level.setBlockAndUpdate(p.above(), Blocks.AIR.defaultBlockState());
+            // a log that stands alone goes out under its char: boards burn on
+            level.setBlockAndUpdate(p, Blocks.OAK_PLANKS.defaultBlockState());
             Fires.light(level, p, cause(true));
         })).thenWaitUntil(() -> t.assertTrue(logs.stream().allMatch(p -> LEFT.containsKey(p) && LEFT.get(p).getLast() <= .8f), "they burn")).thenExecute(() -> {
             told[0] = logs.stream().mapToInt(p -> LEFT.get(p).size()).sum();
@@ -304,7 +306,7 @@ public final class FireGameTests {
     // the fires of a world have one clock: tests that hurry it run apart from the others
 
     /** Rooms are kept until a block round them becomes another, also by a change that wakes no neighbour. */
-    @GameTest(template = "pad", batch = "fires_hurried")
+    @GameTest(template = "pad", batch = "fires_hurried", skyAccess = true)
     public static void aHoleInTheRoofLetsTheSmokeOut(GameTestHelper t) {
         ServerLevel level = t.getLevel();
         for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) for (int y = 1; y < 6; y++)
@@ -314,17 +316,18 @@ public final class FireGameTests {
             Fires.light(level, t.absolutePos(new BlockPos(1, y, 1)), cause(true));
         }
         Vec3 head = t.absoluteVec(new Vec3(2.5, 4.9, 2.5));
-        Field.of(level).hurry(10);
+        // a log that has just caught smokes little: the time it takes to burn well
+        Field.of(level).hurry(80);
         t.assertTrue(Fires.smoke(level, head) > 0, "the room fills");
         for (int x = 1; x < 4; x++) for (int z = 1; z < 4; z++) level.setBlock(t.absolutePos(new BlockPos(x, 5, z)), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
-        Field.of(level).hurry(4);
+        Field.of(level).hurry(15);
         t.assertTrue(Fires.smoke(level, head) == 0, "the smoke is out");
         for (int y = 2; y < 4; y++) Fires.douse(level, t.absolutePos(new BlockPos(1, y, 1)), 1, 1);
         t.succeed();
     }
 
     /** On a thread of the laws, where it works, or in the tick, where no thread is free. */
-    @GameTest(template = "pad", batch = "fires_hurried")
+    @GameTest(template = "pad", batch = "fires_hurried", skyAccess = true)
     public static void aHouseBurnsTheSameBesideTheTickAndInIt(GameTestHelper t) {
         ServerLevel level = t.getLevel();
         BlockPos o = t.absolutePos(new BlockPos(0, 1, 0));
@@ -339,7 +342,7 @@ public final class FireGameTests {
             Fires.light(level, o.offset(0, 1, 2), cause(true));
             List<String> seen = new ArrayList<>();
             // looks at rooms and glow come every sixth step: both begin at the same one
-            for (int i = 0; i < 50; i++) {
+            for (int i = 0; i < 90; i++) {
                 Field.of(level).hurry(6, aside);
                 StringBuilder all = new StringBuilder();
                 for (BlockPos p : BlockPos.betweenClosed(o, o.offset(4, 5, 4))) all.append(level.getBlockState(p).isAir() ? ' ' : Fires.burns(level, p) ? '*' : '#');
@@ -347,10 +350,11 @@ public final class FireGameTests {
             }
             ways.add(seen);
             for (BlockPos p : BlockPos.betweenClosed(o, o.offset(4, 5, 4))) level.setBlockAndUpdate(p, Blocks.AIR.defaultBlockState());
-            Field.of(level).hurry(6, aside);
+            // the shut air under the platform keeps the warmth of the first for some minutes
+            Field.of(level).hurry(1200, aside);
         }
-        t.assertTrue(ways.get(0).stream().distinct().count() > 10, "it burns");
-        for (int i = 0; i < ways.get(0).size(); i++) t.assertTrue(ways.get(0).get(i).equals(ways.get(1).get(i)), "after " + 6 * (i + 1) + " s it is another beside the tick");
+        t.assertTrue(ways.get(0).stream().distinct().count() > 10, "it burns: " + ways.get(0));
+        for (int i = 0; i < ways.get(0).size(); i++) t.assertTrue(ways.get(0).get(i).equals(ways.get(1).get(i)), "after " + 6 * (i + 1) + " s it is another beside the tick:\n" + ways.get(0).get(i) + "\n" + ways.get(1).get(i));
         t.succeed();
     }
 
@@ -615,7 +619,7 @@ public final class FireGameTests {
         }).thenIdle(5).thenExecute(() -> t.assertTrue(level.getBlockState(fire[0]).isAir() && level.getBlockState(fire[0].below()).is(Blocks.OAK_PLANKS), "the craft burns on")).thenSucceed();
     }
 
-    @GameTest(template = "pad", batch = "fires_hurried")
+    @GameTest(template = "pad", batch = "fires_hurried", skyAccess = true)
     public static void smokeGoesWithTheFire(GameTestHelper t) {
         ServerLevel level = t.getLevel();
         for (BlockPos p : BlockPos.betweenClosed(0, 1, 0, 4, 5, 4)) {
@@ -625,11 +629,17 @@ public final class FireGameTests {
         BlockPos wool = t.absolutePos(new BlockPos(1, 2, 1)), head = t.absolutePos(new BlockPos(2, 4, 2));
         level.setBlockAndUpdate(wool, Blocks.WHITE_WOOL.defaultBlockState());
         Fires.light(level, wool, cause(true));
-        Field.of(level).hurry(12);
+        Field.of(level).hurry(30);
         t.assertTrue(Fires.smoke(level, head.getCenter()) > 0, "smoke under the ceiling");
+        double thick = Fires.smoke(level, head.getCenter());
         level.setBlockAndUpdate(wool, Blocks.AIR.defaultBlockState());
+        // a shut room keeps what smoke it has, and gets no more; by its door it goes
         Field.of(level).hurry(5);
-        t.assertTrue(Fires.smoke(level, head.getCenter()) == 0, "it is gone with the fire");
+        t.assertTrue(Fires.smoke(level, head.getCenter()) <= 1.2 * thick, "no smoke without a fire");
+        for (int y = 2; y < 4; y++) t.setBlock(2, y, 0, Blocks.AIR);
+        for (int y = 4; y < 5; y++) t.setBlock(2, y, 4, Blocks.AIR);
+        Field.of(level).hurry(600);
+        t.assertTrue(Fires.smoke(level, head.getCenter()) < .05, "it goes by the door: " + Fires.smoke(level, head.getCenter()) + " of " + thick);
         t.succeed();
     }
 
