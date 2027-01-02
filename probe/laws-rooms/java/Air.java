@@ -27,6 +27,13 @@ public final class Air {
     private final float[] e, mass, smoke, air, snd;
     private final float[][] open = new float[3][], u = new float[3][], un = new float[3][], mid = new float[3][], part = new float[3][], flux = new float[3][], massflux = new float[3][], smokeflux = new float[3][];
     private float[] sum, now;
+    /**
+     * What a jet fills of an opening: where the wall beside a face ends there and the room beside it is wider, the stream draws together behind the edge; an edge on one side takes {@link #EDGE}, so a hole of one block lets by 0.7 of its face, near the
+     * 0.6 to 0.8 of a sharp one in any handbook (est.). A passage that is as narrow before and behind has no edge.
+     */
+    private final float[][] wide = new float[3][];
+    private final float[] thru;
+    private static final float EDGE = .075f;
     /** Whether air of ours has a way out of its block at all: what is shut in one block goes nowhere, however hot, and asks for no short step. */
     private final float[] ways, inner, press, motion, dm, ds, a, b, c, d, f, g, worst, least;
     private double outEnergy, outSmoke, gave;
@@ -46,12 +53,12 @@ public final class Air {
         all = n * (ny + 2);
         run = Math.min(all, RUN);
         by = new int[]{nz, n, 1};
-        e = f(); mass = f(); smoke = f(); air = f(); snd = f(); inner = f(); ways = f(); sum = f(); now = f(); press = f(); motion = f(); dm = f(); ds = f(); a = f(); b = f(); c = f(); d = f(); f = f(); g = f();
+        e = f(); mass = f(); smoke = f(); air = f(); snd = f(); inner = f(); ways = f(); sum = f(); now = f(); press = f(); motion = f(); dm = f(); ds = f(); a = f(); b = f(); c = f(); d = f(); f = f(); g = f(); thru = f();
         worst = new float[run]; least = new float[run];
         Arrays.fill(mass, RHO0);
         first = last = 2 * n;
         Arrays.fill(snd, (float) Math.sqrt(G * P0 / RHO0));
-        for (int k = 0; k < 3; k++) { open[k] = f(); u[k] = f(); un[k] = f(); mid[k] = f(); part[k] = f(); flux[k] = f(); massflux[k] = f(); smokeflux[k] = f(); }
+        for (int k = 0; k < 3; k++) { wide[k] = f(); open[k] = f(); u[k] = f(); un[k] = f(); mid[k] = f(); part[k] = f(); flux[k] = f(); massflux[k] = f(); smokeflux[k] = f(); }
         anew(l);
         for (int k = 0; k < 3; k++) rims(k);
         int most = Math.max(rim[X].length, Math.max(rim[Y].length, rim[Z].length));
@@ -67,7 +74,17 @@ public final class Air {
     void anew(Gas.Land l) {
         for (int y = 1; y < ny - 1; y++) for (int x = 1; x < nx - 1; x++) for (int z = 1; z < nz - 1; z++) air[i(x, y, z)] = l.solid(x + x0, y + y0, z + z0) ? 0 : 1;
         for (int y = 0; y < ny; y++) for (int x = 0; x < nx; x++) for (int z = 0; z < nz; z++) for (int k = 0; k < 3; k++) joins(k, x, y, z);
+        for (int y = 0; y < ny; y++) for (int x = 0; x < nx; x++) for (int z = 0; z < nz; z++) for (int k = 0; k < 3; k++) draws(k, x, y, z);
         for (int y = 1; y < ny - 1; y++) for (int x = 1; x < nx - 1; x++) for (int z = 1; z < nz - 1; z++) leads(x, y, z);
+    }
+    private void draws(int k, int x, int y, int z) {
+        int edges = 0;
+        if (open[k][i(x, y, z)] != 0) for (int o = 0; o < 3; o++) if (o != k) for (int d = -1; d <= 1; d += 2) {
+            int x1 = x + (o == X ? d : 0), y1 = y + (o == Y ? d : 0), z1 = z + (o == Z ? d : 0), x2 = x1 + (k == X ? 1 : 0), y2 = y1 + (k == Y ? 1 : 0), z2 = z1 + (k == Z ? 1 : 0);
+            if (x1 < 0 || y1 < 0 || z1 < 0 || x2 >= nx || y2 >= ny || z2 >= nz) continue;
+            if ((sky(x1, y1, z1) || air[i(x1, y1, z1)] != 0) != (sky(x2, y2, z2) || air[i(x2, y2, z2)] != 0)) edges++;
+        }
+        wide[k][i(x, y, z)] = 1 - EDGE * edges;
     }
     private void leads(int x, int y, int z) { int i = i(x, y, z); float o = 0; for (int k = 0; k < 3; k++) o = Math.max(o, Math.max(open[k][i], open[k][i - by[k]])); ways[i] = air[i] * o; if (air[i] > 0) holds(y); }
     /** The layer and the one under it, whose upper faces are its floor. */
@@ -78,6 +95,7 @@ public final class Air {
         if (sky(x, y, z)) return;
         air[i(x, y, z)] = 1;
         for (int k = 0; k < 3; k++) { joins(k, x, y, z); joins(k, x - (k == X ? 1 : 0), y - (k == Y ? 1 : 0), z - (k == Z ? 1 : 0)); }
+        for (int a = Math.max(0, x - 1); a <= Math.min(nx - 1, x + 1); a++) for (int b = Math.max(0, y - 1); b <= Math.min(ny - 1, y + 1); b++) for (int c = Math.max(0, z - 1); c <= Math.min(nz - 1, z + 1); c++) for (int k = 0; k < 3; k++) draws(k, a, b, c);
         for (int q = 0; q < 7; q++) { int a = x + (q == 1 ? 1 : q == 2 ? -1 : 0), b = y + (q == 3 ? 1 : q == 4 ? -1 : 0), c = z + (q == 5 ? 1 : q == 6 ? -1 : 0); if (!sky(a, b, c)) leads(a, b, c); }
     }
     private void joins(int k, int x, int y, int z) {
@@ -153,7 +171,7 @@ public final class Air {
         Arrays.fill(worst, 0);
         for (int lo = first, hi; lo < last; lo = hi) {
             hi = Math.min(last, lo + run);
-            for (int k = 0; k < 3; k++) { copy(e, by[k], a, lo); goes(lo, hi, dt * G, un[k], e, a, E0, flux[k]); }
+            for (int k = 0; k < 3; k++) { copy(e, by[k], a, lo); lets(lo, hi, un[k], wide[k], thru); goes(lo, hi, dt * G, thru, e, a, E0, flux[k]); }
             leaves(lo, hi, flux, now);
             tooMuch(lo, hi, now, e, air, d);
             most(hi - lo, lo, d, worst);
@@ -162,8 +180,9 @@ public final class Air {
         for (int lo = first, hi; lo < last; lo = hi) {
             hi = Math.min(last, lo + run);
             for (int k = 0; k < 3; k++) {
-                copy(mass, by[k], a, lo); goes(lo, hi, dt, un[k], mass, a, 0, massflux[k]);
-                if (carries) { copy(smoke, by[k], a, lo); goes(lo, hi, dt, un[k], smoke, a, 0, smokeflux[k]); }
+                lets(lo, hi, un[k], wide[k], thru);
+                copy(mass, by[k], a, lo); goes(lo, hi, dt, thru, mass, a, 0, massflux[k]);
+                if (carries) { copy(smoke, by[k], a, lo); goes(lo, hi, dt, thru, smoke, a, 0, smokeflux[k]); }
             }
             leaves(lo, hi, massflux, dm);
             if (carries) leaves(lo, hi, smokeflux, ds);
@@ -278,6 +297,7 @@ public final class Air {
     private static void speeds(int lo, int hi, float dt, float[] u, float[] open, float[] wind, float[] push, float[] to) { for (int i = lo; i < hi; i++) to[i] = open[i] * (u[i] + dt * wind[i] - push[i]); }
     /** No quicker than sound where it comes from; next to nothing is nothing, the same both ways. */
     private static void within(int lo, int hi, float[] v, float[] here, float[] there, float[] to) { for (int i = lo; i < hi; i++) { float w = Math.max(Math.min(v[i], here[i]), -there[i]); to[i] = .5f * ((w + DUST - DUST) + (w - DUST + DUST)); } }
+    private static void lets(int lo, int hi, float[] v, float[] wide, float[] to) { for (int i = lo; i < hi; i++) to[i] = v[i] * wide[i]; }
     /** What goes through a face is of the side it comes from. */
     private static void goes(int lo, int hi, float by, float[] v, float[] here, float[] there, float add, float[] to) { float h = .5f * by; for (int i = lo; i < hi; i++) { float p = here[i] + add, q = there[i] + add; to[i] = h * (v[i] * (p + q) + Math.abs(v[i]) * (p - q)); } }
     /** What goes out of a block more than in: the two level ways first and the upright one after them, so that a turned house is the same to the last digit. */

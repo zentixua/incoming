@@ -105,7 +105,7 @@ public final class Blown {
             for (int i = 0; i < n; i++) if (!broken[i]) { double flies = 0, hard = 0; int sides = 0; for (int k = 0; k < 6; k++) {
                 int o = 6 * i + k;
                 if (node[o] == -2) continue;
-                double u = peak[o] == 0 ? -1 : (now + h / 2 - comes[o]) / lasts[o], g = air == null ? 0 : whole(air.over(node[o]) - bare.over(step, open[o]), 1), p = g;
+                double u = peak[o] == 0 ? -1 : (now + h / 2 - comes[o]) / lasts[o], g = air == null ? 0 : whole(more(air.over(node[o]), bare.over(step, open[o])), 1), p = g;
                 if (u >= 0 && u < 1) { p = Math.max(g, peak[o] * (1 - u) * Math.exp(-u)); owed[o] += (p - g) * h; }
                 else if (u >= 1 && u < 12) p = Math.max(LOW, g - owed[o] * Math.E * (u - 1) * Math.exp(-u) / lasts[o]);
                 top = Math.max(top, Math.abs(p));
@@ -148,6 +148,9 @@ public final class Blown {
             to.blow[i] += (k & 1) == 0 ? -Math.round(im) : Math.round(im);
         }
     }
+
+    /** What the walls add to the gas of the open: never more than there is, for where no gas came the open's suction, taken off, would be a push out of nothing. */
+    static double more(double here, double open) { return Math.min(here - open, Math.max(0, here)); }
 
     /** A share of the time gone by since the charge went off: what presses changes the slower the later it is. */
     static double step(double now, double fine) { return fine * Math.clamp(now * SHARE, FIRST, LAST); }
@@ -230,6 +233,8 @@ public final class Blown {
     static Stand stand(Cells world, Collection<int[]> blocks) {
         List<int[]> l = new ArrayList<>(blocks);
         l.sort(Comparator.<int[]>comparingInt(p -> p[1]).thenComparingInt(p -> p[0]).thenComparingInt(p -> p[2]));
+        // a block listed twice is one block
+        for (int i = l.size() - 1; i > 0; i--) if (Arrays.equals(l.get(i), l.get(i - 1))) l.remove(i);
         int[][] at = new int[3][l.size()];
         for (int i = 0; i < l.size(); i++) for (int k = 0; k < 3; k++) at[k][i] = l.get(i)[k];
         return new Stand(world, at[0], at[1], at[2]);
