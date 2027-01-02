@@ -9,7 +9,7 @@ street of 6 houses, [132, 540, 295, 132, 540, 160] blocks, 8.0 kg among them; al
 12 blocks changed in the last minute, two of three of them in the houses, half of them in the last 11 s
   said  0 s ahead: the same end in 8 of 8; left to do at the burst 4.6 s in the middle, 4.6 at most, of 4.5; 0.0 houses worked ahead a run, 0.0 for nothing; CONTROL, no name asked: 8 of 8 the same
   said  1 s ahead: the same end in 8 of 8; left to do at the burst 4.3 s in the middle, 4.3 at most, of 4.5; 1.0 houses worked ahead a run, 0.0 for nothing; CONTROL, no name asked: 8 of 8 the same
-  said  4 s ahead: the same end in 8 of 8; left to do at the burst 2.6 s in the middle, 3.6 at most, of 4.5; 4.0 houses worked ahead a run, 0.9 for nothing; CONTROL, no name asked: 8 of 8 the same
-  said 10 s ahead: the same end in 8 of 8; left to do at the burst 0.9 s in the middle, 3.2 at most, of 4.5; 8.4 houses worked ahead a run, 3.1 for nothing; CONTROL, no name asked: 8 of 8 the same
-  said 30 s ahead: the same end in 8 of 8; left to do at the burst 0.9 s in the middle, 3.2 at most, of 4.5; 12.8 houses worked ahead a run, 7.5 for nothing; CONTROL, no name asked: 8 of 8 the same
-  said 60 s ahead: the same end in 8 of 8; left to do at the burst 0.9 s in the middle, 3.2 at most, of 4.5; 14.1 houses worked ahead a run, 8.9 for nothing; CONTROL, no name asked: 8 of 8 the same
+  said  4 s ahead: the same end in 8 of 8; left to do at the burst 2.6 s in the middle, 3.6 at most, of 4.5; 4.0 houses worked ahead a run, 0.9 for nothing; CONTROL, no name asked: 7 of 8 the same
+  said 10 s ahead: the same end in 8 of 8; left to do at the burst 0.9 s in the middle, 3.2 at most, of 4.5; 8.4 houses worked ahead a run, 3.1 for nothing; CONTROL, no name asked: 7 of 8 the same
+  said 30 s ahead: the same end in 8 of 8; left to do at the burst 0.9 s in the middle, 3.2 at most, of 4.5; 12.8 houses worked ahead a run, 7.5 for nothing; CONTROL, no name asked: 7 of 8 the same
+  said 60 s ahead: the same end in 8 of 8; left to do at the burst 0.9 s in the middle, 3.2 at most, of 4.5; 14.1 houses worked ahead a run, 8.9 for nothing; CONTROL, no name asked: 7 of 8 the same

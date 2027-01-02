@@ -1,7 +1,7 @@
-stone keep, walls two thick, board floors: inside 1 kg: 402 of 1974, by stuff {boards=402}
+stone keep, walls two thick, board floors: inside 1 kg: 398 of 1974, by stuff {boards=398}
 the same inside 19 kg: 606 of 1974, by stuff {boards=574, log=32}
 the same outside, 2 off, 1 kg: 0 of 1974, by stuff {}
 the same outside, 2 off, 19 kg: 0 of 1974, by stuff {}
 brick house outside 2 off 19 kg: 18 of 510, by stuff {brick=1, glass=17}
 wooden outside 2 off 1 kg: 5 of 510, by stuff {boards=1, glass=4}
-wooden outside 2 off 19 kg: 56 of 510, by stuff {boards=39, glass=17}
+wooden outside 2 off 19 kg: 80 of 510, by stuff {boards=63, glass=17}

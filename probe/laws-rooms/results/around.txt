@@ -1,7 +1,0 @@
-  14: older form, 7 by 7, 2 storeys, concrete, masonry, 11.16 kg at 3 0 1: 67 of 242 lost, 4 of 7 ways other, by at most 2
-new form: 240 houses, seven ways each: other when turned 0 of 1680 runs, in 0 houses, worst 0 blocks
-older form: 240 houses, seven ways each: other when turned 4 of 1680 runs, in 1 houses, worst 2 blocks
-
-real	7m53.344s
-user	26m34.757s
-sys	0m1.316s
