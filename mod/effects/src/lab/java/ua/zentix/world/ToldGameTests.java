@@ -64,8 +64,6 @@ public final class ToldGameTests {
             LineGameTests.over(t, laws);
             Map<BlockPos, List<Line>> told = log;
             Set<BlockPos> watched = seen;
-            log = null;
-            seen = null;
             int changed = 0, untold = 0, unseen = 0, broken = 0;
             List<String> bad = new ArrayList<>();
             for (var e : before.entrySet()) {
@@ -92,6 +90,8 @@ public final class ToldGameTests {
             // a door's other half goes the game's own way, which a log hears from the game
             t.assertTrue(bad.stream().allMatch(b -> b.contains("door")), "not told: " + bad);
             t.assertTrue(chest, "the chest went without what was in it");
+            log = null;
+            seen = null;
         });
     }
 }
