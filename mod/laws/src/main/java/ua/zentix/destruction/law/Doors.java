@@ -128,7 +128,7 @@ public final class Doors {
                     while (next < todo.size() && todo.get(next).when() < until) {
                         double now = todo.get(next).when();
                         // the law knows no charge under the lowest block of a building: of such a one it gets the front alone
-                        if (todo.get(next) instanceof Burst u) { if (u.y() < 0) front(u); else burst(u); next++; continue; }
+                        if (todo.get(next) instanceof Burst u) { if (u.y() < 0 || u.joules() == 0) front(u); else burst(u); next++; continue; }
                         // all that comes in one moment and is no burst is one question
                         List<Solid.Press> press = new ArrayList<>();
                         boolean[] taken = new boolean[n];
