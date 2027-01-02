@@ -253,7 +253,9 @@ public final class LineGameTests {
             t.assertTrue(level.getChunkSource().getChunkNow(At.cx(at), At.cz(at)) == null, "it is still there");
             // not each tick: to be sure of the disk goes before what is to be written to it
             if (step[1]++ % 50 == 0) level.save(null, false, false);
-            List<Long> left = laws.journal.unsaved.chunks().stream().filter(c -> Math.abs(At.cx(c) - At.cx(at)) < 20 && Math.abs(At.cz(c) - At.cz(at)) < 20).toList();
+            // where something has still to come down all is remembered until it has
+            Set<Long> owed = laws.engine.owed();
+            List<Long> left = laws.journal.unsaved.chunks().stream().filter(c -> !owed.contains(c) && Math.abs(At.cx(c) - At.cx(at)) < 20 && Math.abs(At.cz(c) - At.cz(at)) < 20).toList();
             t.assertTrue(left.isEmpty(), left.size() + " chunks that are saved and gone are still remembered: " + left.stream().limit(3).map(laws::waits).toList());
         });
     }
