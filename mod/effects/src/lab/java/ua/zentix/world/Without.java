@@ -88,7 +88,7 @@ public final class Without {
                 for (int h = 0; h < HOUSES; h++) Cut.house(level, corner(h));
                 level.save(null, true, false);
                 note(1);
-                for (int h = 0; h < HOUSES; h++) WorldLaws.burst(level, corner(h).offset(3, 0, 3), "tnt", 200, Cause.of(Base.id("without"), null, null, WorldRules.ALL), 1 + h);
+                for (int h = 0; h < HOUSES; h++) LineGameTests.give(level, corner(h).offset(3, 0, 3), 200, Cause.of(Base.id("without"), null, null, WorldRules.ALL), 1 + h);
                 struck = true;
                 Cut.ends(1500 + chance.nextInt(9000) / (round % 2 == 0 ? 6 : 1));
             }
