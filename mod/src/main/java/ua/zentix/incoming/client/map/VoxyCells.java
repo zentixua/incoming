@@ -114,18 +114,26 @@ public final class VoxyCells {
      * @param pixels a block takes a block away
      */
     public static int drawn(Vec3 place, Vec3 eye, double pixels) {
+        // near its limit the camera's tilt decides, and a level too coarse loses windows where one too fine loses nothing
+        return drawn(place, eye, pixels, .9 * divides());
+    }
+
+    /** The same where a level too fine is the worse mistake: no section over the place is drawn coarser. */
+    public static int coarsest(Vec3 place, Vec3 eye, double pixels) {
+        return drawn(place, eye, pixels, 1.2 * divides());
+    }
+
+    private static double divides() {
         double most = DIVIDES;
         if (divides != null) try {
             most = (float) divides.invokeExact((Object) config.invokeExact());
         } catch (Throwable t) {
             throw HandleFailures.propagate(t);
         }
-        return drawn(place, eye, pixels, most);
+        return most;
     }
 
     static int drawn(Vec3 place, Vec3 eye, double pixels, double most) {
-        // near its limit the camera's tilt decides, and a level too coarse loses windows where one too fine loses nothing
-        most *= .9;
         int level = SECTIONS.length - 1;
         while (level > 0 && covers(place, eye, SECTION << level) * pixels * pixels > most * most) level--;
         return level;
