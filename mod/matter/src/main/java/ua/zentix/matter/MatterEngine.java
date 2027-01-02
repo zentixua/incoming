@@ -1424,6 +1424,7 @@ public final class MatterEngine {
     }
 
     private void velocity(float next) {
+        float vents = waves.throwing(time) ? 0 : (float) Release.VENT; for (MatterGl.Program q : new MatterGl.Program[]{push, now(this.restrict), now(this.parted), now(this.project)}) { q.use(); q.f("VENTS", vents); }      // pent.glsl
         MatterGl.Program advU = now(this.advU), force = now(this.force); advU.use(); MatterGl.read(0, u); advU.i("MODE", 0); MatterGl.write(0, phi, MatterGl.RGBA16F); ends(advU, total * 2); over(advU, 8);
         aprons(phi, 1);
         advU.use(); MatterGl.read(0, u); MatterGl.read(2, phi); advU.i("MODE", 1); MatterGl.write(0, u1, MatterGl.RGBA16F); ends(advU, total * 2); over(advU, 8);

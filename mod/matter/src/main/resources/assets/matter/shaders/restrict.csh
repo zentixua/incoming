@@ -2,6 +2,7 @@
 #include cells
 #include live
 #include body
+#include pent
 // Averages of the finer level into its parents. WHAT 0: matter; 1: velocity on faces, weighted by their open share.
 layout(rgba16f, binding = 0) uniform image3D O;
 layout(binding = 0) uniform sampler3D T;
@@ -41,10 +42,10 @@ void main() {
             s[a] = v / max(w * op[a], max(g_, 1e-4));  // never faster than the fine faces, where the levels read the blocks differently
         }
         if (!any_) return;
-        if (b >= 0) { float v = 0., all_ = 0., pent = 0.; for (int z = 0; z < n.z; z++) for (int y = 0; y < n.y; y++) for (int x = 0; x < n.x; x++) { ivec3 g = k + ivec3(x, y, z); float o = texelFetch(A, tex(b, g), 0).w; float w = texelFetch(T, tex(b, g), 0).w; v += o * abs(w); pent += o * w; if ((int(o * 255. + .5) & 1) == 1) all_ += o; }
+        if (b >= 0) { float v = 0., all_ = 0., roofs = 0.; for (int z = 0; z < n.z; z++) for (int y = 0; y < n.y; y++) for (int x = 0; x < n.x; x++) { ivec3 g = k + ivec3(x, y, z); float o = texelFetch(A, tex(b, g), 0).w; float w = texelFetch(T, tex(b, g), 0).w; v += o * (pent(w) ? -w : w); if (pent(w)) roofs += o * -w; if ((int(o * 255. + .5) & 1) == 1) all_ += o; }
             // the same gas: a hole of a block is far less air than the least a coarse cell can tell. But one that has not heard yet of the walls that fell in it, for coarse bricks are read last, takes no more than its air would hold of the
             // fine cells': the gas of a whole room in the crack it knew had a pressure from which the finer cells began, and it drove jets. So much more air than two of its bytes tell apart is another reading, not a rounding
-            float m = float(n.x * n.y * n.z); s.w = op.w > 0. ? v / max(m * op.w, all_ - m * TOLD) : 0.; if (pent < 0.) s.w = -s.w; }      // pent.glsl
+            float m = float(n.x * n.y * n.z); s.w = op.w > 0. ? v / max(m * op.w, all_ - m * TOLD) : 0.; if (VENTS > 0. && roofs > .5 * v) s.w = -s.w; }
         imageStore(O, tex(bi, c), unrounded(s, tex(bi, c)));
     }
 }

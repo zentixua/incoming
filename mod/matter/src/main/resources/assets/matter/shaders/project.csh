@@ -12,7 +12,7 @@ void main() {
 #ifdef SOLID
     vec4 w = whole(bi, tex(bi, c), a); g *= airy(bi, a, w); a = w;
 #endif
-    u.xyz -= g; if (u.w < 0.) u.w *= -max(1. - p / PRESSED, 0.);
+    u.xyz -= g; if (pent(u.w)) u.w *= -max(1. - p / PRESSED, 0.);
 #ifdef SOLID
     if (bodied(bi)) u.xyz = clamp(u.xyz, -LIMIT, LIMIT);
 #endif
