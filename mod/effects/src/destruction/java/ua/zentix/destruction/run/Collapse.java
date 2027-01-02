@@ -20,6 +20,7 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import ua.zentix.destruction.api.Gust;
+import ua.zentix.destruction.law.Carried;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Column;
 import ua.zentix.destruction.law.Fall;
@@ -636,8 +637,12 @@ public final class Collapse {
         if (crushed || broke > 0) blows.add(new Blow(c.x, c.y, c.z, b, crushed ? (float) s.mass() * CRUSH : 0, (float) (s.mass() * Math.min(FINEST, broke))));
     }
 
-    /** One of {@link #guests}, which the world has no more: its number. Then it is {@link #fly flown} or {@link #falls(int[]) falls}. */
+    /** One of {@link #guests}, which leaves its cell now, whether the world shows it there yet or not: its number. Then it is {@link #fly flown} or {@link #falls(int[]) falls}. */
     public int guest(int x, int y, int z, Stuff s) {
+        if (at(x, y, z).form() != Stuff.Form.VOID) {
+            now.put(x, y, z, EMPTY);
+            if (solids != null) solids.changed(x - x0, y - y0, z - z0);
+        }
         return number(x, y, z, s);
     }
 
@@ -1272,6 +1277,7 @@ public final class Collapse {
         solids.read(pieces, k -> ahead[k] = lives(pieces.get(k), true));
         List<Piece> was = new ArrayList<>(pieces);
         pieces.clear();
+        still = was;
         waiting = was.size();
         try {
             for (int k = 0; k < ahead.length; k++) {
@@ -1291,6 +1297,8 @@ public final class Collapse {
 
     /** The physics had no body for a piece: nothing moves any more, {@link #finish} is all that is left to do. */
     private RuntimeException fails;
+    /** All that was in the air before this step was looked at. */
+    private List<Piece> still = List.of();
     private boolean spoilt;
 
     /** For tests: the physics gives way at the next piece. */
@@ -1341,15 +1349,30 @@ public final class Collapse {
             else if (!hulls.isEmpty() || leans(p) || guests && felt(p, blow)) return ASKS;
             if (guests && !ahead && felt(p, blow)) knocks(p, change);
         }
+        boolean great = guests && s > BIG && time - p.born > .12f, crushed = false;
+        if (great) {
+            if (ahead) return ASKS;
+            crushed = blow > .05f && yields(p, blow, change);
+        }
+        if (p.ground) {
+            if (ahead) return ASKS;
+            // what lay between a great piece and what stands, and bore less than came on it
+            for (int k = 0; k < s; k++) {
+                Vector3f c = p.centre(k, new Vector3f());
+                crumbs.add(new Crumb(p.block[k], c.x, c.y, c.z, p.speed.x, p.speed.y, p.speed.z));
+            }
+            return GOES;
+        }
         float lost = p.kg * (p.speedWas.lengthSquared() - p.speed.lengthSquared()) / 2;
         boolean young = time - p.born <= .12f;
         // thrown, not fallen: a wall's worth of brick or board does not come down whole from that and roll on
         boolean thrown = s == 1 && !young && blow > 3 && Math.hypot(p.speedWas.x, p.speedWas.z) > WHOLE && stuff[p.block[0]].rubble() <= 1;
         // what goes to bits tells of its energy itself
-        boolean tells = blow > 1 && lost > 500 && !thrown, breaks = !young && s > 1 && blow > breaks(s), crumbles = s > BIG && !young && (steps + p.id) % 6 == 0;
+        boolean tells = blow > 1 && lost > 500 && !thrown, breaks = !young && s > 1 && (great ? crushed : blow > breaks(s)), crumbles = !guests && s > BIG && !young && (steps + p.id) % 6 == 0;
         if (ahead && (tells || breaks || thrown || crumbles)) return ASKS;
         p.told = tells ? lost / p.kg : 0;
         if (tells) struck(p, lost, change);
+        if (great && (steps + p.id) % CARRIES == 0 && parts(p, blow > .05f, crushed)) return GOES;
         if (breaks) {
             if (s > BIG) chip(p);
             else shatter(p, s > 40 ? 14 : s > 8 ? 4 : 1, s > 40 ? .95f : .8f);
@@ -1528,7 +1551,7 @@ public final class Collapse {
         }
     }
 
-    /** A big piece: the struck part breaks as deep as it came in fast, the rest stays one piece. */
+    /** A big piece: the part that is {@link #caught} breaks as deep as it came in fast, the rest stays one piece. */
     private void chip(Piece p) {
         int n = p.size(), hits = 0;
         float[] hit = new float[256];
@@ -1536,9 +1559,7 @@ public final class Collapse {
         for (int k = 0; k < n; k++) {
             p.centre(k, c);
             if (c.y < lowest.y) lowest.set(c);
-            boolean under = full(c.x, c.y - .9f, c.z);
-            if (!under && !full(c.x + .8f, c.y, c.z) && !full(c.x - .8f, c.y, c.z) && !full(c.x, c.y, c.z + .8f) && !full(c.x, c.y, c.z - .8f)) continue;
-            if (rnd.nextFloat() > (under ? .8f : .6f)) continue;
+            if (guests ? !on[k] || rnd.nextFloat() > .8f : !meets(c)) continue;
             // enough places for the shape of the wound; every contact of a wide floor would cost its square
             int o = hits < 64 ? hits++ : rnd.nextInt(64);
             hit[o * 4] = c.x;
@@ -1573,6 +1594,12 @@ public final class Collapse {
         if (a > 0) bits(p, lost, a, 3, .85f, .6f, 2);
     }
 
+    /** Of today's way: whether it touches what stands, by chance less often. */
+    private boolean meets(Vector3f c) {
+        boolean under = full(c.x, c.y - .9f, c.z);
+        return (under || full(c.x + .8f, c.y, c.z) || full(c.x - .8f, c.y, c.z) || full(c.x, c.y, c.z + .8f) || full(c.x, c.y, c.z - .8f)) && rnd.nextFloat() <= (under ? .8f : .6f);
+    }
+
     /** A big piece leans on so few blocks that they cannot bear it: that edge crumbles and the lean goes on. */
     private boolean crushes(Piece p) {
         double bears = 0;
@@ -1582,6 +1609,111 @@ public final class Collapse {
             if (full(c.x, c.y - .75f, c.z)) bears += stuff[p.block[k]].hold().crush();
         }
         return bears > 0 && p.mass > bears;
+    }
+
+    /** Steps between two questions what a great piece carries of itself. */
+    private static final int CARRIES = 6;
+    /** What a great piece is caught on: by its block, whether something is right before it on the side the blow came from; and of other pieces, which. */
+    private boolean[] on = new boolean[1024];
+    private final List<Piece> between = new ArrayList<>();
+    private final Long2ObjectOpenHashMap<Piece> flies = new Long2ObjectOpenHashMap<>();
+    private int fliesAt = -1;
+
+    /** Weights of a block that what it is caught on bears: each place as much as the weaker of the two that meet there. */
+    private double caught(Piece p, Vector3f change) {
+        if (fliesAt != steps) {
+            fliesAt = steps;
+            flies.clear();
+            Vector3f c = new Vector3f();
+            for (Piece q : still) for (int k = 0; k < q.size(); k++) {
+                q.centre(k, c);
+                flies.put(key(floor(c.x), floor(c.y), floor(c.z)), q);
+            }
+        }
+        int way = way(change), s = p.size();
+        float dx = way / 2 == 0 ? .75f - way % 2 * 1.5f : 0, dy = way / 2 == 1 ? .75f - way % 2 * 1.5f : 0, dz = way / 2 == 2 ? .75f - way % 2 * 1.5f : 0;
+        if (on.length < s) on = new boolean[2 * s];
+        between.clear();
+        double bears = 0;
+        Vector3f c = new Vector3f();
+        for (int k = 0; k < s; k++) {
+            p.centre(k, c);
+            double own = stuff[p.block[k]].hold().crush();
+            c.sub(dx, dy, dz);
+            Stuff there = at(floor(c.x) + x0, floor(c.y) + y0, floor(c.z) + z0);
+            on[k] = there.solid() || hull(c.x, c.y, c.z);
+            if (on[k]) bears += there.solid() && there.hold().crush() > 0 ? Math.min(own, there.hold().crush()) : own;
+            else {
+                Piece q = flies.get(key(floor(c.x), floor(c.y), floor(c.z)));
+                if (q == null || q == p) continue;
+                on[k] = true;
+                bears += own;
+                if (q.size() <= 12) between.add(q);
+            }
+        }
+        if (bears > 0) return bears;
+        // on an edge or a corner of something: by what of it lies farthest that way
+        float first = Float.MAX_VALUE;
+        for (int k = 0; k < s; k++) first = Math.min(first, p.centre(k, c).x * dx + c.y * dy + c.z * dz);
+        for (int k = 0; k < s; k++) if (p.centre(k, c).x * dx + c.y * dy + c.z * dz < first + .2f) {
+            on[k] = true;
+            bears += stuff[p.block[k]].hold().crush();
+        }
+        return bears;
+    }
+
+    /**
+     * What a great piece is caught on stops it no harder than those blocks bear: beyond that they are crushed, and the rest goes on with the speed that is left. True: they are, and its foot is to go.
+     */
+    private boolean yields(Piece p, float blow, Vector3f change) {
+        double bears = caught(p, change);
+        float may = (float) (bears / p.mass) * G * DT;
+        p.load += Math.min(blow, may);
+        p.pressed.add(new Vector3f(change).mul(Math.min(1, may / blow)));
+        if (blow <= may || blow <= breaks(p.size()) && (p.mass <= bears || blow < .5f * G * DT)) return false;
+        for (Piece q : between) q.ground = true;
+        float share = Math.min(1, may / blow);
+        p.speed.set(change).mul(share).add(p.speedWas).sub(0, G * DT, 0);
+        p.spin.sub(p.spinWas).mul(share).add(p.spinWas);
+        return true;
+    }
+
+    /** What of a great piece is joined too weakly to what it is caught on breaks off ({@link Carried}). {@code touches}: it meets something in this very step; {@code crushed}: what it is caught on goes to bits with it. */
+    private boolean parts(Piece p, boolean touches, boolean crushed) {
+        float times = p.load / (CARRIES * G * DT);
+        Vector3f change = new Vector3f(p.pressed);
+        p.load = 0;
+        p.pressed.set(0);
+        if (!touches || times < .2f) return false;
+        int s = p.size();
+        caught(p, change);
+        // against what presses it, in its own axes
+        Vector3f up = p.turn.transformInverse(change, new Vector3f());
+        int way = way(up);
+        int[] a = way / 2 == 0 ? p.ly : p.lx, h = way / 2 == 0 ? p.lx : way / 2 == 1 ? p.ly : p.lz, b = way / 2 == 2 ? p.ly : p.lz;
+        if (way % 2 == 1) {
+            h = h.clone();
+            for (int k = 0; k < s; k++) h[k] = -h[k];
+        }
+        Stuff[] is = new Stuff[s];
+        for (int k = 0; k < s; k++) is[k] = stuff[p.block[k]];
+        boolean[] breaks = Carried.breaks(is, a, h, b, Arrays.copyOf(on, s), times);
+        if (breaks == null) return false;
+        int[] rest = new int[s], off = new int[s], foot = new int[s];
+        int r = 0, o = 0, f = 0;
+        for (int k = 0; k < s; k++) if (breaks[k]) off[o++] = k; else if (crushed && on[k]) foot[f++] = k; else rest[r++] = k;
+        if (r + f == 0) return false;
+        for (int half = 0; half < 2; half++) {
+            if ((half == 0 ? r : o) == 0) continue;
+            Groups g = new Groups(p.lx, p.ly, p.lz, half == 0 ? rest : off, half == 0 ? r : o);
+            g.connect();
+            for (int i = 0; i < g.count; i++) {
+                int[] q = g.of(i);
+                part(p, q, q.length, 1, 0);
+            }
+        }
+        if (f > 0) bits(p, foot, f, 3, .85f, .6f, 2);
+        return true;
     }
 
     private final int[] leans = new int[512];

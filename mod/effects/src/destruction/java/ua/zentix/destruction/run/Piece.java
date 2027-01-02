@@ -35,6 +35,12 @@ public final class Piece {
     /** Share of its speed the air takes per metre of way at any speed, 1/m; 0 where nobody would see it. */
     float drag;
     int still;
+    /** Of a great one: how hard it was stopped since it was last asked what it carries of itself, m/s. */
+    float load;
+    /** And which way, all together. */
+    final Vector3f pressed = new Vector3f();
+    /** Crushed by a greater one that came down on it. */
+    boolean ground;
 
     Piece(int id, int parent, int[] block, int[] lx, int[] ly, int[] lz, float cx, float cy, float cz, float mass, float radius, float born) {
         this.id = id;

@@ -13,6 +13,7 @@ Calls: `docs/design/modules.md`. Players have `Frame`; the engine's law of suppo
 - `api/Destruction`: what others call. `cells(window)`; `open(level, at, cause)` → `remove`…, `close`; `weakened`, `falls`, `finish`; `sweep` for far glass.
 - `law/`: pure, no game classes, any thread. `Break` (wave or gas on a block), `Opening` (a charge that touches), `Frame` (support), `Fall` (the end of a fall without motion).
 - With the engine what falls is its to say (`api/Support`, `laws-world.md`).
+  A great piece of its (`Collapse.guests`) is stopped no harder than what it is caught on bears (`yields`), and what is joined too weakly breaks off (`law/Carried`).
 - `run/`: the running fall, no game classes. `Collapse` steps it at 1/60 s; `Track` turns a tick into bytes, `Shown` reads them, both by `Flight`. `Physics` loads Jolt, only `jolt/` names it.
 - `game/`: `Wreck` one running fall, `Falls` all of them, `Seen` its window, `Materials` the base's facts as the laws read them, `Panes` the far glass.
 - `client/`: `CracksShown`, `FallsShown` (pieces), `PieceMesh`, `Struck` (dust and sound of blows), `InTheWay` (big pieces as walls to smoke).
@@ -96,9 +97,9 @@ Calls: `docs/design/modules.md`. Players have `Frame`; the engine's law of suppo
 - `taken()` empties the lists of a tick; a block at rest must not leave again before it (`fresh`), or client and server count different blocks.
 
 ## Checks
-- `./gradlew :effects:test -PallTests`, `./gradlew runPartsTest` (falls in a real world; `LAB_NO_PHYSICS=true`: as on a machine without the library; `-PwithSable`: the tests of craft too), `LAB_BENCH=<n> ./gradlew runPartsServer` (ticks with n nine-storey blocks falling at once; with `LAB_HITS=<m>` m charges of 50 kg at the front of each, one every other tick; `LAB_BUILDS`, `LAB_BUILD`: a building of people instead; how much falls differs by half between runs),
+- `./gradlew :effects:test -PallTests`, `./gradlew runPartsTest` (falls in a real world; `LAB_NO_PHYSICS=true`: as on a machine without the library; `-PwithSable`: the tests of craft too), `LAB_BENCH=<n> ./gradlew runPartsServer` (n nine-storey blocks fall at once; `LAB_HITS=<m>`: m charges of 50 kg at each; `LAB_BUILDS`, `LAB_BUILD`: a building of people),
   `LAB_HEAVY=corner|tower|five|city|cottage ./gradlew runPartsServer -PwithSable -PwithLithium` (lab/Heavy: lived-in houses blown up beside two walking players; ticks, items, memory),
-  `tools/lab_film.sh <scene>` (a clip of a `LabScene`).
-- More scenes: a city, `LAB_CITY=<blocks of TNT>` (`lab/City`; `LAB_CELLAR=true`, `LAB_HEAPS`); furniture burning in a town, `LAB_BURNT=<pieces>` (`lab/BurntTown`); a wooden tower, `LAB_BLAZE=<storeys>`, mines in caves, `LAB_MINE=<mines>` (`lab/Ablaze`; without a server `MineBench`).
+  `tools/lab_film.sh <scene>` (a clip).
+- A city: `LAB_CITY=<blocks of TNT>` (`lab/City`; `LAB_CELLAR=true`, `LAB_HEAPS`); burning furniture, `LAB_BURNT=<pieces>` (`lab/BurntTown`); a wooden tower, `LAB_BLAZE`, mines, `LAB_MINE=<mines>` (`lab/Ablaze`; without a server `MineBench`).
 - Why did it fall: `-Dzentix.falls.why=true` on the server (`LAB_WHY=1` in the runs) logs what the events took and every part let go, and by what: `gone` (what held it was taken), `load`, `blow` (something lay or fell on it), `reach` (too far from a hold), `balance`.
 - What people really build: structure files (`.nbt`, never in git) in `LAB_BUILDS=<folder>`: `runPartsTest` strikes each with one charge of 50 kg and nine more and fails on what hangs; `LAB_BUILD=<name> tools/lab_film.sh build` films one.

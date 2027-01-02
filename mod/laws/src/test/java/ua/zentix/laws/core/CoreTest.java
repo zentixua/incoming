@@ -277,6 +277,35 @@ class CoreTest {
         assertTrue(Runs.end(g).whole(), () -> "" + Runs.end(g).count());
     }
 
+    /** Two huts shaken each by a charge of its own, then one between them: they are asked as one, and what each has lost by then is not forgotten, or what is left would count as built so and nothing that hangs or stands on too little would ever fall. */
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void housesAskedTogetherStayAsTheyWereFound(boolean one) {
+        Scene s = new Scene("two");
+        s.land(-64, -64, 79, 79);
+        for (int x : new int[]{0, 11}) s.house(x, 0, 7, 7, 1, ua.zentix.laws.plain.PlainFacts.BOARDS, ua.zentix.laws.plain.PlainFacts.BOARDS);
+        s.burst(3, 0, 3, 0, -2, 1);
+        // or the other has not been touched yet
+        if (!one) s.burst(3, 0, 14, 0, -2, 1);
+        s.burst(20, 0, 9, 0, 3, 2);
+        s.until = 40;
+        Engine e = new Engine(Scene.laws());
+        Game g = new Game(s, Game.Ways.PLAIN, Scene.laws(), e, new Drive());
+        java.util.function.Supplier<Set<Long>> lost = () -> {
+            Set<Long> l = new java.util.TreeSet<>();
+            for (long c : s.chunks) for (Laws.Kept k : e.kept(c)) k.goes((deed, at, tick) -> { if (tick < 20) l.add(at); });
+            return l;
+        };
+        Set<Long> first = Set.of();
+        while (e.world() < 40) {
+            g.tick();
+            do { while (e.work()) { } } while (g.serve());
+            if (e.world() == 19) first = lost.get();
+        }
+        assertTrue(first.stream().anyMatch(a -> At.x(a) < 9) && (one || first.stream().anyMatch(a -> At.x(a) > 9)), "they have lost something");
+        assertEquals(first, lost.get());
+    }
+
     /** What is due comes in portions in the order of the event, all of it to land that is there; a debt elsewhere is not even looked at, for it may wait for days beside everything that happens meanwhile. */
     @Test
     void debtsElsewhereAreNobodysConcern() {

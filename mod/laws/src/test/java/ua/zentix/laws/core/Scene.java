@@ -7,7 +7,7 @@ import static ua.zentix.laws.plain.PlainFacts.*;
 
 /** A made-up place and what happens there by the tick. Flat ground: soil under y = 0, and nothing gives below that. */
 final class Scene {
-    static final int HIGH = 24;
+    static final int HIGH = Integer.getInteger("high", 24);
     final String name;
     /** What stands where: a block, and above its sixteen bits the number of a chest. */
     final Map<Long, Long> blocks = new HashMap<>();
