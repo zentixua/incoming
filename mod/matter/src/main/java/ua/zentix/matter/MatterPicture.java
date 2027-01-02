@@ -63,9 +63,15 @@ public final class MatterPicture {
      * @param outside share of the open sky's light at the eye, 0 in a shut room
      * @param seconds the matter moved on since the view's last frame: none in a frozen world, whatever the frame took
      * @param fog    the world's fog where it is thick (water, lava, Nether, blindness): start and end, m, 1 for an upright drum; end 0: none
+     * @param white  what white matter shows of its daylight, or null: all ({@link Surroundings.Sky})
      */
     public record View(float eyeX, float eyeY, float eyeZ, float[] rays, float[] before, float pixel, float[] sunLight, float[] skyLight, float[] dust, float[] air, float[] airLight, @org.jetbrains.annotations.Nullable float[] round, float outside, float[] fog,
-                       float seconds, int frame) {}
+                       float seconds, int frame, @org.jetbrains.annotations.Nullable float[] white) {
+        /** A picture whose white is the engine's own. */
+        public View(float eyeX, float eyeY, float eyeZ, float[] rays, float[] before, float pixel, float[] sunLight, float[] skyLight, float[] dust, float[] air, float[] airLight, float[] round, float outside, float[] fog, float seconds, int frame) {
+            this(eyeX, eyeY, eyeZ, rays, before, pixel, sunLight, skyLight, dust, air, airLight, round, outside, fog, seconds, frame, null);
+        }
+    }
 
     /** Textures and the past of one view: the frame, each camera feed. */
     public static final class Screen {
@@ -179,7 +185,7 @@ public final class MatterPicture {
     private final int looks;
     final Grains grains;
     /** Checks: the far roll as the cells alone have it. */
-    private static final float[] NO_SPRAY = {0};
+    private static final float[] NO_SPRAY = {0}, ALL = {1, 1, 1};
     private static final boolean ROLLS = !"false".equals(System.getProperty("matter.rolls"));
     /** The tile the detail is read from; the bank of a front has its heaps from it too ({@code bank.glsl}). */
     int noise() { return noise; }
@@ -516,7 +522,7 @@ public final class MatterPicture {
         light.i("HIGH", late); light.i("DARK", e.great() ? 1 : 0); light.i("WAS", Double.isNaN(from) ? late : late ^ 1);
         MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(2, looks);
         MatterGl.write(0, lit, MatterGl.RGBA16F); MatterGl.write(1, glow, MatterGl.RGBA16F); MatterGl.write(2, flow, MatterGl.RGBA16F);
-        MatterGl.read(8, lit); MatterGl.read(9, glow); MatterGl.read(10, flow); MatterGl.read(11, e.m); MatterGl.read(5, carried[2]); GL20C.glUniform4fv(light.at("DRAWN"), drawn); hot(light); e.lobes(light); grownCaps(light, skins[1]);
+        MatterGl.read(8, lit); MatterGl.read(9, glow); MatterGl.read(10, flow); MatterGl.read(11, e.m); MatterGl.read(6, e.n); MatterGl.read(5, carried[2]); GL20C.glUniform4fv(light.at("DRAWN"), drawn); hot(light); e.lobes(light); grownCaps(light, skins[1]);
         light.f("DAYLIT", day); light.i("LAMPS", lamps == null ? 0 : 1); if (lamps != null) { light.f("DAY", lamps.day); light.f3("EYE", lampsEye[0], lampsEye[1], lampsEye[2]); light.f4("OPENAT", lamps.x, lamps.y, lamps.z, 1); light.f3("OPENWRAP", lamps.wx, lamps.wy, lamps.wz); MatterGl.read(3, lamps.texture); }
     }
 
@@ -772,7 +778,7 @@ public final class MatterPicture {
             if (v.before != null) GL20C.glUniformMatrix4fv(q.at("PREV"), false, v.before);
             q.f4("PIX", w, h, f ? v.pixel * 2 : pixel(v, s), v.frame); int n = v.frame / sparse % 16 + 1;
             boolean still = f || keep <= 1; q.f4("JIT", still ? 0 : halton(n, 2), still ? 0 : halton(n, 3), v.seconds, 0);
-            between(q, from, share); q.i("LIGHTS", this.lights[0] + this.lights[1]); q.f("FIRE", fire(fires, v.eyeX, v.eyeY, v.eyeZ)); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);
+            between(q, from, share); q.i("LIGHTS", this.lights[0] + this.lights[1]); q.f("FIRE", fire(fires, v.eyeX, v.eyeY, v.eyeZ)); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight); GL20C.glUniform3fv(q.at("WHITE"), v.white == null ? ALL : v.white);
             GL20C.glUniform4fv(q.at("AIR"), v.air); GL20C.glUniform4fv(q.at("NEARC"), near(v)); q.f("NEARS", v.air.length > 4 ? 1 - v.air[4] : 1); q.f3("NODES", 1.8f / (e.ax * MatterEngine.PAD), 1.8f / (e.ay * MatterEngine.PAD), .9f / (e.az * MatterEngine.PAD)); GL20C.glUniform3fv(q.at("AIRS"), round(v.round)); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], v.outside); q.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
             tex(0, distance); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(3, lit); MatterGl.read(5, spots[0]); MatterGl.read(6, spots[1]); MatterGl.read(7, noise); MatterGl.read(8, glow); MatterGl.read(9, flow); MatterGl.read(10, spots[2]);
             bodies(q, share, v); q.f("HARD", s.hard);

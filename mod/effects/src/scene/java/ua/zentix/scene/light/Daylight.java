@@ -50,6 +50,9 @@ public final class Daylight {
         for (int c = 0; c < 3; c++) into[c] *= up * up * (3 - 2 * up) / (1 + bright / DAZZLES);
     }
 
+    /** What a thick cloud of white matter shows of this light where it is brightest, linear, by channel (fitted to the engine's picture of spray at noon and by a sun 8 and 3 degrees high, within a twentieth). */
+    static double[] onWhite(float[] sun, float[] sky) { double[] o = new double[3]; for (int c = 0; c < 3; c++) o[c] = 1.08 * sun[c] + .85 * sky[c]; return o; }
+
     /**
      * @param sinElevation sine of the sun's elevation
      * @param strength     share of the beam that weather leaves; 0: no sun (night, the Nether)
