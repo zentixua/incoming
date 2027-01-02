@@ -29,8 +29,8 @@ final class Pairs {
     /** Each scene's sweep by one way against its sweep by another: per cent of charge in the live scenes. */
     static double[] against(String title, List<Two> sc, double[][] xy, BiFunction<Two, Double, Set<Long>> x, BiFunction<Two, Double, Set<Long>> y) {
         int S = sc.size();
-        List<Set<Long>> p = IntStream.range(0, S * N).parallel().mapToObj(i -> x.apply(sc.get(i / N), kg(i % N))).toList(), q; if (xy != null) Many.SUM = xy[0][0] == 1; if (xy != null) Many.KEEP = xy[0][0] == 2; q = IntStream.range(0, S * N).parallel().mapToObj(i -> y.apply(sc.get(i / N), kg(i % N))).toList();
-        Many.SUM = Many.KEEP = false;
+        List<Set<Long>> p = IntStream.range(0, S * N).parallel().mapToObj(i -> x.apply(sc.get(i / N), kg(i % N))).toList(), q; if (xy != null) Many.SUM = xy[0][0] == 1; q = IntStream.range(0, S * N).parallel().mapToObj(i -> y.apply(sc.get(i / N), kg(i % N))).toList();
+        Many.SUM = false;
         double sum = 0, worst = 0; int live = 0;
         StringBuilder b = new StringBuilder();
         for (int s = 0; s < S; s++) {
@@ -72,10 +72,6 @@ final class Pairs {
             against("two halves a millisecond apart against the whole", places, null, one, (t, kg) -> lost(t.s.town(), t.s.at(), 1, c(t.a, kg / 2, 0), c(t.a, kg / 2, .001)));
         }
         if (part.contains("gram")) for (double d : Arrays.stream(System.getProperty("at", "0,.02,.1,.5,2").split(",")).mapToDouble(Double::parseDouble).toArray()) against("a gram " + d + " s later, against none", places, null, one, (t, kg) -> lost(t.s.town(), t.s.at(), 1, c(t.a, kg, 0), c(t.b, .001, d)));
-        if (part.contains("sides")) for (int k : new int[]{1, 2}) {
-            BiFunction<Two, Double, Set<Long>> f = (t, kg) -> { Many m = new Many(t.s.town(), Blown.stand(t.s.town(), t.s.at()), List.of(c(t.a, kg, 0)), 1); m.sides2 = k; return Mark.keys(m.work().answer().stream().map(g -> new int[]{g.x(), g.y(), g.z()}).toList()); };
-            against("one charge, the far side of a wall counted " + (k == 1 ? "where it is pressed" : "pressed or sucked"), places, null, one, f);
-        }
         if (part.contains("rough")) {
             List<List<Set<Long>>> r = Stream.of(1., 1.01, .99).map(f -> IntStream.range(0, sc.size() * N).parallel().mapToObj(i -> both.apply(sc.get(i / N), f * kg(i % N))).toList()).toList();
             double sum = 0; int live = 0, backs = 0;
@@ -116,7 +112,6 @@ final class Pairs {
             BiFunction<Two, Double, Set<Long>> row = (t, kg) -> lost(t.s.town(), t.s.at(), 1, IntStream.range(0, 6).mapToObj(i -> c(new int[]{1 + i, 0, -2}, kg, 0)).toArray(Many.Charge[]::new));
             against("a row of six before the house, bare ground added up against worked together", single, new double[][]{{1}}, row, row);
         }
-        if (part.contains("keep")) for (double d : new double[]{1.5, 3}) { BiFunction<Two, Double, Set<Long>> f = (t, kg) -> lost(t.s.town(), t.s.at(), 1, c(t.a, kg / 2, 0), c(t.b, kg, d)); against("the first's hot air kept until the second " + d + " s later, against fresh air", sc, new double[][]{{2}}, f, f); }
         if (part.contains("step")) { against("half the step", sc, null, both, (t, kg) -> lost(t.s.town(), t.s.at(), .5, c(t.a, kg, 0), c(t.b, kg / 2, 0))); }
         if (part.contains("quarter")) { against("a quarter of the step against half", sc, null, (t, kg) -> lost(t.s.town(), t.s.at(), .5, c(t.a, kg, 0), c(t.b, kg / 2, 0)), (t, kg) -> lost(t.s.town(), t.s.at(), .25, c(t.a, kg, 0), c(t.b, kg / 2, 0))); }
         if (part.contains("later")) {

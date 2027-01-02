@@ -32,11 +32,10 @@ final class Hundred {
         StringBuilder b = new StringBuilder();
         for (int seed = 11; seed < 14; seed++) {
             Place p = village(16, 26, pitch, seed);
-            Set<Long> x = of(p), y, z, w;
-            Village.PANES = false; y = of(p); Village.PANES = true;
+            Set<Long> x = of(p), z, w;
             double m = Many.MEET; Many.MEET = 2; z = of(p); Many.MEET = m;
             w = of(new Place(p.town, p.blocks, p.charges.stream().map(c -> new Many.Charge(c.x(), c.y(), c.z(), 1.03 * c.kg(), 0)).toList(), 0, 0));
-            b.append(String.format("  %d lost; fronts to 60 blocks: %d others (%.0f by regions); bare ground added up past 2 sizes: %d others (%.0f); 3 %% more of each charge: %d others (%.0f)%n", x.size(), Mark.apart(x, y), Mark.D(x, y), Mark.apart(x, z), Mark.D(x, z), Mark.apart(x, w), Mark.D(x, w)));
+            b.append(String.format("  %d lost; bare ground added up past 2 sizes: %d others (%.0f); 3 %% more of each charge: %d others (%.0f)%n", x.size(), Mark.apart(x, z), Mark.D(x, z), Mark.apart(x, w), Mark.D(x, w)));
         }
         System.out.print("16 houses, 26 charges every " + pitch + " m\n" + b);
     }
@@ -75,7 +74,7 @@ final class Hundred {
         int houses = Integer.parseInt(a[0]), charges = Integer.parseInt(a[1]), pitch = Integer.parseInt(a[2]), workers = Integer.parseInt(a[3]), warm = Integer.parseInt(a[4]), runs = Integer.parseInt(a[5]);
         for (int q = 0; q < warm + runs; q++) {
             Place p = village(houses, charges, pitch, 5 + Math.max(0, q - warm));
-            QuickBare.forget();
+            Blown.Bare.forget();
             long start = System.nanoTime();
             Village v = new Village(p.town, p.blocks, p.charges, Village.LINK, 1);
             double set = (System.nanoTime() - start) / 1e9;
@@ -107,7 +106,7 @@ final class Hundred {
             for (Thread w : t) w.join();
             if (q < warm) { for (var l : Many.TIME) l.reset(); continue; }
             AIRNS[0] = Many.TIME[1].sum();
-            System.out.println("thread seconds: bare ground, air, fronts, faces, a charge coming, the solid: " + Arrays.stream(Many.TIME).map(l -> String.format(Locale.ROOT, "%.1f", l.sumThenReset() / 1e9)).collect(Collectors.joining(", ")) + String.format(Locale.ROOT, "; %.1f ns a block and step of the air", AIRNS[0] / v.many.stream().mapToDouble(m -> m.air() == null ? 0 : (double) m.cells * m.air().steps()).sum()) + "; steps of the events " + v.many.stream().mapToLong(m -> m.step).summaryStatistics() + "\n   blocks / charges with gas / all / air in thousands / steps / air steps / s of play: " + IntStream.range(0, n).mapToObj(i -> v.events.get(i).blocks().size() + "/" + v.events.get(i).gas().size() + "/" + v.events.get(i).all().size() + "/" + v.many.get(i).cells / 1000 + "/" + v.many.get(i).step + "/" + (v.many.get(i).air() == null ? 0 : v.many.get(i).air().steps()) + "/" + String.format("%.1f", v.many.get(i).end)).collect(Collectors.joining("  ")));
+            System.out.println("thread seconds: bare ground, air, fronts, faces, a charge coming, the solid: " + Arrays.stream(Many.TIME).map(l -> String.format(Locale.ROOT, "%.1f", l.sumThenReset() / 1e9)).collect(Collectors.joining(", ")) + String.format(Locale.ROOT, "; %.1f ns a block and step of the air", AIRNS[0] / v.many.stream().mapToDouble(m -> (double) m.cells * m.steps()).sum()) + "; steps of the events " + v.many.stream().mapToLong(m -> m.step).summaryStatistics() + "\n   blocks / charges with gas / all / air in thousands / steps / air steps / s of play: " + IntStream.range(0, n).mapToObj(i -> v.events.get(i).blocks().size() + "/" + v.events.get(i).gas().size() + "/" + v.events.get(i).all().size() + "/" + v.many.get(i).cells / 1000 + "/" + v.many.get(i).step + "/" + v.many.get(i).steps() + "/" + String.format("%.1f", v.many.get(i).end)).collect(Collectors.joining("  ")));
             int most = v.events.stream().mapToInt(e -> e.blocks().size()).max().orElse(0);
             System.out.printf(Locale.ROOT, "%d houses every %d m, %d charges, %d workers: %d events, the largest of %d blocks; set up in %.2f s, all known in %.1f s%n   within %.0f m (%d events): %s%n   all: %s%n", houses, pitch, charges, workers, n, most, set, Arrays.stream(ready).max().orElse(0), NEAR,
                 IntStream.range(0, n).filter(i -> far[i] <= NEAR).count(), say(IntStream.range(0, n).filter(i -> far[i] <= NEAR).mapToObj(late::get)), say(late.stream()));
