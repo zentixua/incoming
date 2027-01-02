@@ -1023,7 +1023,7 @@ final class Stand {
      */
     private double bears(int i, int o, int[][] runs, double each, boolean alongX) {
         int l = 0;
-        double t = 0, bend = 0, crushes = 0;
+        double t = 0, bend = 0, crushes = 0, shears = 0;
         int high = 1;
         for (int c = cell[i]; solidAt(c) && stands(grid[c]); c += o) {
             int j = grid[c];
@@ -1031,13 +1031,15 @@ final class Stand {
             t += cm[j];
             bend += (double) cm[j] * pull[j];
             crushes += (double) cm[j] * crush[j];
+            shears += stuff[j].turn() == 0 && !stuff[j].natural() ? Math.min(.1 * cm[j] * crush[j] * 10, 10. * cm[j] * pull[j] + .4 * each * cm[j]) : .1 * cm[j] * crush[j] * 10;
+            // mortar is shorn by what it holds and by what lies on it (EN 1996-1-1, 3.6.2: 0.4 of that)
         }
         for (int c = cell[i], k = 0; k < l; k++, c += o) high = Math.max(high, clear(c, o, l, runs[0]));
         double thick = t / l / 100, pulls = bend / t * 1000, presses = crushes / t * 1000, deep = l == 1 ? thick : l;
         double moment = pulls * (l == 1 ? thick * thick / 6 : thick * l * l / 6.) + each * t * deep / 2;
         // where a slant meets its post the block of it there hangs on the post: all that is joined in this row counts
         boolean slants = braced(cell[i], o, runs[0]);
-        return Math.max(Math.min(2 * moment / high, .1 * presses * thick * l), slants ? .7 * thick * presses : 0);
+        return Math.max(Math.min(2 * moment / high, shears), slants ? .7 * thick * presses : 0);
     }
 
     /** Blocks up and down from here until the run is joined to something much longer, a floor or the ground, or is held by a slant. */
