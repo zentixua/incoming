@@ -15,6 +15,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import ua.zentix.base.Base;
+import ua.zentix.base.compat.SplitGuard;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Craft;
 import ua.zentix.base.api.WorldRules;
@@ -327,7 +328,7 @@ public final class CraftGameTests {
             // one TNT leaves the hall standing
             test.assertTrue(!LAW || fuse > 0 || hall[0] - count(level, o) > 200, "the hall lost " + (hall[0] - count(level, o)));
             // told.getFirst() is the state before anything went
-            test.assertTrue(!LAW || fuse + ahead < 20 || rests < 20 || Integer.parseInt(told.get(1).split(" ")[0]) < 250, "a burst whose fuse was seen burning is late: " + told.get(1));
+            test.assertTrue(!LAW || fuse + ahead < 20 || rests < 20 || Integer.parseInt(told.get(1).split(" ")[0]) < 250, "a burst whose fuse was seen burning is late: " + told);
         }).thenSucceed();
     }
 
@@ -362,6 +363,17 @@ public final class CraftGameTests {
     @GameTest(template = "pad", batch = "craft_hall_moved", timeoutTicks = 2400)
     public static void craftThatHasMovedInItsHallIsAskedAnew(GameTestHelper test) {
         hall(test, 16, 30, 0, 150, 2);
+    }
+
+    /** Sable stops the server when it splits a craft it has just removed: the guard round its split is in place. */
+    @GameTest(template = "pad", batch = "craft_guard", timeoutTicks = 20)
+    public static void craftSplitIsGuarded(GameTestHelper test) throws ClassNotFoundException {
+        if (Own.noCraft(test)) return;
+        Class<?> heat = Class.forName("dev.ryanhcode.sable.sublevel.plot.heat.SubLevelHeatMapManager");
+        // the interface is there even when the wrapper is not (require = 0)
+        test.assertTrue(SplitGuard.class.isAssignableFrom(heat) && java.util.Arrays.stream(heat.getDeclaredMethods()).anyMatch(m -> m.getName().contains("guardSplit")), "the split is not guarded");
+        test.assertTrue(SplitGuard.isRemovedPlot(new RuntimeException(SplitGuard.REMOVED_PLOT)) && !SplitGuard.isRemovedPlot(new RuntimeException("other")), "it takes that failure alone");
+        test.succeed();
     }
 
     /** Create itself: loaded only when it is there. */
