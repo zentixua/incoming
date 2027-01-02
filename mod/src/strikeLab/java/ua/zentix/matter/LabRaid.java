@@ -12,6 +12,7 @@ import ua.zentix.matter.source.Emitter;
 import ua.zentix.matter.source.MatterSource;
 import ua.zentix.matter.source.Shape;
 
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -25,6 +26,7 @@ import java.util.Random;
  * {@code every=} s a strike, {@code hearths=} fires, {@code nukes=second:kt:metres,...}, {@code gaps=second:length:strikes,...}, {@code end=}; {@code haze=20}: so many km of old smoke hang down the wind; {@code state=} goes on in the old smoke of {@code run.sh hour … save=}; {@code tell=} m/s from which on a step says where the air is fastest.
  * The ground: {@code side= tall=} a quarter of houses on a plain; {@code relief= city=} hills with houses by their heights alone; {@code caves=} hills of real blocks, hollow for that share. What the bricks know of it: {@code late=1 mixed=} half of them stay guessed for up to
  * so many steps after they are asked for, {@code coarser=} so many a level, {@code chunky=1} by one height a chunk, {@code over=} m too high; {@code apart= last=} when they hear of a change. {@code look=} s: the cells that leak most then, or what every level knows {@code at=x:y:z,...}. {@code most=}: fails past that speed, m/s. {@code middle=1}: every strike in the middle; {@code hole=}: there too, and a crater so deep opens under each, into the caves too.
+ * {@code gaze=degrees/times}: the player looks so far aside of the quarter, through such a glass; {@code tally=} s: from then on the mean of bricks, parts and both together, and at the end the reads of a pixel; {@code views=}: pictures at those seconds.
  * With {@code LAB_OPTS="-Dmatter.exact=false -Dlab.hidden=true"} and {@code frame=} s the steps are as long as a slow client's.
  */
 final class LabRaid {
@@ -33,7 +35,7 @@ final class LabRaid {
     private static final List<String> WEAPONS = List.of("shahed", "grad", "grad", "missile", "shahed", "grad", "buster");
 
     static void run(File out, Map<String, String> set) throws Exception {
-        LabScenes.words(set, "every hearths nukes gaps end state tell slots seed side tall apart last wind from watts frame states angle breaks haze relief city near kg look at late coarser moves caves over cx cz chunky windz mixed most hole middle");
+        LabScenes.words(set, "every hearths nukes gaps end state tell slots seed side tall apart last wind from watts frame states angle breaks haze relief city near kg look at late coarser moves caves over cx cz chunky windz mixed most hole middle tally views fly cut film");
         float side = LabScenes.f(set, "side", 192), end = LabScenes.f(set, "end", 20), every = LabScenes.f(set, "every", 1), tell = LabScenes.f(set, "tell", 250), frame = LabScenes.f(set, "frame", 0); boolean exact = Boolean.getBoolean("matter.exact"), breaks = LabScenes.f(set, "breaks", 1) > 0;
         LabWorld land = new LabWorld(-64, -64, 128, 128, -16, 32); land.game = true; land.hills = (x, z) -> 0; Random r = new Random((long) LabScenes.f(set, "seed", 5));
         float relief = LabScenes.f(set, "relief", 0), city = LabScenes.f(set, "city", 0); LabWorld w = land;
@@ -60,20 +62,35 @@ final class LabRaid {
             double[] v = Arrays.stream(s.split(":")).mapToDouble(Double::parseDouble).toArray(); Detonated of = LabMushroom.burst(new HashMap<>(Map.of("kt", "" + v[1], "base", "0", "x", "0", "z", "" + v[2], "seed", "" + (long) (5 + v[0]))));
             play.at(v[0], () -> { System.out.println("BURST at " + play.air.now); play.air.stirred = ago -> Detonated.stirred(of.d(), play.air.now - v[0] - ago); of.give((q, at, ground, seed, kept) -> m.add(q, at, ground, v[0], seed).wide().clock(() -> play.air.now - v[0]), () -> 1, a -> a, of::sea); });
         }
-        play.begin(0, 0, set.containsKey("state") ? e.time() : 0); int faults = 0, gap = 0; double most = 0, passed = 0; long t0 = System.nanoTime(); String[] states = set.getOrDefault("states", "").isEmpty() ? new String[0] : set.get("states").split(":"); int state = 0;
+        double flown = LabScenes.f(set, "fly", 0), film = LabScenes.f(set, "film", 0); float[] last_ = null; int shots_ = 0;
+        play.begin(0, 0, set.containsKey("state") ? e.time() : 0); int faults = 0, gap = 0, seen = 0; double[] tally = {0, 0, 0, 0, Double.NaN, 0}; String[] views = set.getOrDefault("views", "").isEmpty() ? new String[0] : set.get("views").split(":"); double most = 0, passed = 0; long t0 = System.nanoTime(); String[] states = set.getOrDefault("states", "").isEmpty() ? new String[0] : set.get("states").split(":"); int state = 0;
         while (play.time() < end - 1e-3) {
-            double was = play.time(); int steps = e.steps; double way = LabScenes.f(set, "moves", 0) * play.air.now; if (way > 0) play.eye = new Vec3(near * Math.sin(way / near), play.eye.y, -near * Math.cos(way / near));
+            double was = play.time(); int steps = e.steps;
+            if (flown > 0) { double way2 = Math.hypot(cx - play.eye.x, cz - play.eye.z), on = Math.min(flown * .05, Math.max(way2 - 150, 0)); play.eye = play.eye.add((cx - play.eye.x) * on / way2, 0, (cz - play.eye.z) * on / way2); }
+            if (set.containsKey("cut") && play.air.now >= Double.parseDouble(set.get("cut").split(":")[0])) { play.eye = new Vec3(cx, play.eye.y, cz - Double.parseDouble(set.remove("cut").split(":")[1])); }
             if (gap < gaps.length && play.air.now >= gaps[gap][0]) { double[] g = gaps[gap++]; play.to(play.air.now + g[1]); System.out.printf(Locale.ROOT, "GAP of %.1f s in %d steps, %d events%n", g[1], e.steps - steps, m.events().size()); }
             else if (exact) { if (play.step() == 0) break; }
             else { play.to(play.air.now + frame); if (m.due()) lab.shine(List.of()); m.show(); if (e.steps == steps) continue; }
             double t = play.time(); most = Math.max(most, e.topSpeed);
+            if (t >= LabScenes.f(set, "tally", 1e9f)) { int parts = Math.max(e.inParts, 1); tally[0] += e.bricksInUse(); tally[1] += parts; tally[2] += parts * e.bricksInUse(); tally[3]++; if (Double.isNaN(tally[4])) tally[4] = was; tally[5] = t; }
+            if (film > 0 && Math.floor((t + 1e-3) * film) > Math.floor((was + 1e-3) * film)) {
+                float[] c = camera(play.eye, side); c[6] = (float) Math.toDegrees(2 * Math.atan(75 / Math.hypot(play.eye.x - cx, play.eye.z - cz))); c[4] = 45; lab.relight = true; play.lit(1); e.picture.since(0); BufferedImage i = null; for (int k = 0; k < 4; k++) i = lab.frame(c, k > 0 ? c : last_, shots_++, k == 0 ? (float) (1 / film) : 0, k == 3); last_ = c;
+                javax.imageio.ImageIO.write(i, "png", new File(out, String.format(Locale.ROOT, "near-%06.2f.png", t))); System.out.printf(Locale.ROOT, "FILM %.2f step %.2f from %.0f m, %d bricks%n", t, t - was, Math.hypot(play.eye.x - cx, play.eye.z - cz), e.bricksInUse()); }
+            if (seen < views.length && t >= Double.parseDouble(views[seen]) - 1e-3) { play.lit(1); lab.screen().forget(); BufferedImage i = null; for (int k = 0; k < 8; k++) i = lab.frame(camera(play.eye, side), k == 0 ? null : camera(play.eye, side), k, 0, k == 7); javax.imageio.ImageIO.write(i, "png", new File(out, "raid-" + views[seen++] + ".png")); }
             if (e.topSpeed > tell || t >= passed + 1) { passed = t; System.out.printf(Locale.ROOT, "%.2f step %.2f speed %.0f of matter %.0f, leak %.1f, broken %d, bricks %d %s tight %.2f events %d missing %.2f%% %.0fs%s%n", t, t - was, e.topSpeed, e.race, e.worstDivergence, e.broken, e.bricksInUse(), Arrays.toString(e.bricksByLevel()), e.tight(), m.events().size(), 100 * e.missing(0), (System.nanoTime() - t0) / 1e9, e.topSpeed > tell ? " " + e.where(0, 0, true) : ""); }
             if (set.containsKey("look") && t >= LabScenes.f(set, "look", 0)) { set.remove("look"); if (set.containsKey("at")) look(e, set.get("at")); else leaks(e, 8); }
             if (e.fault != null) { faults++; System.out.println(e.fault + "; " + e.where(0, 0, true)); e.fault = null; }
             if (state < states.length && t >= Double.parseDouble(states[state])) LabState.save(e, "mushroom@0:0:0", new File(out, "raid-" + states[state++] + ".state"));
         }
+        if (tally[3] > 0) {
+            float[] c = camera(play.eye, side); play.lit(1); lab.screen().forget(); lab.frame(c, null, 0, 0, false); e.picture.counted(); lab.relight = false; lab.frame(c, c, 1, 0, false); int[] got = e.picture.counted();
+            System.out.printf(Locale.ROOT, "TALLY %.0f bricks, %.2f parts a step, %.1f steps a second, %.0f bricks solved a second; %.1f reads a pixel, %.0f in matter (%.1f %%)%n", tally[0] / tally[3], tally[1] / tally[3], tally[3] / (tally[5] - tally[4]), tally[2] / (tally[5] - tally[4]), got[3] / (double) Math.max(got[2], 1), got[5] / (double) Math.max(got[4], 1), 100. * got[4] / Math.max(got[2], 1));
+        }
         boolean good = faults == 0 && most <= LabScenes.f(set, "most", Float.POSITIVE_INFINITY); System.out.printf(Locale.ROOT, "raid: %s: told %d times, fastest %.0f m/s, %d strikes, %d steps, %.0f s%n", good ? "holds" : "FAILS, the air runs away", faults, most, n[0], e.steps, (System.nanoTime() - t0) / 1e9); if (!good) System.exit(1);
     }
+
+    /** The usual view at the quarter from the eye, as high as its smoke. */
+    private static float[] camera(Vec3 eye, float side) { return new float[]{(float) eye.x, (float) eye.y, (float) eye.z, 0, side / 4, 0, 70}; }
 
     /** Hills of real blocks {@code side} m across with houses on them and, under them and out to their slopes, caves: a share {@code hollow} of the ground. */
     private static LabWorld caves(int side, float relief, float city, float hollow) {

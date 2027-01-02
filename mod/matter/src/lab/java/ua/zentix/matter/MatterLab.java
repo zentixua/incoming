@@ -121,6 +121,10 @@ public final class MatterLab {
         return screen;
     }
 
+    private Object[] other = new Object[4];
+    /** Changes between two views, each with a past of its own. */
+    void turn() { Object[] now = {screen, colour, dist, image}; screen = (MatterPicture.Screen) other[0]; if (other[1] != null) { colour = (Integer) other[1]; dist = (Integer) other[2]; image = (Integer) other[3]; } other = now; }
+
     /** Frames of another size from now on, 16 to 9. */
     void size(int across) {
         if (screen != null && across == width) return;
