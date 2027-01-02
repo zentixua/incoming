@@ -40,7 +40,20 @@ class StoodTest {
         for (int h = 0; h < 40; h++) {
             Building b = house();
             boolean[] gone = new boolean[b.size()];
-            for (int k = 0; k < 8; k++) {
+            Building plain = b;
+            for (int k = 0; k < 12; k++) {
+                // rubble lies on some of it, or a fire has made it weak
+                b = plain;
+                if (dice.nextInt(2) == 0) {
+                    Map<List<Integer>, Stuff> now = new HashMap<>();
+                    for (int p = dice.nextInt(30); p > 0; p--) {
+                        int i = dice.nextInt(plain.size());
+                        Stuff s = plain.found().at(plain.x()[i], plain.y()[i], plain.z()[i]);
+                        boolean heavy = dice.nextBoolean();
+                        now.put(List.of(plain.x()[i], plain.y()[i], plain.z()[i]), new Stuff(s.name(), s.form(), heavy ? 6 * s.density() : s.density(), s.thickness(), heavy ? s.bend() : .1 * s.bend(), s.turn(), s.opens(), s.cover(), s.cut(), s.natural(), s.rubble(), s.hold(), false));
+                    }
+                    b = new Building(plain.found(), plain.x(), plain.y(), plain.z(), (x, y, z) -> { Stuff s = now.get(List.of(x, y, z)); return s != null ? s : plain.found().at(x, y, z); });
+                }
                 boolean[] taken = new boolean[b.size()];
                 if (dice.nextInt(3) == 0) taken[dice.nextInt(b.size())] = true;
                 List<Solid.Press> press = new ArrayList<>();

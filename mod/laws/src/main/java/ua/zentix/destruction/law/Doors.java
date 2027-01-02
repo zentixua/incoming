@@ -113,9 +113,7 @@ public final class Doors {
         private TheSolid(Stood stood) { this.stood = stood; }
 
         @Override public Answer ask(Building b, boolean[] gone, boolean[] taken, List<Press> presses) {
-            // what has become something else is written into the building itself
-            if (b.now() != null) return ask(new Stand(b.found(), b.x().clone(), b.y().clone(), b.z().clone()), b, gone, taken, presses);
-            return stood.ask(b.found(), b.x(), b.y(), b.z(), s -> ask(s, b, gone, taken, presses));
+            return stood.ask(b.found(), b.x(), b.y(), b.z(), b.now() != null, s -> ask(s, b, gone, taken, presses));
         }
         private static Answer ask(Stand s, Building b, boolean[] gone, boolean[] taken, List<Press> presses) {
             int n = b.size();
@@ -321,7 +319,7 @@ public final class Doors {
                     int up = lift(List.of(u), y);
                     Cells now = left(up);
                     // as it was found, whatever hits it afterwards asks for the same
-                    if (of.length == n && up == 0 && b.now() == null) stood.ask(now, x, y, z, s -> { burst(u, of, x, y, z, up, now, s); return 0; }); else burst(u, of, x, y, z, up, now, new Stand(now, x, y, z));
+                    if (of.length == n && up == 0 && b.now() == null) stood.ask(now, x, y, z, false, s -> { burst(u, of, x, y, z, up, now, s); return 0; }); else burst(u, of, x, y, z, up, now, new Stand(now, x, y, z));
                 }
 
                 private void burst(Burst u, int[] of, int[] x, int[] y, int[] z, int up, Cells now, Stand found) {
