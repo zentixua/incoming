@@ -184,6 +184,22 @@ public final class Break {
                 }
                 span = span == 0 ? l : Math.min(span, l);
             }
+            // what sticks out beyond the strip that is held, as the end of a roof beyond its gable, hangs on that strip: the nearest and shortest of them
+            if (held == 0 && layers == 1) for (int d = 0; d < 6; d++) {
+                if (d >> 1 == way >> 1) continue;
+                int across = 3 - (d >> 1) - (way >> 1);
+                for (int k = 1; k <= DEEP && cells.at(x + DX[d] * k, y + DY[d] * k, z + DZ[d] * k).plate(); k++) {
+                    int cx = x + DX[d] * k, cy = y + DY[d] * k, cz = z + DZ[d] * k;
+                    if (reach(cells, cx, cy, cz, across * 2, way, 1, s, own) <= 0 || reach(cells, cx, cy, cz, across * 2 + 1, way, 1, s, own) <= 0) continue;
+                    double l = k + Math.abs(reach(cells, x, y, z, d ^ 1, way, 1, s, own)) - 1, h = (arches ? 2 * .1 : 2) / (l * l), m = (k - .5) / l;
+                    if (held == 0 || h / m > held / middle || h / m == held / middle && l < span) {
+                        held = h;
+                        middle = m;
+                        span = l;
+                    }
+                    break;
+                }
+            }
             limit = Math.max(thick / 2, s.turn() * Math.max(1, span) / 2);
             // a pulse still pressing when the plate gives takes it whole; a shorter one is over and only its middle has gone
             double whole = clamp(2 * i / p / Math.sqrt(2 * limit * mass / p) / 2 - 1);
@@ -236,16 +252,34 @@ public final class Break {
     }
 
     /**
-     * Blocks along {@code d} to what holds the plate; negative: to its free edge.
+     * Blocks along {@code d} to what holds the plate; negative: to its free edge. Where the next block lies one higher or lower and touches by its edge the plate goes on there, as a roof of steps does; where it is folded, at the eaves or the ridge (three in a line, then a step; or a step, then three in a line), the fold holds it.
      */
     private static int reach(Cells cells, int x, int y, int z, int d, int way, int layers, Stuff s, double own) {
-        int nx = DX[way], ny = DY[way], nz = DZ[way];
+        int nx = DX[way], ny = DY[way], nz = DZ[way], up = 0, slope = 0, line = 0;
+        while (line < 2 && cells.at(x - DX[d] * (line + 1), y - DY[d] * (line + 1), z - DZ[d] * (line + 1)).plate()) line++;
         for (int k = 1; k <= SPAN; k++) {
-            int cx = x + DX[d] * k, cy = y + DY[d] * k, cz = z + DZ[d] * k;
+            int cx = x + DX[d] * k + nx * up, cy = y + DY[d] * k + ny * up, cz = z + DZ[d] * k + nz * up;
             Stuff c = cells.at(cx, cy, cz);
             if (c.form() == Form.FIRM) return k;
             // what is built stands in the ground, however soft it is
             if (c.natural() && !s.natural() && (cells.at(cx - nx, cy - ny, cz - nz).solid() || cells.at(cx + nx, cy + ny, cz + nz).solid())) return k;
+            if (layers == 1) {
+                if (c.plate()) { if (++line >= 2 && slope != 0) return k; }
+                else {
+                    boolean on = cells.at(cx + nx, cy + ny, cz + nz).plate(), back = cells.at(cx - nx, cy - ny, cz - nz).plate();
+                    if (on == back || slope == (on ? -1 : 1)) {
+                        // over the ridge the other slope goes down again and leans against this one
+                        if (on && back || slope != 0 && (on || back || cells.at(cx - 2 * DX[d] + slope * nx, cy - 2 * DY[d] + slope * ny, cz - 2 * DZ[d] + slope * nz).plate())) return k;
+                    } else {
+                        if (line >= 2) return k;
+                        line = 0;
+                        slope = on ? 1 : -1;
+                        up += slope;
+                        cx += slope * nx; cy += slope * ny; cz += slope * nz;
+                        c = cells.at(cx, cy, cz);
+                    }
+                }
+            }
             if (!c.plate() || c.bend() * c.thickness() * c.thickness() < own * .1) return -k;
             if (cells.at(cx - nx, cy - ny, cz - nz).plate() || cells.at(cx + nx * layers, cy + ny * layers, cz + nz * layers).plate()) return k;
         }
