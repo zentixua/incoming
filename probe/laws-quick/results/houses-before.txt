@@ -1,0 +1,2 @@
+100 houses, 1.0 kg, 3 workers, new form: first 16.97 s; then 12.90; worst 12.90 s; a house 0.383 s of a thread in the mean; lost 15577
+100 houses, 19.0 kg, 3 workers, new form: first 16.12 s; then 15.67; worst 15.67 s; a house 0.467 s of a thread in the mean; lost 67481

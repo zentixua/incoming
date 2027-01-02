@@ -1,0 +1,8 @@
+16 houses, 26 charges every 24 m
+  6000 lost; bare ground added up past 2 sizes: 15 others (3); 3 % more of each charge: 136 others (95)
+  3979 lost; bare ground added up past 2 sizes: 32 others (4); 3 % more of each charge: 137 others (98)
+  2690 lost; bare ground added up past 2 sizes: 17 others (9); 3 % more of each charge: 56 others (9)
+16 houses, 26 charges every 20 m
+  5959 lost; bare ground added up past 2 sizes: 0 others (0); 3 % more of each charge: 99 others (33)
+  4238 lost; bare ground added up past 2 sizes: 5 others (0); 3 % more of each charge: 107 others (60)
+  2824 lost; bare ground added up past 2 sizes: 40 others (3); 3 % more of each charge: 55 others (9)
