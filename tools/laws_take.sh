@@ -1,6 +1,7 @@
 #!/bin/sh
-# tools/laws_take.sh <commit of laws-lead> : takes the laws as they stand there into mod/laws and shows what moved: in the twenty buildings with a written expectation and in the engine's own scenes, before and after.
+# tools/laws_take.sh <commit of laws-lead> [commit of laws-two] : takes the laws as they stand there into mod/laws and shows what moved: in the twenty buildings with a written expectation and in the engine's own scenes, before and after.
 # The laws are laws-lead's: nothing in mod/laws/src/law is mended by hand, a fault goes to the pull request of laws-lead with its smallest case. SHOW=1: only what would move, the files are put back.
+# The second: the law of several charges (Village, Many), until laws-lead holds it itself; without it that law stays as it is.
 # Afterwards: cd mod && ./gradlew :laws:test, and laws/trials.sh.
 set -e
 cd "$(dirname "$0")/.."; unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS
@@ -15,6 +16,8 @@ moved() { # <file>: every scene of the trial with what was lost in it
 mkdir -p $D/destruction/law $D/laws/front
 of laws-one/house/java/front/OneFront.java | sed 's/^package front;/package ua.zentix.laws.front;/; s/Stuff\.of(ua\.zentix\.base\.api\.Material\.GLASS, 1)/&.even()/' > $D/laws/front/OneFront.java
 for f in Air Gas Blown; do of laws-lead/joined/$f.java | sed 's/^import front\.OneFront;/import ua.zentix.laws.front.OneFront;/; s/Blast\.bore(/Bore.bore(/' > $D/destruction/law/$f.java; done
+# what else is read of it: the push each face has had, for the cracks
+sed -i 's/private final double\[\] had, most, owed/final double[] had, most, owed/' $D/destruction/law/Blown.java
 # one door more: how fast and which way a broken block leaves, which the law knows and does not tell
 sed -i '$d' $D/destruction/law/Blown.java
 cat >> $D/destruction/law/Blown.java <<'J'
@@ -47,11 +50,21 @@ cat >> $D/destruction/law/Air.java <<'J'
     double kg(int i) { return mass[i]; }
 }
 J
+of laws-solid-c/java/Stand.java | sed 's/private long\[\] bore;/long[] bore;/; s/private long\[\] loads()/long[] loads()/' > $D/destruction/law/Stand.java
+grep -q '^    final double\[\] had, most, owed' $D/destruction/law/Blown.java && grep -q '^    long\[\] loads()' $D/destruction/law/Stand.java && grep -q '^    long\[\] bore;' $D/destruction/law/Stand.java || { echo "the law's text has changed where this script opens it" >&2; exit 1; }
 # the doors by which several lands share one air (Together, Airs): no number of a law is changed by them, and a building alone is answered to the last bit as without
 patch -s -d mod/laws/src/law/java -p1 < mod/laws/src/law/doors.patch
-of laws-solid-c/java/Stand.java > $D/destruction/law/Stand.java
 # of the trial's stand-in for front and gas the law uses one answer
 { printf 'package ua.zentix.destruction.law;\n\n/** Of a push that breaks a plate, the share it bore until it did. */\nfinal class Bore {\n    private Bore() {}\n\n'; of laws-solid-c/java/Blast.java | sed -n '/static double bore(/,/^    }/p'; echo '}'; } > $D/destruction/law/Bore.java
+if [ -n "$2" ]; then
+  c2=$(git rev-parse --short=9 "$2^{commit}")
+  # its air is the law's with what several charges ask beside; it has a name of its own here, for the doors above are laid on the other
+  for f in Village Many Air Read; do git show "$c2:probe/laws-two/java/$f.java" | sed 's/^import front\.OneFront;/import ua.zentix.laws.front.OneFront;/; s/Blast\.bore(/Bore.bore(/g; s/\bTown\.key\b/Places.key/g; s/\bAir\b/QuickAir/g; s/Blown\.REACH/5/g' > $D/destruction/law/$(echo $f | sed 's/^Air$/QuickAir/').java; done
+  # threads are the caller's to give
+  sed -i 's/\.parallelStream()/.stream()/g; s/\.parallel()//g' $D/destruction/law/Village.java
+  grep -q '^    final double\[\] had, most, pace' $D/destruction/law/Many.java && ! grep -q parallel $D/destruction/law/Village.java || { echo "the law of several charges has changed where this script opens it" >&2; exit 1; }
+  echo "$c2" > mod/laws/src/law/several.txt
+fi
 # the twenty buildings, and the two small helps they call
 V=mod/laws/src/law/test/ua/zentix/destruction/law; mkdir -p $V
 of laws-lead/twenty/Twenty.java > $V/Twenty.java

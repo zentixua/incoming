@@ -107,6 +107,11 @@ public final class Scene {
         return m.seen(m.view());
     }
 
+    /** m: how wide the cells are that the engine gives smoke so far from the eye, at most; without an engine without end. */
+    public static double cell(double away) {
+        return Math.max(.5, away * host().matter().cell());
+    }
+
     /** The engine takes every step now, however long a frame is: how films and pictures are made ({@code matter.exact}), never a player's game. */
     public static boolean exact() {
         return host().matter().exact();

@@ -1,5 +1,6 @@
 package ua.zentix.incoming.nuclear.world;
 
+import ua.zentix.world.Made;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
@@ -8,7 +9,6 @@ import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.compat.DhUpdates;
 import ua.zentix.incoming.strike.AreaLoader;
 import ua.zentix.incoming.strike.StrikeWorld;
-import ua.zentix.incoming.util.DiskStatus;
 import ua.zentix.incoming.util.Terrain;
 
 import java.util.ArrayDeque;
@@ -26,7 +26,7 @@ import java.util.UUID;
  * retrogen is suitable for copying (blocks above old world bottom are final); if its plan was not ready, it comes here
  * too: the post-wave zone does not load it. Many such chunks: for one 15 kt surface burst, 6273 of 14323 heavy-zone chunks
  * outside memory are themselves unsuitable for copying; another square's 21025 chunks include 7901 absent on disk and
- * 2282 incomplete without blocks. All are the same to the zone ({@link DiskStatus.State#PARTIAL}).
+ * 2282 incomplete without blocks. All are the same to the zone ({@link Made#PARTIAL}).
  * <p>
  * After wave arrival, such a chunk is loaded as a 5×5 tile (same tiles as the post-wave zone {@link NuclearPrep}; also
  * tiles touched by its ruin window {@link RuinPlanner#REACH}: their intact-on-disk chunks got no disk plan and are not

@@ -75,6 +75,15 @@ public final class Warheads {
         detonate(level, weapon, pos, projectile, owner, null);
     }
 
+    /** A round on its way will burst at {@code pos} in so many ticks, if nothing comes between: the explosions library works out meanwhile what that breaks ({@link Detonation#ahead}). */
+    public static void ahead(ServerLevel level, WeaponType weapon, Vec3 pos, Entity projectile, @Nullable UUID owner, List<BlockPos> holed, int ticks) {
+        double kg = weapon.spec().charge();
+        if (!(kg > 0)) return;
+        Vec3 axis = axis(projectile);
+        Cause cause = StrikeWiring.cause(StrikeRules.live(), owner, projectile.getType());
+        SurfaceBlast.charge(level, weapon, pos, support(level, pos, kg, axis, projectile).orElse(null), holed, axis, projectile, owner, cause).ahead(level, projectile.getUUID(), ticks);
+    }
+
     /** Same, as order round {@code round}'s impact: its impact work lasts while this blast's jobs run ({@link ImpactWork}). */
     public static void detonate(ServerLevel level, WeaponType weapon, Vec3 pos, @Nullable Entity projectile, @Nullable UUID owner, @Nullable RoundRef round) {
         detonate(level, weapon, pos, projectile, owner, round, List.of());
@@ -465,15 +474,18 @@ public final class Warheads {
 
         /** The charge as the explosions library takes it: on the face it struck, after what the body punched through. */
         private Detonation detonation(ServerLevel level) {
+            return charge(level, weapon, inPlots ? Craft.toWorld(level, pos) : pos, face, holed, axis, direct, owner, cause);
+        }
+
+        static Detonation charge(ServerLevel level, WeaponType weapon, Vec3 there, S2C.Blast.@Nullable Support face, List<BlockPos> holed, Vec3 axis, @Nullable Entity direct, @Nullable UUID owner, Cause cause) {
             DamageSource by = ModDamageTypes.source(level, ModDamageTypes.STRIKE, direct, StrikeOwner.online(level, owner));
             // the picture and the sound of a strike are our own ({@link S2C.Blast})
             double kg = weapon.spec().charge();
             // in the hole its own body has punched it is open on both sides
-            Vec3 there = inPlots ? Craft.toWorld(level, pos) : pos;
-            if (face == null || holed.contains(BlockPos.containing(pos))) return Detonation.of(there, kg, cause).flying(axis, holed).by(direct, by).unseen();
+            if (face == null || holed.contains(BlockPos.containing(there))) return Detonation.of(there, kg, cause).flying(axis, holed).by(direct, by).unseen();
             Vec3 in = face.normal();
             // it goes off on contact: a nose a part of a block in is still a charge on the face, a hair outside it
-            Vec3 at = face.lift() > 0 ? pos.subtract(in.scale(face.lift() + SKIN)) : pos;
+            Vec3 at = face.lift() > 0 ? there.subtract(in.scale(face.lift() + SKIN)) : there;
             return Detonation.of(at, kg, cause).flying(axis, holed).on(Direction.getNearest(in), 0).by(direct, by).unseen();
         }
 

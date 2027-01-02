@@ -94,14 +94,35 @@ class CoreTest {
         Ground land = new Sections(0, new int[][]{new int[4096]});
         u.hear(new Line.Land(chunk, 5, null, land));
         u.hear(new Line.Set(at, 0, new Held(4, null), 5));
-        u.hear(new Line.Saving(chunk, 6));
+        u.hear(new Line.Saving(chunk, 6, false));
         u.hear(new Line.Land(chunk, 6, null, land));
-        assertEquals(java.util.List.of(new Unsaved.Op(at, new Held(4, null), false)), u.forward(chunk, 5).ops());
+        assertEquals(java.util.List.of(new Unsaved.Op(at, new Held(4, null))), u.forward(chunk, 5).ops());
         assertTrue(u.forward(chunk, 6).ops().isEmpty());
-        u.hear(new Line.Land(chunk, 6, new byte[]{1}, land));
-        assertArrayEquals(new byte[]{1}, u.forward(chunk, 5).whole());
-        u.saved(chunk, 6);
+        u.hear(new Line.Land(chunk, 6, () -> new byte[]{1}, land));
+        assertArrayEquals(new byte[]{1}, u.forward(chunk, 5).whole().bytes());
+        u.saved(chunk, 6, false);
         assertNull(u.forward(chunk, 5));
+    }
+
+    /** Land the game had without us counts as it is found: nothing is brought forward to it, and what had broken out of it is not dropped again. */
+    @Test
+    void landPlayedWithoutUsIsKnownAndLeftAsItIs() {
+        Unsaved u = new Unsaved();
+        long at = At.of(3, 5, 7), chunk = At.chunk(at), beside = At.of(20, 5, 7), other = At.chunk(beside);
+        u.hear(new Line.Present(chunk, true, 5));
+        assertFalse(u.strange(chunk, 5));
+        assertTrue(u.strange(chunk, 6), "a save nobody told of");
+        assertFalse(u.strange(other, 6), "land nobody ever spoke of");
+        Write.Piece p = new Write.Piece(at, 2);
+        u.hear(new Line.Saving(other, 1, true));
+        u.hear(new Line.Wrote(new Write.Key(9, beside, Write.What.DROP, p), Write.How.DONE, new Held(4, null)));
+        assertEquals(1, u.dropped(other, 1).size());
+        u.hear(new Line.Found(chunk, 6, 3));
+        assertTrue(u.dropped(other, 1).isEmpty());
+        assertFalse(u.strange(chunk, 6));
+        u.hear(new Line.Present(other, true, 2));
+        u.hear(new Line.Rests());
+        assertFalse(u.strange(other, 3), "at rest the game saves without a word");
     }
 
     /** A mod may fill a chunk in one tick. It took minutes when each block made the page anew. */
