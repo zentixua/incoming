@@ -95,12 +95,16 @@ final class SlowAir implements Sky {
         return s;
     }
 
-    @Override public void cools() {
-        for (int k = 0; k < 3; k++) for (int y = 0; y < ny; y++) {
-            float[] m = next(mass, k, y, t0), q = next(e, k, y, t1);
-            for (int i = 0; i < n; i++) if (u[k][y][i] != 0) { float c = RHO0 * (2 + (e[y][i] + q[i]) / E0); u[k][y][i] *= (float) Math.sqrt(Math.min(1, (mass[y][i] + m[i]) / c)); }
+    @Override public void takes(Sky s) {
+        SlowAir o = (SlowAir) s;
+        for (int y = 0; y < o.ny; y++) for (int a = 0; a < o.nx; a++) for (int b = 0; b < o.nz; b++) {
+            int i = a * o.nz + b, Y1 = y + o.y0 - y0, j = (a + o.x0 - x0) * nz + b + o.z0 - z0;
+            for (int k = 0; k < 3; k++) { u[k][Y1][j] = o.u[k][y][i]; motion[k][Y1][j] = o.motion[k][y][i]; }
+            if (o.sky(a, y, b)) continue;
+            e[Y1][j] = o.e[y][i]; mass[Y1][j] = o.mass[y][i];
         }
-        for (int y = 0; y < ny; y++) for (int i = 0; i < n; i++) if (air[y][i] > 0) mass[y][i] = RHO0 * (1 + e[y][i] / E0);
+        for (Fuel f : o.fuels) { float[][] t = f(); for (int y = 1; y < o.ny - 1; y++) for (int a = 1; a < o.nx - 1; a++) System.arraycopy(f.at[y], a * o.nz + 1, t[y + o.y0 - y0], (a + o.x0 - x0) * nz + 1 + o.z0 - z0, o.nz - 2); f.at = t; fuels.add(f); }
+        outEnergy = o.outEnergy;
     }
     @Override public Object fuel() { Fuel f = new Fuel(); f.at = f(); fuels.add(f); return f; }
     @Override public void burnt(Object f) { fuels.remove(f); }

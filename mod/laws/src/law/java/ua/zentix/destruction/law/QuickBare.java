@@ -1,5 +1,6 @@
 package ua.zentix.destruction.law;
 
+import ua.zentix.laws.front.OneFront;
 
 import java.util.*;
 import java.util.concurrent.*;

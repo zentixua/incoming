@@ -8,15 +8,16 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import ua.zentix.base.api.Material;
+import ua.zentix.laws.front.OneFront;
 
 /**
  * What charges of one moment take of all that is built round them, by the law in which front, air and solid are worked together ({@link Village}). This is the only way from the game into it: a land and its charges go in, blocks
- * with their moments come out, one event after another and each on a thread of its own, if there are any. What is built and what is land is said here ({@link #built}) until the law says it itself.
+ * with their moments come out, one event after another and each on a thread of its own, if there are any. The stuffs of the land are {@link Stuff#even}. What is built and what is land is said here ({@link #built}) until the law says it itself.
  */
 public final class Ruin {
     /**
      * @param x y z the open block it lies in
-     * @param hole  blocks it has cut by touch ({@link Opening}) or flown through, {@link #key}: gone from the first instant
+     * @param hole  blocks it has cut by touch ({@link Opening}) or flown through, {@link Places#key}: gone from the first instant
      */
     public record Charge(int x, int y, int z, double kg, Collection<Long> hole) {}
 
@@ -43,11 +44,6 @@ public final class Ruin {
     private final Village village;
     private final Set<Long> hole = new HashSet<>();
     private final int low;
-
-    /** As the game packs a place: x, z 26 bits, y 12. */
-    public static long key(int x, int y, int z) {
-        return (x & 0x3FFFFFFL) << 38 | (z & 0x3FFFFFFL) << 12 | y & 0xFFFL;
-    }
 
     private Ruin(Cells world, List<int[]> blocks, List<Charge> charges) {
         // the law counts from a floor under which all is ground
@@ -108,7 +104,7 @@ public final class Ruin {
     /**
      * All that is built and that the charges may reach: what hangs together with a block near enough, as far as {@code box} goes (x, y, z of its lowest and highest corner). Soil and rock are land and are not among them; nor is what
      * grows or lies about by itself, a tree, grass, a torch on a rock: that is no building, and a wood would be one of a hundred thousand blocks. A tree
-     * is asked about when a log of it is among {@code touched} ({@link #key}).
+     * is asked about when a log of it is among {@code touched} ({@link Places#key}).
      */
     public static List<int[]> built(Land world, List<Charge> charges, int[] box, Set<Long> touched) {
         List<int[]> all = new ArrayList<>();
@@ -136,7 +132,7 @@ public final class Ruin {
                 for (int q = 0; q < one.size(); q++) {
                     int[] p = one.get(q);
                     Stuff s = world.at(p[0], p[1], p[2]);
-                    building |= s.solid() && (!s.name().equals("log") || !touched.isEmpty() && touched.contains(key(p[0], p[1], p[2])));
+                    building |= s.solid() && (!s.name().equals("log") || !touched.isEmpty() && touched.contains(Places.key(p[0], p[1], p[2])));
                     for (int b = Math.max(box[1], p[1] - 1); b <= Math.min(box[4], p[1] + 1); b++) for (int d = Math.max(box[2], p[2] - 1); d <= Math.min(box[5], p[2] + 1); d++) for (int a = Math.max(box[0], p[0] - 1); a <= Math.min(box[3], p[0] + 1); a++) {
                         int n = ((b - box[1]) * deep + d - box[2]) * wide + a - box[0];
                         if (seen.get(n) || !made(world.at(a, b, d))) continue;
@@ -173,7 +169,7 @@ public final class Ruin {
      * outside and two at once: what the compiler has not met here it would compile again.
      */
     public static void warm(long until) {
-        Stuff[] stuff = {Stuff.of(Material.BOARDS, 1), Stuff.of(Material.BRICK, 1), Stuff.of(Material.CONCRETE, 1), Stuff.of(Material.GLASS, 1), Stuff.of(Material.SOIL, 1)};
+        Stuff[] stuff = {Stuff.of(Material.BOARDS, 1).even(), Stuff.of(Material.BRICK, 1).even(), Stuff.of(Material.CONCRETE, 1).even(), Stuff.of(Material.GLASS, 1).even(), Stuff.of(Material.SOIL, 1).even()};
         for (int k = 0; System.nanoTime() < until; k++) {
             Stuff wall = stuff[k % 3], floor = stuff[(k + 1) % 3], pane = stuff[3];
             Land land = new Land() {
@@ -316,7 +312,7 @@ public final class Ruin {
     }
 
     private boolean cut(Stand s, int i) {
-        return !hole.isEmpty() && hole.contains(key(s.x[i], s.y[i] + low, s.z[i]));
+        return !hole.isEmpty() && hole.contains(Places.key(s.x[i], s.y[i] + low, s.z[i]));
     }
 
     /** How far what stands has been strained: by the load it bears now, if it is more than it bore as found, and by how far it has bent under the push and held. Read out of what the law has worked out; it changes none of it. */
@@ -329,8 +325,8 @@ public final class Ruin {
             double share = 0, bears = of.thickness() * 1000 * 5000 * of.hold().crush() / 30;
             if (now[i] > MORE * was[i] && bears > 0) share = now[i] * G * AT_ONCE / bears;
             for (int k = 0; k < SIDES.length; k++) if (had[6 * i + k] > 0) {
-                long a = EvenBreak.press(world, s.x[i], s.y[i], s.z[i], most[6 * i + k], had[6 * i + k], k ^ 1);
-                if (!EvenBreak.breaks(a)) share = Math.max(share, EvenBreak.strain(a));
+                long a = Break.press(world, s.x[i], s.y[i], s.z[i], most[6 * i + k], had[6 * i + k], k ^ 1);
+                if (!Break.breaks(a)) share = Math.max(share, Break.strain(a));
             }
             if (share >= CRACKS) l.add(new Bent(s.x[i], s.y[i] + low, s.z[i], Math.min(1, share)));
         }

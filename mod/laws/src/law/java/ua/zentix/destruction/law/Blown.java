@@ -31,8 +31,10 @@ public final class Blown {
     long steps, rounds, rounds2;
     // how far it has come: it may be left at any step and gone on with
     /** How much of the first blow comes to a face: so much of the open's gas came with it, and is taken off. Where none comes, in a vault beside the burst, there is nothing to take off. */
-    private final double[] part, fades, tardy;
-    private final double[] had, most, owed, asked, bore, under, pace, gap;
+    private final double[] part, fades, tardy, struck, hits;
+    final double[] had, most, owed, asked, bore, under, pace, gap;
+    /** The sides it was pressed out by: what sucks there afterwards holds it back. */
+    private final int[] flew;
     private final int[] node, open, went, list;
     private final boolean[] gives;
     private final double fine;
@@ -81,9 +83,9 @@ public final class Blown {
 // what the front takes on its way says only how much of it goes on; whether a wall is lost is asked once, here, by all the push it has had
         front.field((x, y, z, r) -> { if (s.at(x + c[0], y + c[1], z + c[2]) >= 0) byFront++; });
         peak = new double[6 * n]; lasts = new double[6 * n]; comes = new double[6 * n];
-        part = new double[6 * n]; fades = new double[6 * n]; tardy = new double[6 * n];
+        part = new double[6 * n]; fades = new double[6 * n]; tardy = new double[6 * n]; struck = new double[6 * n]; hits = new double[6 * n];
         had = new double[6 * n]; most = new double[6 * n]; owed = new double[6 * n]; asked = new double[6 * n]; bore = new double[6 * n]; under = new double[6 * n]; pace = new double[n]; gap = new double[n];
-        node = new int[6 * n]; open = new int[6 * n]; list = new int[6 * n]; went = new int[n];
+        node = new int[6 * n]; open = new int[6 * n]; list = new int[6 * n]; went = new int[n]; flew = new int[n];
         gives = new boolean[n];
         for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) {
             int x = s.x[i] + D[k][0], y = s.y[i] + D[k][1], z = s.z[i] + D[k][2];
@@ -104,7 +106,7 @@ public final class Blown {
         boolean roof = far <= NEAR * cube;
         int edge = 3 + (int) Math.ceil(EDGE * cube);
         int[] box = {Math.min(lo[0], c[0] - 1) - edge, -1, Math.min(lo[1], c[2] - 1) - edge, Math.max(hi[0], c[0] + 1) + edge + 1, Math.max(hi[1], c[1] + 1) + edge + 1, Math.max(hi[2], c[2] + 1) + edge + 1};
-        this.box = roof ? box : null;
+        this.box = box;
         if (fine == 0) { over = true; return; }
         air = roof ? new Air(this::solid, box[0], box[1], box[2], box[3], box[4], box[5]) : null;
         bare = roof ? Bare.of(kg, c[1] - lift, fine) : null;
@@ -129,12 +131,12 @@ public final class Blown {
         if (through) on(Double.MAX_VALUE);
     }
 
-    /** The worked air; none if the charge is too far off for it. */
+    /** The worked air, and if the charge is too far off for it the land it would have been. */
     private final int[] box;
     /** All an answer hangs on beside the listed blocks: what the front brings to each face, and what stands unlisted in the worked air. Where two are the same the answers are. */
     String hangs() {
         StringBuilder b = new StringBuilder().append(Arrays.toString(peak)).append(Arrays.toString(lasts)).append(Arrays.toString(comes)).append(Arrays.toString(part));
-        if (box != null) for (int y = 0; y < box[4]; y++) for (int x = box[0]; x < box[3]; x++) for (int z = box[2]; z < box[5]; z++) if (s.at(x, y, z) < 0 && t.at(x, y, z).solid()) b.append(x).append(',').append(y).append(',').append(z).append(' ');
+        for (int y = 0; y < box[4]; y++) for (int x = box[0]; x < box[3]; x++) for (int z = box[2]; z < box[5]; z++) if (s.at(x, y, z) < 0 && t.at(x, y, z).solid()) b.append(x).append(',').append(y).append(',').append(z).append(' ');
         return b.toString();
     }
 
@@ -162,7 +164,9 @@ public final class Blown {
                     int o = list[w], k = o - 6 * i;
                     // equal pushes on both sides hold each other, and what sucks behind a wall helps what presses before it
                     double p = side[k] - side[k ^ 1];
-                    if (gave) { if (p > hard) { hard = p; sides = 1 << k; } else if (p == hard && p > 0) sides |= 1 << k; continue; }
+                    if (!gave && struck[o] > 0) { had[o] += struck[o]; most[o] = Math.max(most[o], hits[o]); asked[o] = 0; p = Math.max(p, 1e-9); }
+                    struck[o] = hits[o] = 0;
+                    if (gave) { if ((flew[i] >> k & 1) != 0) hard = sides == 0 ? p : Math.max(hard, p); if ((flew[i] >> k & 1) != 0) sides |= 1 << k; continue; }
                     // what sucks it takes back what has pressed it, never below rest: else a wall goes by how long a room rings
                     if (p <= 0) { had[o] = Math.max(0, had[o] + p * h); continue; }
                     had[o] += p * h;
@@ -177,13 +181,14 @@ public final class Blown {
                 }
                 // what has given is pressed on and flies; the gap round it is as large as its face when it has gone a quarter of a metre, and only then the gas is out and the block away: who gives first does not spare its neighbours at once
                 if (gave) {
-                    pace[i] += hard / s.stuff[i].mass() * h;
+                    pace[i] = Math.max(0, pace[i] + hard / s.stuff[i].mass() * h);
                     gap[i] += pace[i] * h;
-                    if (gap[i] >= .25) { when[i] = lastWent = now + h; goes(i, air, pace[i], sides, node, i); went[gone++] = i; }
-                } else if (sides != 0) { gives[i] = true; pace[i] = flies; }
+                    if (gap[i] >= .25) { when[i] = lastWent = now + h; goes(i, air, pace[i], sides, node, i); flies(i, pace[i], sides, now + h); went[gone++] = i; }
+                } else if (sides != 0) { gives[i] = true; pace[i] = flies; flew[i] = sides; }
             }
             pays();
             for (int j = 0; j < gone; j++) opens(went[j], node, air);
+            strikes(now + h);
             if (gone > 0) looks = list(node, list);
             if (air != null) {
                 if (now < burns) given += air.burn(kg * AFTER * Math.min(h, burns - now) / burns);
@@ -191,11 +196,38 @@ public final class Blown {
             }
             now += h;
             step++;
-            over = now >= 4 || now > last && now > burns && top < CALM;
+            over = now >= 4 || now > last && now > burns && top < CALM && flights.isEmpty();
         }
         if (over && end == 0) ends();
         return over;
     }
+    /** A piece in flight: from where, which way, how quick, N s, Pa, since when. */
+    private record Flight(int x, int y, int z, int way, double speed, double blow, double peak, double since) {}
+    private final List<Flight> flights = new ArrayList<>();
+    private void flies(int i, double speed, int sides, double when) {
+        double m = s.stuff[i].mass() * speed / Math.max(1, Integer.bitCount(sides)), thick = Math.max(.001, s.stuff[i].thickness());
+        for (int k = 0; k < 6; k++) if ((sides >> k & 1) != 0) flights.add(new Flight(s.x[i], s.y[i], s.z[i], k ^ 1, speed, m, m * speed / thick, when));
+    }
+    /** What has been thrown out gives its motion to the first thing in its way, as long as that stands within the metre it falls by then. What breaks by it flies on in its turn. */
+    private void strikes(double now) {
+        for (Iterator<Flight> l = flights.iterator(); l.hasNext(); ) {
+            Flight f = l.next();
+            double gone = f.speed * (now - f.since), most = f.speed * FALLS;
+            int far = (int) Math.min(gone, most) + 1;
+            boolean ends = gone > most;
+            for (int d = 1; d <= far; d++) {
+                int x = f.x + d * D[f.way][0], y = f.y + d * D[f.way][1], z = f.z + d * D[f.way][2];
+                if (!solid(x, y, z)) continue;
+                int q = s.at(x, y, z);
+                if (q >= 0 && !s.ground[q]) { int o = 6 * q + (f.way ^ 1); struck[o] += Math.rint(f.blow); hits[o] = Math.max(hits[o], Math.rint(f.peak)); }
+                ends = true;
+                break;
+            }
+            if (ends) l.remove();
+        }
+    }
+    /** s in which a thing falls a metre. */
+    private static final double FALLS = Math.sqrt(2 / 9.81);
     /** The moment of play it has come to, s. */
     double now() { return now; }
 
@@ -409,4 +441,6 @@ public final class Blown {
         for (int k = 0; k < 3; k++) v[k] = all == 0 ? 0 : v[k] / all * pace[i];
         return v;
     }
+
+    void cut(int i) { gives[i] = true; gap[i] = .25; }
 }

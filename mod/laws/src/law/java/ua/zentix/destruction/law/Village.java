@@ -1,5 +1,6 @@
 package ua.zentix.destruction.law;
 
+import ua.zentix.laws.front.OneFront;
 
 import java.util.*;
 import java.util.concurrent.*;
@@ -20,12 +21,12 @@ final class Village {
         Map<Long, int[]> left = new HashMap<>(2 * blocks.size());
         List<int[]> l = new ArrayList<>(blocks);
         l.sort(Comparator.<int[]>comparingInt(p -> p[1]).thenComparingInt(p -> p[0]).thenComparingInt(p -> p[2]));
-        for (int[] p : l) left.put(Ruin.key(p[0], p[1], p[2]), p);
+        for (int[] p : l) left.put(Places.key(p[0], p[1], p[2]), p);
         List<List<int[]>> r = new ArrayList<>();
         for (int[] p : l) {
-            if (left.remove(Ruin.key(p[0], p[1], p[2])) == null) continue;
+            if (left.remove(Places.key(p[0], p[1], p[2])) == null) continue;
             List<int[]> b = new ArrayList<>(List.of(p));
-            for (int q = 0; q < b.size(); q++) { int[] o = b.get(q); for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { int[] w = left.remove(Ruin.key(o[0] + x, o[1] + y, o[2] + z)); if (w != null) b.add(w); } }
+            for (int q = 0; q < b.size(); q++) { int[] o = b.get(q); for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { int[] w = left.remove(Places.key(o[0] + x, o[1] + y, o[2] + z)); if (w != null) b.add(w); } }
             r.add(b);
         }
         return r;
@@ -40,7 +41,8 @@ final class Village {
         for (Many.Charge q : c) {
             double reach = link * Math.cbrt(q.kg()), best = Double.MAX_VALUE;
             double[] d = new double[b.size()];
-            for (int i = 0; i < d.length; i++) { d[i] = away(q, box[i]); if (d[i] <= Math.max(reach, best)) { d[i] = b.get(i).stream().mapToDouble(p -> Math.sqrt(sq(p[0] - q.x()) + sq(p[1] - q.y()) + sq(p[2] - q.z()))).min().orElseThrow(); best = Math.min(best, d[i]); } }
+            // as the plain law has it, from the building's box: who is in a hall is no way off it, whatever stands beside
+            for (int i = 0; i < d.length; i++) best = Math.min(best, d[i] = away(q, box[i]));
             int first = -1;
             for (int i = 0; i < d.length; i++) if (d[i] <= Math.max(reach, best)) { if (first < 0) first = i; else up[root(up, i)] = root(up, first); }
             to.add(first);
@@ -59,6 +61,7 @@ final class Village {
 
     /** All that is lost, whoever listed what in whatever order. */
     static List<Blown.Gone> burst(Cells world, List<int[]> blocks, Collection<Many.Charge> charges, double link, double fine) {
+        if (blocks.isEmpty() || Many.sorted(charges).length == 0) return List.of();
         Village v = new Village(world, blocks, charges, link, fine);
         for (double t : v.moments) { v.comes(t); double to = v.after(t); v.many.stream().forEach(m -> m.on(to)); }
         return v.answer();
@@ -97,14 +100,14 @@ final class Village {
     void comes(double t) {
         if (t <= moments[0]) return;
         many.stream().filter(m -> m.due(t)).forEach(Many::found);
-        for (Many m : many) for (int i = 0; i < m.s.n; i++) if (m.out(i)) gone.add(Ruin.key(m.s.x[i], m.s.y[i], m.s.z[i]));
+        for (Many m : many) for (int i = 0; i < m.s.n; i++) if (m.out(i)) gone.add(Places.key(m.s.x[i], m.s.y[i], m.s.z[i]));
         Set<Long> is = Set.copyOf(gone);
         fronts.clear();
         land = new Cells() {
-            @Override public Stuff at(int x, int y, int z) { return is.contains(Ruin.key(x, y, z)) ? Stuff.AIR : world.at(x, y, z); }
+            @Override public Stuff at(int x, int y, int z) { return is.contains(Places.key(x, y, z)) ? Stuff.AIR : world.at(x, y, z); }
             @Override public double strain(int x, int y, int z) { return world.strain(x, y, z); }
             @Override public boolean loosened(int x, int y, int z) { return world.loosened(x, y, z); }
-            @Override public boolean gone(int x, int y, int z) { return is.contains(Ruin.key(x, y, z)) || world.gone(x, y, z); }
+            @Override public boolean gone(int x, int y, int z) { return is.contains(Places.key(x, y, z)) || world.gone(x, y, z); }
         };
     }
     List<Blown.Gone> answer() { return many.stream().map(Many::answer).flatMap(List::stream).sorted(Comparator.comparingDouble(Blown.Gone::when).thenComparingInt(Blown.Gone::y).thenComparingInt(Blown.Gone::x).thenComparingInt(Blown.Gone::z)).toList(); }

@@ -53,7 +53,6 @@ import ua.zentix.base.api.BlockWindow;
 import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
-import ua.zentix.base.api.Dice;
 import ua.zentix.base.api.Craft;
 import ua.zentix.base.api.Running;
 import ua.zentix.base.api.Unopened;
@@ -215,7 +214,7 @@ public final class Wreck {
         writer = BlockWriter.of(level, cause);
         shot = new Seen(level, centre, SEEN, writer, halted);
         if (Physics.ready()) {
-            run = new Collapse(shot, centre.getX(), centre.getY(), centre.getZ(), REACH, PIECES, Dice.of(cause, id * 31L + centre.asLong()));
+            run = new Collapse(shot, centre.getX(), centre.getY(), centre.getZ(), REACH, PIECES, id * 31L + centre.asLong());
             run.falls = cause.may().falls();
             if (WHY) run.why = s -> DestructionMod.LOG.info("Fall {} at {}, {} s: {}", id, centre.toShortString(), String.format(Locale.ROOT, "%.2f", run.time), s);
             track = new Track(run, b -> Block.getId(look(b)));

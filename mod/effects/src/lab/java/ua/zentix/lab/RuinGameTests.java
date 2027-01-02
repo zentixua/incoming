@@ -18,6 +18,7 @@ import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -29,6 +30,7 @@ import ua.zentix.blast.api.Detonation;
 import ua.zentix.blast.run.Blasts;
 import ua.zentix.blast.run.Bursts;
 import ua.zentix.destruction.api.Destruction;
+import ua.zentix.destruction.law.Blown;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Ruin;
 import ua.zentix.destruction.law.Stuff;
@@ -122,7 +124,7 @@ public final class RuinGameTests {
         int n = SCENES.size();
         for (int i = 0; i < n; i++) {
             Scene s = SCENES.get(i);
-            BlockPos o = Burst.land(test, 100 + i);
+            BlockPos o = land(test, 100 + i);
             s.builds.accept((x, y, z, b) -> level.setBlock(o.offset(x, y, z), b.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
             Map<BlockPos, BlockState> m = new HashMap<>();
             for (BlockPos p : BlockPos.betweenClosed(o.offset(-20, 0, -20), o.offset(40, 31, 34))) if (!level.getBlockState(p).isAir()) m.put(p.immutable(), level.getBlockState(p));
@@ -131,7 +133,7 @@ public final class RuinGameTests {
         Set<BlockPos> left = new HashSet<>();
         test.runAfterDelay(10, () -> {
             for (int i = 0; i < n; i++) for (double[] c : SCENES.get(i).charges)
-                Detonation.of(Vec3.atLowerCornerOf(Burst.land(test, 100 + i)).add(c[0] + .5, c[1] + .5, c[2] + .5), c[3], Cause.of(Base.id("lab_ruin"), null, null, WorldRules.ALL)).go(level);
+                Detonation.of(Vec3.atLowerCornerOf(land(test, 100 + i)).add(c[0] + .5, c[1] + .5, c[2] + .5), c[3], Cause.of(Base.id("lab_ruin"), null, null, WorldRules.ALL)).go(level);
         });
         // what goes may come to lie where something stood
         test.onEachTick(() -> was.forEach(m -> m.forEach((p, s) -> {
@@ -142,13 +144,13 @@ public final class RuinGameTests {
         test.succeedWhen(() -> {
             Bursts b = Blasts.ALL.bursts(level);
             boolean falls = false;
-            for (int i = 0; i < n; i++) falls |= Destruction.falls(level, Burst.land(test, 100 + i), 64);
+            for (int i = 0; i < n; i++) falls |= Destruction.falls(level, land(test, 100 + i), 64);
             if (b.busy() || falls || b.told.size() < n) still[0] = 0;
             test.assertTrue(++still[0] > 60, "still at work: " + b.told.size() + " answers");
             List<String> wrong = new ArrayList<>();
             for (Bursts.Told t : b.told) {
                 int i = 0;
-                while (Burst.land(test, 100 + i).distManhattan(new BlockPos(t.charges().getFirst().x(), 0, t.charges().getFirst().z())) > 150) i++;
+                while (land(test, 100 + i).distManhattan(new BlockPos(t.charges().getFirst().x(), 0, t.charges().getFirst().z())) > 150) i++;
                 int gone = 0, more = 0, fewer = 0;
                 for (BlockPos p : was.get(i).keySet()) {
                     boolean named = t.taken().contains(p.asLong()), went = left.contains(p), built = t.built().contains(p.asLong());
@@ -165,43 +167,65 @@ public final class RuinGameTests {
         });
     }
 
-    /** Through the game's door the law takes what its authors' own files take: their house of two storeys, one charge in its left room (docs/design/laws/foundation.md, section 6). */
+    /**
+     * Through the game's door the law takes what it takes when asked by itself: the house of its authors' own measures, one charge in its left room (docs/design/laws/foundation.md, section 6), block by block. There it stands at
+     * the world's middle with nothing round it but ground.
+     */
     @GameTest(template = "pad", batch = "ruin_door", timeoutTicks = 2400)
     public static void lawSaysTheSameThroughTheDoor(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         double[] kg = {1, 4, 8, 19};
-        int[][] lost = {{172, 508, 763, 854}, {12, 82, 320, 359}};
         List<String> wrong = new ArrayList<>();
         for (int h = 0; h < 2; h++) {
-            BlockPos o = Burst.land(test, 120 + h);
-            Burst.build(level, o, new Burst.Take(Burst.Place.INSIDE, 1, Burst.Way.LAW, h == 0 ? Set.of() : Set.of("brick")));
-            BlockWindow shot = Burst.shot(level, o.offset(4, 1, 5));
-            for (int round = 0; round < 3; round++) for (int k = 0; k < kg.length; k++) {
-                long t = System.nanoTime();
-                Ruin.Land land = new Ruin.Land() {
-                    private final Cells in = Destruction.cells(shot);
+            BlockPos o = land(test, 120 + h);
+            boolean brick = h == 1;
+            List<int[]> blocks = new ArrayList<>();
+            home(brick, (x, y, z, b) -> {
+                level.setBlock(o.offset(x, y, z), b.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                if (b != Blocks.AIR) blocks.add(new int[]{x, y, z});
+            });
+            BlockWindow shot = BlockWindow.shot(level, new BoundingBox(o.getX() - 64, o.getY() - 4, o.getZ() - 64, o.getX() + 80, o.getY() + 64, o.getZ() + 74));
+            Cells in = Destruction.cells(shot);
+            Map<Stuff, Stuff> even = new HashMap<>();
+            Cells alone = (x, y, z) -> even.computeIfAbsent(in.at(x + o.getX(), y + o.getY(), z + o.getZ()), Stuff::even);
+            Ruin.Land land = new Ruin.Land() {
+                @Override
+                public Stuff at(int x, int y, int z) {
+                    return even.computeIfAbsent(in.at(x, y, z), Stuff::even);
+                }
 
-                    @Override
-                    public Stuff at(int x, int y, int z) {
-                        return in.at(x, y, z);
-                    }
-
-                    @Override
-                    public boolean empty(int x, int y, int z) {
-                        return shot.empty(x, y, z);
-                    }
-                };
-                List<Ruin.Charge> c = List.of(new Ruin.Charge(o.getX() + 4, o.getY() + 1, o.getZ() + 5, kg[k], List.of()));
+                @Override
+                public boolean empty(int x, int y, int z) {
+                    return shot.empty(x, y, z);
+                }
+            };
+            for (double w : kg) {
+                Set<BlockPos> itself = new HashSet<>(), door = new HashSet<>();
+                for (Blown.Gone g : Blown.burst(alone, blocks, 4, 1, 5, w)) itself.add(new BlockPos(g.x(), g.y(), g.z()));
+                List<Ruin.Charge> c = List.of(new Ruin.Charge(o.getX() + 4, o.getY() + 1, o.getZ() + 5, w, List.of()));
                 Ruin r = Ruin.of(land, Ruin.built(land, c, new int[]{o.getX() - 30, o.getY(), o.getZ() - 30, o.getX() + 46, o.getY() + 30, o.getZ() + 40}, Set.of()), c);
                 long s = System.nanoTime();
-                int n = 0;
-                for (int i = 0; i < r.events(); i++) n += r.work(i).gone().size();
-                Base.LOG.info("RUIN door, {} {} kg: {} blocks; looked at in {} ms, worked in {} ms", h == 0 ? "wood" : "brick", kg[k], n, (s - t) / 1000000, (System.nanoTime() - s) / 1000000);
-                if (n != lost[h][k]) wrong.add((h == 0 ? "wood " : "brick ") + kg[k] + " kg: " + n + " for " + lost[h][k]);
+                for (int i = 0; i < r.events(); i++) for (Ruin.Gone g : r.work(i).gone()) door.add(new BlockPos(g.x(), g.y(), g.z()).subtract(o));
+                Base.LOG.info("RUIN door, {} {} kg: {} blocks, by itself {}; {} ms", brick ? "brick" : "wood", w, door.size(), itself.size(), (System.nanoTime() - s) / 1000000);
+                if (itself.isEmpty() || !door.equals(itself)) wrong.add((brick ? "brick " : "wood ") + w + " kg: " + door.size() + " for " + itself.size());
             }
         }
         test.assertTrue(wrong.isEmpty(), String.join(", ", wrong));
         test.succeed();
+    }
+
+    /** Two storeys, 17 by 11, two rooms a floor: 854 blocks. */
+    private static void home(boolean brick, Put put) {
+        Block w = brick ? Blocks.BRICKS : Blocks.OAK_PLANKS, post = brick ? Blocks.BRICKS : Blocks.OAK_LOG, floor = brick ? Blocks.LIGHT_GRAY_CONCRETE : Blocks.OAK_PLANKS;
+        for (int s = 0; s < 2; s++) for (int x = 0; x <= 16; x++) for (int z = 0; z <= 10; z++) {
+            int y = 5 * s;
+            boolean side = x == 0 || x == 16 || z == 0 || z == 10, corner = (x == 0 || x == 8 || x == 16) && (z == 0 || z == 10);
+            for (int k = 0; k < 4; k++) {
+                boolean pane = k == 2 && (z % 10 == 0 && (x == 3 || x == 5 || x == 11 || x == 13) || x % 16 == 0 && (z == 3 || z == 7)), door = s == 0 && x == 4 && z == 0 && k < 2;
+                put.at(x, y + k, z, door ? Blocks.AIR : pane ? Blocks.GLASS : corner ? post : side || x == 8 && !(z == 5 && k < 2) ? w : Blocks.AIR);
+            }
+            put.at(x, y + 4, z, s == 0 && x == 14 && (z == 8 || z == 9) ? Blocks.AIR : floor);
+        }
     }
 
     /**
@@ -267,7 +291,7 @@ public final class RuinGameTests {
         BlockPos[] o = new BlockPos[name.length];
         List<Map<BlockPos, BlockState>> was = new ArrayList<>();
         for (int i = 0; i < o.length; i++) {
-            o[i] = Burst.land(test, 130 + i);
+            o[i] = land(test, 130 + i);
             BlockPos at = o[i];
             Put put = (x, y, z, b) -> level.setBlock(at.offset(x, y, z), b.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             put.house(0, 0, 0, 10, 8, 2, Blocks.BRICKS, Blocks.OAK_PLANKS);
@@ -329,7 +353,7 @@ public final class RuinGameTests {
         Own.after(test, () -> Bursts.on = was);
         BlockPos[] o = new BlockPos[4];
         for (int i = 0; i < 4; i++) {
-            BlockPos at = o[i] = Burst.land(test, 140 + i);
+            BlockPos at = o[i] = land(test, 140 + i);
             Put put = (x, y, z, b) -> level.setBlock(at.offset(x, y, z), b.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             if (i < 2) continue;
             put.box(0, 0, 0, 0, 4, 0, Blocks.OAK_LOG);
@@ -338,9 +362,10 @@ public final class RuinGameTests {
             if (i == 3) put.house(14, 0, 0, 8, 6, 1, Blocks.BRICKS, Blocks.OAK_PLANKS);
         }
         List<Set<BlockPos>> dug = List.of(new HashSet<>(), new HashSet<>());
-        // a block that falls back in the tick it left never shows as gone: the writer is asked
+        // a block that falls back in the tick it left never shows as gone: the writer is asked. One place for both ways: today's ground is not as hard everywhere
+        int[] way = {0};
         Own.watch(test, (l, places) -> {
-            for (int i = 0; i < 2; i++) for (BlockPos p : places) if (p.getY() < 0 && p.distManhattan(o[i]) < 24) dug.get(i).add(p.subtract(o[i]));
+            for (BlockPos p : places) if (p.getY() < 0 && p.distManhattan(o[0]) < 24) dug.get(way[0]).add(p.subtract(o[0]));
         });
         Runnable[] go = new Runnable[4];
         for (int i = 0; i < 4; i++) {
@@ -352,8 +377,10 @@ public final class RuinGameTests {
             go[0].run();
         });
         test.runAfterDelay(200, () -> {
+            for (BlockPos p : BlockPos.betweenClosed(o[0].offset(-24, -3, -24), o[0].offset(24, 8, 24))) level.setBlock(p, (p.getY() < 0 ? Blocks.DIRT : Blocks.AIR).defaultBlockState(), 2);
+            way[0] = 1;
             Bursts.on = true;
-            for (int i = 1; i < 4; i++) go[i].run();
+            for (int i : new int[]{0, 2, 3}) go[i].run();
         });
         test.runAfterDelay(500, () -> {
             test.assertTrue(!Blasts.ALL.bursts(level).busy(), "still at work");
@@ -366,6 +393,22 @@ public final class RuinGameTests {
             test.assertTrue(dug.get(0).size() > 3 && apart.isEmpty() && crown == 0, dug + " dug, " + crown + " of the crowns hang");
             test.succeed();
         });
+    }
+
+    private static final Set<Integer> MADE = new HashSet<>();
+
+    /** Flat land of its own, far from every other test's. */
+    static BlockPos land(GameTestHelper test, int number) {
+        BlockPos at = new BlockPos(-60_000 + 320 * number, 0, 60_000);
+        if (!MADE.add(number)) return at;
+        Own.after(test, () -> MADE.remove(number));
+        ServerLevel level = test.getLevel();
+        int cx = at.getX() >> 4, cz = at.getZ() >> 4;
+        Own.hold(test, cx - 7, cz - 7, cx + 9, cz + 9);
+        for (int x = -7; x <= 9; x++) for (int z = -7; z <= 9; z++) level.getChunk(cx + x, cz + z);
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-24, -3, -24), at.offset(40, -1, 34))) level.setBlock(p, Blocks.DIRT.defaultBlockState(), 2);
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-24, 0, -24), at.offset(40, 31, 34))) if (!level.getBlockState(p).isAir()) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+        return at;
     }
 
     private static String late(List<Bursts.Late> l) {

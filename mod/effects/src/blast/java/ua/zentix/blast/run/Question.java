@@ -138,11 +138,11 @@ final class Question {
 
         /** @param touched what the bursts take by {@link ua.zentix.blast.law.Blast}: a tree among it is asked about like a building, for its crown falls */
         Land(Sections read, Cells cracks, List<Ruin.Charge> charges, LongSet touched) {
-            sections = read;
-            cells = Worn.of(read, cracks);
+            sections = read.even();
+            cells = Worn.of(sections, cracks);
             this.charges = charges;
             BoundingBox b = read.box;
-            built = Ruin.built(read, charges, new int[]{b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ()}, touched);
+            built = Ruin.built(sections, charges, new int[]{b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ()}, touched);
             strained = new float[built.size()];
             for (int i = 0; i < strained.length; i++) {
                 int[] p = built.get(i);

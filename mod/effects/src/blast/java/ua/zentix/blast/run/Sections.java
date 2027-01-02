@@ -1,6 +1,8 @@
 package ua.zentix.blast.run;
 
 import java.util.Arrays;
+import java.util.IdentityHashMap;
+import java.util.Map;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import ua.zentix.base.api.BlockWindow;
@@ -37,6 +39,25 @@ final class Sections implements Ruin.Land {
         nx = (x1 >> 4) - (x0 >> 4) + 1;
         ny = (y1 >> 4) - (y0 >> 4) + 1;
         sections = new Stuff[nx * ny * ((z1 >> 4) - (z0 >> 4) + 1)][];
+    }
+
+    /** All of it read, with one strength everywhere ({@link Stuff#even}): what the engine's laws are asked with. Any thread may ask it. */
+    Sections even() {
+        all();
+        Sections e = new Sections(window, box);
+        Map<Stuff, Stuff> known = new IdentityHashMap<>();
+        for (int i = 0; i < sections.length; i++) {
+            Stuff[] s = sections[i];
+            if (s == EMPTY) e.sections[i] = s;
+            if (s == null || s == EMPTY) continue;
+            Stuff[] t = e.sections[i] = new Stuff[4096];
+            Stuff last = null, of = null;
+            for (int k = 0; k < 4096; k++) {
+                if (s[k] != last) of = known.computeIfAbsent(last = s[k], x -> x == Stuff.AIR || x == Stuff.UNKNOWN ? x : x.even());
+                t[k] = of;
+            }
+        }
+        return e;
     }
 
     @Override

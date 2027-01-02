@@ -21,7 +21,6 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.Air;
 import ua.zentix.base.api.BlockFacts;
-import ua.zentix.base.api.Dice;
 import ua.zentix.base.api.Material;
 import ua.zentix.base.api.Running;
 import ua.zentix.base.api.Shock;
@@ -116,7 +115,7 @@ public final class BlastClient {
         if (again(e)) return;
         Shown.Seen s = e.state();
         Vec3 at = e.at();
-        long seed = Dice.of(e.cause(), e.id() * 7919L);
+        long seed = e.id() * 7919L;
         double age = Math.max(0, Minecraft.getInstance().level.getGameTime() - e.born()) / 20.;
         if (Trace.on()) Trace.write("blast.shown", at, s.kg(), at.distanceTo(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()), "kg, m from the eye: %.1f s old", age);
         boolean wet = s.water() > 0;

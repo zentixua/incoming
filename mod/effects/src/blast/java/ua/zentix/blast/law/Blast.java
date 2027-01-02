@@ -318,7 +318,7 @@ public final class Blast {
         bent.keySet().removeIf(k -> !which.test(k));
     }
 
-    /** For the trial of another law in place of this one (lab/Burst): no block goes or cracks but those it then {@link #goes names}; wave, harm and picture stay. */
+    /** Another law has the word on blocks: none goes or cracks but those it then {@link #goes names}; wave, harm and picture stay. */
     public void told() {
         told = true;
         size = 0;
