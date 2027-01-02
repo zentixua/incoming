@@ -48,6 +48,8 @@ public final class Halls {
         double[] wall;
         /** W of flames' light in each, for what stands round it. */
         double[] light;
+        /** kg of oxygen a second its flames took in the last step. */
+        double[] used;
         /** What can burn or burst round it: where, beside which piece, on which side. */
         final LongArrayList face = new LongArrayList();
         final IntArrayList of = new IntArrayList();
@@ -70,7 +72,7 @@ public final class Halls {
         double watts;
 
         void rest() {
-            size = new int[n]; first = new long[n]; above = new int[n]; inert = new int[n]; floor = new int[n]; wall = new double[n]; light = new double[n];
+            size = new int[n]; first = new long[n]; above = new int[n]; inert = new int[n]; floor = new int[n]; wall = new double[n]; light = new double[n]; used = new double[n];
             cell = new Cell[face.size()];
         }
     }
@@ -621,6 +623,7 @@ public final class Halls {
             w[p] += was.wall[o];
             h.air.press[p] += was.air.press[o] / h.size[p];
             h.light[p] += was.light[o] * part;
+            h.used[p] += was.used[o] * part;
             for (int k = 0; k < Draft.KINDS; k++) kg[k][p] += was.air.kg[k][o] * part;
             if (was.by >= 0) h.by = was.by;
             h.watts = Math.max(h.watts, was.watts);

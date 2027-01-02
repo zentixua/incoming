@@ -12,6 +12,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Comparator;
 import java.util.List;
 import java.util.PriorityQueue;
@@ -102,6 +103,8 @@ public final class Field implements Place, Fire.Told {
     private final Marks marks = new Marks(1 << 12);
     private final LongOpenHashSet looks = new LongOpenHashSet();
     private final List<Cell> news = new ArrayList<>();
+    /** Of those who grew weaker and have not been told of. */
+    private final Set<Cell> weaker = new LinkedHashSet<>();
     /** What was told of a block's strength and char, in tenths. */
     private final Long2ObjectLinkedOpenHashMap<int[]> said = new Long2ObjectLinkedOpenHashMap<>();
     /** The same of cells that came with their chunk, until they are told of: what fire took from them before is no news, and a town that comes back would be looked at for all of it. */
@@ -199,7 +202,7 @@ public final class Field implements Place, Fire.Told {
         LevelChunk in = chunk(at.getX(), at.getZ());
         Stuff s = in == null || fire.at(at.getX(), at.getY(), at.getZ()) != null ? Stuff.AIR : Stuffs.of(in.getBlockState(at));
         if (!s.fuel()) return;
-        fire.put(new Cell.Saved(at.getX(), at.getY(), at.getZ(), s, s == Stuff.LEAVES || s == Stuff.GRASS, Cell.Stage.BURNS, 1, 1, 0, 0, 0, 1, number(cause), (float) Cell.CAUGHT, (float) Cell.CAUGHT, 0));
+        fire.put(new Cell.Saved(at.getX(), at.getY(), at.getZ(), s, s == Stuff.LEAVES || s == Stuff.GRASS, Cell.Stage.BURNS, 1, 1, 0, 0, 0, 1, number(cause), (float) Cell.CAUGHT, (float) Cell.CAUGHT, 0, 0));
         changed(fire.at(at.getX(), at.getY(), at.getZ()));
         show();
     }
@@ -519,6 +522,7 @@ public final class Field implements Place, Fire.Told {
         for (Cell c : gone.values()) used.add(c.by());
         // lit since the last step; its block may be gone already, but the step still asks and tells of it
         for (Cell c : news) used.add(c.by());
+        for (Cell c : weaker) used.add(c.by());
         fire.acting(used::add);
         for (LevelChunk c : aired) if (c.hasData(Burnt.TYPE)) for (Halls.Air a : c.getData(Burnt.TYPE).airs) used.add(a.by());
         writers.keySet().removeIf((int n) -> !used.contains(n));
@@ -728,7 +732,7 @@ public final class Field implements Place, Fire.Told {
         chunkAt = c.getPos().toLong();
         for (Cell.Saved s : read.cells())
             fire.put(new Cell.Saved(c.getPos().getBlockX(s.x()), s.y(), c.getPos().getBlockZ(s.z()), s.stuff(), s.alive(), s.stage(), s.heat(), s.fuel(), s.charred(), s.soot(), s.wet(), s.ember(),
-                    s.by() < by.length ? by[s.by()] : 0, s.cover(), s.outer(), s.deep()));
+                    s.by() < by.length ? by[s.by()] : 0, s.cover(), s.outer(), s.deep(), s.coals()));
         // a save may come before the law's next look at them
         b.airs = read.airs().stream().map(a -> a.by() < 0 ? a : a.by(a.by() < by.length ? by[a.by()] : 0)).toList();
         b.airs.forEach(fire::put);
@@ -858,6 +862,8 @@ public final class Field implements Place, Fire.Told {
 
     /** Steps between two looks at the air of rooms for the save: a save has it at most so much older than the fire itself. */
     private static final int AIRS = 5;
+    /** Steps in which what grew weaker and what burnt through is gathered before the world hears of it: no eye sees whether a beam burnt through a few seconds later. */
+    private static final int WORDS = 4;
     private int steps;
     private Set<LevelChunk> aired = new HashSet<>();
 
@@ -890,7 +896,7 @@ public final class Field implements Place, Fire.Told {
         if (steps++ % AIRS == 0) airs();
         // a protected place that caught goes out at once and never burns again
         Int2ObjectOpenHashMap<List<BlockPos>> ask = new Int2ObjectOpenHashMap<>();
-        for (Cell c : news) if (c.stage() == Cell.Stage.BURNS && c.stuff != Stuff.POOL && !said.containsKey(BlockPos.asLong(c.x, c.y, c.z))) ask.computeIfAbsent(c.by(), k -> new ArrayList<>()).add(new BlockPos(c.x, c.y, c.z));
+        for (Cell c : news) if (c.stage() == Cell.Stage.BURNS && c.stuff != Stuff.POOL && !weaker.contains(c) && !said.containsKey(BlockPos.asLong(c.x, c.y, c.z))) ask.computeIfAbsent(c.by(), k -> new ArrayList<>()).add(new BlockPos(c.x, c.y, c.z));
         for (long k : poured.toLongArray()) {
             BlockPos p = BlockPos.of(k);
             Cell c = fire.at(p.getX(), p.getY(), p.getZ());
@@ -914,9 +920,14 @@ public final class Field implements Place, Fire.Told {
                 fire.take(p.getX(), p.getY(), p.getZ());
             }
         });
-        tells.addAll(news);
+        weaker.addAll(news);
         news.clear();
-        due.addAll(gone.values());
+        // each word of it is a question about a whole building: those of some seconds are one
+        if (steps % WORDS == 0 || hurries || !fire.lives()) {
+            tells.addAll(weaker);
+            weaker.clear();
+            due.addAll(gone.values());
+        }
         show();
         long now = level.getGameTime();
         if (Trace.on()) seats.look(level, fire.alight(), causes, now);

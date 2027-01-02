@@ -139,12 +139,19 @@ public final class Fire {
     /** kg of a block from which on fire does not go through it, and W/m² below which its char gives no flame any more (the cone: 3 to 4 g of gas a m² and second; est. for what stands free). */
     private static final double THICK = 50, LAST = 30e3;
     private static final double LEAST_FROM = 300;
-    /** W/m² of glowing char with air enough (some 3 mm of it an hour; est.). */
-    private static final double CHAR = 5e3;
+    /**
+     * W/m² of glowing char with air enough (some 3 mm of it an hour; est.). Glow is a fire of its own and dies when too little heat comes back to it: under 5 to 6 kW/m² on a wall of burnt wood (Crielaard 2015), which is what things of
+     * {@link #DIES} K shine; from {@link #WHOLLY} on it takes all the air that reaches it.
+     */
+    private static final double CHAR = 5e3, DIES = 560, WHOLLY = 720;
     /** Seconds in which smoke of a room has laid a good half of itself on its walls (est.: some minutes to an hour). */
     private static final double LAYS = 900;
     /** Of a whole flame what the smallest gives to what it touches. */
     private static final double EDGE = .6;
+    /** Seconds coals live in the cracks of wood whose flame was smothered, if it burnt for {@link #BEDS} (est.: rooms wake after ten minutes and not after an hour). When air comes they light it again. */
+    private static final double COALS = 900, BEDS = 120;
+    /** kg of oxygen in a kg of air from which coals flame up: nearly the yard's, for they need a draught (est.). */
+    private static final double FANNED = .195;
     /** Seconds a flame holds on with no air. */
     private static final double SMOTHERS = 10;
     /** K of a flame of wood: nothing it touches gets warmer. */
@@ -1000,7 +1007,7 @@ public final class Fire {
         int via = c.side == 0 ? ROOM | YARD : c.side;
         c.via = 0;
         if (c.heat < .2 && in == 0) c.side = 0;
-        c.on = ((via & ROOM) != 0 ? comes : 0) + (room ? Math.max(0, c.got + .9 * SIGMA * p4(Math.min(k, 900))) : 0);
+        c.on = ((via & ROOM) != 0 ? comes : 0) + (room ? Math.max(0, c.meets) : 0);
         if (flame && c.lit == changes.step()) return;
         if (flame) {
             double pace = c.pace, outer = (via & YARD) != 0 ? comes : 0;
@@ -1021,8 +1028,16 @@ public final class Fire {
             double grows = c.near != null && c.catches == 0 ? pace : 1;
             if (c.cover > 0 && c.cover < 1) c.cover = Math.min(1, c.cover + dt * grows * creeps(f, c.on));
             if (c.outer > 0 && c.outer < 1) c.outer = Math.min(1, c.outer + dt * grows * creeps(f, outer));
-            // a flame warms its own wood; one that has no air left does not
-            c.deep += dt * INTO * (Math.max(k, 900 * Math.min(1, 2 * c.air)) - world() - c.deep) / HOLDS;
+            if (c.cover > 0 || c.within == 0) {
+                // a flame warms its own wood; one that has no air left does not
+                c.deep += dt * INTO * (Math.max(Math.max(k, c.cover > 0 ? c.skin : 0), 900 * Math.min(1, 2 * c.air)) - world() - c.deep) / HOLDS;
+                c.deep *= Math.exp(-dt * PASSES / HOLDS);
+            } else if (room) {
+                // it burns outside alone: its side to the room is a wall like others, until it has air and is warm enough
+                double was = Math.max(world(), c.skin);
+                c.skin = was + (c.got * dt - into(c, f, was, dt)) / f.skin;
+                if (c.skin > f.lights && c.fresh > least(c.skin) + .03) c.cover = CAUGHT;
+            }
             double yard = yards * gives(c, f, OWN, outer, c.outer) * dt;
             burnt += yard;
             double spends = yard + c.spent, all = f.kg * f.joules;
@@ -1032,6 +1047,7 @@ public final class Fire {
             c.air = alight > 0 ? Math.clamp(((c.outer > 0 ? yards : 0) + c.breathes) / alight, 0, 1) : 0;
             c.charred = Math.max(c.charred, .55 + .45 * Cell.rise(1, .35, c.fuel));
             c.heat = 1;
+            c.coals = Math.min(1, c.coals + dt / BEDS);
             if (c.fuel <= 0 || f.chars < NEVER && Math.max(c.cover, c.outer) >= 1 && c.air > .5 && most < (f.kg >= THICK ? LAST : .7 * LAST)) {
                 spent(c);
             } else if (c.wet >= .7) {
@@ -1047,6 +1063,7 @@ public final class Fire {
                 c.cover = c.outer = 0;
                 c.near = null;
             }
+            c.ate = c.within > 0 ? c.spent / dt / c.within : 0;
             c.spent = c.breathes = 0;
             return;
         }
@@ -1062,6 +1079,7 @@ public final class Fire {
         }
         c.spent = c.breathes = 0;
         c.ember = Math.max(0, c.ember - dt * (.007 + .004 * chance(c, 3)));
+        c.coals = c.wet > 0 ? 0 : Math.max(0, c.coals - dt / COALS);
         if (c.stuff != Stuff.GLASS) {
             // water has to boil away first
             if (c.wet > 0 && net > 0) {
@@ -1073,10 +1091,7 @@ public final class Fire {
         }
         double skin = f.skin, lights = f.lights - world();
         if (f.chars < NEVER) {
-            // the two are one body: taken to the step's end together, so a long step is no other
-            double to = INTO * (k - world() - c.deep) * (1 - Math.exp(-dt * INTO * (1 / skin + 1 / HOLDS))) / (INTO * (1 / skin + 1 / HOLDS));
-            c.deep = (c.deep + to / HOLDS) * Math.exp(-dt * PASSES / HOLDS);
-            net -= to / dt;
+            net -= into(c, f, k, dt) / dt;
         }
         double rises = net / (skin * lights);
         c.heat = Math.max(0, c.heat + dt * rises);
@@ -1090,6 +1105,11 @@ public final class Fire {
         if (c.stage == Cell.Stage.BURNT) return;
         c.stage = c.heat > .45 ? Cell.Stage.SMOULDERS : Cell.Stage.WHOLE;
         c.charred = Math.max(c.charred, Cell.rise(.3, 1, c.heat) * .55);
+        if (c.coals > 0 && room && c.within > 0 && c.fresh > FANNED && c.heat <= 1) {
+            // air has come back to it
+            light(c, ROOM);
+            return;
+        }
         if (c.heat > 1 && open && in == 0 && c.warmth == 0 && room) {
             // by the air of its room: whose fire that is, if it may spread at all
             if (c.byRoom < 0) {
@@ -1114,6 +1134,13 @@ public final class Fire {
             if (c.cover > 0) c.cover = Math.max(.5, c.cover);
             if (c.outer > 0) c.outer = Math.max(.5, c.outer);
         }
+    }
+
+    /** J/m² that go from its skin into what lies behind, and on through the wall. The two are one body: taken to the step's end together, so a long step is no other. */
+    private static double into(Cell c, Fuel f, double k, double dt) {
+        double both = INTO * (1 / f.skin + 1 / HOLDS), to = INTO * (k - 293 - c.deep) * (1 - Math.exp(-dt * both)) / both;
+        c.deep = (c.deep + to / HOLDS) * Math.exp(-dt * PASSES / HOLDS);
+        return to;
     }
 
     // ---- the air of rooms
@@ -1235,7 +1262,11 @@ public final class Fire {
         // a piece gives what it has over the least, and no more than its share
         for (int p = 0; p < n; p++) {
             double has = a.kg[Draft.O2][p] - least(lives(a.warmth(p), need[p] > 0 ? flux[p] / need[p] : 0)) * a.mass[p];
-            hold[p] = need[p] <= 0 ? has > 0 ? 1 : 0 : Math.clamp(.6 * has / need[p], 0, 1);
+            double gives = .6 * has, was = h.used[p] * dt;
+            // where air goes through a piece in a second, a step that burnt much would leave little for the next and so on by turns: what was used in the last one says what comes
+            if (has > 0 && was > 0 && need[p] > Math.min(gives, was)) gives = Math.min(.9 * has, .25 * gives + .75 * was);
+            hold[p] = need[p] <= 0 ? has > 0 ? 1 : 0 : Math.clamp(gives / need[p], 0, 1);
+            h.used[p] = need[p] * hold[p] / dt;
         }
         double watts = 0;
         rises.clear();
@@ -1273,9 +1304,11 @@ public final class Fire {
         // char that has lost its flame glows on, in air too poor for one, and keeps itself warm by it
         for (int i = 0; i < faces; i++) {
             Cell c = h.cell[i];
-            if (c == null || c.stage != Cell.Stage.SMOULDERS || c.fuel > .999 || c.heat < .6) continue;
+            if (c == null || c.stage != Cell.Stage.SMOULDERS || c.fuel > .999) continue;
+            double lives = Cell.rise(DIES, WHOLLY, warm(c));
+            if (lives <= 0) continue;
             int p = h.of.getInt(i);
-            double glows = CHAR * Math.clamp((a.share(Draft.O2, p) - .02) / .1, 0, 1) * dt, oxygen = glows / PER_OXYGEN;
+            double glows = lives * CHAR * Math.clamp((a.share(Draft.O2, p) - .02) / .1, 0, 1) * dt, oxygen = glows / PER_OXYGEN;
             a.kg[Draft.O2][p] -= oxygen;
             a.kg[Draft.STEAM][p] += oxygen;
             c.glows += glows;
@@ -1319,10 +1352,22 @@ public final class Fire {
         int n = h.n;
         // soot lays itself on walls
         for (int p = 0; p < n; p++) a.kg[Draft.SOOT][p] *= Math.exp(-dt / LAYS);
+        // and it shines out of its openings
+        for (int i = 0; i < h.mouth.size(); i++) {
+            int p = a.from[h.lets.getInt(i)];
+            double k = a.warmth(p);
+            if (k > a.world + 100) a.heat(p, -Math.min(.3 * (k - a.world) * a.mass[p] * Draft.CP, shines(h, p) * dt));
+        }
         if (h.by >= 0) windows(h);
         boolean cold = !any;
         for (int p = 0; p < n && cold; p++) cold = a.warmth(p) < a.world + 20 && h.wall[p] < 20 && a.kg[Draft.SOOT][p] < Halls.THICK / 2 * h.size[p] && a.kg[Draft.FUEL][p] < .002 * a.mass[p];
         if (cold) halls.sleep(h);
+    }
+
+    /** W that go by sight through a m² of opening: what the smoke behind it shines, as thick as its piece is wide. */
+    private static double shines(Halls.Hall h, int p) {
+        double dark = 1 - Math.exp(-DARK * h.air.kg[Draft.SOOT][p] / h.size[p] * 3);
+        return dark * SIGMA * (p4(h.air.warmth(p)) - p4(h.air.world));
     }
 
     /** Of the heat of what comes out of an opening what meets the wall one, two and three blocks over it. */
@@ -1414,29 +1459,53 @@ public final class Fire {
             }
             // burnt out and cooled below a glow it is a wall like others, and nobody asks it any more
             if (c.stage == Cell.Stage.BURNT && !c.active) continue;
-            double k = c.stage != Cell.Stage.BURNS ? warm(c) : c.cover > 0 ? Math.max(700 * Math.min(1, c.air * 3), warm(c)) : a.world + 300 * (1 - c.fuel);
+            boolean burns = c.stage == Cell.Stage.BURNS;
+            double jet = side == Halls.CEILING && any ? jets(c.x, c.y, c.z) * (c.heat < 1 ? 1 : .5) : 0;
+            double k = !burns ? warm(c) : c.cover > 0 ? Math.max(700 * Math.min(1, c.air * 3), warm(c)) : Math.max(a.world, c.skin);
             // warm from the yard's side alone: a block is a metre of wood, and that does not come through it
-            if (c.side == YARD && c.stage != Cell.Stage.BURNS) k = Math.min(k, a.warmth(p));
+            if (c.side == YARD && !burns) k = Math.min(k, a.warmth(p));
+            if (burns && c.cover > 0) k = face(h, p, c, k, light + jet, sees, c.ate);
             double f = much[p] * (ROOM_AIR * (a.warmth(p) - k) + upA[p] * SIGMA * (p4(a.warmth(p)) - p4(k))), down = sees * much[p] * seen(h, p, k);
             a.heat(p, -f * dt);
             takes(h, p, down * dt);
-            double jet = side == Halls.CEILING && any ? jets(c.x, c.y, c.z) * (c.heat < 1 ? 1 : .5) : 0;
             if (jet > 0) a.heat(p, -jet * dt);
             double to = f + down + light + jet;
+            // what comes to it, whatever it sends back
+            double comes = to + much[p] * (upA[p] + (h.above[p] < 0 ? 0 : sees * (1 - upA[p]) * glowW[h.above[p]])) * SIGMA * p4(k);
             toWalls += to * dt;
             if (c.faced != clock) {
                 c.faced = clock;
                 c.got = to;
+                c.meets = comes;
                 c.within = 0;
                 c.fresh = 0;
                 c.byRoom = h.by;
             }
             c.got = Math.max(c.got, to);
+            c.meets = Math.max(c.meets, comes);
             c.within++;
             if (c.fresh < a.share(Draft.O2, p)) c.fresh = a.share(Draft.O2, p);
             if (side != Halls.FLOOR && a.kg[Draft.SOOT][p] > Halls.THICK * h.size[p]) soot(c, dt * .02 * Math.min(1, (a.warmth(p) - a.world) / 500));
             wake(c);
         }
+    }
+
+    /** J a kg of wood takes to become gas: some eighth of what it gives. */
+    private static final double GASIFIES = 1.8e6;
+
+    /**
+     * How warm the face of what burns is, K: it takes of the heat that comes only what turns its wood to gas and what goes on into the wood, and is as warm as it must be to send the rest back. So a room that burns on all sides keeps its heat.
+     *
+     * @param least as warm as it is in any case, by its own flame; {@code gives}: W/m² its gas has given
+     */
+    private double face(Halls.Hall h, int p, Cell c, double least, double bare, double sees, double gives) {
+        double air = h.air.warmth(p), turns = gives / FUELS[c.stuff.ordinal()].joules * GASIFIES, behind = h.air.world + c.deep, k = Math.max(least, c.skin);
+        for (int i = 0; i < 4; i++) {
+            int up = h.above[p];
+            double w = upA[p] + (up < 0 ? 0 : sees * (1 - upA[p]) * glowW[up]), off = much[p] * (ROOM_AIR * (air - k) + upA[p] * SIGMA * (p4(air) - p4(k)) + sees * seen(h, p, k)) + bare - turns - INTO * (k - behind);
+            k = Math.max(least, k + off / (much[p] * (ROOM_AIR + 4 * w * SIGMA * k * k * k) + INTO));
+        }
+        return c.skin = k;
     }
 
     /** W/m² a face looking up takes from the smoke over its own piece. */

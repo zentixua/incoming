@@ -65,7 +65,7 @@ public final class Burnt {
                 if (stuff >= stuffs.length) continue;
                 if (at >= 0 && next <= warm.length && sound(warm, at)) {
                     cells.add(new Cell.Saved(p & 15, (p >> 8 & 4095) - 2048, p >> 4 & 15, stuffs[stuff], (p >> 24 & 1) != 0, stages[p >> 25 & 3], two(warm[at], 0), two(warm[at], 1),
-                            two(warm[at + 1], 0), two(warm[at + 1], 1), two(warm[at + 2], 0), two(warm[at + 2], 1), r >>> 16, two(warm[at + 3], 0), two(warm[at + 3], 1), two(warm[at + 4], 0)));
+                            two(warm[at + 1], 0), two(warm[at + 1], 1), two(warm[at + 2], 0), two(warm[at + 2], 1), r >>> 16, two(warm[at + 3], 0), two(warm[at + 3], 1), two(warm[at + 4], 0), two(warm[at + 4], 1)));
                     continue;
                 }
                 cells.add(new Cell.Saved(p & 15, (p >> 8 & 4095) - 2048, p >> 4 & 15, stuffs[stuff], (p >> 24 & 1) != 0, stages[p >> 25 & 3],
@@ -100,7 +100,7 @@ public final class Burnt {
             LongArrayList warm = new LongArrayList();
             int i = 0;
             for (Cell.Saved c : cells) {
-                boolean all = c.stage() == Cell.Stage.BURNS || c.heat() > .05 || c.deep() > 5;
+                boolean all = c.stage() == Cell.Stage.BURNS || c.heat() > .05 || c.deep() > 5 || c.coals() > 0;
                 Cause cause = c.by() < from.size() ? from.get(c.by()) : null;
                 int by = causes.indexOf(cause);
                 if (by < 0) {
@@ -113,7 +113,7 @@ public final class Burnt {
                     warm.add(two(c.charred(), c.soot()));
                     warm.add(two(c.wet(), c.ember()));
                     warm.add(two(c.cover(), c.outer()));
-                    warm.add(two(c.deep(), 0));
+                    warm.add(two(c.deep(), c.coals()));
                 }
                 a[i++] = part(c.heat()) | part(c.fuel()) << 8 | part(c.charred()) << 16 | part(c.soot()) << 24;
                 a[i++] = part(c.wet()) | part(c.ember()) << 8 | Math.min(by, 0xFFFF) << 16;
