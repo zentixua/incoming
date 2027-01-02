@@ -19,6 +19,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap;
 import ua.zentix.base.api.Craft;
+import ua.zentix.incoming.client.LeftWorld;
 import ua.zentix.incoming.util.OpenBox;
 import net.neoforged.neoforge.client.extensions.common.IClientBlockExtensions;
 import org.joml.Quaternionf;
@@ -43,6 +44,10 @@ import java.lang.ref.WeakReference;
  * also sets the drag.
  */
 public final class Fragments {
+    static {
+        LeftWorld.session(Fragments::reset);
+    }
+
     /** Maximum live pieces with Particles: All. */
     static final int CAP = 1200;
     /** Piece lifetime: chunk, plank, glass — from {@link #LIFE_SHORT} − 40 ticks; a leaf glides up to {@link #LIFE_MAX}. */

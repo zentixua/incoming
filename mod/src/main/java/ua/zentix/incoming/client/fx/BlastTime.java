@@ -1,11 +1,17 @@
 package ua.zentix.incoming.client.fx;
 
+import ua.zentix.incoming.client.LeftWorld;
+
 /**
  * Ordinary effects share the client pre-tick birth stamp, irrespective of client post-tick listener order. The stamp is the
  * conventional air's motion age M ({@code util/StrikeClock}): client ticks plus the jumps nobody in this dimension saw
  * ({@link #jump}), so a cloud born before such a jump is that much older after it.
  */
 public final class BlastTime {
+    static {
+        LeftWorld.session(BlastTime::reset);
+    }
+
     private static long ticks;
 
     private BlastTime() {}

@@ -24,12 +24,11 @@ import net.minecraft.world.level.lighting.LightEngine;
 import net.minecraft.world.level.lighting.SkyLightEngine;
 import net.minecraft.world.phys.shapes.Shapes;
 import org.jetbrains.annotations.Nullable;
-import ua.zentix.fire.Fires;
+import ua.zentix.base.api.Became;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.compat.DhUpdates;
 import ua.zentix.incoming.compat.SableTerrain;
 import ua.zentix.incoming.util.Terrain;
-import ua.zentix.incoming.work.BlockLighting;
 import ua.zentix.incoming.work.ChunkDelivery;
 
 import java.util.List;
@@ -129,7 +128,6 @@ public final class RuinWrite {
         // and recompiles on each such branch (1 Mt over a city at 3 km: six recompiles, 3.85 CPU-s in the 4 s of the
         // front, on cores the client's render thread waits for). RuinWriteShapeTest holds the phase sizes.
         cells();
-        Fires.wrote(level, chunk);
         if (was != null) sable();
         sectionStatus();
         PHASES[1] += System.nanoTime() - t;
@@ -140,11 +138,11 @@ public final class RuinWrite {
         PHASES[2] += System.nanoTime() - t;
         t = System.nanoTime();
         deltas();
+        Became.wrote(level, chunk);
         light();
         if (plan.fluidTicks.length > 0) fluids();
         PHASES[3] += System.nanoTime() - t;
         t = System.nanoTime();
-        chunk.setUnsaved(true);
         slowCells();
         // viewed but non-ticking chunk (view edge): send full chunk via vanilla
         if (watched && !ticking && !whole) {
@@ -219,7 +217,6 @@ public final class RuinWrite {
 
     /** Light checks in one engine task. */
     private void light() {
-        BlockLighting.changed(level, chunk);
         // the light of what goes through the world is checked there
         LongArrayList at = new LongArrayList();
         for (int c : cells) if ((c & (RuinPlan.LIGHT | RuinPlan.SLOW)) == RuinPlan.LIGHT) at.add(RuinPlan.at(m, c, x0, z0, minY).asLong());
