@@ -124,6 +124,8 @@ public class Air {
         return joules * (1 - outSmoke / gave);
     }
     public double over(int i) { return i < 0 ? 0 : G1 * e[i]; }
+    /** The same at many blocks. */
+    void over(int n, int[] at, double[] to) { for (int q = 0; q < n; q++) { int i = at[q]; to[q] = i < 0 ? 0 : G1 * e[i]; } }
     /** What the air has over the open air's, with its motion and what has gone out, J. */
     double energy() { double s = outEnergy; for (float[] v : gone) for (float o : v) s += o; for (int i = 0; i < all; i++) s += air[i] * e[i] + motion[i]; return s; }
 
