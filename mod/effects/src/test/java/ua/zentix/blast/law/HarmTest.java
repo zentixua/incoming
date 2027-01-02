@@ -83,6 +83,15 @@ class HarmTest {
         assertTrue(lost("behind rock, 4 off", front(mine, t, 8, 4.5, 1, 5.5)) < 1);
     }
 
+    /** A charge in a cave is not felt on the ground over it, nor one in a house beside the house. */
+    @Test
+    void roofKeepsItOff() {
+        Cells cave = (x, y, z) -> in(y < 0 && !(Math.abs(x) <= 3 && Math.abs(z) <= 3 && y >= -9 && y <= -7)), house = (x, y, z) -> in(y < 0 || Math.max(Math.abs(x), Math.abs(z)) <= 4 && y <= 4 && !(Math.max(Math.abs(x), Math.abs(z)) <= 3 && y <= 3));
+        assertTrue(lost("on the ground over a cave", front(cave, new double[]{.5, -8.9, .5}, 64, 2.5, .1, .5)) == 0);
+        assertTrue(lost("beside a house of rock", front(house, new double[]{.5, .1, .5}, TNT, 5.5, 1, .5)) == 0);
+        assertTrue(lost("on its roof", front(house, new double[]{.5, .1, .5}, TNT, .5, 5.1, .5)) == 0);
+    }
+
     @Test
     void gasOfAShutPlace() {
         double[] c = {.5, .1, .5};

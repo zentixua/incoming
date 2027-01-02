@@ -198,4 +198,37 @@ public final class HarmGameTests {
             for (Entity e : who) e.discard();
         }).thenSucceed();
     }
+
+    /** Two houses as far off; before one of them lies a hill. Its panes stand, those of the other go. */
+    @GameTest(template = "pad", batch = "harm_hill", timeoutTicks = 1200)
+    public static void aHillKeepsTheGlassBehindIt(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        BlockPos o = new BlockPos(1000 + 10 * 400, 150, 3000);
+        for (int x = o.getX() - 40 >> 4; x <= o.getX() + 40 >> 4; x++) for (int z = o.getZ() - 160 >> 4; z <= o.getZ() + 160 >> 4; z++) level.setChunkForced(x, z, true);
+        fill(level, o.offset(-3, -1, -3), o.offset(3, -1, 3), Blocks.STONE);
+        // the ground the front runs over, or it goes round under the hill
+        fill(level, o.offset(-36, -2, -130), o.offset(36, -2, 130), Blocks.STONE);
+        for (int s = -1; s <= 1; s += 2) {
+            BlockPos h = o.offset(0, -1, 112 * s);
+            fill(level, h.offset(-3, 0, -3), h.offset(3, 4, 3), Blocks.STONE_BRICKS);
+            fill(level, h.offset(-2, 0, -2), h.offset(2, 3, 2), Blocks.AIR);
+            fill(level, h.offset(-2, 1, -3 * s), h.offset(2, 2, -3 * s), Blocks.GLASS);
+        }
+        fill(level, o.offset(-34, -1, 84), o.offset(34, 20, 98), Blocks.STONE);
+        long[] began = new long[1];
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(level.isPositionEntityTicking(o) && level.isPositionEntityTicking(o.offset(0, 0, -112)) && level.isPositionEntityTicking(o.offset(0, 0, 112)), "the place is loading")).thenIdle(5).thenExecute(() -> {
+            began[0] = System.nanoTime();
+            ua.zentix.blast.api.Detonation.of(Vec3.atBottomCenterOf(o).add(0, .1, 0), 150, ua.zentix.base.api.Cause.of(Base.id("lab_harm"), null, null, ua.zentix.base.api.WorldRules.ALL)).go(level);
+        }).thenWaitUntil(() -> test.assertTrue(panes(level, o.offset(0, -1, -112), -1) == 0, "the glass in the open stands: " + panes(level, o.offset(0, -1, -112), -1))).thenIdle(40).thenExecute(() -> {
+            int left = panes(level, o.offset(0, -1, 112), 1);
+            System.out.printf("LAB hill: in the open no pane is left, behind the hill %d of 10, after %.1f s%n", left, (System.nanoTime() - began[0]) / 1e9);
+            test.assertTrue(left > 5, "the hill keeps nothing off: " + left + " of 10 panes");
+        }).thenSucceed();
+    }
+
+    private static int panes(ServerLevel level, BlockPos h, int s) {
+        int n = 0;
+        for (BlockPos p : BlockPos.betweenClosed(h.offset(-2, 1, -3 * s), h.offset(2, 2, -3 * s))) if (level.getBlockState(p).is(Blocks.GLASS)) n++;
+        return n;
+    }
 }

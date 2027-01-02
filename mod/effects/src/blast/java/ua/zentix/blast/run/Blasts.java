@@ -474,7 +474,7 @@ public final class Blasts {
         boolean wet = Water.in(world::stuff, at.x, at.y, at.z), later = w.breaks && Bursts.takes(blast, kg);
         List<Stream.Opens> walls = later ? null : walls(blast, blocks);
         bodies(level, w, at, blast, world, bodies, g, wet, walls);
-        if (blast.inside instanceof Blast in) bodies(level, w, new Vec3(in.x, in.y, in.z), in, world, bodies, g, false, walls);
+        if (blast.inside instanceof Blast in) bodies(level, w, new Vec3(in.x, in.y, in.z), in, world, bodies, g, false, walls == null ? null : walls.stream().filter(o -> !shaft(w, blast, o)).toList());
         // the game's own explosion has told of itself already
         if (w.order != null) level.gameEvent(w.x().getDirectSourceEntity(), GameEvent.EXPLODE, at);
         if (wet) Bodies.swimmers(level, w.author, world::stuff, kg, BlockWriter.of(level, w.cause));
@@ -493,7 +493,7 @@ public final class Blasts {
             heat(level, there, s, w.cause);
         }
         boolean ours = w.breaks && Bursts.takes(blast, kg);
-        Far far = blast.told || ours && Ruin.whole(blast.out) ? null : Far.of(at, blast, w.breaks, ours ? Ruin.reach(blast.out) : 0);
+        Far far = blast.told || ours && Ruin.whole(blast.out) ? null : Far.of(level, at, blast, w.breaks, ours ? Ruin.reach(blast.out) : 0);
         if (far != null) Destruction.sweep(level, far, w.cause);
         if (w.order != null && w.order.what.fuel() > 0)
             Consequences.of(w.cause).heat(level, new Heat.Fall(Heat.Fuel.LIQUID, w.order.what.fuel(), at, STREWN * Math.cbrt(w.order.what.fuel())), w.cause);
@@ -514,6 +514,13 @@ public final class Blasts {
             return hulls.over(new Sections(BlockWindow.without(BlockWindow.shot(level, box), hole), box));
         }, bodies, g.beside);
         if (!wet) g.gases.add(w, at, blast.out, struck, g.taken(), walls, hulls);
+    }
+
+    /** The way a body has made to the cave its charge went off in is narrower than a block: nothing comes out by it. */
+    private static boolean shaft(Waiting w, Blast blast, Stream.Opens o) {
+        if (w.order != null && w.order.what.pierced().contains(new BlockPos(o.x(), o.y(), o.z()))) return true;
+        for (int i = 0; i < blast.contact.size; i++) if (blast.contact.x[i] == o.x() && blast.contact.y[i] == o.y() && blast.contact.z[i] == o.z()) return true;
+        return false;
     }
 
     private static List<Stream.Opens> walls(Blast blast, List<BlockPos> goes) {

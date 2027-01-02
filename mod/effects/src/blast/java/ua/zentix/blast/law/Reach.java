@@ -87,7 +87,8 @@ public final class Reach {
             tops[(a + m) * (2 * m + 1) + c + m] = h;
             over = Math.max(over, h);
         }
-        int top = Math.max(over, bottom);
+        // over the highest block the front takes all for open sky and lit; over a charge that has a roof it is not, and is worked as well
+        int top = Math.max(roof(cells, ox, oy, oz, m) ? oy + m : over, bottom);
         OneFront f = new OneFront(new OneFront.Land() {
             @Override
             public Stuff at(int a, int b, int c) {
@@ -128,6 +129,12 @@ public final class Reach {
             for (int b = low; b <= high; b++) if (stands(cells, a, b, c)) return false;
         }
         return true;
+    }
+
+    /** Whether something stands over the charge, up to so many blocks. */
+    public static boolean roof(Cells cells, int x, int y, int z, int high) {
+        for (int k = 1; k <= high; k++) if (stands(cells, x, y + k, z)) return true;
+        return false;
     }
 
     /** What is not in memory stands in nobody's way. */
