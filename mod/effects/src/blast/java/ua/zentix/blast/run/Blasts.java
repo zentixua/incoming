@@ -249,8 +249,8 @@ public final class Blasts {
         bus.addListener(EventPriority.LOW, (DataMapsUpdatedEvent e) -> Matter.forget());
         bus.addListener((ServerAboutToStartEvent e) -> WorkBudget.background("blast", () -> {
             Blast.warm();
-            if (Bursts.on && ModList.get().isLoaded("sable")) Aboard.warm();
             if (Bursts.on) Ruin.warm(System.nanoTime() + WARM);
+            if (Bursts.on && ModList.get().isLoaded("sable")) Aboard.warm();
             return null;
         }));
     }

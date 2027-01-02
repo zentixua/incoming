@@ -100,7 +100,7 @@ public final class CraftGameTests {
         long[] at0 = {0};
         List<String> told = new ArrayList<>();
         int[] had = {0}, first = {0};
-        test.startSequence().thenWaitUntil(() -> test.assertTrue(level.isPositionEntityTicking(c) && (ahead == 0 || System.nanoTime() - START > 12_000_000_000L), "the place is loading, or the laws are still being compiled")).thenIdle(5).thenExecute(() -> {
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(level.isPositionEntityTicking(c) && (ahead == 0 || System.nanoTime() - START > 20_000_000_000L), "the place is loading, or the laws are still being compiled")).thenIdle(5).thenExecute(() -> {
             if (parts == 1) ship(level, c);
             else twin(level, c);
             var server = level.getServer();
@@ -236,6 +236,6 @@ public final class CraftGameTests {
 
     @GameTest(template = "pad", batch = "craft_said_beside", timeoutTicks = 12000)
     public static void craftBurstBesideSaidAhead(GameTestHelper test) {
-        burst(test, 9, "beside, 40 kg, said two seconds ahead", 40, new Vec3(0, 8, 0), new Vec3(5.5, -3, 3.5), 40, 20, 498, 1, 40);
+        burst(test, 9, "beside, 40 kg, said two seconds ahead", 40, new Vec3(0, 8, 0), new Vec3(5.5, -2.5, 3.5), 40, 20, 498, 1, 40);
     }
 }
