@@ -1,6 +1,7 @@
 package ua.zentix.base;
 
 import com.mojang.logging.LogUtils;
+import ua.zentix.base.api.BlockWriter;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
@@ -45,6 +46,7 @@ public final class Base {
         Refusals.register(bus);
         SeaLevels.register(bus);
         Hush.register();
+        BlockWriter.register();
         Cleared.AIR.register(bus);
         Grains.register(bus);
         Hung.register(bus);
