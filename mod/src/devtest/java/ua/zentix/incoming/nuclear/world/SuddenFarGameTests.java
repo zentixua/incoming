@@ -285,6 +285,8 @@ public final class SuddenFarGameTests {
         Came came = new Came(h, t);
         int[] stage = {0};
         long[] paced = {0}, since = {0};
+        // held alone: until the wave is there nothing loads the land round it
+        chunks.addRegionTicket(HELD, t, 0, t);
         StrikeGameTests.afterTest(h, () -> chunks.removeRegionTicket(HELD, t, 0, t));
         h.onEachTick(() -> {
             RuinBackgroundGameTests.gamePace(paced);
@@ -293,21 +295,18 @@ public final class SuddenFarGameTests {
                 came.in();
                 since[0] = now;
                 stage[0] = 1;
-            } else if (stage[0] == 1 && now >= since[0] + 3) {
+            } else if (stage[0] == 1 && now >= since[0] + 3 && chunks.getChunkNow(t.x, t.z) != null) {
                 NuclearEvents events = NuclearEvents.get(level);
-                Detonation d = new Detonation(events.nextId(), new Vec3(t.getMiddleBlockX() + 160.5, GROUND + 1, t.getMiddleBlockZ() + .5), GROUND + 1, 1, true, now + WAVE, 0, 0, 20_000, 7, .25f, false, Detonation.OLD_WAVE);
+                Detonation d = new Detonation(events.nextId(), new Vec3(t.getMiddleBlockX() + 160.5, GROUND + 1, t.getMiddleBlockZ() + .5), GROUND + 1, 1, true, now + 2 * WAVE, 0, 0, 20_000, 7, .25f, false, Detonation.OLD_WAVE);
                 events.add(d, level);
                 NuclearWorld.get(level).onDetonation(level, d, null);
                 stage[0] = 2;
-            } else if (stage[0] == 2 && NuclearWorld.get(level).prep().hasRuins(NuclearEvents.get(level).detonations().getLast().id(), chunk, NuclearWorld.get(level).scars())) {
-                chunks.addRegionTicket(HELD, t, 0, t);
-                stage[0] = 3;
-            } else if (stage[0] == 3 && FarLods.unwritten(level, chunk) != null) {
+            } else if (stage[0] == 2 && FarLods.unwritten(level, chunk) != null) {
                 FarPicture.sent(came.player);
                 FarPicture.overwritten(came.player, chunk);
                 since[0] = now;
-                stage[0] = 4;
-            } else if (stage[0] == 4) {
+                stage[0] = 3;
+            } else if (stage[0] == 3) {
                 LevelChunkSection copy = FarPicture.waiting(came.player, chunk, GROUND + 2 >> 4);
                 h.assertTrue(copy != null || now < since[0] + 100, "nothing was sent in place of what was overwritten");
                 if (copy == null) return;
