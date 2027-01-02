@@ -44,8 +44,7 @@ final class Buildings {
         Set<Long> round = new TreeSet<>();
         for (One o : todo) o.round(round);
         s.read(round);
-        // the heaviest first, or it is begun last and all wait for it
-        answers(todo.stream().sorted(Comparator.comparingLong((One o) -> -o.weight())).toList());
+        answers(todo);
         for (One o : todo) o.goes();
         // those nobody asks anything go on by what was said before. Only where it was sent: of land this step came to otherwise the tick may be over already, and the plan that lies there now carried out
         Set<Awake> on = new LinkedHashSet<>();
@@ -157,7 +156,7 @@ final class Buildings {
             }
         }
         private static void add(Set<Long> chunks, int x0, int z0, int x1, int z1) { for (int cx = x0 >> 4; cx <= x1 >> 4; cx++) for (int cz = z0 >> 4; cz <= z1 >> 4; cz++) chunks.add(At.chunk(cx, cz)); }
-        private long weight() { return at.length * (1 + 20 * burst.stream().filter(Blow::gas).count()); }
+        private double weight() { return at.length * (.01 + .2 * burst.stream().filter(Blow::gas).count()); }
 
         /** For whom the guards are asked: whose doing it is, and whoever did a quarter of it or more. In a raid a house is shaken by dozens, and each block would be asked about for each of them. */
         private Set<Long> whose() {
@@ -233,8 +232,8 @@ final class Buildings {
     /** What a guard keeps is ground to all the others, from the start: all are asked, the guards about what goes, and those of whom they keep something once more, till nobody has anything new to say. */
     private void answers(List<One> all) {
         for (List<One> open = all; !open.isEmpty(); ) {
-            Map<Object, java.util.function.Supplier<?>> ask = new LinkedHashMap<>();
-            for (One o : open) ask.put(o.key(), o::asks);
+            List<Step.Question> ask = new ArrayList<>();
+            for (One o : open) ask.add(new Step.Question(o.key(), o.weight(), o::asks));
             s.work(ask);
             Map<Long, Set<Long>> places = new TreeMap<>();
             for (One o : open) { List<Long> go = o.go(); for (long d : o.whose()) places.computeIfAbsent(d, x -> new TreeSet<>(Hangs.ORDER)).addAll(go); }

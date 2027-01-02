@@ -39,7 +39,26 @@ public final class Doors {
     public static final class TheFront implements Front {
         @Override public int reach(Curve c) { return OneFront.reach(wave(c), true); }
 
-        @Override public double arrives(Curve c, double r) { double s = 0; for (double a = .05; a < r; a += .1) s += .1 / ua.zentix.base.api.Shock.front(c.peak(a)); return whole(s, 1e6); }
+        @Override public double arrives(Curve c, double r) { return new Way(c).arrives(r); }
+
+        /** The way out from a charge, a tenth of a block after the other: each face of a field asks how long the front takes to it. */
+        private static final class Way {
+            private final Curve c;
+            /** When it has passed so many tenths, and where the next one is asked. */
+            private double[] s = new double[256], a = new double[256];
+            private int n = 1;
+            Way(Curve c) { this.c = c; a[0] = .05; }
+            double arrives(double r) {
+                while (a[n - 1] < r) {
+                    if (n == s.length) { s = Arrays.copyOf(s, 2 * n); a = Arrays.copyOf(a, 2 * n); }
+                    s[n] = s[n - 1] + .1 / ua.zentix.base.api.Shock.front(c.peak(a[n - 1]));
+                    a[n] = a[n - 1] + .1;
+                    n++;
+                }
+                int k = Arrays.binarySearch(a, 0, n, r);
+                return whole(s[k < 0 ? -k - 1 : k], 1e6);
+            }
+        }
 
         /** Counted from the charge, so that no number of the answer hangs on where it lies. */
         @Override public Field run(Land land, int x, int y, int z, Curve c) {
@@ -54,6 +73,7 @@ public final class Doors {
                 @Override public int high() { return land.high() - y; }
             }, 0, 0, 0, wave, reach);
             front.field((a, b, d, s) -> breaks.add(new At(a + x, b + y, d + z, land.at(a + x, b + y, d + z))));
+            Way way = new Way(c);
             return new Field() {
                 @Override public void breaks(Each each) { for (At a : breaks) each.at(a.x, a.y, a.z, a.stuff); }
 
@@ -63,7 +83,7 @@ public final class Doors {
                     if (share <= 0) return null;
                     if (p < 100) return new Brings(0, 0, 0, 0, share);
                     double on = Break.onFace(p, Math.max(0, -(dx * D[face][0] + dy * D[face][1] + dz * D[face][2]) / r));
-                    return new Brings(Math.rint(on), whole(i * on / p, 1000), Math.E * whole(i / p, 1e6), arrives(c, r), share);
+                    return new Brings(Math.rint(on), whole(i * on / p, 1000), Math.E * whole(i / p, 1e6), way.arrives(r), share);
                 }
             };
         }

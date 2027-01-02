@@ -96,6 +96,15 @@ final class Jobs {
         none = false;
     }
 
+    /** All it has asked is answered. */
+    void again(Step s) {
+        Job j = of(s);
+        j.busy = false;
+        j.lacks = null;
+        busy--;
+        none = false;
+    }
+
     void done(Step s) {
         Map<Long, Job> t = by.get(s.tick);
         t.keySet().removeAll(s.own);

@@ -55,6 +55,7 @@ final class Raid {
             Thread[] t = new Thread[workers];
             boolean[] over = {false};
             for (int k = 0; k < workers; k++) (t[k] = new Thread(() -> { try { while (!over[0]) if (!e[0].work()) e[0].rest(1); } catch (InterruptedException x) { Thread.currentThread().interrupt(); } })).start();
+            e[0].eyes(new int[]{85, 84});
             long next = System.nanoTime(), most = 0;
             while (e[0].world() < 8 + ahead || !e[0].written()) {
                 if (e[0].world() == 3 + ahead) zero[0] = System.nanoTime();
@@ -70,7 +71,7 @@ final class Raid {
             for (Thread x : t) x.join();
             for (boolean near : new boolean[]{true, false}) {
                 double[] v = late.stream().filter(d -> !near || d[1] < 64).mapToDouble(d -> d[0]).sorted().toArray();
-                if (v.length > 0) System.out.printf(Locale.ROOT, "  %s: %d blocks, late %.2f s in the middle, %.2f nine in ten, %.2f the last%n", near ? "within 64 of the middle" : "all", v.length, v[v.length / 2], v[v.length * 9 / 10], v[v.length - 1]);
+                if (v.length > 0) System.out.printf(Locale.ROOT, "  %s: %d blocks, late %.2f s one in five, %.2f in the middle, %.2f nine in ten, %.2f the last%n", near ? "within 64 of the middle" : "all", v.length, v[v.length / 5], v[v.length / 2], v[v.length * 9 / 10], v[v.length - 1]);
             }
             System.out.printf(Locale.ROOT, "%d charges, %d workers, said %d ticks ahead: over after %.1f s; laws %.1f s of threads, of it buildings %.1f in %d questions of %d asked; the account %.2f s; %d steps, %d in vain; the longest tick for us %.1f ms; faults %d%n",
                 charges, workers, ahead, last, l.nanos.get() / 1e9, known.nanos / 1e9, known.worked, known.asked, e[0].held / 1e9, e[0].steps, e[0].vain, most / 1e6, e[0].faults);

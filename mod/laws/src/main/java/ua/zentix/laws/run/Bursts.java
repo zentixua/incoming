@@ -21,7 +21,7 @@ final class Bursts {
         final Front.Curve curve;
         final int reach;
         final Set<Long> chunks = new TreeSet<>(), firm = new HashSet<>(), asked = new HashSet<>();
-        final List<List<Long>> buildings = new ArrayList<>();
+        private List<List<Long>> buildings = new ArrayList<>();
         int low, high = Integer.MIN_VALUE;
         Front.Field front;
         One(Burst b) {
@@ -32,7 +32,13 @@ final class Bursts {
             for (int cx = x - reach >> 4; cx <= x + reach >> 4; cx++) for (int cz = z - reach >> 4; cz <= z + reach >> 4; cz++) chunks.add(At.chunk(cx, cz));
         }
 
+        /** A step begun anew finds the same. */
         void finds(Map<Long, List<Long>> known) {
+            record Found(List<List<Long>> buildings, int low, int high) {}
+            Found f = s.once(List.of("finds", b), () -> { looks(known); return new Found(buildings, low, high); });
+            buildings = f.buildings; low = f.low; high = f.high;
+        }
+        private void looks(Map<Long, List<Long>> known) {
             Set<Long> seen = new HashSet<>();
             int y = At.y(b.at());
             low = Math.max(by.bottom, y - reach);
@@ -105,8 +111,8 @@ final class Bursts {
     /** What may not be harmed is solid from the start: each front is asked what it takes with nobody refusing, the guards about that, and once more with what they keep, till nobody has anything new to say. */
     private void fronts(List<One> all) {
         for (List<One> open = all; !open.isEmpty(); ) {
-            Map<Object, java.util.function.Supplier<?>> ask = new LinkedHashMap<>();
-            for (One o : open) ask.put(o.key(), o::runs);
+            List<Step.Question> ask = new ArrayList<>();
+            for (One o : open) ask.add(new Step.Question(o.key(), o.reach, o::runs));
             s.work(ask);
             Map<Long, Set<Long>> places = new TreeMap<>();
             for (One o : open) { o.front = s.once(o.key(), null); places.computeIfAbsent(o.b.deed(), d -> new TreeSet<>(Hangs.ORDER)).addAll(o.takes()); }

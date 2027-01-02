@@ -16,6 +16,8 @@ interface Land {
     boolean loose(long at, int code, long tick);
     /** Works all of these, together with whoever has nothing else to do; none of them waits for another. */
     void share(List<Runnable> work);
+    /** The step is begun anew when all these have been worked, by throwing {@link Parts.Later}; or nothing, if it has to work them itself. */
+    default void later(Step s, List<Runnable> work, double[] weight, java.util.function.Supplier<Throwable> end) {}
     /** Takes these chunks to the step's own if that needs no other step. */
     boolean owns(java.util.Set<Long> own, java.util.Collection<Long> more);
 }

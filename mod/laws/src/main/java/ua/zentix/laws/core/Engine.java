@@ -235,6 +235,32 @@ public final class Engine implements Land {
         if (cut) Thread.currentThread().interrupt();
     }
 
+    private final Parts line = new Parts();
+    @Override public synchronized void later(Step s, List<Runnable> work, double[] weight, java.util.function.Supplier<Throwable> end) { line.add(s, work, weight, end); notifyAll(); throw Parts.Later.IT; }
+    /** Who looks on, x and z of each: what is near them is worked first. It changes when something is known and never what. */
+    public void eyes(int[] at) { line.eyes = at; }
+
+    /** Works one of the dear questions. */
+    private boolean answers() {
+        Parts.Part p;
+        synchronized (this) { p = line.next(); }
+        if (p == null) return false;
+        p.run.run();
+        synchronized (this) {
+            if (!line.done(p)) return true;
+            Step s = p.of.step;
+            switch (p.of.end.get()) {
+                case null -> { jobs.again(s); notifyAll(); }
+                case Missing m -> lacks(s, m);
+                case Throwable t -> fails(s, t);
+            }
+        }
+        return true;
+    }
+
+    /** A law that fails fails for the same question again, so what came there ends there, by name, and all else goes on. */
+    private synchronized void fails(Step s, Throwable t) { faults++; fault = t; done(s.ended()); }
+
     // ---- what is foreseen ----
 
     private final Ahead ahead = new Ahead(this);
@@ -245,7 +271,7 @@ public final class Engine implements Land {
     /** A chunk as it is now, or null. */
     Page now(long chunk) { return pages.get(chunk); }
     synchronized void wants(Collection<Long> land) { for (long c : land) if (!pages.containsKey(c) && !fresh.containsKey(c)) wanted.add(c); }
-    synchronized boolean hasWork() { return !fresh.isEmpty() || jobs.find() != null || stale && !mail.isEmpty() && mail.firstKey() <= world && worth(); }
+    synchronized boolean hasWork() { return !fresh.isEmpty() || !line.isEmpty() || jobs.find() != null || stale && !mail.isEmpty() && mail.firstKey() <= world && worth(); }
     /** In an order that hangs on what they say alone. */
     static void sort(List<Mail> l) { if (l.size() > 1) { Map<Mail, byte[]> says = new IdentityHashMap<>(); for (Mail m : l) says.put(m, Bytes.of(m::write)); l.sort((a, b) -> Arrays.compareUnsigned(says.get(a), says.get(b))); } }
     static Map<Long, Map<Integer, Integer>> byChunk(Step s) { Map<Long, Map<Integer, Integer>> by = new HashMap<>(); for (var e : s.sets.entrySet()) by.computeIfAbsent(At.chunk(e.getKey()), c -> new HashMap<>()).put(At.in(e.getKey()), e.getValue()); return by; }
@@ -257,13 +283,10 @@ public final class Engine implements Land {
         Runnable part = parts.poll();
         if (part != null) { part.run(); return true; }
         if (unfolds()) return true;
+        // what can be asked is asked first, or the line would not know what is in it
         Step s = next();
-        if (s == null) return !late && ahead.work();
-        try { laws.step(s); synchronized (this) { due.fits(s.writes); } } catch (Missing m) { lacks(s, m); return true; } catch (RuntimeException | StackOverflowError | AssertionError e) {
-            // a law that fails fails for the same question again, so what came there ends there, by name, and all else goes on
-            s = s.ended();
-            synchronized (this) { faults++; fault = e; }
-        }
+        if (s == null) return answers() || !late && ahead.work();
+        try { laws.step(s); synchronized (this) { due.fits(s.writes); } } catch (Parts.Later l) { return true; } catch (Missing m) { lacks(s, m); return true; } catch (RuntimeException | StackOverflowError | AssertionError e) { fails(s, e); return true; }
         done(s);
         return true;
     }
