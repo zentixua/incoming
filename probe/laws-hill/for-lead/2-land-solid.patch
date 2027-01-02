@@ -1,5 +1,5 @@
 diff --git a/probe/laws-solid-c/java/Stand.java b/probe/laws-solid-c/java/Stand.java
-index bab451c..a9477d4 100644
+index 63624e1..412fb8d 100644
 --- a/probe/laws-solid-c/java/Stand.java
 +++ b/probe/laws-solid-c/java/Stand.java
 @@ -50,6 +50,8 @@ final class Stand {
@@ -206,7 +206,7 @@ index bab451c..a9477d4 100644
 +                if (solidAt(cell[i] - o) && stands(p)) continue;
                  int r = find(i);
                  // added up in whole newtons, in any order
-                 rack[r] += Math.rint(bears(i, o, runs, (double) m[r] * G / a[r] * cm[i], push.alongX));
+                 rack[r] += Math.rint(bears(i, o, runs, (double) m[r] * G / a[r], push.alongX));
              }
              for (int q = from; q < to; q++) {
                  int i = order[q];

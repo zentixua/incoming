@@ -55,6 +55,8 @@ final class Push {
         Path file = Path.of(a[2]);
         Map<String, String> kept = new HashMap<>();
         if (Files.exists(file)) for (String l : Files.readAllLines(file)) { int i = l.indexOf(" = "); kept.put(l.substring(0, i), l.substring(i + 3)); }
+        // walls that hold everything: the gas is asked all the same
+        Blown.SURE = 0;
         boolean only = Boolean.getBoolean("truth"), say = !Boolean.getBoolean("short");
         List<Hills.Scene> sc = Hills.rigids(kg).stream().filter(s -> a.length < 4 || Arrays.stream(a, 3, a.length).anyMatch(w -> s.name().contains(w))).toList();
         List<double[][]> law = only ? null : sc.parallelStream().map(s -> law(s, gauges(s))).toList();

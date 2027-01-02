@@ -6,7 +6,7 @@ final class Atq {
     static final int F = Hills.F;
     static Hills.Scene scene(String n, Town t, int[] c, double kg) { Town h = Hills.rigid(); List<int[]> b = Hills.put(t, h, Trial.blocks(h), F); return new Hills.Scene(n, Arrays.toString(c), t, b, c, kg); }
     public static void main(String[] a) throws Exception {
-        double kg = 5, dx = Double.parseDouble(a[0]); Path file = Path.of(a[1]); Map<String, String> kept = new HashMap<>();
+        Blown.SURE = 0; double kg = 5, dx = Double.parseDouble(a[0]); Path file = Path.of(a[1]); Map<String, String> kept = new HashMap<>();
         if (Files.exists(file)) for (String l : Files.readAllLines(file)) { int i = l.indexOf(" = "); kept.put(l.substring(0, i), l.substring(i + 3)); }
         List<Hills.Scene> l = new ArrayList<>();
         int[] up = {12, F, 3}, far = {14, F, 3};

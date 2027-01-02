@@ -113,8 +113,8 @@ final class Stand {
             cm[i] = (int) Math.max(1, Math.round(loose[i] ? s.mass() / 6 : s.thickness() * 100));
             // what bends before it is lost is pulled as well as pressed; brick and stone hold together by what lies on them (est.: a tenth)
             pull[i] = (int) Math.round(s.bend() / 1000 * (s.turn() > 0 ? 1 : BRITTLE));
-            // est.: brick 5 MPa, the others by the support law's own table
-            crush[i] = (int) Math.round(5000 * s.hold().crush() / 30);
+            // est.: brick 5 MPa, the others by the support law's own table; what has no strength there bears a trace, for what stands as found must have something that can be proven
+            crush[i] = (int) Math.max(1, Math.round(5000 * s.hold().crush() / 30));
             // what never breaks has no bending strength in the table: it holds together all the same
             if (pull[i] == 0) pull[i] = Math.max(1, crush[i] / 10);
             based[i] = grid[cell[i] - dy] < 0 && cells.at(x[i], y[i] - 1, z[i]).solid();
@@ -844,7 +844,7 @@ final class Stand {
                 if (solidAt(cell[i] - o) && stands(p)) continue;
                 int r = find(i);
                 // added up in whole newtons, in any order
-                rack[r] += Math.rint(bears(i, o, runs, (double) m[r] * G / a[r] * cm[i], push.alongX));
+                rack[r] += Math.rint(bears(i, o, runs, (double) m[r] * G / a[r], push.alongX));
             }
             for (int q = from; q < to; q++) {
                 int i = order[q];
@@ -1023,7 +1023,7 @@ final class Stand {
     /**
      * What a run of blocks along the push bears of it at this height, N: bent between the floors, held down by what lies on it, or shorn; and a slant in it from floor to floor bears by its length.
      *
-     * @param each weight on one block of it, N
+     * @param each weight on a centimetre of its thickness, N
      */
     private double bears(int i, int o, int[][] runs, double each, boolean alongX) {
         int l = 0;
@@ -1038,7 +1038,7 @@ final class Stand {
         }
         for (int c = cell[i], k = 0; k < l; k++, c += o) high = Math.max(high, clear(c, o, l, runs[0]));
         double thick = t / l / 100, pulls = bend / t * 1000, presses = crushes / t * 1000, deep = l == 1 ? thick : l;
-        double moment = pulls * (l == 1 ? thick * thick / 6 : thick * l * l / 6.) + each * l * deep / 2;
+        double moment = pulls * (l == 1 ? thick * thick / 6 : thick * l * l / 6.) + each * t * deep / 2;
         // where a slant meets its post the block of it there hangs on the post: all that is joined in this row counts
         boolean slants = braced(cell[i], o, runs[0]);
         return Math.max(Math.min(2 * moment / high, .1 * presses * thick * l), slants ? .7 * thick * presses : 0);
