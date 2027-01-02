@@ -156,6 +156,17 @@ class StirredTest {
             in.balanced();
         }
     }
+    /** A town on shaken ground does the same wherever in the world it stands. */
+    @Test
+    void whereATownStandsSaysNothing() {
+        Map<String, String> first = null;
+        for (int[] d : new int[][]{{0, 0}, {5, 11}, {-7, -40}}) {
+            Game g = new Game(Attack.shaken(1, d[0], d[1]), Game.Ways.PLAIN, Scene.laws(), new Engine(Scene.laws()), new Drive());
+            while (!g.over()) SpokenTest.tick(g);
+            assertTrue(g.history.size() > 100);
+            if (first == null) first = new TreeMap<>(g.history); else assertEquals(first, g.history);
+        }
+    }
     /** Lost of the house, and of the land. */
     private static long[] ground(double kg, int what, int wall) {
         int y = 2;
