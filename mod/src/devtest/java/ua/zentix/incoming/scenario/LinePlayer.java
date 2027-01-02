@@ -1,5 +1,7 @@
 package ua.zentix.incoming.scenario;
 
+import dev.vox.lss.api.LSSApi;
+import dev.vox.lss.api.VoxelColumnData;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
@@ -8,9 +10,11 @@ import net.minecraft.network.protocol.common.ServerboundPongPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.util.ObfuscationReflectionHelper;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
@@ -65,6 +69,7 @@ final class LinePlayer {
             throw new IllegalStateException(e);
         }
         new SoakPlayer();
+        if (!PLAIN && ModList.get().isLoaded("lss")) LssColumns.subscribe();
         Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "Line picture");
             t.setDaemon(true);
@@ -96,17 +101,40 @@ final class LinePlayer {
         SECTIONS.incrementAndGet();
         if (world instanceof Level) SENT.add(ChunkPos.asLong(x, z));
         int[] tops = PICTURE.computeIfAbsent(ChunkPos.asLong(x, z), c -> new int[24]);
-        int top = 0;
+        int top = 0, grass = 0;
         if (!blocks.hasOnlyAir()) for (int h = 15; h >= 0 && top == 0; h--) for (int i = 0; i < 256; i++) if (!blocks.getBlockState(i & 15, h, i >> 4).isAir()) {
             top = h + 1;
             break;
         }
-        if (y + 4 >= 0 && y + 4 < tops.length) tops[y + 4] = top;
+        for (int i = 0; i < 256 && top > 0; i++) {
+            int h = top - 1;
+            while (h >= 0 && blocks.getBlockState(i & 15, h, i >> 4).isAir()) h--;
+            if (h >= 0 && blocks.getBlockState(i & 15, h, i >> 4).is(Blocks.GRASS_BLOCK)) grass++;
+        }
+        if (y + 4 >= 0 && y + 4 < tops.length) tops[y + 4] = grass << 8 | top;
         CHANGED.put(ChunkPos.asLong(x, z), System.currentTimeMillis());
         return true;
     }
 
-    /** The far picture by chunk: in each section how high its topmost block stands, 0 for air. As Voxy it takes what the client gets from the world and what the mod hands it, the last word wins. */
+    /** LOD Server Support writes its columns into Voxy itself: into the picture that stands for it. Loaded only beside LSS. */
+    private static final class LssColumns {
+        static void subscribe() {
+            LSSApi.registerColumnConsumer((level, dimension, x, z, data) -> {
+                int[] tops = PICTURE.computeIfAbsent(ChunkPos.asLong(x, z), c -> new int[24]);
+                // what it does not send is air
+                boolean[] sent = new boolean[tops.length];
+                for (VoxelColumnData.SectionData s : data.sections()) {
+                    if (s.section() == null || s.sectionY() + 4 < 0 || s.sectionY() + 4 >= tops.length) continue;
+                    sent[s.sectionY() + 4] = true;
+                    ingest(data, s.section(), x, s.sectionY(), z, null, null);
+                }
+                for (int i = 0; i < tops.length; i++) if (!sent[i]) tops[i] = 0;
+                CHANGED.put(ChunkPos.asLong(x, z), System.currentTimeMillis());
+            });
+        }
+    }
+
+    /** The far picture by chunk: in each section how high its topmost block stands, 0 for air, and over it, from bit 8, how many of its columns are topped with living grass. As Voxy it takes what the client gets from the world and what the mod hands it, the last word wins. */
     private static final Map<Long, int[]> PICTURE = new ConcurrentHashMap<>();
     /** Chunks the mod handed over. */
     private static final Set<Long> SENT = ConcurrentHashMap.newKeySet();
@@ -114,8 +142,13 @@ final class LinePlayer {
     private static final Map<Long, Integer> FIRST = new ConcurrentHashMap<>();
 
     private static int top(int[] sections) {
-        for (int i = sections.length - 1; i >= 0; i--) if (sections[i] > 0) return (i - 4) * 16 + sections[i];
+        for (int i = sections.length - 1; i >= 0; i--) if (sections[i] > 0) return (i - 4) * 16 + (sections[i] & 255);
         return Integer.MIN_VALUE;
+    }
+
+    private static int grass(int[] sections) {
+        for (int i = sections.length - 1; i >= 0; i--) if (sections[i] > 0) return sections[i] >> 8;
+        return 0;
     }
 
     private static void arrived(ChunkEvent.Load e) {
@@ -124,7 +157,7 @@ final class LinePlayer {
         FIRST.putIfAbsent(chunk.getPos().toLong(), top(PICTURE.get(chunk.getPos().toLong())));
     }
 
-    /** Chunks told of and when, and what becomes of them as {@code picture.txt}: a row {@code time x z top} whenever the top of a chunk is another, {@code time x z ahead} for a far chunk sent
+    /** Chunks told of and when, and what becomes of them as {@code picture.txt}: a row {@code time x z top grass} whenever the top of a chunk or its grass is another, {@code time x z ahead} for a far chunk sent
      * before its wave. A chunk comes section by section, so it is looked at once it
      * has rested. On a thread of its own: where cores are few the game's stands still for a minute while the line goes on. */
     private static final Map<Long, Long> CHANGED = new ConcurrentHashMap<>();
@@ -135,9 +168,9 @@ final class LinePlayer {
         long now = System.currentTimeMillis();
         CHANGED.forEach((c, at) -> {
             if (now - at < 50 || !CHANGED.remove(c, at)) return;
-            int top = top(PICTURE.get(c));
-            Integer was = TOLD.put(c, top);
-            if (was == null || was != top) ROWS.add(at + " " + ChunkPos.getX(c) + " " + ChunkPos.getZ(c) + " " + top);
+            int top = top(PICTURE.get(c)), grass = grass(PICTURE.get(c));
+            Integer was = TOLD.put(c, top << 9 | grass);
+            if (was == null || was != (top << 9 | grass)) ROWS.add(at + " " + ChunkPos.getX(c) + " " + ChunkPos.getZ(c) + " " + top + " " + grass);
         });
         if (ROWS.isEmpty()) return;
         List<String> rows = new ArrayList<>();

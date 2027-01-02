@@ -38,6 +38,7 @@ uniform ivec2 GIVEN;                                            // flames, such 
 #include face
 #endif
 uniform vec3 NODES;                                             // a place in the nodes' volumes is (node + c / 2) of these (node.glsl)
+uniform float NEARS;                                            // how much of the air over the land is ours: a pack's low air has its horizon's light from the eye on
 uniform vec4 NEARC;                                             // light of the air before the matter; how much it is night, 0..1 (MatterPicture.near)
 uniform vec4 AIR, AIRC;                                         // air: haze, clean, weather 1/m, 1/height of haze; its light
 uniform vec3 AIRS[18];                                          // what that light is more or less by the way, sixteen of them (MatterPicture.way) and the first two again: under a shader pack its own horizon, else 0
@@ -705,7 +706,7 @@ void main() {
               if (white_ > 0.) { float open_ = WHITED * (.6 + .6 * smoothstep(.08, .35, seen_)) * dot(SKYC + SUNC * max(SUN.y, 0.) / 1.6, vec3(.2126, .7152, .0722)); seen_ = mix(seen_, sqrt(seen_ * seen_ + open_ * open_), white_ * (1. - smoothstep(40., 160., s))); }
               vec3 hue_ = mix(mix(mix(vec3(1.37, .945, .47), vec3(1.7, .86, .32), smoothstep(.008, .03, seen_)), vec3(1.92, .8, .26), .8 * far_), mix(mix(vec3(2.19, .73, .19), vec3(2.42, .66, .17), far_), vec3(1.5, .92, .42), day_), smoothstep(.03, .09, seen_)); hue_ = mix(hue_, mix(mix(vec3(.97, 1., 1.08), vec3(1.4, .93, .58), smoothstep(.1, .5, seen_)), vec3(.98, 1., 1.05), day_), white_); sc = mix(sc, seen_ * hue_, .97 * max(laid, smoothstep(.1, .5, wave_))); }
 #endif
-            float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); vec3 veil = mix(AIRC.rgb + round_(d * s), NEARC.rgb, air);     // by the place, not by d: what is the same along a ray is kept for all of it, and the day's march with VAST took 110 registers, not 96
+            float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); vec3 veil = mix(AIRC.rgb + round_(d * s), NEARC.rgb, air * NEARS);     // by the place, not by d: what is the same along a ray is kept for all of it, and the day's march with VAST took 110 registers, not 96
             
 #ifdef VAST
             // the haze before the wave far off takes its rust: with the violet of an evening's air the crest was cream and the face slate

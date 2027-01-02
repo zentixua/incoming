@@ -29,6 +29,15 @@ class InsideTest {
         assertFalse(in.opens(3, 1, -2, 4), "what comes back in is told of by the room's face, once");
     }
 
+    /** Two rooms behind one wall, and a storey over them: the wall and the floor between them are no way out, the outer wall is. */
+    @Test
+    void aPartitionIsNoWayOut() {
+        Inside in = of((x, y, z) -> y < 0 || house(x, y, z) || y < 4 && x == 4 && z > 0 && z < 6);
+        assertTrue(in.at(3, 1, 3) && in.at(5, 1, 3));
+        assertFalse(in.opens(3, 1, 3, 0) || in.opens(5, 1, 3, 1) || in.opens(3, 0, 3, 3), "partition, and the ground");
+        assertTrue(in.opens(1, 1, 3, 1) && in.opens(5, 3, 3, 2));
+    }
+
     @Test
     void aYardAStreetAndABridgeAreNot() {
         assertFalse(of((x, y, z) -> y < 0 || y < 4 && house(x, y, z)).any(), "walls without a roof");

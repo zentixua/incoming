@@ -19,9 +19,18 @@ public interface Laws {
     /** By how many blocks its quickest effect can be ahead of {@link Wait#SPEED}. */
     double head(Mail m);
 
+    /** Somebody outside has said it, and it can be called off until it comes. */
+    default boolean said(Mail m) { return false; }
+
+    /** So many blocks round it are asked about, and it is worth working before its time; below nought: it is not. */
+    default int ahead(Mail m) { return -1; }
+
     /** What of the pieces' amounts is in this mail, and how many milligrams of a block that stands are not there any more: what the books are held against. */
     long has(Mail m, int kind);
     long lacks(Kept k);
+    long has(Loose l, int kind);
+    /** The piece flown outside that this mail says has landed, or null. */
+    default Write.Piece lands(Mail m) { return null; }
 
     Mail mail(DataInput i) throws IOException;
     Kept kept(DataInput i) throws IOException;

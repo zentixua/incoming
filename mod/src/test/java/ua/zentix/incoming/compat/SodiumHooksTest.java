@@ -18,9 +18,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Our hooks into Sodium: all of them where all they name is there, else none and the game goes on. */
-class OtherModsTest {
+class SodiumHooksTest {
     private static ClassNode read(String name) {
-        try (var in = OtherModsTest.class.getClassLoader().getResourceAsStream(name + ".class")) {
+        try (var in = SodiumHooksTest.class.getClassLoader().getResourceAsStream(name + ".class")) {
             if (in == null) return null;
             ClassNode c = new ClassNode();
             new ClassReader(in).accept(c, 0);
@@ -31,20 +31,20 @@ class OtherModsTest {
     }
 
     private static List<String> missing(Hooks.Classes classes) {
-        return Hooks.missing("net/caffeinemc/", OtherMods.SODIUM, classes);
+        return Hooks.missing("net/caffeinemc/", SodiumHooks.MIXINS, classes);
     }
 
     @Test
     void everyHookIntoSodiumIsLookedAt() throws IOException {
         Set<String> config = new TreeSet<>();
-        for (var m : JsonParser.parseString(Files.readString(Path.of("src/main/resources/incoming.mixins.json"))).getAsJsonObject().getAsJsonArray("client"))
-            if (m.getAsString().startsWith("sodium.")) config.add("ua.zentix.incoming.mixin." + m.getAsString());
-        assertEquals(config, new TreeSet<>(OtherMods.SODIUM));
+        for (var m : JsonParser.parseString(Files.readString(Path.of("src/main/resources/incoming.sodium.mixins.json"))).getAsJsonObject().getAsJsonArray("client"))
+            config.add("ua.zentix.incoming.mixin.sodium." + m.getAsString());
+        assertEquals(config, new TreeSet<>(SodiumHooks.MIXINS));
     }
 
     @Test
     void theSodiumWeBuildAgainstFits() {
-        assertEquals(List.of(), missing(OtherModsTest::read));
+        assertEquals(List.of(), missing(SodiumHooksTest::read));
     }
 
     /** Sodium 0.6 uploads in another way: one of the hooks had no place there, and that ended the game. */
