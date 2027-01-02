@@ -149,4 +149,7 @@
 {"id":"nuke-1kt","parts":"weapon city nuke","quick":false},
 {"id":"tower-three","parts":"burst solid","quick":false},
 {"id":"tower-two-outside","parts":"burst solid","quick":false},
-{"id":"claim-of-nobody","parts":"burst solid","quick":false}]
+{"id":"claim-of-nobody","parts":"burst solid","quick":false},
+{"id":"craft-hangar-lit","parts":"craft burst","quick":true},
+{"id":"tnt-flats-lit","parts":"burst solid","quick":true},
+{"id":"tnt-mansion-lit","parts":"burst solid","quick":false}]
