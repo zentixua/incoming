@@ -74,14 +74,19 @@ public final class LineGameTests {
         return n;
     }
 
-    /** Over, or not yet: here ticks go by as fast as they can, and the laws work beside them in a time of their own, so each tick that waits for them lasts as one of the game's may. */
-    static void over(GameTestHelper t, LevelLaws laws) {
-        if (!laws.goes()) return;
+    /** The workers have the time a tick of the game would leave them. */
+    static void nap() {
         try {
             Thread.sleep(20);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+    }
+
+    /** Over, or not yet: here ticks go by as fast as they can, and the laws work beside them in a time of their own, so each tick that waits for them lasts as one of the game's may. */
+    static void over(GameTestHelper t, LevelLaws laws) {
+        if (!laws.goes()) return;
+        nap();
         String doing = laws.engine.doing();
         t.fail("still under way: " + doing.substring(0, Math.min(700, doing.length())));
     }

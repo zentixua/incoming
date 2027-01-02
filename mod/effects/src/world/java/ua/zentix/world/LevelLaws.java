@@ -245,7 +245,7 @@ final class LevelLaws implements Keeper {
         took(Took.CHANGES, began);
     }
 
-    /** What changed on rubble while nothing was under way. A tick of its own, or it would be remembered until the next event. */
+    /** What changed on rubble while nothing was under way. A tick of its own, or the next event would find it in one with what it changes itself. */
     private void rested() {
         if (goes || changes.isEmpty()) return;
         tell();
@@ -411,8 +411,10 @@ final class LevelLaws implements Keeper {
             latelyWas.clear();
         }
         if (!goes) {
+            // what was built beside rubble stood there from this tick on, whoever takes it away later
+            if (!changes.isEmpty()) rested();
             // only the clock goes on, for what a mod has said for a time
-            if (voice.timed()) journal.tick();
+            else if (voice.timed()) journal.tick();
             return;
         }
         tell();

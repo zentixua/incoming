@@ -138,15 +138,21 @@ public final class LanguageGameTests {
         }));
     }
 
-    /** A mod takes the walls of a house away itself, with nothing else under way, and says so: the roof comes down in its name. */
+    /** A mod takes the walls of a house away itself, with nothing else under way, and says so: the roof comes down in its name. And so again with a house built where that one lies. */
     @GameTest(template = "pad", batch = "said_touched", timeoutTicks = 2400)
     public static void whatHungOnWhatAModTookFalls(GameTestHelper t) {
+        t.assertFalse(WorldLaws.of(t.getLevel()).goes(), "something is under way");
+        undercut(t, () -> undercut(t, t::succeed));
+    }
+
+    private static void undercut(GameTestHelper t, Runnable then) {
         // clear of the barriers the tests are fenced with: a roof that touches one hangs on it
         BlockPos from = new BlockPos(2, 2, 2), to = new BlockPos(6, 4, 6);
+        // a board that lies where one is to be built stays a lying one, for the game changes nothing there
+        for (BlockPos p : BlockPos.betweenClosed(from, to)) t.setBlock(p, Blocks.AIR);
         for (BlockPos p : BlockPos.betweenClosed(from, to)) if (p.getX() == 2 || p.getX() == 6 || p.getZ() == 2 || p.getZ() == 6 || p.getY() == 4) t.setBlock(p, Blocks.OAK_PLANKS);
         LevelLaws of = WorldLaws.of(t.getLevel());
         Laws laws = LawsOf.level(t.getLevel());
-        t.assertFalse(of.goes(), "something is under way");
         Cause by = cause();
         int[] fell = {0};
         Handle ear = laws.told("broken", n -> {
@@ -156,11 +162,18 @@ public final class LanguageGameTests {
             for (BlockPos p : BlockPos.betweenClosed(from, to)) if (p.getY() < 4) t.setBlock(p, Blocks.AIR);
             laws.touched(LawsOf.spot(t.getLevel(), t.absolutePos(from)), LawsOf.spot(t.getLevel(), t.absolutePos(to)), by);
         });
-        t.runAfterDelay(6, () -> t.succeedWhen(() -> {
-            LineGameTests.over(t, of);
+        t.runAfterDelay(6, () -> wait(t, 1000, () -> !of.goes(), () -> {
             t.assertTrue(fell[0] == 25, fell[0] + " of the 25 boards of the roof fell");
             ear.close();
+            then.run();
         }));
+    }
+
+    private static void wait(GameTestHelper t, int ticks, java.util.function.BooleanSupplier until, Runnable then) {
+        if (until.getAsBoolean()) { then.run(); return; }
+        t.assertTrue(ticks > 0, "still under way");
+        LineGameTests.nap();
+        t.runAfterDelay(1, () -> wait(t, ticks - 1, until, then));
     }
 
     /** A mod says that a roof bears next to nothing: it comes down in its name, and /why says so. */
