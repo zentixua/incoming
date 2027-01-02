@@ -164,48 +164,45 @@ public final class ImpactScheduleGameTests {
         });
     }
 
-    /** Vanilla's saving of changed chunks: once the strike's part of the tick has begun, one a tick; all of them in the end. */
+    /** Vanilla's saving of changed chunks: once the strikes' part of the tick has begun, one a tick, with no strike at work too; all of them in the end, and at once where everything is saved. */
     @GameTest(template = "pad", timeoutTicks = 200, batch = "work_impact_autosave", manualOnly = true)
-    public static void autosaveLeavesTheTickToAStrike(GameTestHelper h) throws ReflectiveOperationException {
+    public static void savingLeavesTheRestOfTheTick(GameTestHelper h) throws ReflectiveOperationException {
         ServerLevel level = h.getLevel();
+        StrikeWorld.get(level);
         var map = level.getChunkSource().chunkMap;
+        var tick = net.minecraft.server.level.ChunkMap.class.getDeclaredMethod("tick", java.util.function.BooleanSupplier.class);
         var pass = net.minecraft.server.level.ChunkMap.class.getDeclaredMethod("processUnloads", java.util.function.BooleanSupplier.class);
         var cooldowns = net.minecraft.server.level.ChunkMap.class.getDeclaredField("chunkSaveCooldowns");
+        tick.setAccessible(true);
         pass.setAccessible(true);
         cooldowns.setAccessible(true);
         List<net.minecraft.world.level.chunk.LevelChunk> chunks = new ArrayList<>();
         for (var holder : map.getChunks()) if (chunks.size() < 8 && holder.getTickingChunk() != null) chunks.add(holder.getTickingChunk());
         h.assertTrue(chunks.size() == 8, "chunks in memory: " + chunks.size());
         java.util.function.IntSupplier changed = () -> (int) chunks.stream().filter(net.minecraft.world.level.chunk.ChunkAccess::isUnsaved).count();
-        boolean[] over = {false};
-        UnitQueue.Job strike = new UnitQueue.Job() {
-            @Override public boolean step(ServerLevel l) { return !over[0]; }
-            @Override public String describe() { return "autosave probe"; }
-        };
         RealTicks ticks = RealTicks.install();
-        StrikeGameTests.afterTest(h, () -> {
-            over[0] = true;
-            ticks.remove();
-        });
-        StrikeWorld.get(level).impacts().add(level, strike);
-        int[] saved = {-1};
+        StrikeGameTests.afterTest(h, ticks::remove);
+        java.util.function.BooleanSupplier time = () -> true;
+        int[] saved = {-1, -1};
         h.runAfterDelay(5, () -> {
-            for (int i = 0; i < 100 && !WorkScheduler.savingIsOver(level.getServer()); i++) java.util.concurrent.locks.LockSupport.parkNanos(MS);
-            h.assertTrue(WorkScheduler.savingIsOver(level.getServer()), "the strike has no part of the tick");
+            long end = WorkScheduler.savingEnds(level.getServer());
+            h.assertTrue(end < level.getServer().getNextTickTime(), "the strikes have no part of the tick");
             try {
                 ((it.unimi.dsi.fastutil.longs.Long2LongMap) cooldowns.get(map)).clear();
+                for (var holder : map.getChunks()) if (holder.getLatestChunk() != null) holder.getLatestChunk().setUnsaved(false);
                 chunks.forEach(c -> c.setUnsaved(true));
-                java.util.function.BooleanSupplier time = () -> true;
-                for (int i = 0; i < 5; i++) pass.invoke(map, time);
+                while (net.minecraft.Util.getNanos() < end) java.util.concurrent.locks.LockSupport.parkNanos(MS);
+                for (int i = 0; i < 5; i++) tick.invoke(map, time);
+                saved[0] = 8 - changed.getAsInt();
+                pass.invoke(map, time);
+                saved[1] = 8 - changed.getAsInt();
             } catch (ReflectiveOperationException e) {
                 throw new IllegalStateException(e);
             }
-            saved[0] = 8 - changed.getAsInt();
-            over[0] = true;
         });
         h.succeedWhen(() -> {
-            h.assertTrue(saved[0] >= 0 && saved[0] <= 1, "saved in one tick of a strike: " + saved[0]);
-            h.assertTrue(changed.getAsInt() == 0, "still not saved: " + changed.getAsInt());
+            h.assertTrue(saved[0] == 1, "saved in one tick whose time for it is out: " + saved[0]);
+            h.assertTrue(saved[1] == 8, "saved where everything is: " + saved[1]);
         });
     }
 
