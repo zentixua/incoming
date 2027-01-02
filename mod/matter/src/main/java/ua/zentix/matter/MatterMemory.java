@@ -15,10 +15,10 @@ final class MatterMemory {
     /** With fewer, matter close to the eye has cells of metres. */
     static final int LEAST = 256;
 
-    /** Of {@code wanted} bricks as many as fit into {@code free} bytes beside the pictures of a view of so many pixels; below 0: not known, all of them. */
-    static int fit(int wanted, long free, long pixels) {
+    /** Of {@code wanted} bricks as many as fit into {@code free} bytes beside the pictures of a view of so many pixels and the {@code grains} of a front ({@link Grains#memory}); below 0: not known, all of them. */
+    static int fit(int wanted, long free, long pixels, long grains) {
         if (free < 0 || wanted <= LEAST) return wanted;
-        long room = free - SPARE - FIXED - PIXEL * pixels; return Math.clamp(room / BRICK / 64 * 64, LEAST, wanted);
+        long room = free - SPARE - FIXED - grains - PIXEL * pixels; return Math.clamp(room / BRICK / 64 * 64, LEAST, wanted);
     }
 
     /** How few bricks in use let the cells get finer than the setting's: the setting's count goes by its bricks, and a smaller engine would ask for finer and for coarser cells in turn. */

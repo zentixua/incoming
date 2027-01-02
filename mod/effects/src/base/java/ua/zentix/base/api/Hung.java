@@ -21,6 +21,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import ua.zentix.base.Base;
+import ua.zentix.base.inside.Spills;
 
 /**
  * Paintings, item frames, a lead's knot: whatever hangs on a block. The game looks for the block once in a hundred ticks, and till then they hang in the air. What a part changes through
@@ -95,9 +96,12 @@ public final class Hung {
 
     /** They go as the game lets them go, their items with them. */
     private static void fall(ServerLevel level, List<BlockAttachedEntity> loose) {
-        for (BlockAttachedEntity e : loose) {
-            e.discard();
-            e.dropItem(null);
-        }
+        if (loose.isEmpty()) return;
+        Spills.together(level, () -> {
+            for (BlockAttachedEntity e : loose) {
+                e.discard();
+                e.dropItem(null);
+            }
+        });
     }
 }

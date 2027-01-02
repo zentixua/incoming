@@ -57,6 +57,12 @@ final class Grains {
         if (GL11C.glGetError() != 0) { close(); none = true; without(); }
     }
 
+    /** Bytes that {@link #make} takes: {@link MatterMemory} keeps them free where a front that throws is to be met. */
+    static long memory() {
+        if (OFF) return 0; long n = 0; for (int l = 0; l < LEVELS; l++) n += (WIDE[l] * WIDE[l] * TALL[l] + 63) / 64 * 64; long cells = (long) ACROSS * UP * ACROSS, windows = cells * SLOTS * LEVELS;
+        return 16 * n + 32 * LEVELS + 8 * n + 4 * cells + 2 * windows + windows / 8 + 2 * (cells * 8 / 7);
+    }
+
     void constants() { e.pictured(grains); e.pictured(gather); e.pictured(told); e.pictured(mean); e.pictured(shade); }
     void close() { if (of != 0) { MatterGl.free(density, window, shaded); MatterGl.freeBuffers(of, lists, sums); of = window = shaded = 0; } shown[0] = shown[1] = made = -1; fresh = true; }
 

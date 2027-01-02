@@ -9,6 +9,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -18,12 +19,15 @@ import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.base.Base;
+import ua.zentix.base.api.Became;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.fire.Fires;
 import ua.zentix.fire.inside.Field;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.gametest.Burning;
+import ua.zentix.incoming.grid.ChunkLights;
+import ua.zentix.incoming.work.BlockLighting;
 
 /**
  * Ruins, craters and what a flash scorches are written straight into sections, where no event tells of it: the fire has to hear of it from {@link RuinWrite}. And what takes a block
@@ -119,6 +123,30 @@ public final class WrittenFireGameTests {
         Field.of(level).hurry(1);
         h.assertTrue(!Fires.burns(level, h.absolutePos(log)), "a flame burns on after a silent change");
         h.assertTrue(!Fires.burns(level, h.absolutePos(other)), "a flame burns on under a falling block");
+        h.succeed();
+    }
+
+    private static final List<ChunkPos> WROTE = new ArrayList<>();
+    private static boolean listens;
+
+    /** Ruins and a blackout's lamps are written past the world: each says so, and whoever keeps something of the chunk's blocks hears of both. */
+    @GameTest(template = "pad", batch = "sections_written", manualOnly = true)
+    public static void everyWriterPastTheWorldSaysSo(GameTestHelper h) {
+        if (!listens) Became.listenWritten((l, c) -> WROTE.add(c.getPos()));
+        listens = true;
+        ServerLevel level = h.getLevel();
+        var chunk = level.getChunkAt(h.absolutePos(new BlockPos(3, 2, 3)));
+        BlockPos lamp = new BlockPos(chunk.getPos().getBlockX(8), h.absolutePos(new BlockPos(0, 3, 0)).getY(), chunk.getPos().getBlockZ(8)), log = lamp.above();
+        level.setBlockAndUpdate(lamp, Blocks.GLOWSTONE.defaultBlockState());
+        level.setBlockAndUpdate(log, Blocks.OAK_LOG.defaultBlockState());
+        WROTE.clear();
+        ChunkLights.applyInPlace(level, chunk, true, Integer.MAX_VALUE, 0, true, new LongArrayList(), null);
+        h.assertTrue(!level.getBlockState(lamp).is(Blocks.GLOWSTONE) && WROTE.equals(List.of(chunk.getPos())), "of the lamp put out is told: " + WROTE);
+        WROTE.clear();
+        RuinPlan.of(chunk, LongArrayList.of(log.asLong()), List.of(Blocks.OAK_LOG.defaultBlockState()), List.of(Blocks.AIR.defaultBlockState())).put(level, chunk);
+        h.assertTrue(level.getBlockState(log).isAir() && WROTE.equals(List.of(chunk.getPos())), "of the ruins is told: " + WROTE);
+        h.assertTrue(BlockLighting.get(level).heldChunks() > 0, "the light keeps nothing of it");
+        ChunkLights.applyInPlace(level, chunk, false, Integer.MAX_VALUE, 0, true, new LongArrayList(), null);
         h.succeed();
     }
 }

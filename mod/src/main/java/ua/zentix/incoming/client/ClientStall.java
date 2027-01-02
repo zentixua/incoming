@@ -18,6 +18,10 @@ import ua.zentix.incoming.compat.FlashbackReplay;
  * The nuclear show follows the server's clocks by itself ({@code ClientClock}).
  */
 public final class ClientStall {
+    static {
+        LeftWorld.session(ClientStall::reset);
+    }
+
     /** Client ticks a frame runs at most ({@code Minecraft.runTick}: {@code Math.min(10, i)}). */
     public static final int CATCH_UP = 10;
 
