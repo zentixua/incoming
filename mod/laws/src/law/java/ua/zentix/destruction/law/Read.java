@@ -10,7 +10,11 @@ final class Read implements Cells {
         what = new Stuff[w * h * d];
         for (int y = 0, i = 0; y < h; y++) for (int x = 0; x < w; x++) for (int z = 0; z < d; z++) what[i++] = world.at(x + x0, y + y0, z + z0);
     }
-    @Override public Stuff at(int x, int y, int z) { int a = x - x0, b = y - y0, e = z - z0; return a < 0 || b < 0 || e < 0 || a >= w || b >= h || e >= d ? world.at(x, y, z) : what[(b * w + a) * d + e]; }
+    private java.util.Set<Many.At> holes;
+    /** A block of the land is no more. */
+    void empty(int x, int y, int z) { int a = x - x0, b = y - y0, e = z - z0; if (a < 0 || b < 0 || e < 0 || a >= w || b >= h || e >= d) { if (holes == null) holes = new java.util.HashSet<>(); holes.add(new Many.At(x, y, z)); } else what[(b * w + a) * d + e] = Stuff.AIR; }
+    private Stuff far(int x, int y, int z) { return holes != null && holes.contains(new Many.At(x, y, z)) ? Stuff.AIR : world.at(x, y, z); }
+    @Override public Stuff at(int x, int y, int z) { int a = x - x0, b = y - y0, e = z - z0; return a < 0 || b < 0 || e < 0 || a >= w || b >= h || e >= d ? far(x, y, z) : what[(b * w + a) * d + e]; }
     @Override public double strain(int x, int y, int z) { return world.strain(x, y, z); }
     @Override public boolean loosened(int x, int y, int z) { return world.loosened(x, y, z); }
     @Override public boolean gone(int x, int y, int z) { return world.gone(x, y, z); }

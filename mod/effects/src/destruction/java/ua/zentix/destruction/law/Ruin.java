@@ -89,7 +89,7 @@ public final class Ruin {
 
     /** So far round a charge and what is built the law looks at the land, blocks: the air it works, and the first cells beside a front. */
     public static int edge(double kg) {
-        return 8 + (int) Math.ceil(Blown.EDGE * Math.cbrt(kg));
+        return 8 + (int) Math.ceil(Math.cbrt(kg));
     }
 
     /** How far from a charge blocks are looked for: where its front breaks no pane any more, or as far as the law follows it. */
