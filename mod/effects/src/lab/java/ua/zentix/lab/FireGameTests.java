@@ -735,7 +735,8 @@ public final class FireGameTests {
             }
             if (t.getTick() % 1200 == 0) System.out.println(String.format("CPU %.1f ", cpu()) + "HANGS " + at.toShortString() + " minute " + t.getTick() / 1200 + ": " + n + " burn, " + stands(level, at) + " stand, " + told(level, at, hang) + (n < 4 ? Field.of(level).last(at, 40) : ""));
             t.assertTrue(rest[0] > 5, n + " still burn");
-            t.assertTrue(look && hang.isEmpty(), "hang: " + told(level, at, hang));
+            t.assertTrue(look, "looked at once a second");
+            t.assertTrue(hang.isEmpty(), "hang: " + told(level, at, hang));
         }).thenSucceed();
     }
 
@@ -760,6 +761,8 @@ public final class FireGameTests {
         ArrayDeque<BlockPos> next = new ArrayDeque<>();
         // what fire has not touched holds at an edge too, as roofs of the game are made
         for (BlockPos p : BlockPos.betweenClosed(all.minX(), all.minY(), all.minZ(), all.maxX(), all.maxY(), all.maxZ())) if (!level.getBlockState(p).isAir() && (p.getY() == all.minY() || Field.of(level).strength(p) < 0)) next.add(p.immutable());
+        // the fence the game puts round a test stands right beside the house, and what fell against it leans there by a whole face
+        for (BlockPos p : BlockPos.betweenClosed(all.minX(), all.minY(), all.minZ(), all.maxX(), all.maxY(), all.maxZ())) for (Direction d : Direction.values()) if (level.getBlockState(p.relative(d)).is(Blocks.BARRIER)) next.add(p.immutable());
         while (!next.isEmpty()) {
             BlockPos p = next.poll();
             if (!all.isInside(p) || level.getBlockState(p).isAir() || !stands.add(p)) continue;

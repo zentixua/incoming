@@ -60,7 +60,7 @@ Outside the game by `probe/build-fire/run.sh <trial>` and `blast.sh <trial>`. **
 | **L3** | out after 742, 748, 764 s with steps of .1, .5, 1.2 s, the same 386 blocks left | passes |
 | **L4** | cut up otherwise: the same bits. Saved and gone on: the same cells to a float, the fire within a minute and 40 blocks | **the save is not to the bit**: warmth is kept in floats, and what had just caught is not kept |
 | **L5** | 1 kg takes 2.6 MJ by the law's own number; quenched blocks are wet and do not light again (`FireTest`) | passes |
-| **L6** | 39 of 39, with the changes below | |
+| **L6** | 40 of 40, with the changes below | |
 | **L7** | the game's test house: fire ends, its ridge comes down by what `Cell.strength` leaves (`aHouseBurnsAndItsRoofFalls`) | passes with destruction's own question; the new solid asks once it is in the game |
 
 **What changed in today's tests, and why.** Smoke and the next block take longer, for a fire here begins with a corner of one block: clocks of 10 to 60 s became 60 to 220, a house is *burnt down* within 8 min and its last logs out within 15, a fire on
@@ -76,9 +76,11 @@ a roof comes down within 40. TNT over a plank just lit goes off after some 100 s
 - *A flame lives in poorer air the more heat its fuel takes* (`lives`).
 - Two faults of the sums: by turns every second step burnt twice as much as the one between, for each used the air the next one needed; and a flame outside heated a shut room through a metre of wood.
 
-**Fire and bursts** breathe the same air. A front of over 17 kPa tears flames off (**G**: rooms on fire were put under 7 to 35 kPa, [Goodale 1970](https://firedoc.nist.gov/article/oXcyXYQBWEcjUZEYzcnJ), and stuffing smouldered on afterwards; no threshold is in hand); what had burnt for half a minute or more comes back by its coals within a minute, what had just caught stays out. The gas of a burst in a room that burns goes into that room's air: its heat, and the oxygen it still burns with. A hole it breaks feeds the fire by itself. Where no fire is, the air is not this law's.
+**Fire and bursts** breathe the same air. A front of over 17 kPa tears flames off (**G**: rooms on fire were put under 7 to 35 kPa, [Goodale 1970](https://firedoc.nist.gov/article/oXcyXYQBWEcjUZEYzcnJ), and stuffing smouldered on afterwards; no threshold is in hand); what had burnt for half a minute or more comes back by its coals within a minute, what had just caught stays out. The gas of a burst in a room that burns goes into that room's air: its heat, and the oxygen it still burns with. What the piece it stands in cannot hold without growing hotter than 1500 K goes on to those beside it, and the rest leaves with the gas: half a tonne of TNT in a burning house leaves it air. A hole it breaks feeds the fire by itself. Where no fire is, the air is not this law's.
 
 **What is burnt holds by no edge,** and a fall that begins later knows what fire has eaten (`nothingHangsWhereAHouseHasBurnt`: three houses, nothing hangs).
+
+**How long a house takes** (**P**, the scenes of `tools/exam.py` watched for up to 25 minutes, `main` beside it): of a house of boards 485 blocks are gone in the end and of a stone house with floors of boards 392, as on `main` (484 and 392). Only later: the first is all alight after 5 minutes, half gone after 6, all after 9 (3 on `main`); the second catches after 5, is half gone after 11 and all after 13 (4 on `main`). Nothing hangs in either.
 
 **No tick waits for a great hall.** The longest piece of work in a hall of 121,000 places: reading it 2.6 ms (140 before), its air 1.4 to 6 (39 to 55 before), and a step of that air costs a third of what it did.
 
