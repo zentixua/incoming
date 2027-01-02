@@ -36,6 +36,9 @@ import ua.zentix.destruction.game.Cracks;
 import ua.zentix.destruction.game.FallPackets;
 import ua.zentix.destruction.run.Collapse;
 import ua.zentix.destruction.run.Shown;
+import ua.zentix.laws.v1.Deed;
+import ua.zentix.laws.v1.Gift;
+import ua.zentix.world.LawsOf;
 
 /**
  * What a player beside a burst is told of it, read from his own packets as his game reads them: bits and how fast they fly, the energy that broke something, by what was broken, cracks, and when each block goes. The same house is struck by
@@ -83,7 +86,8 @@ public final class ToldGameTests {
         final Map<Material, Double> broke = new LinkedHashMap<>();
         /** Ticks after the burst, of each block that left the world. */
         final List<Integer> left = new ArrayList<>();
-        final Set<BlockPos> places = new HashSet<>();
+        /** Where what left had stood, and what of it has given dust. */
+        final Set<BlockPos> places = new HashSet<>(), gives = new HashSet<>();
         int burst = -1, now, cracks, bytes;
 
         void hears(ServerLevel level, Object packet) {
@@ -110,7 +114,10 @@ public final class ToldGameTests {
                 to[0]++;
                 to[1] += b.speed().length();
             }
-            for (Collapse.Blow b : s.blows) if (b.broke() > 0) broke.merge(of(s, b.block()), (double) b.broke(), Double::sum);
+            for (Collapse.Blow b : s.blows) if (b.broke() > 0) {
+                broke.merge(of(s, b.block()), (double) b.broke(), Double::sum);
+                gives.add(new BlockPos(s.fromX[b.block()], s.fromY[b.block()], s.fromZ[b.block()]));
+            }
             for (int i = 0; i < s.left.size(); i++) {
                 int b = s.left.getInt(i);
                 left.add(now - burst);
@@ -197,13 +204,41 @@ public final class ToldGameTests {
                 }
                 // the two take different walls: how much goes is the law's to say, what a block of a stuff gives is not
                 for (Material m : engine.broke.keySet()) {
-                    if (!today.broke.containsKey(m) || m.natural()) continue;
+                    // of a few it is chance: one that only lost its hold gives little, one that was thrown much
+                    if (!today.broke.containsKey(m) || m.natural() || Math.min(today.of.getOrDefault(m, 0), engine.of.getOrDefault(m, 0)) < 5) continue;
                     double a = today.broke.get(m) / Math.max(1, today.of.getOrDefault(m, 0)), b = engine.broke.get(m) / Math.max(1, engine.of.getOrDefault(m, 0));
                     if (b < .5 * a) wrong.add(String.format(Locale.ROOT, "%s: %.1f kJ of dust a block of %s for %.1f", name, b / 1000, m.name(), a / 1000));
                 }
                 if (today.cracks > 0 && engine.cracks == 0) wrong.add(name + ": no cracks for " + today.cracks);
             }
             test.assertTrue(wrong.isEmpty(), String.join("; ", wrong));
+        });
+    }
+
+    /** A charge given to the engine alone, which has a hole through the wall: the block that is in bits at once is told like those that fly, and what holds is cracked by the engine's own word. */
+    @GameTest(template = "pad", batch = "told_alone", timeoutTicks = 3000)
+    public static void whatIsInBitsAtOnceIsToldToo(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        BlockPos at = RuinGameTests.land(test, 262), hole = at.offset(3, 1, 0);
+        house((x, y, z, b) -> level.setBlock(at.offset(x, y, z), b.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE), Blocks.BRICKS, Blocks.SMOOTH_STONE, 2);
+        Map<BlockPos, BlockState> stood = new HashMap<>();
+        for (BlockPos p : BlockPos.betweenClosed(at, at.offset(10, 8, 8))) if (!level.getBlockState(p).isAir()) stood.put(p.immutable(), level.getBlockState(p));
+        Heard h = new Heard();
+        Own.listener(test, "told_alone", packet -> h.hears(level, packet)).teleportTo(at.getX() + 5, at.getY() + 6, at.getZ() - 20);
+        test.runAfterDelay(20, () -> {
+            Deed d = LawsOf.level(level).give(Gift.at(LawsOf.spot(level, at.offset(3, 1, -2)), 0, LawsOf.cause(level, Cause.of(Base.id("lab_told"), null, null, WorldRules.ALL))).put("tnt", 8), .1);
+            LawsOf.pierced(level, d, List.of(hole));
+        });
+        int[] still = {0};
+        test.succeedWhen(() -> {
+            still[0] = level.getBlockState(hole).isAir() && !Destruction.falls(level, at, 64) ? still[0] + 1 : 0;
+            test.assertTrue(still[0] > 60, "at work");
+            List<BlockPos> silent = stood.entrySet().stream().filter(e -> level.getBlockState(e.getKey()) != e.getValue() && !h.places.contains(e.getKey())).map(Map.Entry::getKey).toList();
+            int cracks = Cracks.in(level, new BoundingBox(at).inflatedBy(20)).size();
+            if (still[0] == 61) Base.LOG.info("TOLD alone: {}; {} cracked, {} went untold", h.says(), cracks, silent.size());
+            test.assertTrue(h.gives.contains(hole), "the block the charge has crushed gave no dust");
+            test.assertTrue(silent.isEmpty(), silent.size() + " went and no player was told");
+            test.assertTrue(cracks > 0, "nothing is cracked");
         });
     }
 }

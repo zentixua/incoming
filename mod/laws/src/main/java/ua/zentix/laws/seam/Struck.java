@@ -45,7 +45,7 @@ public interface Struck {
     }
     /** A block that has used up less of its bending than this shows nothing and is as good as whole. */
     double SEEN = .2;
-    /** {@code share}: of all it can bend before it is lost, with what it had bent before, {@link #SEEN} to 1; {@code when}: the last push on it was over. */
+    /** {@code share}: of all it can bend before it is lost, by what came now, {@link #SEEN} to 1; {@code when}: the last push on it was over. */
     record Bent(int block, double when, double share) {}
 
     /** {@code fell}: it lost its hold; else a push took it with this speed, m/s. */

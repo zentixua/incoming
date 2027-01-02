@@ -42,6 +42,10 @@ public final class DestructionClient {
         var bus = NeoForge.EVENT_BUS;
         Shadows.add(SHOWN::shadows);
         bus.addListener((ClientTickEvent.Post e) -> CRACKS.tick());
+        // sent again, as by a recording that jumps, a chunk is told anew with all that is cracked in it
+        bus.addListener((ChunkEvent.Load e) -> {
+            if (e.getLevel() instanceof Level l && l.isClientSide()) CRACKS.gone(l, e.getChunk().getPos().toLong());
+        });
         bus.addListener((ChunkEvent.Unload e) -> {
             if (e.getLevel() instanceof Level l && l.isClientSide()) CRACKS.gone(l, e.getChunk().getPos().toLong());
         });

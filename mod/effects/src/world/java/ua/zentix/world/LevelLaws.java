@@ -483,6 +483,7 @@ final class LevelLaws implements Keeper {
     /** What has left the world since the last tick goes to who flies it; after a start all that was in the air, from where it stood. */
     private void flies() {
         Flyer by = WorldLaws.flyer;
+        List<Bent> holds = engine.bent();
         if (by == null) return;
         Map<Long, List<Flyer.Body>> all = new LinkedHashMap<>();
         for (Loose l : engine.aloft()) if (flown.putIfAbsent(l.piece(), l) == null)
@@ -491,7 +492,7 @@ final class LevelLaws implements Keeper {
         broke.forEach((deed, bits) -> by.breaks(level, deeds.cause(deed), bits, back));
         broke.clear();
         Map<Long, Map<BlockPos, Float>> bent = new LinkedHashMap<>();
-        for (Bent b : engine.bent()) bent.computeIfAbsent(b.deed(), d -> new LinkedHashMap<>()).put(Hand.pos(b.at()), (float) b.share());
+        for (Bent b : holds) bent.computeIfAbsent(b.deed(), d -> new LinkedHashMap<>()).put(Hand.pos(b.at()), (float) b.share());
         bent.forEach((deed, share) -> by.bends(level, deeds.cause(deed), share));
     }
 
