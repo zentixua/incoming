@@ -306,6 +306,11 @@ public final class FarLods {
         return refreshFor.size();
     }
 
+    /** Whether this chunk waits to be read for this player alone. */
+    boolean waitsFor(java.util.UUID player, long chunk) {
+        return refreshFor.getOrDefault(chunk, java.util.Set.of()).contains(player);
+    }
+
     /** No ruins wait to be read for this player's far picture. */
     boolean owesNothing(java.util.UUID player) {
         return ruinQueue.isEmpty() && reading.size() == lesserReading.size() && refreshFor.values().stream().noneMatch(s -> s.contains(player));
@@ -689,7 +694,7 @@ public final class FarLods {
         if (inWorld(level, r.chunk)) {
             // loaded: world supplies ruins/lamps, LOD via their mark (DhUpdates.mark)
             done(r.chunk);
-            return false;
+            return giveLive(level, r.chunk);
         }
         RuinPlan plan = nuclear.prep().arrivedPlan(level, events, r.chunk, now);
         if (plan == null && ruins) {
@@ -807,6 +812,16 @@ public final class FarLods {
         return lowest;
     }
 
+    /** The chunk came into the world while it waited here for single players: a mark tells of what changes there, and ruins written long ago change no more. They get it as it is; one whose ruins are still to be written goes to everyone then. True: it took the tick's time as a read does. */
+    private boolean giveLive(ServerLevel level, long chunk) {
+        java.util.Set<java.util.UUID> only = refreshFor.remove(chunk);
+        NuclearWorld nuclear = NuclearWorld.get(level);
+        LevelChunk loaded = only == null || nuclear.ruinsComing(chunk) || nuclear.scars().queued(chunk) ? null : ua.zentix.incoming.util.Terrain.inMemory(level, chunk);
+        if (loaded == null) return false;
+        for (java.util.UUID p : only) ua.zentix.incoming.compat.VoxyLods.sendTo(level, loaded, p);
+        return true;
+    }
+
     /** Server thread: lamps by current grid; send to DH if changed from disk (or district light changed). */
     private void harvest(ServerLevel level, Built b, long revision) {
         reading.remove(b.chunk);
@@ -822,7 +837,10 @@ public final class FarLods {
         // whatever it was read for, it tells how high the land is
         if (order.unknown(b.chunk)) surface(b.copy);
         // loaded during read: world has own path
-        if (inWorld(level, b.chunk)) return;
+        if (inWorld(level, b.chunk)) {
+            giveLive(level, b.chunk);
+            return;
+        }
         // unruined copy for chunk with front-held ruined copy would overwrite it
         if (!b.ruined && front(level, b.chunk, true)) return;
         // no twins on disk: darken if district dark

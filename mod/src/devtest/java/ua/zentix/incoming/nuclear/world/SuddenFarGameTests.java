@@ -37,6 +37,7 @@ import ua.zentix.incoming.nuclear.NuclearEvents;
 import ua.zentix.incoming.nuclear.NuclearStrikes;
 import ua.zentix.incoming.util.RegionFiles;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -251,7 +252,8 @@ public final class SuddenFarGameTests {
         Detonation d = new Detonation(events.nextId(), new Vec3(t.getMiddleBlockX() + .5, GROUND + 1, t.getMiddleBlockZ() + .5), GROUND + 1, 1, true, level.getGameTime() - 2000, 0, 0, 20_000, 7, .25f, false, Detonation.OLD_WAVE);
         events.add(d, level);
         Came came = new Came(h, t);
-        StrikeGameTests.afterTest(h, () -> level.getChunkSource().removeRegionTicket(HELD, t, LOOKED, t));
+        List<ChunkPos> walked = new ArrayList<>();
+        StrikeGameTests.afterTest(h, () -> walked.forEach(c -> level.getChunkSource().removeRegionTicket(HELD, c, 0, c)));
         int[] stage = {0};
         long[] paced = {0}, since = {0};
         h.onEachTick(() -> {
@@ -264,18 +266,22 @@ public final class SuddenFarGameTests {
                 stage[0] = 1;
                 return;
             }
-            long got = looked.stream().filter(c -> FarPicture.got(level.getServer(), came.player.getUUID(), c.toLong())).count();
+            UUID id = came.player.getUUID();
             if (stage[0] == 1) {
-                if (FarLods.get(level).owesNothing(came.player.getUUID())) return;
-                h.assertTrue(got < looked.size(), "all were read before anybody could load them: the check means nothing");
-                level.getChunkSource().addRegionTicket(HELD, t, LOOKED, t);
-                looked.forEach(c -> level.getChunk(c.x, c.z));
+                looked.stream().filter(c -> FarLods.get(level).waitsFor(id, c.toLong())).forEach(walked::add);
+                h.assertTrue(looked.stream().noneMatch(c -> FarPicture.got(level.getServer(), id, c.toLong())), "read before anybody could load them: the check means nothing");
+                if (walked.isEmpty()) return;
+                for (ChunkPos c : walked) {
+                    level.getChunkSource().addRegionTicket(HELD, c, 0, c);
+                    level.getChunk(c.x, c.z);
+                }
                 since[0] = now;
                 stage[0] = 2;
                 return;
             }
+            long got = looked.stream().filter(c -> FarPicture.got(level.getServer(), id, c.toLong())).count();
             if (got == looked.size()) h.succeed();
-            h.assertTrue(now < since[0] + 300, "ruins of " + got + " chunks of " + looked.size() + " were told");
+            h.assertTrue(now < since[0] + 300, "ruins of " + got + " chunks of " + looked.size() + " were told, " + walked.size() + " of them loaded meanwhile");
         });
     }
 
