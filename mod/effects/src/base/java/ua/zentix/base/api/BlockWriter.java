@@ -279,6 +279,8 @@ public final class BlockWriter {
      * @return false: claims keep the place, or its chunk is not ready
      */
     public boolean lift(BlockPos at) {
+        // nothing is read of a place that is not in memory
+        if (!may(at)) return false;
         BlockState was = level.getBlockState(at);
         boolean parts = was.hasBlockEntity() && beside(at, was);
         CompoundTag kept = parts ? whole(level, at) : null;
@@ -310,9 +312,11 @@ public final class BlockWriter {
             if (!loaded(beside)) continue;
             BlockState is = level.getBlockState(beside);
             if (is.isAir() || !is.is(was.getBlock()) && !is.hasBlockEntity() && !was.hasBlockEntity()) continue;
-            Pois.known(level, beside, is);
-            Block.updateOrDestroy(is, is.updateShape(d.getOpposite(), now, level, beside, at), level, beside, Block.UPDATE_ALL);
-            level.neighborChanged(beside, was.getBlock(), at);
+            // only what cannot be without it goes now; a pane or a chest that merely takes another shape does so when all are told (wake), for a law has decided about it as it stands
+            if (is.updateShape(d.getOpposite(), now, level, beside, at).isAir()) {
+                Pois.known(level, beside, is);
+                level.destroyBlock(beside, true);
+            } else if (is.hasBlockEntity() || was.hasBlockEntity()) level.neighborChanged(beside, was.getBlock(), at);
         }
     }
 
@@ -339,16 +343,10 @@ public final class BlockWriter {
         if (kept == null) return;
         LevelChunk chunk = level.getChunkAt(at);
         BlockState now = level.getBlockState(at);
-        boolean before = level.restoringBlockSnapshots;
-        level.restoringBlockSnapshots = true;
-        try {
-            Hush.empty(level, at, () -> {
-                swap(level, chunk, at, was, (CompoundTag) emptied(kept));
-                chunk.setBlockState(at, now, false);
-            });
-        } finally {
-            level.restoringBlockSnapshots = before;
-        }
+        Hush.empty(level, at, () -> {
+            swap(level, chunk, at, was, (CompoundTag) emptied(kept));
+            chunk.setBlockState(at, now, false);
+        });
     }
 
     /** The same without any thing in it, and without the numbers under which some mods keep things beside the world. */
@@ -357,7 +355,8 @@ public final class BlockWriter {
             CompoundTag out = new CompoundTag();
             for (String k : c.getAllKeys()) {
                 Tag t = c.get(k);
-                if (t instanceof IntArrayTag i && i.size() == 4 || t instanceof CompoundTag x && thing(x)) continue;
+                // what a furnace owes in experience is in the hand as well
+                if (k.equals("RecipesUsed") || t instanceof IntArrayTag i && i.size() == 4 || t instanceof CompoundTag x && thing(x)) continue;
                 out.put(k, emptied(t));
             }
             return out;

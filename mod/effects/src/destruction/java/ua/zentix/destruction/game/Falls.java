@@ -69,13 +69,35 @@ public final class Falls {
         }
     }
 
+    /** What blocks have given of themselves within {@link #whole}: the very stacks, not copies. */
+    private @Nullable List<Runnable> given;
+
+    /**
+     * As {@link #gather}, for a block that gives its things and goes in one act. Some mods name the same stack among its drops and among its contents; in the game whoever takes it second empties it for the first, so
+     * what it gave is counted only when it is gone.
+     */
+    void whole(Wreck w, Runnable work) {
+        List<Runnable> all = given = new ArrayList<>();
+        try {
+            gather(w, work);
+        } finally {
+            given = null;
+        }
+        all.forEach(Runnable::run);
+    }
+
     /** What a block gives of itself. */
     public void drops(BlockDropsEvent e) {
         if (writes == null || e.getLevel() != writes.level || e.getDrops().isEmpty()) return;
         List<ItemStack> things = new ArrayList<>();
-        for (ItemEntity i : e.getDrops()) things.add(i.getItem().copy());
+        for (ItemEntity i : e.getDrops()) things.add(i.getItem());
         e.getDrops().clear();
-        writes.left(e.getState(), things, Vec3.atCenterOf(e.getPos()));
+        Wreck of = writes;
+        BlockState state = e.getState();
+        Vec3 at = Vec3.atCenterOf(e.getPos());
+        Runnable leaves = () -> of.left(state, things.stream().filter(i -> !i.isEmpty()).map(ItemStack::copy).toList(), at);
+        if (given != null) given.add(leaves);
+        else leaves.run();
     }
 
     /** What was inside something, as it spills: all of it. */

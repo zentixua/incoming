@@ -882,8 +882,10 @@ public final class Wreck {
                 BlockState then = there.getFluidState().createLegacyBlock();
                 // a part of a machine gives the whole of it, so the other parts are gone before they are looked at
                 if (there.hasBlockEntity()) {
-                    spill(there, p);
-                    falls.gather(this, () -> done.addAll(writer.leaves(p, there, then, held)));
+                    falls.whole(this, () -> {
+                        spill(there, p);
+                        done.addAll(writer.leaves(p, there, then, held));
+                    });
                 } else portion.add(p, there, then, held);
             } else if (ready && there.canBeReplaced() && lifted(p, c.is)) portion.add(p, there, c.is);
             else {

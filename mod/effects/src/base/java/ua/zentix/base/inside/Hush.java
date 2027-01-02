@@ -5,6 +5,7 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
@@ -37,14 +38,16 @@ public final class Hush {
 
     /** Does the work; nothing falls out at that one place meanwhile. */
     public static void empty(ServerLevel level, BlockPos at, Runnable work) {
+        ServerLevel outer = emptying;
+        AABB place = emptied;
         emptying = level;
         // what a block spills lies in its place, or on it as a lectern's book does
         emptied = new AABB(at).expandTowards(0, 1e-3, 0);
         try {
             work.run();
         } finally {
-            emptying = null;
-            emptied = null;
+            emptying = outer;
+            emptied = place;
         }
     }
 
@@ -52,7 +55,7 @@ public final class Hush {
         var bus = NeoForge.EVENT_BUS;
         bus.addListener(EventPriority.HIGHEST, (EntityJoinLevelEvent e) -> {
             if (e.getLevel() == asking && !e.loadedFromDisk()) e.setCanceled(true);
-            if (e.getLevel() == emptying && e.getEntity() instanceof ItemEntity i && emptied.contains(i.position())) e.setCanceled(true);
+            if (e.getLevel() == emptying && (e.getEntity() instanceof ItemEntity || e.getEntity() instanceof ExperienceOrb) && emptied.contains(e.getEntity().position())) e.setCanceled(true);
         });
         bus.addListener(EventPriority.HIGHEST, (PlayLevelSoundEvent.AtPosition e) -> {
             if (e.getLevel() == asking) e.setCanceled(true);
