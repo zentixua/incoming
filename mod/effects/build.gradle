@@ -157,6 +157,8 @@ neoForge {
             // dynamite in a city: lab/City.java
             ['city', 'cellar', 'heaps', 'pile', 'lit', 'game', 'burnt', 'mine', 'blaze', 'kept'].each { if (System.getenv("LAB_${it.toUpperCase()}")) systemProperty "lab.$it", System.getenv("LAB_${it.toUpperCase()}") }
             if (System.getenv('LAB_WHY')) systemProperty 'zentix.falls.why', 'true'
+            // ticks longer than so many ms, and what of them was the engine's: lab, world/Spikes
+            if (System.getenv('LAB_SPIKES')) systemProperty 'lab.spikes', System.getenv('LAB_SPIKES')
             systemProperty 'lab.fires', System.getenv('LAB_FIRES') ?: ''
             // huge falls and what they leave: lab/Heavy.java
             systemProperty 'lab.heavy', System.getenv('LAB_HEAVY') ?: ''
