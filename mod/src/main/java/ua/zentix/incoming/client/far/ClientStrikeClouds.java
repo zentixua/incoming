@@ -5,6 +5,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.client.LeftWorld;
 import ua.zentix.incoming.client.fx.BlastEffects;
 import ua.zentix.incoming.client.nuclear.ClientClock;
 import ua.zentix.incoming.net.S2C;
@@ -31,6 +32,10 @@ import java.util.function.ToDoubleFunction;
  * built again at the replay position's ages. Strikes after that position are left to their live packets.
  */
 public final class ClientStrikeClouds {
+    static {
+        LeftWorld.session(ClientStrikeClouds::reset);
+    }
+
     static final Ledger LEDGER = new Ledger();
     private static ClientLevel world;
 

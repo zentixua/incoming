@@ -253,7 +253,7 @@ Moving solids add 23 KB a brick (7, 10, 15 MB), made with the engine. Fixed: wav
 a solution what light meets in each cell (`look.csh`), 139 KB the picture's nodes, most of them of two solutions, 8 KB what passes between levels.
 
 The setting's count is the most. Before an engine is made the driver is asked how much of the card is free (NVIDIA and AMD tell), and it takes as many bricks as fit beside 300 MB
-kept for the game, 256 at least (`MatterMemory`; graphics without 2 GB of their own that say so count as not telling): a card that runs out moves textures to and fro and holds frames, larger cells do not. The log says `bricks of`.
+kept for the game, 256 at least, and from the first front that throws in a session on also beside the 215 MB of its grains (`Matter.meets`; an engine at work is not made anew for it, so they come out of the 300 MB) (`MatterMemory`; graphics without 2 GB of their own that say so count as not telling): a card that runs out moves textures to and fro and holds frames, larger cells do not. The log says `bricks of`.
 
 Nothing is made before the first strike. All of it goes when the air has been clean for 3 minutes (a salvo's rounds share one
 engine), when the player goes to another world or leaves, and when the engine is switched off; the log says `[matter] <why>: N MB freed, 0 bytes held`.

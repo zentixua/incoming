@@ -307,6 +307,7 @@ class Model:
         self.scale = scale
         self.cv = Canvas(tex_w, tex_h)
         self.parts = {}
+        self.dark = None
         # part → its surfaces in order: Grid or finished face (the simplified copy does not touch them)
         self.lod = {} if lod else None
 
@@ -445,6 +446,25 @@ class Model:
         self.add_face(part, corners, uvs, [n] * 4, material)
         if double:
             self.add_face(part, corners[::-1], uvs[::-1], [-n] * 4, material)
+
+    def nozzle(self, part, radius, z, region, center=(0.0, 0.0), seg=8):
+        """
+        What is seen in a nozzle from behind: a round face across it at z, dark in `part`, and the same face 2 cm behind it, hot, as the part
+        "glow", which the renderer draws only while the engine burns (WeaponModels.glow). A face that is always hot would shine on the rack, after
+        burnout and on a wreck.
+        """
+        if self.dark is None:
+            self.dark = self.cv.alloc(4, 4)
+            self.dark.rgb[...] = 0.07
+        cx, cy = center
+
+        def at(k, back):
+            a = math.pi / seg + 2 * math.pi * k / seg
+            return v3(cx + radius * math.cos(a), cy + radius * math.sin(a), z - back)
+
+        for into, reg, material, back in ((part, self.dark, "paint", 0.0), ("glow", region, "glow", 0.02)):
+            for k in range(0, seg - 2, 2):
+                self.plate(into, [at(0, back), at(k + 1, back), at(k + 2, back), at(k + 3, back)], reg, v3(0, 0, -1), material=material, double=False)
 
     def slab(self, part, corners, region, normal, thick):
         """
@@ -635,8 +655,7 @@ def missile():
     soot(body, zv(-4.8), 0.6)
     glow = m.cv.alloc(32, 32)
     glow.paint((255, 180, 90), mottle=0.1, grain=0.08)
-    m.plate("body", [v3(0.2, 0.2, -5.7), v3(-0.2, 0.2, -5.7), v3(-0.2, -0.2, -5.7), v3(0.2, -0.2, -5.7)], glow,
-            v3(0, 0, -1), material="glow", double=False)
+    m.nozzle("body", 0.2, -5.7, glow)
 
     # wings: hinges (±0.28, 0.12, 1.0); in OBJ - opened, the renderer folds them along the body at the start
     wing = m.cv.alloc(256, 128)
@@ -892,8 +911,7 @@ def icbm():
     for k in range(4):
         a = math.pi / 4 + k * math.pi / 2
         cx, cy = 0.45 * math.cos(a), 0.45 * math.sin(a)
-        m.plate("body", [v3(cx + 0.26, cy + 0.26, -9.66), v3(cx - 0.26, cy + 0.26, -9.66), v3(cx - 0.26, cy - 0.26, -9.66),
-                         v3(cx + 0.26, cy - 0.26, -9.66)], glow, v3(0, 0, -1), material="glow", double=False)
+        m.nozzle("body", 0.28, -9.66, glow, center=(cx, cy))
     m.write()
 
 # =============================================================================== MLRS "Grad"
@@ -922,8 +940,7 @@ def rocket():
     fin.paint((70, 76, 58))
     glow = m.cv.alloc(16, 16)
     glow.paint((255, 196, 120), mottle=0.1, grain=0.08)
-    m.plate("body", [v3(0.06, 0.06, -1.49), v3(-0.06, 0.06, -1.49), v3(-0.06, -0.06, -1.49), v3(0.06, -0.06, -1.49)],
-            glow, v3(0, 0, -1), material="glow", double=False)
+    m.nozzle("body", 0.07, -1.47, glow)
     m.write()
 
 
@@ -1052,8 +1069,7 @@ is 2.0, also InterceptorSpec.SAM.noseLength (nozzle exit: plume in InterceptorRe
     fin.paint((188, 190, 184))
     glow = m.cv.alloc(16, 16)
     glow.paint((255, 196, 120), mottle=0.1, grain=0.08)
-    m.plate("body", [v3(0.085, 0.085, -1.99), v3(-0.085, 0.085, -1.99), v3(-0.085, -0.085, -1.99), v3(0.085, -0.085, -1.99)],
-            glow, v3(0, 0, -1), material="glow", double=False)
+    m.nozzle("body", 0.095, -1.97, glow)
     m.write()
 
 
@@ -1158,8 +1174,6 @@ def shahed_238():
     soot(can, cz(-3.3), 0.75)
     glow = m.cv.alloc(32, 32)
     glow.paint((255, 150, 62), mottle=0.12, grain=0.08)
-    r = 0.15
-    m.plate("engine", [v3(r, r, -3.2), v3(-r, r, -3.2), v3(-r, -r, -3.2), v3(r, -r, -3.2)], glow, v3(0, 0, -1), material="glow", double=False)
 
     # launch booster under the tail, dropped after it burns out
     boost = m.cv.alloc(128, 160)
@@ -1170,6 +1184,7 @@ def shahed_238():
     boost.lines_v([bz(-1.18), bz(-3.4)], dark=0.5)
     soot(boost, bz(-3.3), 0.8)
     m.box("booster", (-0.05, -0.54, -2.8), (0.05, -0.4, -1.4), boost)
+    m.nozzle("engine", 0.15, -3.2, glow)
     m.write()
 
 
@@ -1233,9 +1248,7 @@ def kh_101():
     soot(pod, pz(-5.5), 0.8)
     glow = m.cv.alloc(32, 32)
     glow.paint((255, 150, 70), mottle=0.12, grain=0.08)
-    r, y = 0.165, -1.04
-    m.plate("engine", [v3(r, y + r, -5.62), v3(-r, y + r, -5.62), v3(-r, y - r, -5.62), v3(r, y - r, -5.62)], glow, v3(0, 0, -1),
-            material="glow", double=False)
+    m.nozzle("engine", 0.175, -5.62, glow, center=(0.0, -1.04))
     pylon = m.cv.alloc(48, 48)
     pylon.paint((76, 82, 88))
     m.box("engine", (-0.05, -0.76, -5.1), (0.05, -0.3, -4.25), pylon)
