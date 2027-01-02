@@ -1,9 +1,11 @@
 package ua.zentix.destruction.api;
 
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
 
 /**
  * Whoever takes blocks out of the world himself and lays them down himself, and has them flown here in between ({@link Destruction#fly}): what falls is his to say, so no law of support is asked, and the world is not written.
@@ -19,6 +21,17 @@ public interface Flown {
 
     /** The players are shown it from this tick on: its block may go, if it stands yet. */
     default void begins(Object key) {}
+
+    /** One block of a {@link Part}, by where it was in the frame of what it broke off. */
+    record Of(Object key, BlockPos own, BlockState is) {}
+
+    /**
+     * What broke off something that moved or lay askew, and has lost its hold: those of its blocks that touch fly as one piece, turned and as fast as it was. {@code at}: where the middle of the block {@code own} is in the world.
+     *
+     * @param speed m/s, of that point; {@code spin}: rad/s
+     */
+    record Part(List<Of> blocks, BlockPos own, Vec3 at, Quaternionf turn, Vec3 speed, Vec3 spin) {}
+
     /** One that is in bits already, and no more his: {@code crushed} by what touched it, or too light to fly whole. {@code speed}: m/s, of its bits. */
     record Bits(BlockPos from, BlockState is, Vec3 speed, boolean crushed) {}
 

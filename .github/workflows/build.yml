@@ -6,7 +6,7 @@ on:
   push:
     branches: [main]
     # the same list as the step "Does the change reach the build"
-    paths: [mod/**, docs/guide/**, tools/build_sounds.py, tools/bake_fx/pack.py, LICENSE, .github/workflows/build.yml]
+    paths: [mod/**, docs/guide/**, docs/dev/**, tools/build_sounds.py, tools/bake_fx/pack.py, LICENSE, .github/workflows/build.yml]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   # by hand for a draft: gh api -X POST repos/zentixua/incoming/actions/workflows/build.yml/dispatches -f ref=<branch>
@@ -53,7 +53,7 @@ jobs:
         id: change
         run: |
           if [ "$GITHUB_EVENT_NAME" != pull_request ] || ! git diff --quiet HEAD^1 -- \
-              mod docs/guide tools/build_sounds.py tools/bake_fx/pack.py LICENSE .github/workflows/build.yml; then
+              mod docs/guide docs/dev tools/build_sounds.py tools/bake_fx/pack.py LICENSE .github/workflows/build.yml; then
             echo build=true >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/setup-java@v5

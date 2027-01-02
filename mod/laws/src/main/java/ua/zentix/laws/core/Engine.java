@@ -31,10 +31,17 @@ public final class Engine implements Land {
     private volatile boolean ruled;
     @Override public List<Mail> rules(long tick) {
         if (!ruled) return List.of();
-        synchronized (this) { return said.computeIfAbsent(tick, t0 -> rules.values().stream().map(t -> t.floorEntry(tick)).filter(Objects::nonNull).flatMap(e -> e.getValue().stream()).toList()); }
+        synchronized (this) { return said.computeIfAbsent(tick, t0 -> same(rules.values().stream().map(t -> t.floorEntry(tick)).filter(Objects::nonNull).flatMap(e -> e.getValue().stream()).toList())); }
+    }
+    /** The one that holds the same as a tick before is the same object, for what the laws make of it is made once. */
+    private List<Mail> same(List<Mail> l) {
+        for (List<Mail> o : said.values()) { boolean is = o.size() == l.size(); for (int k = 0; is && k < l.size(); k++) is = o.get(k) == l.get(k); if (is) return o; }
+        return l;
     }
     /** By tick, the same object for all who ask of it, until a rule changes. */
     private final Map<Long, List<Mail>> said = new LinkedHashMap<>() { @Override protected boolean removeEldestEntry(Map.Entry<Long, List<Mail>> e) { return size() > 16; } };
+    /** What holds in the name of that deed by now, or null. */
+    public synchronized Mail rule(long deed) { TreeMap<Long, Optional<Mail>> t = rules.get(deed); return t == null ? null : t.lastEntry().getValue().orElse(null); }
     /** Deeds in whose name something holds. */
     public synchronized Set<Long> ruling() { Set<Long> s = new TreeSet<>(); rules.forEach((d, t) -> { if (t.lastEntry().getValue().isPresent()) s.add(d); }); return s; }
     /** Deeds that let nothing come down. */
@@ -104,6 +111,7 @@ public final class Engine implements Land {
             case Line.LetGo g -> letGo();
             case Line.Found(long c, long saved, long opened) -> found(c, now, opened);
             case Line.Rests r -> {}
+            case Line.Sleeps r -> sleeps();
             case Line.Holds(long d) -> holding.add(d);
             case Line.Rule(long d, Mail m) -> { TreeMap<Long, Optional<Mail>> t = rules.computeIfAbsent(d, k -> new TreeMap<>()); t.put(now, Optional.ofNullable(m)); ruled = true; said.clear(); }
             // the tick that is not over yet counts among what has not come: no step has gone by it
@@ -115,6 +123,15 @@ public final class Engine implements Land {
         if (!(line instanceof Line.Tick)) { stale = true; ahead.changed(); }
         jobs.again();
         notifyAll();
+    }
+
+    private void sleeps() {
+        // only when the log is played again is there anything left to do here
+        while (!still()) if (!work()) throw new IllegalStateException("the log does not come to where it once was");
+        kept.replaceAll((c, l) -> l.stream().filter(k -> !laws.sleeps(k)).toList());
+        kept.values().removeIf(List::isEmpty);
+        // what would look at them has nothing to look at
+        mail.clear();
     }
 
     private void post(long tick, Mail m) { for (long c : m.chunks()) { List<Mail> l = mail.computeIfAbsent(tick, t -> new HashMap<>()).computeIfAbsent(c, k -> new ArrayList<>()); l.add(m); } }
@@ -617,7 +634,7 @@ public final class Engine implements Land {
     public synchronized boolean flies(Write.Piece p) { return aloft.containsKey(p) && due.hand.containsKey(p); }
     public synchronized boolean idle() { return mail.isEmpty() && due.isEmpty() && aloft.isEmpty(); }
     /** Nothing is on its way; all there may be is what waits to be written, for land that is not in memory as long as it takes. */
-    public synchronized boolean still() { return mail.isEmpty() && aloft.keySet().stream().noneMatch(due.hand::containsKey); }
+    public synchronized boolean still() { return (mail.isEmpty() || mail.firstKey() > world) && mail.values().stream().allMatch(t -> t.values().stream().allMatch(l -> l.stream().allMatch(laws::looks))) && aloft.keySet().stream().noneMatch(due.hand::containsKey); }
     public synchronized void rest(long ms) throws InterruptedException { wait(ms); }
 
     /** The books against what is there: nought each, whatever still runs. Milligrams of blocks; then all kinds of what flies. */

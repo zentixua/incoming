@@ -129,5 +129,19 @@
         "name": "zentix_effects:gas_3"
       }
     ]
+  },
+  "gas.crackle": {
+    "subtitle": "subtitles.zentix_effects.gas",
+    "sounds": [
+      {
+        "name": "zentix_effects:gas_crackle_1"
+      },
+      {
+        "name": "zentix_effects:gas_crackle_2"
+      },
+      {
+        "name": "zentix_effects:gas_crackle_3"
+      }
+    ]
   }
 }

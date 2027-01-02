@@ -60,6 +60,14 @@ public final class LawsOf {
     }
 
     /**
+     * A charge of so many kg of TNT has gone off so deep in that ground by another way than the engine's: the engine shakes all that stands there, and does nothing else. One that is given to the engine shakes the ground by itself. Nothing where the engine is off.
+     */
+    public static void heaved(ServerLevel level, Vec3 at, double kg, double depth, ua.zentix.destruction.law.GroundShock.Medium in, ua.zentix.base.api.Cause cause) {
+        LevelLaws l = WorldLaws.of(level);
+        if (l != null) l.voice.heave(spot(level, at), l.speaks(cause), kg, depth, in);
+    }
+
+    /**
      * What has been given goes through these blocks on its way, or crushes them where it touches them: they go in the tick before it, its front finds the hole, and they are called off with it. What was to come at once comes a tick
      * later. Of this version of the game, and not of the language: there a mod takes such blocks away by itself and says {@link Laws#touched}.
      */

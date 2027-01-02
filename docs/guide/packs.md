@@ -478,6 +478,9 @@ Materials: `brick`, `masonry`, `concrete`, `boards`, `log`, `roof`, `goods`, `me
 `terracotta`, `soil`, `leaves`, `plant`, `trifle`, `fence`, `firm` (never breaks). In a data map a block that does not exist
 only skips its own entry.
 
+Many blocks at once go by a tag: add them to `zentix_effects:made_of/boards`, `masonry`, `concrete`, `metal` or `fence`
+(`data/zentix_effects/tags/block/made_of/boards.json`). Without either, a block with blast resistance 1200 or more counts as `firm`.
+
 ### Land in a nuclear burst: `incoming:nuke_*` tags
 
 | Tag | What a nuclear burst does with it | Vanilla blocks in it |

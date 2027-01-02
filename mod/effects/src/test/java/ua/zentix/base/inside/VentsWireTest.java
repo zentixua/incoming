@@ -12,12 +12,12 @@ import ua.zentix.base.api.Vents;
 
 /** Openings on the line: nothing a player could see or hear is lost, and they stay small. */
 class VentsWireTest {
-    private static final Vent MOUTH = new Vent(new Vec3(-1_255_994.5, -60.25, 29_999_999.875), new Vec3(0, .6, -.8), 12, 3, 840, 310, 1450, .012, .3);
+    private static final Vent MOUTH = new Vent(new Vec3(-1_255_994.5, -60.25, 29_999_999.875), new Vec3(0, .6, -.8), 12, 3, 840, 310, 1450);
 
     private static void same(Vent a, Vent b) {
         assertTrue(a.at().distanceTo(b.at()) < .11, a + " " + b);
         assertTrue(a.way().distanceTo(b.way()) < .01);
-        double[] x = {a.area(), a.wide(), a.kg(), a.speed(), a.kelvin(), a.soot(), a.dust()}, y = {b.area(), b.wide(), b.kg(), b.speed(), b.kelvin(), b.soot(), b.dust()};
+        double[] x = {a.area(), a.wide(), a.kg(), a.speed(), a.kelvin()}, y = {b.area(), b.wide(), b.kg(), b.speed(), b.kelvin()};
         for (int i = 0; i < x.length; i++) assertEquals(x[i], y[i], Math.abs(x[i]) * .001 + 1e-6);
     }
 
@@ -33,7 +33,7 @@ class VentsWireTest {
         assertEquals(MOUTH.at().x, b.vent().at().x, .11);
         assertEquals(Double.POSITIVE_INFINITY, b.fades());
         assertNull(VentsWire.one(next, k -> null, 60), "of one that was never told of nothing is made up");
-        assertTrue(first.length <= 36 && next.length <= 17, first.length + ", " + next.length);
+        assertTrue(first.length <= 32 && next.length <= 13, first.length + ", " + next.length);
     }
 
     @Test

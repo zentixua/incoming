@@ -91,12 +91,31 @@ final class Mails {
         }
         public void write(DataOutput o) throws IOException { o.writeByte(11); o.writeLong(deed); for (double v : new double[]{x, y, z, r, px, py, pz, lasts}) o.writeDouble(v); }
     }
-    /** In this ball, or at the block its middle is in, every number named here is so many times what it is. */
-    record Ruled(long deed, double x, double y, double z, double r, java.util.TreeMap<String, Double> times) implements Mail {
+    /**
+     * In this ball, or at the block its middle is in, every number named here is so many times what it is. {@code plus}: and there is so much more of that, along three ways: "wind" m/s, "ground" m/s2, in this name since {@code since}, a tick, for {@code seconds}.
+     */
+    record Ruled(long deed, double x, double y, double z, double r, java.util.TreeMap<String, Double> times, java.util.TreeMap<String, double[]> plus, long since, double seconds) implements Mail {
         public long[] chunks() { return new Shove(deed, x, y, z, r, 0, 0, 0, 0).chunks(); }
         boolean holds(long at) { return Mails.in(at, x, y, z, r); }
-        public void write(DataOutput o) throws IOException { o.writeByte(13); o.writeLong(deed); for (double v : new double[]{x, y, z, r}) o.writeDouble(v); o.writeInt(times.size()); for (var e : times.entrySet()) { o.writeUTF(e.getKey()); o.writeDouble(e.getValue()); } }
-        static Ruled read(DataInput i) throws IOException { long d = i.readLong(); double x = i.readDouble(), y = i.readDouble(), z = i.readDouble(), r = i.readDouble(); var t = new java.util.TreeMap<String, Double>(); for (int n = i.readInt(); n > 0; n--) t.put(i.readUTF(), i.readDouble()); return new Ruled(d, x, y, z, r, t); }
+        public void write(DataOutput o) throws IOException { o.writeByte(13); o.writeLong(deed); for (double v : new double[]{x, y, z, r}) o.writeDouble(v); o.writeInt(times.size()); for (var e : times.entrySet()) { o.writeUTF(e.getKey()); o.writeDouble(e.getValue()); } o.writeInt(plus.size()); for (var e : plus.entrySet()) { o.writeUTF(e.getKey()); for (double v : e.getValue()) o.writeDouble(v); } o.writeLong(since); o.writeDouble(seconds); }
+        static Ruled read(DataInput i) throws IOException { long d = i.readLong(); double x = i.readDouble(), y = i.readDouble(), z = i.readDouble(), r = i.readDouble(); var t = new java.util.TreeMap<String, Double>(); for (int n = i.readInt(); n > 0; n--) t.put(i.readUTF(), i.readDouble()); var p = new java.util.TreeMap<String, double[]>(); for (int n = i.readInt(); n > 0; n--) p.put(i.readUTF(), new double[]{i.readDouble(), i.readDouble(), i.readDouble()}); return new Ruled(d, x, y, z, r, t, p, i.readLong(), i.readDouble()); }
+    }
+    /** The ground under that building goes to and fro: its strongest push as a share of weight along x (0) or z (4), how often a second, for how long. {@code at}: the blocks it stands on the ground with. */
+    record Tremor(long deed, long[] at, double g, int way, double beat, double seconds) implements Mail {
+        public long[] chunks() { return Mails.chunks(at); }
+        public void write(DataOutput o) throws IOException { o.writeByte(20); o.writeLong(deed); Bytes.longs(o, at); o.writeDouble(g); o.writeByte(way); o.writeDouble(beat); o.writeDouble(seconds); }
+    }
+    /** A charge goes off shut in so deep in that ground and sends its shake through it, and nothing else: whoever gives it does the rest. TNT, kg; m. */
+    record Heave(long deed, long at, double kg, double depth, ua.zentix.destruction.law.GroundShock.Medium in) implements Mail {
+        public long[] chunks() { return in(at); }
+        private static long[] in(long at) { return new long[]{At.chunk(at)}; }
+        public void write(DataOutput o) throws IOException { o.writeByte(22); o.writeLong(deed); o.writeLong(at); o.writeDouble(kg); o.writeDouble(depth); o.writeByte(in.ordinal()); }
+        ua.zentix.destruction.law.GroundShock.Source source() { return new ua.zentix.destruction.law.GroundShock.Source(kg, depth, in); }
+    }
+    /** These blocks of the land come off and fall. */
+    record Shed(long deed, long[] at) implements Mail {
+        public long[] chunks() { return Mails.chunks(at); }
+        public void write(DataOutput o) throws IOException { o.writeByte(21); o.writeLong(deed); Bytes.longs(o, at); }
     }
     /** What holds in that ball has changed in this tick by that deed: who stands there in that chunk is asked whether he still bears what he has to. */
     record Judge(long deed, long chunk, double x, double y, double z, double r) implements Mail {
@@ -122,12 +141,33 @@ final class Mails {
     /** These blocks have bent so far already by what came earlier, and hold the less for it ({@link ua.zentix.destruction.law.Cells#strain}). Of one chunk. */
     record Worn(long deed, long[] at, float[] share) implements Mail {
         public long[] chunks() { return in(at[0]); }
-        public void write(DataOutput o) throws IOException { o.writeByte(16); o.writeLong(deed); Bytes.longs(o, at); for (float v : share) o.writeFloat(v); }
+        public void write(DataOutput o) throws IOException { o.writeByte(23); o.writeLong(deed); Bytes.longs(o, at); for (float v : share) o.writeFloat(v); }
     }
-    /** What lies there since the tick before: does it still lie on something? */
-    record Rest(long deed, long at) implements Mail {
+    /** These blocks went without a burst: another law or somebody's hands took them. What hung on them is judged in that name. {@code slow}: they go one after another for minutes, as by a fire: a building that is awake knows what it has lost, and is asked for all of half a second together. */
+    record Took(long deed, long[] at, boolean slow, long[] chunks) implements Mail {
+        Took(long deed, long[] at, boolean slow) { this(deed, at, slow, Mails.chunks(at)); }
+        public void write(DataOutput o) throws IOException { o.writeByte(16); o.writeLong(deed); Bytes.longs(o, at); o.writeBoolean(slow); }
+    }
+    /** These blocks have more to bear than before, or bear less: do they still? {@code fresh}: what has come to lie on them since anybody looked. */
+    record Asks(long deed, long[] at, long[] fresh, long[] chunks) implements Mail {
+        Asks(long deed, long[] at, long[] fresh) { this(deed, at, fresh, Mails.chunks(at)); }
+        public void write(DataOutput o) throws IOException { o.writeByte(17); o.writeLong(deed); Bytes.longs(o, at); Bytes.longs(o, fresh); }
+    }
+    /** The building whose first block that is, awake until then, looks whether all of it that should stand does. Nobody's deed: nothing goes on for it. */
+    record Look(long at, long until, long[] chunks) implements Mail {
+        public long deed() { return 0; }
+        public void write(DataOutput o) throws IOException { o.writeByte(19); o.writeLong(at); o.writeLong(until); Bytes.longs(o, chunks); }
+    }
+    /** So much of its strength each of these blocks has left, as long as it is that block. A rule ({@link ua.zentix.laws.core.Line.Rule}): one for all of a chunk. */
+    record Weak(long deed, long[] at, int[] code, float[] left) implements Mail {
+        public long[] chunks() { return Mails.chunks(at); }
+        public void write(DataOutput o) throws IOException { o.writeByte(18); o.writeLong(deed); Bytes.longs(o, at); for (int k = 0; k < at.length; k++) { o.writeInt(code[k]); o.writeFloat(left[k]); } }
+        static Weak read(DataInput i) throws IOException { long d = i.readLong(); long[] at = Bytes.longs(i); int[] c = new int[at.length]; float[] l = new float[at.length]; for (int k = 0; k < at.length; k++) { c[k] = i.readInt(); l[k] = i.readFloat(); } return new Weak(d, at, c, l); }
+    }
+    /** Does it still lie on something? {@code fresh}: it has come there in the tick before. */
+    record Rest(long deed, long at, boolean fresh) implements Mail {
         public long[] chunks() { return Mails.chunks(at, At.of(At.x(at), At.y(at) - 1, At.z(at))); }
-        public void write(DataOutput o) throws IOException { o.writeByte(4); o.writeLong(deed); o.writeLong(at); }
+        public void write(DataOutput o) throws IOException { o.writeByte(4); o.writeLong(deed); o.writeLong(at); o.writeBoolean(fresh); }
     }
     /** Something there is lit. */
     record Light(long deed, long at) implements Mail {
@@ -147,8 +187,15 @@ final class Mails {
             case 7 -> new Goes(i.readLong(), Bytes.longs(i));
             case 13 -> Ruled.read(i);
             case 14 -> new Judge(i.readLong(), i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble());
+            case 22 -> new Heave(i.readLong(), i.readLong(), i.readDouble(), i.readDouble(), ua.zentix.destruction.law.GroundShock.Medium.values()[i.readByte()]);
+            case 21 -> new Shed(i.readLong(), Bytes.longs(i));
+            case 20 -> new Tremor(i.readLong(), Bytes.longs(i), i.readDouble(), i.readByte(), i.readDouble(), i.readDouble());
             case 15 -> new Sweep(i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readUTF(), i.readLong());
-            case 16 -> { long d = i.readLong(); long[] at = Bytes.longs(i); yield new Worn(d, at, floats(i, at.length)); }
+            case 23 -> { long d = i.readLong(); long[] at = Bytes.longs(i); yield new Worn(d, at, floats(i, at.length)); }
+            case 16 -> new Took(i.readLong(), Bytes.longs(i), i.readBoolean());
+            case 17 -> new Asks(i.readLong(), Bytes.longs(i), Bytes.longs(i));
+            case 18 -> Weak.read(i);
+            case 19 -> new Look(i.readLong(), i.readLong(), Bytes.longs(i));
             case 12 -> new Touched(i.readLong(), i.readLong(), i.readLong());
             case 11 -> new Shove(i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble());
             case 10 -> new Bored(i.readLong(), Bytes.longs(i));
@@ -156,7 +203,7 @@ final class Mails {
             case 9 -> new Knock(i.readLong(), i.readLong(), i.readByte(), i.readDouble(), i.readDouble(), i.readDouble());
             case 2 -> new Fly(i.readLong(), Piece.read(i), i.readInt(), i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readBoolean());
             case 3 -> new Lies((Fly) mail(i), i.readLong(), i.readLong(), i.readByte());
-            case 4 -> new Rest(i.readLong(), i.readLong());
+            case 4 -> new Rest(i.readLong(), i.readLong(), i.readBoolean());
             case 5 -> new Light(i.readLong(), i.readLong());
             case 6 -> new Bell(i.readLong(), i.readLong());
             default -> throw new IOException("mail of a later version");
@@ -169,14 +216,17 @@ final class Mails {
      *
      * @param by  whose doing it is that a block goes
      * @param way how fast a block leaves, blocks a tick, three numbers a block
+     * @param shaken something has come to it since it was found: a push, a load, a fire. Who takes a block out of it then takes a hold of it; out of one that was only looked at he takes what the game lets him
+     * @param on  what lay on it as it was found, two numbers a block ({@link Loads})
      */
-    record Awake(long deed, long[] at, int[] code, long[] goes, long[] by, float[] way, long until, long[] chunks) implements Kept {
-        Awake(long deed, long[] at, int[] code, long[] goes, long[] by, float[] way, long until) { this(deed, at, code, goes, by, way, until, Mails.chunks(at)); }
+    record Awake(long deed, long[] at, int[] code, long[] goes, long[] by, float[] way, float[] on, boolean shaken, long until, long[] chunks) implements Kept {
+        Awake(long deed, long[] at, int[] code, long[] goes, long[] by, float[] way, float[] on, boolean shaken, long until) { this(deed, at, code, goes, by, way, on, shaken, until, Mails.chunks(at)); }
         @Override public void goes(Goes to) { for (int k = 0; k < at.length; k++) if (goes[k] != 0) to.goes(by[k], at[k], goes[k]); }
+        boolean stands(int k, long tick) { return goes[k] == 0 || goes[k] >= tick; }
         boolean goes(long tick) { for (long g : goes) if (g == tick) return true; return false; }
         /** The next tick after that one in which something goes; 0: none. */
         long next(long tick) { long n = 0; for (long g : goes) if (g > tick && (n == 0 || g < n)) n = g; return n; }
-        public void write(DataOutput o) throws IOException { o.writeByte(0); o.writeLong(deed); o.writeLong(until); o.writeInt(at.length); for (int k = 0; k < at.length; k++) { o.writeLong(at[k]); o.writeInt(code[k]); o.writeLong(goes[k]); if (goes[k] == 0) continue; o.writeLong(by[k]); for (int q = 0; q < 3; q++) o.writeFloat(way[3 * k + q]); } }
+        public void write(DataOutput o) throws IOException { o.writeByte(0); o.writeLong(deed); o.writeBoolean(shaken); o.writeLong(until); o.writeInt(at.length); for (int k = 0; k < at.length; k++) { o.writeLong(at[k]); o.writeInt(code[k]); o.writeLong(goes[k]); if (goes[k] == 0) continue; o.writeLong(by[k]); for (int q = 0; q < 3; q++) o.writeFloat(way[3 * k + q]); } int n = 0; for (int k = 0; k < at.length; k++) if (on[2 * k] != 0) n++; o.writeInt(n); for (int k = 0; k < at.length; k++) if (on[2 * k] != 0) { o.writeInt(k); o.writeFloat(on[2 * k]); o.writeFloat(on[2 * k + 1]); } }
     }
     /** A block that burns: worked up to {@code since}, {@code burnt} mg of it gone; its step ends at {@code bell}. */
     record Fire(long deed, long at, long since, int age, long burnt, long bell) implements Kept {
@@ -186,7 +236,7 @@ final class Mails {
     }
 
     /** What is known of {@link Worn} blocks of a chunk, for as long as the blow they are told for may be on its way. */
-    record Weak(long deed, long[] at, float[] share, long until) implements Kept {
+    record Bowed(long deed, long[] at, float[] share, long until) implements Kept {
         public long[] chunks() { return in(at[0]); }
         public void write(DataOutput o) throws IOException { o.writeByte(2); o.writeLong(deed); Bytes.longs(o, at); for (float v : share) o.writeFloat(v); o.writeLong(until); }
     }
@@ -194,12 +244,16 @@ final class Mails {
 
     static Kept kept(DataInput i) throws IOException {
         int what = i.readByte();
-        if (what == 2) { long d = i.readLong(); long[] at = Bytes.longs(i); return new Weak(d, at, floats(i, at.length), i.readLong()); }
+        if (what == 2) { long d = i.readLong(); long[] at = Bytes.longs(i); return new Bowed(d, at, floats(i, at.length), i.readLong()); }
         if (what == 1) return new Fire(i.readLong(), i.readLong(), i.readLong(), i.readInt(), i.readLong(), i.readLong());
-        long d = i.readLong(), u = i.readLong();
+        long d = i.readLong();
+        boolean shaken = i.readBoolean();
+        long u = i.readLong();
         int n = i.readInt();
         long[] at = new long[n], g = new long[n], by = new long[n]; int[] c = new int[n]; float[] w = new float[3 * n];
         for (int k = 0; k < n; k++) { at[k] = i.readLong(); c[k] = i.readInt(); g[k] = i.readLong(); if (g[k] == 0) continue; by[k] = i.readLong(); for (int q = 0; q < 3; q++) w[3 * k + q] = i.readFloat(); }
-        return new Awake(d, at, c, g, by, w, u);
+        float[] on = new float[2 * n];
+        for (int m = i.readInt(); m > 0; m--) { int k = i.readInt(); on[2 * k] = i.readFloat(); on[2 * k + 1] = i.readFloat(); }
+        return new Awake(d, at, c, g, by, w, on, shaken, u);
     }
 }

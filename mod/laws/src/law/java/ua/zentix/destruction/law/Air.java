@@ -556,7 +556,6 @@ public class Air {
         return carried(mass[from], e[from], v * out);
     }
     static double[] carried(double mass, double e, double v) { double kg = mass * v, kelvin = (P0 + G1 * e) / (287 * mass); return new double[]{kg, kg * 1005 * (kelvin - 288.15)}; }
-    double kg(int i) { return rooms != null ? rooms.kg(i) : mass[i]; }
     /** The one gas of an air that has but one charge. */
     Fuel fuelled() { return fuels.isEmpty() ? fuel() : fuels.getFirst(); }
 }

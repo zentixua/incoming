@@ -12,7 +12,7 @@ import java.util.concurrent.*;
  * again if all of that is still so. It may be lost at any moment: it saves time and never changes an answer.
  */
 public final class Answers {
-    public record Said(List<Struck.Gone> gone, List<Struck.Out> out, List<Struck.Bent> bent) {}
+    public record Said(List<Struck.Gone> gone, List<Struck.Bent> bent) {}
 
     /** Blocks looked at that are kept, 12 bytes each, over all answers: 24 MB. */
     private static final int MOST = 2_000_000;
@@ -64,8 +64,8 @@ public final class Answers {
     }
 
     private record Known(Map<Long, Stuff[]> cubes, Said said) {
-        /** In blocks of 12 bytes: what was asked and said takes room as well, some 50 bytes a face and 90 an opening. */
-        int size(Question q) { int n = cubes.size() * 4096 / 3 + q.x.length + 7 * (said.out.size() + said.gone.size() + said.bent.size()); for (Object c : q.came) n += c instanceof List<?> l ? 3 * l.size() : 4; return n; }
+        /** In blocks of 12 bytes: what was asked and said takes room as well, some 50 bytes a face. */
+        int size(Question q) { int n = cubes.size() * 4096 / 3 + q.x.length + 7 * (said.gone.size() + said.bent.size()); for (Object c : q.came) n += c instanceof List<?> l ? 3 * l.size() : 4; return n; }
         boolean holds(Cells now) {
             for (var e : cubes.entrySet()) {
                 int x = Looked.part(e.getKey(), 42), y = Looked.part(e.getKey(), 21), z = Looked.part(e.getKey(), 0);
@@ -99,7 +99,7 @@ public final class Answers {
         Looked at = new Looked(b.found());
         Struck.Work w = law.begin(new Building(at, b.x(), b.y(), b.z()), before, came);
         if (!w.on(1e9)) throw new IllegalStateException("it never comes to rest");
-        Known k = new Known(at.cubes, new Said(w.gone(), w.out(), w.bent()));
+        Known k = new Known(at.cubes, new Said(w.gone(), w.bent()));
         synchronized (this) {
             worked++;
             nanos += System.nanoTime() - began;
