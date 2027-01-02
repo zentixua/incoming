@@ -24,7 +24,7 @@ final class BrickCells {
     }
 
     /**
-     * Scratch of whoever computes bricks, kept from brick to brick: the two coarsest levels work in some 4 MB, and that made anew for each brick that was most of the garbage of a strike.
+     * Scratch of whoever computes bricks, kept from brick to brick: the two coarsest levels work in some 4 MB, and that made anew for each brick that was most of the garbage while there was smoke in a town.
      * One thread at a time.
      */
     static final class Room {
