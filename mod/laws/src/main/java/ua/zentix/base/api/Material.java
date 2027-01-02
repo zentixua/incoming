@@ -2,7 +2,6 @@ package ua.zentix.base.api;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * What a block is made of, one shared object per material: laws compare and read, never allocate. A block of a building stands for
@@ -112,7 +111,7 @@ public record Material(String name, Form form, double density, double thickness,
     }
 
     /** The material data calls so; null: there is none. */
-    public static @Nullable Material named(String name) {
+    public static Material named(String name) {
         return ALL.get(name);
     }
 

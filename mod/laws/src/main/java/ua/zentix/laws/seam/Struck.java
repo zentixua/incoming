@@ -1,0 +1,41 @@
+package ua.zentix.laws.seam;
+
+import java.util.List;
+
+/**
+ * What becomes of one building by all that comes to it: front, the gas behind it and the solid together, for a wall that goes lets the gas out and only then is the rest asked. The one law that is worked along its own time.
+ * <p><b>The past never changes:</b> what has gone before a moment hangs only on what came before that moment. So whoever adds something later may work it all again from the beginning and finds the same past; that is how it is gone on with after a start,
+ * and what {@link Work} holds need not be saved.
+ */
+public interface Struck {
+    /** Something that comes to the building, {@code when} seconds after it was found. */
+    sealed interface Came { double when(); }
+    /**
+     * A burst, near or far: where its charge is, in the building's numbers. {@code when}: of the burst itself. {@code burns}: J that come after it as its gas finds air. {@code field}: asked in the building's numbers too, and only what it
+     * {@code brings} to faces of the building's own blocks that were open when the front ran: that is kept with the building and saved, the field itself is not.
+     */
+    record Burst(double when, int x, int y, int z, double joules, double burns, double kg, Front.Curve curve, Front.Field field) implements Came {}
+    /** A blow by something that flew. */
+    record Hit(double when, int block, int face, double peak, double push) implements Came {}
+    /** Another law has taken that block. */
+    record Taken(double when, int block) implements Came {}
+
+    /** @param came by their time; of two at one time the order means nothing */
+    Work begin(Building b, List<Came> came);
+
+    /** One thread at a time. Left lying, it costs nothing. */
+    interface Work {
+        /** Goes on to that moment. True: nothing presses any more and nothing will come of itself; then {@link #rests} says since when. */
+        boolean on(double until);
+        /** All that has gone before the moment it was worked to, by time and then by block. */
+        List<Gone> gone();
+        /** What has come out through the building's openings into the open by then: for the picture and for whoever stands there. */
+        List<Out> out();
+        double rests();
+    }
+
+    /** {@code fell}: it lost its hold; else a push took it with this speed, m/s. */
+    record Gone(int block, double when, boolean fell, double vx, double vy, double vz) {}
+    /** By one face of one place of the air, between two moments. */
+    record Out(int x, int y, int z, int face, double from, double to, double joules, double kg, double soot) {}
+}

@@ -1,9 +1,16 @@
 package ua.zentix.lab;
 
+import com.mojang.authlib.GameProfile;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelOutboundHandlerAdapter;
+import io.netty.channel.ChannelPromise;
+import io.netty.channel.embedded.EmbeddedChannel;
+import io.netty.util.ReferenceCountUtil;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
@@ -11,13 +18,21 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestInfo;
 import net.minecraft.gametest.framework.GameTestListener;
 import net.minecraft.gametest.framework.GameTestRunner;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
 import net.neoforged.bus.api.Event;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.BlockWriter;
+import ua.zentix.base.inside.EventsCheck;
 
 /** What a test changes for all others is its own only while it runs: put back however it ends. */
 final class Own {
@@ -71,6 +86,33 @@ final class Own {
             int holds = HELD.merge(ChunkPos.asLong(x, z), on ? 1 : -1, Integer::sum);
             if (holds == (on ? 1 : 0)) level.setChunkForced(x, z, on);
         }
+    }
+
+    /** Somebody the server takes for a player, in the middle of the test; what our running events tell him is written down in words. He leaves with the test. */
+    static ServerPlayer listener(GameTestHelper t, String name, List<String> heard) {
+        ServerLevel l = t.getLevel();
+        CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), name), false);
+        ServerPlayer p = new ServerPlayer(l.getServer(), l, cookie.gameProfile(), cookie.clientInformation());
+        Connection line = new Connection(PacketFlow.SERVERBOUND);
+        new EmbeddedChannel(new ChannelOutboundHandlerAdapter() {
+            @Override
+            public void write(ChannelHandlerContext c, Object packet, ChannelPromise done) {
+                if (packet instanceof ClientboundCustomPayloadPacket own) {
+                    String said = EventsCheck.says(own.payload());
+                    if (!said.isEmpty()) heard.add(said);
+                }
+                ReferenceCountUtil.release(packet);
+                done.setSuccess();
+            }
+        }, line);
+        NetworkRegistry.configureMockConnection(line);
+        l.getServer().getPlayerList().placeNewPlayer(line, p, cookie);
+        p.setGameMode(GameType.SPECTATOR);
+        BlockPos at = t.absolutePos(new BlockPos(2, 2, 2));
+        p.teleportTo(at.getX(), at.getY(), at.getZ());
+        heard.clear();
+        after(t, () -> l.getServer().getPlayerList().remove(p));
+        return p;
     }
 
     /** Without Sable a test of craft has nothing to look at: it passes, and the log says that it saw nothing. */

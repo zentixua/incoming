@@ -22,7 +22,7 @@ import ua.zentix.incoming.entity.StrikeProjectile;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.base.api.sound.Propagation;
-import ua.zentix.incoming.util.SoundWeather;
+import ua.zentix.base.api.sound.SoundWeather;
 import ua.zentix.incoming.util.Terrain;
 
 import java.util.ArrayList;
