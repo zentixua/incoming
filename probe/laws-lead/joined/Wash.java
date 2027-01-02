@@ -37,7 +37,13 @@ final class Wash implements Air.Wave {
     double begins;
     private Blown b;
 
-    Wash(int[] charge, Curve curve, Came came) { this.charge = charge; this.curve = curve; this.came = came; }
+    /**
+     * Whether the blow on a face is given whole, as it was measured on walls and eased round their edges ({@link Blown#round}): then it presses until it is over, for the grid keeps a fifth less of it. Else its first instant alone is the front's and the
+     * air has the rest: a wave of seconds.
+     */
+    final boolean measured;
+    Wash(int[] charge, Curve curve, Came came) { this(charge, curve, came, false); }
+    Wash(int[] charge, Curve curve, Came came, boolean measured) { this.charge = charge; this.curve = curve; this.came = came; this.measured = measured; }
 
     // ---- the wave at the rim
     private double rNear, tNear, quick;
@@ -120,7 +126,8 @@ final class Wash implements Air.Wave {
 
     /** What presses on a face: the air, and in the front's first instant the front; what it had of that too early it has less of after it. */
     double first(int o, double g, double since, double h) {
-        if (since < FIRST) { double p = Math.max(g, Math.rint(b.peak[o] * (1 - since / FIRST))); b.owed[o] += (p - g) * h; return p; }
+        double p = !measured ? since < FIRST ? b.peak[o] * (1 - since / FIRST) : 0 : since < b.lasts[o] ? b.peak[o] * Blown.pushed(since / b.lasts[o]) : 0;
+        if (p > 0) { p = Math.max(g, Math.rint(p)); b.owed[o] += (p - g) * h; return p; }
         if (b.owed[o] <= 0 || g <= 0) return g;
         double back = Math.min(Math.min(g, 2 * b.owed[o] / FIRST), b.owed[o] / h);
         b.owed[o] -= back * h;

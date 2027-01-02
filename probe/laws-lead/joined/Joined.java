@@ -7,8 +7,9 @@ public final class Joined {
     public static Collection<int[]> lost(Town t, List<int[]> at, int[] take, int[] charge, double kg, double g, double fine) {
         if (charge == null || take != null) return Door.lost(t, at, take, charge, kg, g, fine);
         Stand s = Blown.stand(t, at);
-        Blown j = new Blown(t, s, charge, kg, fine);
-        s.blow(j.broken, j.px, j.pz);
+        Blown j = Blown.begin(t, s, charge, kg, fine);
+        j.on(Double.MAX_VALUE);
+        j.lost();
         List<int[]> l = new ArrayList<>();
         for (int i = 0; i < s.n; i++) if (!s.here[i]) l.add(new int[]{s.x[i], s.y[i], s.z[i]});
         return l;

@@ -29,12 +29,15 @@ public final class ManyDoor implements Twenty.Law {
         int[] off = new int[3];
         IntStream.range(0, sc.size() * kg.length).parallel().forEach(i -> {
             Mark.Scene s = sc.get(i / kg.length); double w = kg[i % kg.length]; int[] c = s.charge();
-            List<Blown.Gone> x = Blown.burst(s.town(), s.at(), c[0], c[1], c[2], w), y = Many.burst(s.town(), s.at(), List.of(new Many.Charge(c[0], c[1], c[2], w, 0)));
+            List<Blown.Gone> x = WAVE ? Blown.burst(s.town(), s.at(), c[0], c[1], c[2], w) : gas(s, c, w), y = Many.burst(s.town(), s.at(), List.of(new Many.Charge(c[0], c[1], c[2], w, 0)));
             Set<List<Integer>> p = keys(x), q = keys(y);
             boolean same = new HashSet<>(x).equals(new HashSet<>(y));
             synchronized (off) { off[0]++; if (!p.equals(q)) { off[1]++; System.out.println(s.name() + " " + w + " kg: " + p.size() + " and " + q.size()); } if (!same) off[2]++; }
         });
         System.out.println("one charge, this and the frozen law: " + off[0] + " runs, other blocks in " + off[1] + ", other moments in " + off[2]);
     }
+    /** As the seam has it, a charge past its gas by the wave alone ({@link Blown#begin}), which is not asked of {@link Many}: so the two differ there by a few panes. -Dwave=false: both by gas and front. */
+    private static final boolean WAVE = !"false".equals(System.getProperty("wave"));
+    private static List<Blown.Gone> gas(Mark.Scene s, int[] c, double kg) { Blown b = new Blown(s.town(), Blown.stand(s.town(), s.at()), c, kg, 1, false); b.on(Double.MAX_VALUE); return b.answer(); }
     static Set<List<Integer>> keys(List<Blown.Gone> l) { return l.stream().map(g -> List.of(g.x(), g.y(), g.z())).collect(Collectors.toSet()); }
 }

@@ -55,6 +55,34 @@ public final class Blown {
         double c = Math.min(1, cos), w = Math.cbrt(kg);
         return w * thrownBack(r / w) * share * c * c + im * (1 - c) * (1 - c);
     }
+    /**
+     * What is left of a front's push on a face when the blow has run off round the edges of its wall: thrown back is what the wave has not of itself, and that is eased from each free edge on at the speed of sound, as Hudson has it for a step
+     * ((2 / pi) asin of the root of the way to the edge over the way sound has gone; Sandia 1955, held against walls by Rigby and others 2014). Who stands in a corner or on the ground has no edge there; an opening a block wide is none.
+     */
+    static double round(Cells t, int x, int y, int z, int k, double push, double im, double peak) {
+        if (push <= im) return push;
+        double lasts = Math.E * push / peak;
+        double[] far = new double[4];
+        int many = 0;
+        for (int e = 0; e < 6; e++) if (e >> 1 != k >> 1) for (int d = 1; d <= SOUND * lasts + 1; d++) {
+            int a = x + d * D[e][0], b = y + d * D[e][1], c = z + d * D[e][2];
+            if (b < 0 || t.at(a + D[k][0], b + D[k][1], c + D[k][2]).solid()) break;
+            if (t.at(a, b, c).solid() || t.at(a + D[e][0], b + D[e][1], c + D[e][2]).solid()) continue;
+            if (b + D[e][1] >= 0) far[many++] = (d - .5) / (SOUND * lasts);
+            break;
+        }
+        if (many == 0) return push;
+        double has = 0, all = 0;
+        for (int j = 0; j < 32; j++) {
+            double u = (j + .5) / 32, by = (1 - u) * StrictMath.exp(-u), left = by;
+            all += by;
+            Arrays.sort(far, 0, many);
+            for (int q = 0; q < many; q++) if (far[q] < u) left *= 2 / Math.PI * StrictMath.asin(Math.sqrt(far[q] / u));
+            has += left;
+        }
+        return im + (push - im) * has / all;
+    }
+    private static final double SOUND = 340.3;
     /** Pa s on a wall, head-on, of 1 kg at so many metres; measured from 0.06 to 40. */
     private static double thrownBack(double z) {
         double u = -.204004553231 + 1.37882996018 * StrictMath.log10(Math.clamp(z, .06, 40));
@@ -164,7 +192,7 @@ public final class Blown {
             double by = front.seconds(x - c[0], y - c[1], z - c[2]), cos = by < 0 ? cos(dx, dy, dz, k) : front.onto(x - c[0], y - c[1], z - c[2], -D[k][0], -D[k][1], -D[k][2]);
             int o = 6 * i + k;
             peak[o] = Math.rint(Break.onFace(p, cos));
-            lasts[o] = Math.E * whole(push(r, kg, im / wave.impulse(r), im, cos) / peak[o], 1e6);
+            lasts[o] = Math.E * whole(round(t, s.x[i], s.y[i], s.z[i], k, push(r, kg, im / wave.impulse(r), im, cos), im, peak[o]) / peak[o], 1e6);
             comes[o] = whole(by < 0 ? road.to(r) : by, 1e6);
             ends[o] = comes[o] + 12 * lasts[o];
             last = Math.max(last, comes[o] + lasts[o]);
@@ -173,7 +201,8 @@ public final class Blown {
         // comes. So no rule says what is "inside", nor what is land and what is building, and where nothing shuts the gas in the difference is nothing by itself. Past NEAR it is not worked, for so far off nothing of a house breaks, gas or no gas (Far)
         double far = Math.sqrt(sq(c[0], lo[0], hi[0]) + sq(c[2], lo[1], hi[2]) + sq(c[1], 0, hi[1])), cube = Math.cbrt(kg);
         double[] room = dry || with != null ? null : room(floor);
-        boolean roof = !dry && far <= NEAR * cube && (room == null || room[1] > .5 || !holds(Math.min(1e4, SURE / room[0])));
+        adds = adds(far / cube * Math.cbrt(room == null ? 1 : Math.max(1e-3, room[0])));
+        boolean roof = !dry && adds > 0 && far <= NEAR * cube && (room == null || room[1] > .5 || !holds(Math.min(1e4, SURE / room[0])));
         house = new int[][]{{lo[0], base(), lo[1]}, {hi[0] + 1, hi[1] + 1, hi[2] + 1}};
         int edge = 3 + (int) Math.ceil((with == null ? EDGE : 1) * cube);
         int[] box = {Math.min(lo[0], c[0] - 1) - edge, lie.floor(Math.min(lo[0], c[0] - 1) - edge, Math.min(lo[1], c[2] - 1) - edge, Math.max(hi[0], c[0] + 1) + edge, Math.max(hi[2], c[2] + 1) + edge, edge), Math.min(lo[1], c[2] - 1) - edge, Math.max(hi[0], c[0] + 1) + edge + 1, Math.max(hi[1], c[1] + 1) + edge + 1, Math.max(hi[2], c[2] + 1) + edge + 1};
@@ -220,9 +249,10 @@ public final class Blown {
         box = new int[]{lo[0] - Wash.EDGE, -1, lo[2] - Wash.EDGE, hi[0] + Wash.EDGE + 1, hi[1] + Wash.EDGE + 1, hi[2] + Wash.EDGE + 1};
         house = new int[][]{{lo[0], 0, lo[2]}, {hi[0] + 1, hi[1] + 1, hi[2] + 1}};
         boolean any = w.comes(this, lo, hi);
+
         now = w.begins;
         if (!any || fine == 0) { over = true; end = now; return; }
-        for (int o = 0; o < peak.length; o++) if (peak[o] > 0) passed = Math.max(passed, ends[o] = comes[o] + 3 * Wash.FIRST);
+        for (int o = 0; o < peak.length; o++) if (peak[o] > 0) passed = Math.max(passed, ends[o] = comes[o] + Math.max(3 * Wash.FIRST, w.measured ? 3 * lasts[o] : 0));
         air = new Air(this::solid, box[0], box[1], box[2], box[3], box[4], box[5]);
         air.fine = fine;
         air.carries = false;
@@ -318,6 +348,7 @@ public final class Blown {
         double mid = now + h / 2, most = 0;
         if (air == null || rests) Arrays.fill(press, 0, looks, 0); else air.over(looks, place, press);
         if (plain != null && !rests) plain.takes(looks, list, press);
+        if (adds < 1 && !rests) for (int q = 0; q < looks; q++) press[q] *= adds;
         wholes(looks, press);
         double[] gas = tap == null ? null : Arrays.copyOf(press, looks);
         if (mid < passed) for (int q = 0; q < looks; q++) {
@@ -805,7 +836,7 @@ public final class Blown {
     }
     private void faces(int[] node, Air air) { for (int i = 0; i < s.n; i++) for (int k = 0; k < 6; k++) { int x = s.x[i] + D[k][0], y = s.y[i] + D[k][1], z = s.z[i] + D[k][2]; node[6 * i + k] = broken[i] || s.ground[i] || solid(x, y, z) ? -2 : air == null ? -1 : air.at(x, y, z); } }
 /** When the front comes to a distance: the way walked once, by tenths of a metre, and asked for every face. */
-    private static final class Road {
+    static final class Road {
         private final OneFront.Wave w;
         private double[] at = new double[256], when = new double[257];
         private int many;
@@ -857,14 +888,26 @@ public final class Blown {
         if (d <= LINK * Math.cbrt(kg) || d <= Wash.EDGE + 1) return new Blown(world, s, c, kg, fine, false);
         Blown f = new Blown(world, s, c, kg, 0, false);
         if (f.holds(SURE)) return new Blown(world, s, c, kg, fine, false);
+        return wave(world, s, c, kg, fine, f);
+    }
+    static Blown wave(Cells world, Stand s, int[] c, double kg, double fine) { return wave(world, s, c, kg, fine, new Blown(world, s, c, kg, 0, false)); }
+    /** The wave alone of a charge, {@code f}: its front as it comes to each face. */
+    private static Blown wave(Cells world, Stand s, int[] c, double kg, double fine, Blown f) {
         OneFront.Wave w = OneFront.Wave.tnt(kg);
         return new Blown(world, s, new Wash(c, new Wash.Curve() {
             @Override public double peak(double r) { return w.peak(r); }
             @Override public double push(double r) { return w.impulse(r); }
-        }, (i, k) -> { int o = 6 * i + k; return f.part[o] == 0 ? null : new Wash.Brings(f.peak[o], f.lasts[o], f.comes[o], f.part[o]); }), fine, false);
+        }, (i, k) -> { int o = 6 * i + k; return f.part[o] == 0 ? null : new Wash.Brings(f.peak[o], f.lasts[o], f.comes[o], f.part[o]); }, true), fine, false);
     }
-    /** So many sizes of a charge its gas goes (Far). */
-    static final double LINK = Double.parseDouble(System.getProperty("link", "4"));
+    /** m / kg^(1/3): so far the gas of a charge goes on bare ground until it presses no more than the air does (15 MJ/kg at 1 atm: 59 m³ a kg, a half ball). Past it there is only its wave. */
+    static final double LINK = Double.parseDouble(System.getProperty("link", "3"));
+    /**
+     * Of what the worked air has over the open's, the share that counts with a house so many sizes off. The wave that gas sends out on this grid has 1.7 to 3 times the push that was measured, so what a house throws back of it is as much too strong: with
+     * 1250 kg at 32 m it took 145 blocks of boards, the measured front alone 98, the wave alone 112. In half of its reach the gas itself comes to the house and counts whole (est.), at its end nothing of it does, and there the wave takes over.
+     */
+    static double adds(double sizes) { return Math.clamp(2 - 2 * sizes / LINK, 0, 1); }
+    private double adds = 1;
+
     /**
      * When each block goes: what the push took at its own moment, and what falls when its own last hold has gone. Which blocks fall is settled once, by all that is lost; when is asked afterwards, of the building as it stood at some of the
      * moments between, so it changes the picture and never the ruin. Sixteen moments are as many as an eye tells apart (est.).
@@ -893,12 +936,16 @@ public final class Blown {
         return when;
     }
 
-    List<Gone> answer() {
+    /** Its push is over: what then falls. */
+    void lost() {
         if (!over) throw new IllegalStateException("asked at " + now + " s, before it was over");
         if (wash == null) s.blow(broken, px, pz); else {
             s.blow(broken, wash.pushes());
             for (int was = -1; was != s.lost(); ) { was = s.lost(); s.blow(new boolean[s.n], wash.wind()); }
         }
+    }
+    List<Gone> answer() {
+        lost();
         air = null; plain = null;
         double[] when = falls();
         List<Gone> l = new ArrayList<>();

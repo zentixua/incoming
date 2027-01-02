@@ -174,7 +174,18 @@ final class Many {
     }
     static double arrives(OneFront.Wave w, double r) { double s = 0; for (double x = .05; x < r; x += .1) s += .1 / Shock.front(w.peak(x)); return s; }
     /** Whether its gas is worked: past that from the building nothing breaks by it. */
-    private boolean near(Charge c) { return c.kg > 0 && (mine == null || mine.contains(c)) && Math.sqrt(sq(c.x, lo[0], hi[0]) + sq(c.z, lo[1], hi[2]) + sq(c.y, 0, hi[1])) <= far * Math.cbrt(c.kg); }
+    private boolean near(Charge c) { return c.kg > 0 && (mine == null || mine.contains(c)) && Math.sqrt(sq(c.x, lo[0], hi[0]) + sq(c.z, lo[1], hi[2]) + sq(c.y, 0, hi[1])) <= far * Math.cbrt(c.kg) && adds(c) > 0; }
+    /** {@link Blown#adds} of each charge to what is asked with it; where several go on in one air, that of the one that has the most to do with its house. */
+    private final Map<Charge, Double> shares = new HashMap<>();
+    private double adds(Charge c) {
+        Double was = shares.get(c);
+        if (was != null) return was;
+        int[] a = span(c);
+        double v = Blown.adds(Math.sqrt(sq(c.x, a[0], a[3]) + sq(c.z, a[2], a[5]) + sq(c.y, 0, a[4])) * Math.cbrt(Math.max(1e-3, room(c)[0]) / c.kg));
+        shares.put(c, v);
+        return v;
+    }
+    private double adds = 1;
     /** How high over a plain a charge has as much land as near ({@link Lie#height}), as the land lay when it went off. */
     private final Map<Charge, Integer> ups = new HashMap<>();
     private int level(Charge c) { return c.y - ups.get(c); }
@@ -206,6 +217,8 @@ final class Many {
             int[] a = span(c), q = {a[0], Math.min(a[1], c.y), a[2]}, e = {a[3] + 1, a[4] + 1, a[5] + 1};
             if (from == null) { from = q; to = e; } else for (int k = 0; k < 3; k++) { from[k] = Math.min(from[k], q[k]); to[k] = Math.max(to[k], e[k]); }
         }
+        adds = 0;
+        for (Charge c : on) adds = Math.max(adds, adds(c));
         // from when the last of those that go off now has come to its houses
         double free = longest();
         hand = 0;
@@ -624,7 +637,7 @@ final class Many {
             double cos = Blown.cos(dx, dy, dz, k);
             face[m] = 6 * i + k;
             v[0][m] = Math.rint(Break.onFace(p, cos));
-            v[1][m] = Math.E * whole(Blown.push(r, c.kg, la, im, cos) / v[0][m], 1e6);
+            v[1][m] = Math.E * whole(Blown.round(t, s.x[i], s.y[i], s.z[i], k, Blown.push(r, c.kg, la, im, cos), im, v[0][m]) / v[0][m], 1e6);
             peaks[6 * i + k] += v[0][m]; blows[6 * i + k] += v[0][m] * v[1][m] / Math.E;
             v[2][m] = whole(way.to(r), 1e6);
             v[3][m] = sh; v[4][m] = la; v[5][m] = cos; v[6][m] = r;
@@ -788,7 +801,7 @@ final class Many {
             if (idle[i]) { while (q < looks && list[q] / 6 == i) q++; continue; }
             Arrays.fill(side, 0);
             for (int o; q < looks && (o = list[q]) / 6 == i; q++) {
-                double g = bare == null || node[o] < 0 ? 0 : Math.rint(air.over(node[o]) - bare.over(o)), p = g;
+                double g = bare == null || node[o] < 0 ? 0 : Math.rint((air.over(node[o]) - bare.over(o)) * adds), p = g;
                 if (on[o] > 0) p = Math.max(g, got[o]);
                 if (on[o] > 0) got[o] = p - g;
                 if (back[o] != 0) p = Math.max(LOW, p - back[o]);
