@@ -758,7 +758,7 @@ final class IncomingPart implements SandboxPart {
         net.minecraft.client.server.IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
         if (server == null || !(tnt > 0)) return Optional.empty();
         try {
-            return server.submit(() -> ua.zentix.incoming.warhead.Warheads.support(server.overworld(), pos, tnt, S2C.Blast.DOWN, null))
+            return server.submit(() -> ua.zentix.incoming.warhead.Warheads.support(server.overworld(), pos, tnt, S2C.Blast.DOWN))
                     .get(2, java.util.concurrent.TimeUnit.SECONDS);
         } catch (Exception e) {
             return Optional.empty();

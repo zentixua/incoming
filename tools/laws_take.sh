@@ -53,7 +53,8 @@ J
 of laws-solid-c/java/Stand.java | sed 's/private long\[\] bore;/long[] bore;/; s/private long\[\] loads()/long[] loads()/' > $D/destruction/law/Stand.java
 grep -q '^    final double\[\] had, most, owed' $D/destruction/law/Blown.java && grep -q '^    long\[\] loads()' $D/destruction/law/Stand.java && grep -q '^    long\[\] bore;' $D/destruction/law/Stand.java || { echo "the law's text has changed where this script opens it" >&2; exit 1; }
 # the doors by which several lands share one air (Together, Airs): no number of a law is changed by them, and a building alone is answered to the last bit as without
-patch -s -d mod/laws/src/law/java -p1 < mod/laws/src/law/doors.patch
+# since 516fddce1 the law has them itself
+grep -q 'interface With' $D/destruction/law/Blown.java || patch -s -d mod/laws/src/law/java -p1 < mod/laws/src/law/doors.patch
 # of the trial's stand-in for front and gas the law uses one answer
 { printf 'package ua.zentix.destruction.law;\n\n/** Of a push that breaks a plate, the share it bore until it did. */\nfinal class Bore {\n    private Bore() {}\n\n'; of laws-solid-c/java/Blast.java | sed -n '/static double bore(/,/^    }/p'; echo '}'; } > $D/destruction/law/Bore.java
 if [ -n "$2" ]; then

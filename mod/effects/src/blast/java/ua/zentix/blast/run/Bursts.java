@@ -5,6 +5,7 @@ import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -47,7 +48,7 @@ public final class Bursts {
     private static final double PUSHED = .5;
 
     /** @param today what the burst does by {@link Blast}: the blocks of it that are no building, and how those fly that both take */
-    record One(Blasts.Waiting w, Vec3 at, Blast today, List<Ruin.Charge> charges, int reach, Runnable gone, int tick, long moment) {}
+    record One(Blasts.Waiting w, Vec3 at, Blast today, List<Ruin.Charge> charges, int reach, Runnable gone, int tick, long moment, @Nullable Aboard craft) {}
 
     /** For tests and the log: what was asked, how much of it was built, what the law takes, s on its threads and s by the clock until the last answer. */
     public record Told(List<Ruin.Charge> charges, LongOpenHashSet built, LongOpenHashSet taken, double first, double last, List<Late> parts, boolean ahead) {}
@@ -97,6 +98,8 @@ public final class Bursts {
 
     private final Blasts blasts;
     private final ServerLevel level;
+    /** The craft round bursts that are about to be handed over: asked with the building they stand in, if there is one. */
+    final Map<Blasts.Waiting, Aboard> craft = new IdentityHashMap<>();
     final Fuses fuses;
     private List<One> fresh = new ArrayList<>();
     private final List<Ask> waiting = new ArrayList<>(), running = new ArrayList<>();
@@ -117,7 +120,7 @@ public final class Bursts {
 
     /** One that has gone off in this tick. {@code gone}: told when the last block it takes has left the world. */
     void add(Blasts.Waiting w, Vec3 at, Blast today, BlockWindow window, Runnable gone) {
-        fresh.add(new One(w, at, today, charges(at, today, (x, y, z) -> Matter.of(window.at(x, y, z)), w.order() == null ? List.of() : w.order().what().pierced()), Ruin.reach(today.out), gone, level.getServer().getTickCount(), System.nanoTime()));
+        fresh.add(new One(w, at, today, charges(at, today, (x, y, z) -> Matter.of(window.at(x, y, z)), w.order() == null ? List.of() : w.order().what().pierced()), Ruin.reach(today.out), gone, level.getServer().getTickCount(), System.nanoTime(), craft.remove(w)));
     }
 
     private static List<Ruin.Charge> charges(Vec3 at, Blast today, Cells cells, List<BlockPos> pierced) {
@@ -165,6 +168,11 @@ public final class Bursts {
         });
         for (Said s : said) ahead(g, s.who, List.of(s.what), s.due);
         said.clear();
+        boarded.removeIf(b -> {
+            if (now < b.due) return false;
+            b.drop();
+            return true;
+        });
         early.removeIf(e -> {
             if (now < e.due + KEPT) return false;
             e.drop();
@@ -186,9 +194,81 @@ public final class Bursts {
 
     /** {@link Detonation#ahead}. */
     void ahead(Object who, Detonation d, Vec3 at, int ticks) {
-        // one that goes in deep asks for more land, one on a craft for the craft
+        aboard(who, d, at, ticks);
+        // one that goes in deep asks for more land, one on a craft was for the craft alone
         if (d.deep() > 0 || !Craft.near(level, at, 1).isEmpty()) return;
         said.add(new Said(who, new Fore(at, d.kg(), d), level.getServer().getTickCount() + ticks));
+    }
+
+    /** A burst near craft, asked of them: who said it, until when it is kept. */
+    private record Boarded(Object who, int due, CompletableFuture<@Nullable Aboard> asked) {
+        void drop() {
+            asked.thenAccept(a -> {
+                if (a != null) a.drop();
+            });
+        }
+    }
+
+    private final List<Boarded> boarded = new ArrayList<>();
+
+    /** Asks what it will do to the craft round it, as they lie now: whoever flies at one aims at it where it is, so the place in its frame is right though the craft flies on. */
+    private void aboard(Object who, Detonation d, Vec3 at, int ticks) {
+        Crafts crafts = Crafts.round(level, at, d.kg(), d.pierced(), Blast.CRATER);
+        if (crafts == null) return;
+        crafts.early = aboard();
+        int due = level.getServer().getTickCount() + ticks + KEPT;
+        BoundingBox box = new BoundingBox(BlockPos.containing(at)).inflatedBy(Wave.FURTHEST + 2);
+        BlockWindow left = BlockWindow.shot(level, box);
+        LongOpenHashSet holes = new LongOpenHashSet();
+        for (BlockPos p : d.pierced()) holes.add(p.asLong());
+        List<Boarded> mine = boarded.stream().filter(b -> b.who.equals(who)).toList();
+        boarded.add(new Boarded(who, due, WorkBudget.background("craft", () -> {
+            Blast b = Blasts.count(d, at, d.kg(), Blast.CRATER, left, holes.isEmpty() ? left : BlockWindow.without(left, holes), holes, box, Worn.NONE, true);
+            // in a building they are asked with it, when it comes
+            Ruin.Charge c = charges(at, b, new Sections(left, box), d.pierced()).getFirst();
+            if (crafts.in(Ruin.built(Question.Land.read(left, box), List.of(c), new int[]{box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()}, java.util.Set.of()))) {
+                b.free();
+                return null;
+            }
+            boolean known = !crafts.ask(b, new Sections(left, box), d.way());
+            b.free();
+            // what it said before stands if it is still the same, else it is let go
+            if (!known) for (Boarded o : mine) o.drop();
+            return known ? null : crafts.aboard();
+        }).exceptionally(e -> {
+            BlastMod.LOG.error("Craft could not be asked ahead about a burst at {}", at, e);
+            return null;
+        })));
+    }
+
+    /** All that was asked of craft before its burst and is begun. */
+    List<Aboard> aboard() {
+        List<Aboard> l = new ArrayList<>();
+        for (Boarded b : boarded) {
+            Aboard a = b.asked.isDone() && !b.asked.isCompletedExceptionally() ? b.asked.join() : null;
+            if (a != null && !a.dropped()) l.add(a);
+        }
+        return l;
+    }
+
+    /** {@link Detonation#off}. */
+    void off(Object who) {
+        said.removeIf(s -> s.who.equals(who));
+        boarded.removeIf(b -> {
+            if (!b.who.equals(who)) return false;
+            b.drop();
+            return true;
+        });
+        early.removeIf(e -> {
+            if (!who.equals(e.who)) return false;
+            e.drop();
+            return true;
+        });
+    }
+
+    /** What is said ahead just now by {@code who}, for tests. */
+    public boolean expects(Object who) {
+        return said.stream().anyMatch(s -> s.who.equals(who)) || boarded.stream().anyMatch(b -> b.who.equals(who)) || early.stream().anyMatch(e -> who.equals(e.who));
     }
 
     private record Said(Object who, Fore what, int due) {}
@@ -265,6 +345,9 @@ public final class Bursts {
     void end() {
         closed = true;
         for (Early e : early) e.drop();
+        for (Boarded b : boarded) b.drop();
+        boarded.clear();
+        craft.clear();
         for (Ask a : running) if (a.question != null) a.question.end();
         early.clear();
         running.clear();
@@ -365,6 +448,16 @@ public final class Bursts {
                 LongOpenHashSet touched = new LongOpenHashSet();
                 for (One o : of) touched.addAll(LongArrayList.wrap(o.today.place, o.today.size));
                 Question.Land l = new Question.Land(Question.Land.read(left, box), cracks, c, touched);
+                // one burst and its gas: craft in what is built are asked with it. Of several each has its craft alone
+                Aboard craft = of.size() == 1 && c.size() == 1 ? of.getFirst().craft : null;
+                for (One o : of) if (o.craft != null && o.craft != craft) o.craft.alone();
+                if (craft != null) {
+                    Question q = new Question(l, eyes, began, craft);
+                    if (q.craft) {
+                        q.begin();
+                        return q;
+                    }
+                }
                 for (Early e : before) {
                     Question q = e.question();
                     if (q == null || !q.land.same(l) || !q.claim(began)) continue;
@@ -386,7 +479,10 @@ public final class Bursts {
                     question = asked.join();
                 } catch (CompletionException | CancellationException e) {
                     BlastMod.LOG.error("The law of bursts could not be asked at {}: what is built there stays as it stands", of.getFirst().at, e);
-                    for (One o : of) done(o);
+                    for (One o : of) {
+                        if (o.craft != null) o.craft.alone();
+                        done(o);
+                    }
                     over = true;
                     return;
                 }

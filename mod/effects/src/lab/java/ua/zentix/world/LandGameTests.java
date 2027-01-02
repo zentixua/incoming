@@ -86,7 +86,7 @@ public final class LandGameTests {
         }
         long both = Files.size(at);
         try (Deeds d = new Deeds(at)) {
-            d.keep(Set.of(b));
+            d.keep(Set.of(b), 0);
             t.assertTrue(d.cause(b).equals(two), "another deed");
             a = d.of(LineGameTests.cause(WorldRules.ALL));
         }

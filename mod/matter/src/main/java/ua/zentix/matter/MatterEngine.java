@@ -191,7 +191,7 @@ public final class MatterEngine {
         least = carried(crossing, dt, most(), grid.deep); if (least == 0) return;
         for (int l = 0; l < least; l++) for (Brick b : List.copyOf(grid.levels.get(l))) if (levelFor(b) > l && grid.loose(b)) grid.drop(b);
         // the readings are of the cells there were: from here on their gas goes through the wider ones
-        crossed = 0; for (int l = 0; l < grid.deep; l++) { if (l < least) { crossing[least] = Math.max(crossing[least], crossing[l] * across(l) / across(least)); if (grid.levels.get(l).isEmpty()) crossing[l] = 0; } crossed = Math.max(crossed, crossing[l]); }
+        crossed = 0; for (int l = 0; l < grid.deep; l++) { if (l < least) { crossing[least] = Math.max(crossing[least], crossing[l] * across(l) / across(least)); if (grid.levels.get(l).isEmpty()) crossing[l] = 0; } crossed = Math.max(crossed, crossing[l]); } blows = Math.min(blows, crossed);
     }
 
     /** The longest step of a gap crossed in few ({@link Matter#fewer}), s: the wind crosses at most three of the widest cells there are in it ({@link #crosses}), and no longer than those of a gap of two and a half minutes: in steps of 12 s fires made a tenth more smoke than they gave ({@code run.sh slow … still=1}). */
@@ -1084,7 +1084,7 @@ public final class MatterEngine {
         double[] of = new double[now.size()];
         double own = 0; for (int i = 0; i < of.length; i++) { own = Math.max(own, of[i] = parts(now.get(i), dt)); if (of[i] > 1) { driven = end + CALMS; if (MatterGrid.ACROSS[levelFor(now.get(i))] <= SMALL) thrownSmall = end; } }
         own = Math.max(own, bodies.parts(grid, time, dt)); hard = Math.max(hard, own); parts = (shared ? own : hard) / dt;
-        credit = Math.min(credit + WORK, PARTS * grid.slots); int n = (int) Math.clamp(Math.ceil(hard), 1, most()); inParts = n; credit = Math.max(credit - n * (grid.slots - grid.freeSlots()), 0);
+        credit = Math.min(credit + WORK, PARTS * grid.slots); int n = (int) Math.clamp(Math.ceil(hard), 1, most()); inParts = n; credit = Math.max(credit - n * (full ? grid.slots : grid.slots - grid.freeSlots()), 0);
         List<Release> given = Release.joined(share(now, of, n, owed)); float d = dt / n;
         for (int i = 0; i < n; i++) {
             // of the step after this one only its likely length is known, or it was said
@@ -1102,6 +1102,14 @@ public final class MatterEngine {
         works.begun(costs.of(Costs.LIGHT));
     }
 
+    /**
+     * Whether the air of a brick with a roof in it would need more parts of a step of {@code dt} than it may have, as it went last: such air needs short steps for as long as it blows, whatever its age and whoever drives it. In a part longer than the air takes through an
+     * opening the pressure drives the same air through it twice: a steady blow of 100 m/s ran at 350 to 460; so did the air some five seconds after a great charge under a roof, when its steps became twice as long.
+     */
+    boolean rushes(double dt) { return !shared && blows * dt / CROSSES > most(); }
+    /** {@link #crossed} by the bricks with air under a roof alone ({@link Brick#roofed}). */
+    private double blows;
+
     /** Whether a step of {@code dt} would need more parts than it may have, as the last one went: a jet still blows, and in a long step its air would cross cells unseen. */
     boolean violent(double dt) { return parts * dt > most() || shared && shared(crossing, crossers, dt) > most(); }
 
@@ -1118,9 +1126,11 @@ public final class MatterEngine {
     private static final float SMALL = 2; private static final double THROWS = 2; private double thrownSmall = -1e9;
 
     /** Parts a step may be cut into: fewer the more bricks each of them works on. */
-    private int most() { return (int) Math.clamp(credit / Math.max(grid.slots - grid.freeSlots(), 1), 1, PARTS); }
+    private int most() { return (int) Math.clamp(credit / Math.max(full ? grid.slots : grid.slots - grid.freeSlots(), 1), 1, PARTS); }
     /** Bricks that may be solved now: {@link #WORK} more each step, so a lone burst beside a great cloud has all its parts, and a raid as many as before in the mean. With two parts of six it threw a sixth as hard. */
     double credit;
+    /** For the lab: the parts of a step are those of a store without a free brick. */
+    boolean full;
 
     /** Sources the next step can still take beside what is owed. */
     int places() { return MOST - owed.size(); }
@@ -1218,7 +1228,7 @@ public final class MatterEngine {
     private void sources(float dt, List<Release> now) {
         MatterCalls.mark("settle");
         if (bodies.on()) MatterStream.after();       // the openness was drawn into: its new bricks are written after that
-        blocks.reread((l, x, y, z) -> { Brick b = grid.get(l, x, y, z); if (b != null) { open(b); changed.add(b); } else grid.opened(l, x, y, z); }, this::enough); MatterCalls.mark("reread");
+        blocks.reread((l, x, y, z) -> { Brick b = grid.get(l, x, y, z); if (b != null) { open(b); changed.add(b); } else grid.opened(l, x, y, z); }, this::enough); MatterCalls.mark("reread"); if (!grid.changed) roofs();
         for (int l = 1; l < grid.deep; l++) for (Brick b : grid.levels.get(l)) { boolean late = (b.unheard || time < driven + HEARS) && !blocks.heard(l, b.x, b.y, b.z); if (late != b.unheard) { b.unheard = late; flags(b); } }
         if (total == 0) { changed.clear(); return; }
         agree(); watch("bricks", m, n); fill(); watch("filled", m, n); now = placed(now); frame(dt); upload(shut.isEmpty() && rooms.isEmpty() && beyond.isEmpty() ? now : closed(now, shut, this::waits), dt); MatterCalls.mark("sources");
@@ -1505,7 +1515,7 @@ public final class MatterEngine {
 
     /** Brings the GPU's records, pages and lists up to the grid and fills the bricks made since the last step. */
     private void settle() {
-        if (!grid.changed) { drawn(); return; }
+        roofs(); if (!grid.changed) { drawn(); return; }
         turned = true; leave(); MatterStream.after(); int many = 0, words = MatterGrid.WORDS * 4; for (int s = 0; s < grid.slots; s++) if (grid.dirty[s] && grid.at[s] != null) many++;
         ByteBuffer b = stream.room(Math.max(many, 1) * words); IntBuffer records = b.asIntBuffer(); int at = 0;
         for (int s = 0; s < grid.slots; s++) {
@@ -1583,8 +1593,17 @@ public final class MatterEngine {
         boolean walls = walls(open), under = under(open); MatterGrid.read(b, known, open); b.clear = clear(b, open); b.shut = shut(b, open); if (b.level < MatterGrid.SHALLOW / 2) b.air(open); open.clear(); MatterCalls.mark("scan");       // no room has wider cells
         if (first && shown[b.slot]) { ByteBuffer c = spares.poll(); if (c == null) c = BufferUtils.createByteBuffer(open.capacity()); b.cells = c.put(0, open, 0, open.capacity()); }
         else cells(b, open);
-        bodies.opened(b); if (walls == b.walls && under == b.under) return;
-        b.walls = walls; b.under = under; if (!first) flags(b);       // else its record is still to be sent
+        bodies.opened(b); roofs |= b.lids(open) | under != b.under; b.under = under; if (walls == b.walls) return;
+        b.walls = walls; if (!first) flags(b);       // else its record is still to be sent
+    }
+
+    /** What is over the air of some brick is not known yet: blocks were read since {@link #roofs()}. */
+    private boolean roofs; private int roofPass;
+    /** Which bricks have air under a roof, in whatever brick that is. */
+    private void roofs() {
+        if (!roofs && !grid.changed) return; roofs = false; roofPass++;
+        for (Brick b : grid.at) if (b != null) { boolean now = b.covered(roofPass); if (now == b.roofed) continue; b.roofed = now; if (b.known && !(grid.changed && grid.dirty[b.slot])) flags(b); }
+        MatterCalls.mark("roofs");
     }
 
     private void cells(Brick b, ByteBuffer of) {
@@ -1778,7 +1797,7 @@ public final class MatterEngine {
 
     /** Neighbours where matter comes near a side, fewer where a brick has nothing to show. */
     private void act(IntBuffer d, Brick[] of, boolean looks) {
-        java.util.Arrays.fill(totals, 0); worstDivergence = 0; topSpeed = 0; crossed = 0; java.util.Arrays.fill(crossing, 0); java.util.Arrays.fill(crossers, 0); swiftest = leakiest = unnumbered = null; race = 0; free = 0; broken = 0; boolean held = false; height = 0; top = -1e9f;
+        java.util.Arrays.fill(totals, 0); worstDivergence = 0; topSpeed = 0; crossed = blows = 0; java.util.Arrays.fill(crossing, 0); java.util.Arrays.fill(crossers, 0); swiftest = leakiest = unnumbered = null; race = 0; free = 0; broken = 0; boolean held = false; height = 0; top = -1e9f;
         List<Brick> now = new ArrayList<>();
         // the sums are of all the bricks there were when it was asked: some have given their slot to others since, and what they held went on into their parents
         for (Brick b : of) if (b != null) {
@@ -1797,7 +1816,7 @@ public final class MatterEngine {
                 double leak = (d.get(i + 4) & 0xffffffffL) / 1e4, speed = (d.get(i + 5) & 0x7fffffff) / 100.;
                 if (leak > worstDivergence) { worstDivergence = leak; leakiest = b; }
                 if (speed > topSpeed) { topSpeed = speed; swiftest = b; }
-                double fast = (d.get(i + 18) & 0xffffffffL) / 100. / Math.max(Math.min(MatterGrid.ACROSS[b.level], MatterGrid.UP[b.level]), FINEST); crossed = Math.max(crossed, fast); crossing[b.level] = Math.max(crossing[b.level], fast); crossers[b.level]++;
+                double fast = (d.get(i + 18) & 0xffffffffL) / 100. / Math.max(Math.min(MatterGrid.ACROSS[b.level], MatterGrid.UP[b.level]), FINEST); crossed = Math.max(crossed, fast); if (b.roofed) blows = Math.max(blows, fast); crossing[b.level] = Math.max(crossing[b.level], fast); crossers[b.level]++;
                 race = Math.max(race, (d.get(i + 17) & 0xffffffffL) / 100.);
                 if (!b.body) free = Math.max(free, speed); held |= d.get(i + 5) < 0;
                 if (tau > .02) top = Math.max(top, (b.y + 1) * MatterGrid.UP[b.level] * 16);

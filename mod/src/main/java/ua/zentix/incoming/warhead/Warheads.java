@@ -7,9 +7,10 @@ import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.Heat;
 import ua.zentix.base.api.OwnExplosions;
+import ua.zentix.base.api.Shock;
+import ua.zentix.base.api.sound.Exposure;
 import ua.zentix.blast.api.Detonation;
 import ua.zentix.destruction.api.Destruction;
-import ua.zentix.destruction.game.Materials;
 import ua.zentix.destruction.law.Cut;
 import ua.zentix.incoming.nuclear.model.BlastDamage;
 import ua.zentix.incoming.nuclear.world.BlockResponse;
@@ -20,7 +21,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Explosion;
-import net.minecraft.world.level.ExplosionDamageCalculator;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -37,7 +37,6 @@ import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.blast.law.FuelBall;
 import ua.zentix.incoming.nuclear.model.GroundShock;
-import ua.zentix.incoming.nuclear.model.HearingModel;
 import ua.zentix.incoming.registry.ModDamageTypes;
 import ua.zentix.incoming.registry.ModParticles;
 import ua.zentix.incoming.strike.ImpactCost;
@@ -75,18 +74,11 @@ public final class Warheads {
         detonate(level, weapon, pos, projectile, owner, null);
     }
 
-    /** Whether {@link #ahead} is of any use. */
-    public static boolean foresees() {
-        return Detonation.foresees();
-    }
-
-    /** A round on its way will burst at {@code pos} in so many ticks, if nothing comes between: the explosions library works out meanwhile what that breaks ({@link Detonation#ahead}). */
-    public static void ahead(ServerLevel level, WeaponType weapon, Vec3 pos, Entity projectile, @Nullable UUID owner, List<BlockPos> holed, int ticks) {
-        double kg = weapon.spec().charge();
-        if (!(kg > 0)) return;
-        Vec3 axis = axis(projectile);
-        Cause cause = StrikeWiring.cause(StrikeRules.live(), owner, projectile.getType());
-        SurfaceBlast.charge(level, weapon, pos, support(level, pos, kg, axis, projectile).orElse(null), holed, axis, projectile, owner, cause).ahead(level, projectile.getUUID(), ticks);
+    /** The charge of a round that will burst there, as {@link SurfaceBlast} will ask for it. */
+    static Detonation charge(ServerLevel level, WeaponType weapon, ContactPath.Burst burst, Entity body, @Nullable UUID owner) {
+        Vec3 axis = axis(body);
+        Cause cause = StrikeWiring.cause(StrikeRules.live(), owner, body.getType());
+        return SurfaceBlast.charge(level, weapon, burst.at(), support(level, burst.at(), weapon.spec().charge(), axis).orElse(null), burst.holed(), axis, body, owner, cause);
     }
 
     /** Same, as order round {@code round}'s impact: its impact work lasts while this blast's jobs run ({@link ImpactWork}). */
@@ -124,6 +116,11 @@ public final class Warheads {
         StrikeWorld.get(level).add(new SurfaceBlast(level, weapon, pos, null, null, level.random.nextLong(), null, holed, heading));
     }
 
+    /** How far players are told of {@code kg} of TNT working in the air, blocks: seen to far_range, heard by the law of every blast ({@link Exposure#reach}). */
+    private static double told(double kg) {
+        return Math.max(IncomingConfig.SERVER.farRange.get(), Exposure.reach(Shock.GROUND * kg));
+    }
+
     /**
      * Bunker-buster entered ground at {@code speed} m/s: no explosion (delay fuze), body-ground impact. Clients
      * get entry ejecta dust/impact sound; nearby players get ground impulse from impact energy.
@@ -132,9 +129,7 @@ public final class Warheads {
         long t0 = System.nanoTime();
         GroundMaterial mat = GroundMaterial.sample(level, BlockPos.containing(point));
         double hit = BunkerImpact.equivalentTnt(WeaponSpec.BUNKER.payload().article().dryMass(), speed);
-        double reach = Math.max(IncomingConfig.SERVER.farRange.get(), Math.min(IncomingConfig.FAR_RANGE_MAX,
-                HearingModel.audibleRangeM(BunkerImpact.airTnt(hit))));
-        StrikeClouds.send(level, point, reach, new S2C.BunkerImpact(point, mat.ordinal(), (float) speed));
+        StrikeClouds.send(level, point, told(BunkerImpact.airTnt(hit)), new S2C.BunkerImpact(point, mat.ordinal(), (float) speed));
         // Estimate: use equal TNT energy for the kinetic contact pulse; this is not a measured impact spectrum.
         // TM coupling is applied once to the full source energy, not again after subtracting its airborne share.
         quake(level, new S2C.Quake(point, hit, 0, mat.ordinal(), level.getGameTime()));
@@ -287,14 +282,9 @@ public final class Warheads {
 
     // ================================================================ Shahed, missile, Grad, Lancet
 
-    /**
-     * Impact-axis support for {@code tntKg} kg TNT contacting face at {@code at} ({@link SlabBreach#support}):
-     * for the client's picture; breaks nothing, so no events.
-     */
-    public static Optional<S2C.Blast.Support> support(ServerLevel level, Vec3 at, double tntKg, @Nullable Vec3 axis, @Nullable Entity direct) {
-        Explosion e = new Explosion(level, direct, null, null, at.x, at.y, at.z, (float) breakReach(tntKg), false,
-                Explosion.BlockInteraction.KEEP, ModParticles.NONE.get(), ModParticles.NONE.get(), ua.zentix.incoming.registry.ModSounds.SILENT);
-        return SlabBreach.support(level, at, tntKg, axis, e, new ExplosionDamageCalculator());
+    /** What lies under {@code kg} that bursts there, for the charge and for the client's picture ({@link StruckFace}); breaks nothing. */
+    public static Optional<S2C.Blast.Support> support(ServerLevel level, Vec3 at, double kg, @Nullable Vec3 axis) {
+        return StruckFace.of(level, at, kg, axis);
     }
 
     /** Farthest a {@code tntKg} charge's wave breaks anything: the weakest block at the lowest spread, blocks. */
@@ -408,10 +398,7 @@ public final class Warheads {
                     case ROCKET -> S2C.Blast.ROCKET;
                     case DRONE, NONE -> S2C.Blast.DRONE;
                 };
-                // Visible to far_range, audible while charge blast exceeds quiet-night background (HearingModel), capped
-                // at server's far-data range.
-                double reach = Math.max(IncomingConfig.SERVER.farRange.get(),
-                        Math.min(IncomingConfig.FAR_RANGE_MAX, HearingModel.audibleRangeM(spec.charge())));
+                double reach = told(spec.charge());
                 this.reach = reach;
                 this.born = level.getGameTime();
                 this.seed = seed;
@@ -421,7 +408,7 @@ public final class Warheads {
                 inPlots = Craft.inPlotGrid(level, new net.minecraft.world.level.ChunkPos(BlockPos.containing(pos)));
                 onCraft = inPlots || !Craft.near(level, pos, 1).isEmpty();
                 // Struck material and whether slab over void: same breach that will remove slab (client target visual).
-                Optional<S2C.Blast.Support> support = onCraft || !(spec.charge() > 0) ? Optional.empty() : support(level, pos, spec.charge(), axis, direct);
+                Optional<S2C.Blast.Support> support = onCraft || !(spec.charge() > 0) ? Optional.empty() : support(level, pos, spec.charge(), axis);
                 // the strike's show: until the cloud's apex and the end of its crater fuel
                 boolean fuel = !onCraft && spec.fuelAtImpact() > 0 && !mat.isWater() && area.rules().fire() && StrikeRules.fireBurnsOut(level);
                 int show = Math.max(StrikeShow.apexTicks(level), fuel ? StrikeShow.fuelTicks(spec, spec.pool().cells()) : 0);
@@ -618,8 +605,7 @@ public final class Warheads {
             this.area = BlastArea.hold(level, pos, held, impact);
             try {
 
-                // Visible to far_range, audible to air-escaped charge share's sound range (HearingModel).
-                double reach = Math.max(IncomingConfig.SERVER.farRange.get(), Math.min(IncomingConfig.FAR_RANGE_MAX, HearingModel.audibleRangeM(air)));
+                double reach = told(air);
                 // the strike's show: its cloud's apex (no crater fuel)
                 int show = StrikeShow.apexTicks(level);
                 area.show(level.getGameTime() + show);
@@ -650,9 +636,7 @@ public final class Warheads {
                 // the gases leave by the bomb's bore
                 if (!law.breaches()) {
                     double air = law.airCharge(hole);
-                    StrikeClouds.send(level, entry,
-                            Math.max(IncomingConfig.SERVER.farRange.get(), Math.min(IncomingConfig.FAR_RANGE_MAX, HearingModel.audibleRangeM(air))),
-                            new S2C.Vent(entry, ventMat.ordinal(), (float) air));
+                    StrikeClouds.send(level, entry, told(air), new S2C.Vent(entry, ventMat.ordinal(), (float) air));
                 }
             }
             if (shot.happened() && ++since == SINKS && !open && law.subsides(in) && area.rules().blockDamage() && area.rules().collapse()) {
@@ -676,7 +660,7 @@ public final class Warheads {
             if (open || cover <= pos.y) d = Detonation.of(pos, law.tnt(), cause);
             else {
                 Vec3 at = beside(level);
-                in = Materials.of(level.getBlockState(BlockPos.containing(at.x, pos.y, at.z))).cut();
+                in = Destruction.stuff(level.getBlockState(BlockPos.containing(at.x, pos.y, at.z))).cut();
                 d = Detonation.of(at, law.tnt(), cause).on(Direction.DOWN, at.y - pos.y);
             }
             return d.by(direct, ModDamageTypes.source(level, ModDamageTypes.STRIKE, direct, StrikeOwner.online(level, owner))).unseen();

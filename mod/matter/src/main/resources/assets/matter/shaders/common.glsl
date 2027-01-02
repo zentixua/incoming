@@ -49,7 +49,7 @@ vec3 mean(vec3 p, vec3 h, float mixed) {
 vec3 mean(vec3 p, vec3 h) { return mean(p, h, STIRRED); }
 // The world's wind at p for cells of h metres.
 vec3 wind(vec3 p, vec3 h) { vec3 change; return mean(p, h) + gust(p, h.x, change); }
-// Some air of the brick has a shut face over it (Brick.under): it may have no way out.
+// Some air of the brick has a shut face over it (Brick.roofed): it may have no way out.
 // Flags of a brick (Brick.flags): 1 walls, 2 a body, 4 air under a shut face, 8 it has not heard yet of blocks that changed in it. Whoever asks for one leaves the others out.
 bool walled(int b) { return (br[b].base.w & 3) != 0; }
 bool roofed(int b) { return (br[b].base.w & 4) != 0; }

@@ -138,8 +138,12 @@ public final class Blasts {
         final List<Front> fronts = new ArrayList<>();
         /** Blasts whose laws are counted beside the tick; true: counted, they go on in the queue. */
         final List<BooleanSupplier> beside = new ArrayList<>();
+        /** Craft that still lose what bursts have taken of them: seconds, and nobody waits for them. True: over. */
+        final List<BooleanSupplier> aboard = new ArrayList<>();
         /** Charges asked for in this tick. */
         List<Waiting> asked = new ArrayList<>();
+        /** The craft round those, by the new law: as they lay when it was asked. */
+        final Map<Waiting, Crafts> crafts = new IdentityHashMap<>();
         CompletableFuture<?> last = CompletableFuture.completedFuture(null);
         final List<Emptying> emptying = new ArrayList<>();
         final Long2LongOpenHashMap until = new Long2LongOpenHashMap();
@@ -234,6 +238,7 @@ public final class Blasts {
         WorkBudget.lane(Base.id("blast"), ORDER, SHARE, new Turn());
         // after the mods, which may ask for their last charges, before destruction
         bus.addListener(EventPriority.LOW, (ServerStoppingEvent e) -> finish());
+        if (Bursts.on) Aboard.listen(bus);
         Falling falling = new Falling();
         WorldLaws.flies(falling);
         bus.addListener((ServerStoppedEvent e) -> falling.forget());
@@ -251,8 +256,8 @@ public final class Blasts {
         bus.addListener(EventPriority.LOW, (DataMapsUpdatedEvent e) -> Matter.forget());
         bus.addListener((ServerAboutToStartEvent e) -> WorkBudget.background("blast", () -> {
             Blast.warm();
+            if (Bursts.on && ModList.get().isLoaded("sable")) Aboard.warm();
             if (Bursts.on) Ruin.warm(System.nanoTime() + WARM);
-            if (Aboard.ON && ModList.get().isLoaded("sable")) Aboard.warm();
             return null;
         }));
     }
@@ -271,7 +276,11 @@ public final class Blasts {
 
     /** A charge of this tick: those of one tick are all counted over the world as it stands at its end, and only then break it. */
     void ask(ServerLevel level, Waiting w) {
-        going(level).asked.add(w);
+        Going g = going(level);
+        g.asked.add(w);
+        // where craft lie now, when the charge's place is right: at the tick's end a fast one is a block further
+        Crafts crafts = Bursts.on ? Crafts.round(level, w.at, w.kg, w.order.what.pierced(), w.crater()) : null;
+        if (crafts != null) g.crafts.put(w, crafts);
     }
 
     private Going going(ServerLevel level) {
@@ -288,6 +297,7 @@ public final class Blasts {
         if (g != null) {
             g.fronts.removeIf(f -> !f.tick());
             for (int i = g.beside.size() - 1; i >= 0; i--) if (g.beside.get(i).getAsBoolean()) g.beside.remove(i);
+            g.aboard.removeIf(BooleanSupplier::getAsBoolean);
             g.sweep(level);
             // what is told may ask for more
             for (Emptying m : g.emptied()) m.then.run();
@@ -342,6 +352,11 @@ public final class Blasts {
         return queue == null ? 0 : queue.size();
     }
 
+    /** Bursts that still take something of craft, or may: for tests. */
+    public int aboard(ServerLevel level) {
+        return going(level).aboard.size();
+    }
+
     /** Waits for the laws counted beside the tick: for tests, whose ticks do not wait for the clock. Not for a salvo, which goes on from tick to tick. */
     public void await(ServerLevel level) {
         Going g = going.get(level);
@@ -362,7 +377,8 @@ public final class Blasts {
                 Going g = going.get(level);
                 if (!g.asked.isEmpty()) salvo(level, g);
                 for (int i = g.beside.size() - 1; i >= 0; i--) if (g.beside.get(i).getAsBoolean()) g.beside.remove(i);
-                if (!g.beside.isEmpty()) LockSupport.parkNanos(500_000);
+                g.aboard.removeIf(BooleanSupplier::getAsBoolean);
+                if (!g.beside.isEmpty() || !g.aboard.isEmpty()) LockSupport.parkNanos(500_000);
             }
             for (ArrayDeque<Runnable> queue : List.copyOf(queues.values())) while (!queue.isEmpty()) queue.poll().run();
             for (Going g : going.values()) {
@@ -373,7 +389,7 @@ public final class Blasts {
                 }
                 for (Front f : g.fronts) f.finish();
                 g.fronts.clear();
-                more |= !g.beside.isEmpty() || !g.asked.isEmpty();
+                more |= !g.beside.isEmpty() || !g.aboard.isEmpty() || !g.asked.isEmpty();
             }
             for (ArrayDeque<Runnable> queue : queues.values()) more |= !queue.isEmpty();
             if (more && System.nanoTime() > until) {
@@ -408,6 +424,7 @@ public final class Blasts {
             }
         }
         Crafts crafts = Crafts.round(level, at, w.kg, List.of(), w.crater());
+        if (crafts != null) crafts.early = g.bursts.aboard();
         if (w.kg > BIG || crafts != null) {
             beside(level, w, at, w.kg, null, crafts, g);
             return;
@@ -564,7 +581,8 @@ public final class Blasts {
                 BlockWindow pierced = holes.isEmpty() ? left : BlockWindow.without(left, holes);
                 Shown.Seen seen = seen(pierced, (a, b, c) -> Matter.of(pierced.at(a, b, c)), at, w.kg);
                 CompletableFuture<Blast> answer = new CompletableFuture<>();
-                Crafts crafts = Crafts.round(level, at, w.kg, d.pierced(), w.crater());
+                Crafts crafts = Bursts.on ? g.crafts.remove(w) : Crafts.round(level, at, w.kg, d.pierced(), w.crater());
+                if (crafts != null) crafts.early = g.bursts.aboard();
                 all.add(new Counted(w, left, seen, crafts, answer));
                 laws.add(() -> WorkBudget.background("blast", () -> {
                     Blast big = count(d, at, w.kg, w.crater(), left, pierced, holes, within, cracks, crafts != null);
@@ -601,7 +619,7 @@ public final class Blasts {
                 long[] shared = w.breaks && !other ? Arrays.stream(blast.place, 0, blast.size).filter(g.until::containsKey).toArray() : new long[0];
                 List<BlockPos> blocks = reaches(level, w, w.at, w.kg, c.seen, blast, g);
                 blast.free();
-                if (c.crafts != null) c.crafts.go(level, w, g.beside);
+                if (c.crafts != null) c.crafts.go(level, w, other ? g.bursts.craft : null, g.aboard);
                 if (!other) for (BlockPos p : blocks) g.take(p.asLong(), level.getGameTime() + Going.TICKS);
                 if (other) for (BlockPos p : blocks) g.heard.add(p.asLong());
                 if (other) breaks.add(() -> {
@@ -663,6 +681,11 @@ public final class Blasts {
         if (Bursts.on && d.cause().may().breaks()) going(level).bursts.ahead(who, d, Ordered.open(d), ticks);
     }
 
+    /** One that was on its way will not go off: {@link Bursts#off}. */
+    public void off(ServerLevel level, Object who) {
+        if (Bursts.on) going(level).bursts.off(who);
+    }
+
     /** What lies under it, and how far. */
     private static Shown.Seen seen(BlockWindow window, Cells cells, Vec3 at, double kg) {
         int x = BlockPos.containing(at).getX(), y = BlockPos.containing(at).getY(), z = BlockPos.containing(at).getZ();
@@ -671,14 +694,14 @@ public final class Blasts {
             double deep = Water.depth(cells, at.x, at.y, at.z);
             int floor = y;
             while (y - floor < LOOKS && Water.in(cells, at.x, floor - .5, at.z)) floor--;
-            return new Shown.Seen((float) kg, (float) -deep, (float) (deep + at.y - floor), 0, window.at(x, y, z), 1, 1);
+            return new Shown.Seen((float) kg, (float) -deep, (float) (deep + at.y - floor), 0, window.at(x, y, z), 1);
         }
         for (int k = 0; k < LOOKS; k++) {
             Stuff s = cells.at(x, y - k, z);
             // over water it dries the air like anywhere, but throws no dust
-            if (s.solid() || Water.in(cells, at.x, y - k + .5, at.z)) return new Shown.Seen((float) kg, (float) Math.max(0, at.y - (y - k + 1)), 0, 0, window.at(x, y - k, z), 1, 1);
+            if (s.solid() || Water.in(cells, at.x, y - k + .5, at.z)) return new Shown.Seen((float) kg, (float) Math.max(0, at.y - (y - k + 1)), 0, 0, window.at(x, y - k, z), 1);
         }
-        return new Shown.Seen((float) kg, LOOKS, 0, 0, Blocks.AIR.defaultBlockState(), 1, 1);
+        return new Shown.Seen((float) kg, LOOKS, 0, 0, Blocks.AIR.defaultBlockState(), 1);
     }
 
     /**
@@ -692,6 +715,7 @@ public final class Blasts {
         BoundingBox box = new BoundingBox(BlockPos.containing(at)).inflatedBy(Wave.FURTHEST + 2);
         BlockWindow left = BlockWindow.without(BlockWindow.shot(level, box), g.taken());
         Crafts crafts = known != null ? known : Crafts.round(level, at, kg, List.of(), w.crater());
+        if (crafts != null) crafts.early = g.bursts.aboard();
         Cells cracks = g.cracks(level, at, waiting(level) > 0);
         Shown.Seen seen = seen(left, (a, b, c) -> Matter.of(left.at(a, b, c)), at, kg);
         CompletableFuture<Blast> laws = WorkBudget.background("blast", () -> {
@@ -717,9 +741,11 @@ public final class Blasts {
                     g.changed();
                 }
                 if (blast == null) return;
+                // by the new law a building has to know of the craft in it before it is asked
+                if (Bursts.on && crafts != null) crafts.go(level, w, w.breaks && Bursts.takes(blast, kg) ? g.bursts.craft : null, g.aboard);
                 done(level, w, at, kg, seen, left, blast, g);
                 blast.free();
-                if (crafts != null) crafts.go(level, w, g.beside);
+                if (!Bursts.on && crafts != null) crafts.go(level, w, null, g.aboard);
             });
             return true;
         });

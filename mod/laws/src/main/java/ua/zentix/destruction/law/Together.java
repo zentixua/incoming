@@ -177,6 +177,9 @@ public final class Together {
         }
         return new Push(p, t);
     }
+    /** The building as the law works it, for who asks it about more than what went (Ruin, in the library); null: none was given. To be gone on with by {@link #on} alone. */
+    Blown world() { return world.solid; }
+
     /** J the air has over what it was given and has paid; for the trial. */
     double energy() { return shared == null ? 0 : shared.energy(); }
     Airs air() { return shared; }
@@ -425,5 +428,5 @@ public final class Together {
             return values;
         }
     }
-    private static long key(int x, int y, int z) { return (long) (x + 100_000) << 40 | (long) (y + 100_000) << 20 | z + 100_000; }
+    private static long key(int x, int y, int z) { return (x & 0x3FFFFFFL) << 38 | (z & 0x3FFFFFFL) << 12 | y & 0xFFFL; }
 }

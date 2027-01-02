@@ -1,5 +1,6 @@
 package ua.zentix.world;
 
+import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -8,6 +9,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -17,9 +19,10 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
-import java.util.function.Function;
 import java.util.function.LongFunction;
+import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -50,6 +53,7 @@ import ua.zentix.laws.core.View;
 import ua.zentix.laws.core.Write;
 import ua.zentix.laws.core.Writer;
 import ua.zentix.laws.run.Run;
+import ua.zentix.laws.said.Voice;
 
 /**
  * The engine in one world. It tells it what the game and the players change, hands it land, asks claims for it and does what it has worked out; the engine itself works on threads of its own and never
@@ -62,17 +66,25 @@ final class LevelLaws implements Keeper {
     final ServerLevel level;
     final Names names;
     private final Deeds deeds;
+    private final Substances substances;
     private final Shelf shelf;
     final Journal journal;
     final Engine engine;
     final Hand hand;
+    /** Who answers mods here. */
+    final Voice voice;
+    /** Said on other threads, and heard before the tick is over. */
+    private final ConcurrentLinkedQueue<Runnable> said = new ConcurrentLinkedQueue<>();
     private final Away away;
     /** Which copy of a chunk is on the disk ({@link Stamp}), and of those whose newer copy is still on its way there, which that is. Of chunks in memory. */
     private final Map<Long, Long> onDisk = new ConcurrentHashMap<>(), onWay = new ConcurrentHashMap<>();
     /** What lies about in the chunks. */
     final Things things = new Things(this);
     /** What stood at each place before this tick first changed it. Told to the engine when the tick closes, or before anything is asked that must have it. */
-    private final Map<BlockPos, BlockState> changes = new LinkedHashMap<>();
+    private Map<BlockPos, BlockState> changes = new LinkedHashMap<>(), spare = new LinkedHashMap<>();
+    /** At rest: what this very tick has changed, for who says in the same tick that it was he ({@link ua.zentix.laws.v1.Laws#touched}). */
+    private final LongArrayList lately = new LongArrayList();
+    private final List<BlockState> latelyWas = new ArrayList<>();
     /** Chunks in memory, by the game's number; and those the engine was told of, by its own. */
     private final LongOpenHashSet loaded = new LongOpenHashSet();
     private final Set<Long> present = new HashSet<>();
@@ -118,18 +130,20 @@ final class LevelLaws implements Keeper {
         return DimensionType.getStorageFolder(level.dimension(), level.getServer().getWorldPath(LevelResource.ROOT)).resolve("data").resolve("zentix_laws");
     }
 
-    LevelLaws(ServerLevel level, Function<Names, Laws> laws) {
+    LevelLaws(ServerLevel level, BiFunction<Names, Substances, Run> laws) {
         this.level = level;
         Path folder = folder(level);
         names = new Names(folder.resolve("blocks"), level.getServer().getFixerUpper());
         deeds = new Deeds(folder.resolve("deeds"));
-        shelf = new Shelf(folder, names, deeds);
-        Laws of = laws.apply(names);
+        substances = new Substances(folder.resolve("substances"));
+        shelf = new Shelf(folder, names, deeds, substances);
+        Run of = laws.apply(names, substances);
         engine = new Engine(of);
         journal = new Journal(shelf, of, engine);
-        deeds.keep(engine.deeds());
+        deeds.keep(engine.deeds(), engine.world());
         opened = engine.world();
-        hand = new Hand(level, names, deeds, things, n -> onDisk.getOrDefault(n, 0L));
+        voice = new Voice(new Spoken(this, deeds), engine, of.facts, deeds.said());
+        hand = new Hand(level, names, deeds, things, n -> onDisk.getOrDefault(n, 0L), this);
         away = new Away(level, names, WORKERS, this::read);
         rests();
         if (goes || !owed.isEmpty()) Base.LOG.info("The laws go on in {} at tick {}: {} chunks were being worked on when the world closed", level.dimension().location(), engine.world(), journal.unsaved.chunks().size());
@@ -144,10 +158,36 @@ final class LevelLaws implements Keeper {
         rubble = goes ? Set.of() : engine.rubble();
     }
 
+    /** At once on the world's thread, else before its tick is over. Any thread. */
+    void soon(Runnable r) {
+        if (level.getServer().isSameThread()) r.run();
+        else said.add(r);
+    }
+
+    ua.zentix.laws.v1.Cause speaks(Cause cause) {
+        return deeds.speaks(cause);
+    }
+
+    /** A line of the language. */
+    void hear(Line l) {
+        if (!goes) {
+            begins();
+            for (int k = 0; k < latelyWas.size(); k++) changes.putIfAbsent(BlockPos.of(lately.getLong(k)), latelyWas.get(k));
+        }
+        tell();
+        journal.hear(l);
+    }
+
+    /** Whether a mod's guard keeps this from the deed and has not been asked when it was worked out: then this land was not in memory. */
+    boolean kept(Laws.Ask a) {
+        return engine.answer(a) == null && voice.keeps(a);
+    }
+
     /** Something is given, to come in so many ticks; nothing follows within this call. */
     void give(Cause cause, long in, LongFunction<Laws.Mail> gift) {
         if (!goes) begins();
         tell();
+        if (!cause.may().falls()) journal.hear(new Line.Holds(deeds.of(cause)));
         journal.hear(new Line.Give(in, gift.apply(deeds.of(cause))));
     }
 
@@ -182,6 +222,10 @@ final class LevelLaws implements Keeper {
             if (owed.contains(n)) begins();
             else if (rubble.contains(n)) changes.putIfAbsent(at.immutable(), was);
         }
+        if (!goes) {
+            lately.add(at.asLong());
+            latelyWas.add(was);
+        }
         // a hand's own write is told by the writer; what follows from it beside that place is the game's
         if (goes && !hand.own(at)) changes.putIfAbsent(at.immutable(), was);
     }
@@ -190,8 +234,10 @@ final class LevelLaws implements Keeper {
     private void tell() {
         if (changes.isEmpty()) return;
         long began = System.nanoTime();
-        Map<BlockPos, BlockState> all = new LinkedHashMap<>(changes);
-        changes.clear();
+        // what is told may change the world again
+        Map<BlockPos, BlockState> all = changes;
+        changes = spare;
+        spare = new LinkedHashMap<>();
         told += all.size();
         all.forEach((p, was) -> {
             if (level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) return;
@@ -202,6 +248,8 @@ final class LevelLaws implements Keeper {
             if (before == now.code() && now.holds() == null && !engine.loose(at, before, engine.world() + 1)) return;
             journal.hear(new Line.Set(at, before, now, onDisk.getOrDefault(At.chunk(at), 0L)));
         });
+        all.clear();
+        spare = all;
         took(Took.CHANGES, began);
     }
 
@@ -231,6 +279,13 @@ final class LevelLaws implements Keeper {
         if (!goes && pays(c.getPos())) begins();
         if (goes && present.add(n)) present(n);
         if (strange.remove(n)) meets(c, n);
+        voice.came(n);
+    }
+
+    Iterable<Long> land() {
+        List<Long> all = new ArrayList<>(loaded.size());
+        for (long n : loaded) all.add(At.chunk(ChunkPos.getX(n), ChunkPos.getZ(n)));
+        return all;
     }
 
     /** With this chunk there, something owed near it can be written. */
@@ -362,9 +417,20 @@ final class LevelLaws implements Keeper {
         for (ChunkPos p : left) if (!loaded.contains(p.toLong())) onDisk.remove(chunk(p));
         left.clear();
         things.again();
-        if (!goes) return;
+        for (Runnable r; (r = said.poll()) != null; ) r.run();
+        if (goes || voice.waits()) voice.tick();
+        if (!latelyWas.isEmpty()) {
+            lately.clear();
+            latelyWas.clear();
+        }
+        if (!goes) {
+            // only the clock goes on, for what a mod has said for a time
+            if (voice.timed()) journal.tick();
+            return;
+        }
         tell();
         long began = System.nanoTime();
+        engine.eyes(level.players().stream().flatMapToInt(p -> IntStream.of(p.getBlockX(), p.getBlockZ())).toArray());
         journal.tick();
         kick();
         took(Took.TICK, began);
@@ -412,11 +478,12 @@ final class LevelLaws implements Keeper {
         if (closed) return;
         long began = System.nanoTime();
         rested();
+        deeds.forget(engine.deeds(), engine.world());
         Map<Long, Long> there = new HashMap<>(onDisk);
         // what is written is sure only when the disk says so
         things.saved();
         level.getChunkSource().chunkMap.worker.synchronize(true).thenRun(() -> there.forEach((n, stamp) -> journal.unsaved.saved(n, stamp, false)));
-        if (goes || !journal.unsaved.chunks().isEmpty()) journal.record();
+        if (goes || voice.timed() || !journal.unsaved.chunks().isEmpty()) journal.record();
         took(Took.RECORD, began);
     }
 
@@ -488,16 +555,18 @@ final class LevelLaws implements Keeper {
     }
 
     private void answer(List<Laws.Ask> asks) {
-        Map<Long, List<BlockPos>> by = new HashMap<>();
+        Map<Long, Set<BlockPos>> by = new HashMap<>();
+        List<Laws.Ask> here = new ArrayList<>();
         for (Laws.Ask a : asks) {
             // a claim mod would load the chunk to answer: what is not in memory is worked as if it were allowed, and asked when it is written. After a start land that was there gets its time to come back
-            if (hand.near(At.chunk(a.at()))) by.computeIfAbsent(a.deed(), d -> new ArrayList<>()).add(Hand.pos(a.at()));
-            else if (ticks > COMES_BACK) journal.hear(new Line.Answer(a.deed(), a.at(), false));
+            if (hand.near(At.chunk(a.at()))) {
+                here.add(a);
+                by.computeIfAbsent(a.deed(), d -> new LinkedHashSet<>()).add(Hand.pos(a.at()));
+            } else if (ticks > COMES_BACK) journal.hear(new Line.Answer(a.deed(), a.at(), a.lays(), voice.keeps(a)));
         }
-        by.forEach((deed, at) -> {
-            Set<BlockPos> may = new HashSet<>(hand.may(deed, at));
-            for (BlockPos p : at) journal.hear(new Line.Answer(deed, At.of(p.getX(), p.getY(), p.getZ()), !may.contains(p)));
-        });
+        Map<Long, Set<BlockPos>> may = new HashMap<>();
+        by.forEach((deed, at) -> may.put(deed, new HashSet<>(hand.may(deed, List.copyOf(at)))));
+        for (Laws.Ask a : here) journal.hear(new Line.Answer(a.deed(), a.at(), a.lays(), !may.get(a.deed()).contains(Hand.pos(a.at())) || voice.keeps(a)));
     }
 
     // ---- workers ----
@@ -534,7 +603,7 @@ final class LevelLaws implements Keeper {
         closed = true;
         journal.record();
         journal.close();
-        try (names; deeds; shelf) {
+        try (names; deeds; substances; shelf) {
             shelf.sure();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
