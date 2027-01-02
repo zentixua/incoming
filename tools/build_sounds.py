@@ -919,7 +919,7 @@ SAM_IGNITION_S, SAM_IGNITION_TAU = 1.2, 0.3
 # the file (ClientSounds.Shot), and air in the file as well made a launch beside the player sound a kilometre off
 SAM_LAUNCHES = [("patriot_crete", 0.40, 1.5, 5.5, None), ("patriot_crete", 11.15, 11.3, 12.2, None),
                 ("patriot_bliss", 20.976, 21.2, 22.3, 24.8), ("patriot_mcgregor", 104.210, 104.45, 105.6, 108.5),
-                ("patriot_bliss", 9.788, 10.0, 11.0, 13.3)]
+                ("patriot_mcgregor", 22.708, 22.95, 23.9, 27.0)]
 # The launch's tail from the land: level under its roar, dB, and decay time, s (presentation: under the motor loop)
 SAM_TAIL_DB, SAM_TAIL_TAU, SAM_TAIL_S = -14, 0.6, 2.4
 # A near exhaust tears: its level above 400 Hz flickers by 2.2-2.9 dB from one 5 ms to the next (standard deviation, the near roars of
@@ -986,7 +986,7 @@ def landing():
 # One rocket's tube exit in a BM-21 ripple, s: the launcher fires every 0.5 s (LauncherEntity), the clip ends before the next
 GRAD_EXIT_S = 0.45
 # The crack laid over the exit heard from farther off: s in the recording, its decay time, s, its level over that exit's roar, dB
-GRAD_CRACK = 37.317, 0.1, 4
+GRAD_CRACK = 37.317, 0.1, 6
 
 def rocket():
     """Multiple-launch rocket system: each rocket leaves its tube with a sharp crackling "fsh-sh" (BM-21 Grad salvos,
@@ -1847,7 +1847,7 @@ if __name__ == "__main__":
     if alone:
         with open(os.path.join(ROOT, "SOUND-CREDITS.md"), encoding="utf-8") as fh:
             credited = fh.read()
-        if any(isinstance(i, str) or f"/s/{i}/" not in credited for i in USED):
+        if any((f"<{EXTERNAL[i][3]}>" if isinstance(i, str) else f"/s/{i}/") not in credited for i in USED):
             sys.exit("--alone: sections use recordings not credited yet, which would change SOUND-CREDITS.md attribution; build without --alone")
         stale = {f["name"].split(":")[1] + ".ogg" for ev in EVENTS if ev in old for f in old[ev]["sounds"]}
         old = {ev: entry for ev, entry in old.items() if ev not in EVENTS}
