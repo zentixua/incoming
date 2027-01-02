@@ -1418,62 +1418,78 @@ final class Stand {
     void blow(boolean[] broken, Push... by) {
         tip(null, 1, by);
         for (int i = 0; i < n; i++) if (broken[i]) here[i] = fell[i] = false;
-        if (on(9)) {
-            boolean[][] more = new boolean[by.length][];
-            for (int k = 0; k < by.length; k++) more[k] = handed(broken, by[k]);
-            for (boolean[] go : more) for (int i = 0; i < n; i++) if (go[i]) here[i] = fell[i] = false;
-        }
+        if (on(9)) leans(broken, by);
         settle();
     }
 
     /**
-     * What a plate bore until it broke what holds it had to bear with it: the walls and floors that cross it ({@link Break#holds}), the nearer the more. A corner that no air looks at, for a wall stood on each side of it, gets its push so, and is asked with it as it stands now, its walls
-     * gone; what gives hands on in its turn what it bore. What falls by weight is asked afterwards as ever.
+     * What a plate bore until it broke what holds it had to bear with it: the walls and floors that cross it ({@link Break#holds}), the nearer the more. A wall leans on them no harder than it can bend itself, however hard it was struck, but so much the longer. So a corner
+     * that no air looks at, for a wall stood on each side of it, gets its push, from both walls at once, and is asked as it stands now, its walls gone; what gives leans in its turn. What falls by weight is asked afterwards as ever.
      */
-    private boolean[] handed(boolean[] broken, Push p) {
-        int side = p.alongX ? dz : 1, on = p.alongX ? 1 : dz;
-        double[] f = new double[n], im = new double[n];
-        boolean[] gone = broken, was0 = here.clone(), went = new boolean[n];
-        boolean[] stood = here.clone();
+    private void leans(boolean[] broken, Push[] by) {
+        int w = by.length;
+        double[][] f = new double[w][n], im = new double[w][n], hf = new double[w][n], hi = new double[w][n];
+        boolean[] gone = broken, stood = here.clone();
         for (int i = 0; i < n; i++) stood[i] |= broken[i];
         Cells before = (px, py, pz) -> { int i = at(px, py, pz); return i >= 0 && !stood[i] ? Stuff.AIR : cells.at(px, py, pz); };
-        double[] hf = new double[n], hi = new double[n];
-        for (int i = 0; i < n; i++) { hf[i] = p.force[i]; hi[i] = p.blow[i]; }
-        for (int round = 0; round < n; round++) {
-            for (int i = 0; i < n; i++) if (gone[i] && hi[i] != 0) {
-                int[] to = new int[4], far = new int[4];
+        for (int k = 0; k < w; k++) for (int i = 0; i < n; i++) if (broken[i]) { hf[k][i] = most(before, i, by[k].alongX, by[k].force[i]); hi[k][i] = by[k].blow[i]; }
+        while (true) {
+            for (int k = 0; k < w; k++) for (int i = 0; i < n; i++) if (gone[i] && hi[k][i] != 0) {
+                boolean x0 = by[k].alongX;
+                int[] o = {x0 ? dz : 1, x0 ? -dz : -1, dy, -dy}, to = new int[4], far = new int[4];
                 double all = 0;
-                int way = (p.alongX ? 0 : 4) + (hi[i] > 0 ? 0 : 1);
-                for (int k = 0; k < 4; k++) {
-                    int o = k == 0 ? side : k == 1 ? -side : k == 2 ? dy : -dy, d = Break.holds(before, x[i], y[i], z[i], k > 1 ? k : p.alongX ? 4 + k : k, way);
-                    if (d <= 0) { to[k] = -1; continue; }
+                for (int q = 0; q < 4; q++) {
+                    int d = Break.holds(before, x[i], y[i], z[i], q > 1 ? q : x0 ? 4 + q : q, side(x0, hi[k][i]));
+                    to[q] = -1;
+                    if (d <= 0) continue;
                     // the ground takes its part and is not asked
-                    int j = there(cell[i] + d * o);
-                    to[k] = plate(j) ? j : -1;
-                    far[k] = d;
+                    int j = there(cell[i] + d * o[q]);
+                    if (plate(j)) to[q] = j;
+                    far[q] = d;
                     all += 1. / d;
                 }
-                for (int k = 0; k < 4; k++) if (to[k] >= 0) { f[to[k]] += Math.rint(hf[i] / far[k] / all); im[to[k]] += Math.rint(hi[i] / far[k] / all); }
+                for (int q = 0; q < 4; q++) if (to[q] >= 0) { f[k][to[q]] += Math.rint(hf[k][i] / far[q] / all); im[k][to[q]] += Math.rint(hi[k][i] / far[q] / all); }
             }
             boolean[] next = new boolean[n];
             boolean any = false;
-            for (int i = 0; i < n; i++) if (here[i] && im[i] != 0) {
-                double was = broken[i] ? 0 : p.force[i], wasI = broken[i] ? 0 : p.blow[i], q = f[i] + was, qi = im[i] + wasI;
-                if (q * qi <= 0) continue;
-                int way = (p.alongX ? 0 : 4) + (q > 0 ? 0 : 1);
-                if (!Break.breaks(Break.press(hollow, x[i], y[i], z[i], Math.abs(q), Math.abs(qi), way))) continue;
+            double[] q = new double[w], qi = new double[w];
+            for (int i = 0; i < n; i++) if (here[i]) {
+                boolean leant = false;
+                for (int k = 0; k < w; k++) {
+                    q[k] = qi[k] = 0;
+                    if (f[k][i] * im[k][i] <= 0) continue;
+                    leant = true;
+                    // what struck it itself the same way adds its blow to what leans on it, in the same time; what struck it from the other side is over by then
+                    qi[k] = im[k][i] + (by[k].blow[i] * im[k][i] > 0 ? by[k].blow[i] : 0);
+                    q[k] = f[k][i] * qi[k] / im[k][i];
+                }
+                if (!leant || !gives(i, by, q, qi, 1)) continue;
                 next[i] = any = true;
-                double b = Blast.bore(hollow, x[i], y[i], z[i], Math.abs(q), Math.abs(qi), way);
-                hf[i] = q * b;
-                hi[i] = qi * b;
+                double lo = 0, up = 1;
+                for (int r = 0; r < 20; r++) { double mid = (lo + up) / 2; if (gives(i, by, q, qi, mid)) up = mid; else lo = mid; }
+                for (int k = 0; k < w; k++) { hi[k][i] = qi[k] * lo; hf[k][i] = most(hollow, i, by[k].alongX, q[k] * lo); }
             }
-            if (!any) break;
-            for (int i = 0; i < n; i++) if (next[i]) { here[i] = false; went[i] = true; }
+            if (!any) return;
+            for (int i = 0; i < n; i++) if (next[i]) here[i] = fell[i] = false;
             gone = next;
         }
-        // each way is worked from the same building; whoever is gone is taken out after both
-        here = was0;
-        return went;
+    }
+    private static int side(boolean alongX, double push) { return (alongX ? 0 : 4) + (push > 0 ? 0 : 1); }
+    /** Whether that share of what leans on it, evenly until it has given, uses it up: what both ways take of it is taken of the one block. */
+    private boolean gives(int i, Push[] by, double[] q, double[] qi, double share) {
+        double used = 0;
+        for (int k = 0; k < by.length; k++) if (q[k] != 0) used += Break.strain(Break.stays(hollow, x[i], y[i], z[i], Math.abs(q[k]) * share, qi[k] / q[k], side(by[k].alongX, q[k])));
+        return used >= 1;
+    }
+    /** The push by which a plate leans on what holds it: what it can bend under, if it was struck harder. */
+    private double most(Cells c, int i, boolean alongX, double force) {
+        if (force == 0) return 0;
+        double lo = 0, hi = 1;
+        for (int k = 0; k < 20; k++) {
+            double mid = (lo + hi) / 2;
+            if (Break.breaks(Break.press(c, x[i], y[i], z[i], Math.abs(force) * mid, 1e9, side(alongX, force)))) hi = mid; else lo = mid;
+        }
+        return force * hi;
     }
 
     int lost() {
