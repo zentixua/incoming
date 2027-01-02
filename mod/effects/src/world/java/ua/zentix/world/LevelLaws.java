@@ -138,8 +138,8 @@ final class LevelLaws implements Keeper {
     /** Whether there is anything to do in this world as it is now. */
     private void rests() {
         boolean went = goes;
-        owed = engine.still() ? engine.owed() : Set.of();
-        goes = !engine.still() || owed.stream().anyMatch(hand::near);
+        owed = engine.rests() ? engine.owed() : Set.of();
+        goes = !engine.rests() || owed.stream().anyMatch(hand::near);
         if (went && !goes) journal.hear(new Line.Rests());
         rubble = goes ? Set.of() : engine.rubble();
     }

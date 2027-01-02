@@ -460,7 +460,7 @@ public final class Engine implements Land {
     synchronized boolean flies(Write.Piece p) { return aloft.containsKey(p) && due.hand.containsKey(p); }
     public synchronized boolean idle() { return mail.isEmpty() && due.isEmpty() && aloft.isEmpty(); }
     /** Nothing is on its way; all there may be is what waits to be written, for land that is not in memory as long as it takes. */
-    public synchronized boolean still() { return mail.isEmpty() && aloft.keySet().stream().noneMatch(due.hand::containsKey); }
+    public synchronized boolean rests() { return mail.isEmpty() && aloft.keySet().stream().noneMatch(due.hand::containsKey); }
     public synchronized void rest(long ms) throws InterruptedException { wait(ms); }
 
     /** The books against what is there: nought each, whatever still runs. Milligrams of blocks; then all kinds of what flies. */
