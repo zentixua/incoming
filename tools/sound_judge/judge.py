@@ -1,6 +1,7 @@
-"""Does the passing wave read as a blow to a person? judge.py OUT.json FILE@FRONT@NAME ...   FRONT = second of the front ("auto" = steepest rise).
+"""Does the passing wave read as a blow to a person? judge.py OUT.json FILE@FRONT@NAME ...   FRONT = second of the front ("auto" = the most prominent onset). The first 60 s are read;
+swell and jump need 4 s of sound before the front, else nan.
 Heard blind: two networks taught by people's labels (AST on AudioSet, CLAP). By standards: onset prominence P (Nordtest NT ACOU 112), loudness in sone (ISO 532-1),
-sharpness in acum (DIN 45692), prominence of steady tones (dB over the neighbourhood, after ECMA-418-1). Liking: Audiobox Aesthetics (Meta), ratings of listeners, 1-10."""
+sharpness in acum (DIN 45692), prominence of the strongest tone in any .75 s, short ones too (dB over the neighbourhood, after ECMA-418-1). Liking: Audiobox Aesthetics (Meta), ratings of listeners, 1-10."""
 import sys,json,warnings,numpy as np,soundfile as sf,torch;warnings.filterwarnings('ignore');torch.set_num_threads(2)
 from scipy import signal as S
 R=48000
@@ -24,7 +25,6 @@ def tones(x):
     m=(0,0)
     for i in range(0,max(1,len(x)-R//2),R//4):
         F,P=S.welch(x[i:i+R//2+R//4],R,nperseg=16384 if len(x)-i>16384 else len(x)-i);p=10*np.log10(P+1e-16);k=(F>60)&(F<4000);b=S.medfilt(p,41);d=(p-b)[k]
-        # steady = stands in two halves too
         if d.max()>m[0]:m=(float(d.max()),float(F[k][d.argmax()]))
     return m
 def main():

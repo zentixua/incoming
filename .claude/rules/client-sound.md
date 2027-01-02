@@ -80,7 +80,7 @@ sources (`sound/`, `client/sound/`). Every blast of any part or mod enters throu
   reported beyond `FarBlasts.near` does not start; inaudible fires stay out of the sum. Loops play while the sum holds
   an audible fire (`Quarters.plays`).
 - Obstruction rays (`FireRays`: at most 16 a tick, untraced first, one per sector, then oldest; a ray stops at the last
-  loaded chunk, `SoundFilters.reach`). A ray per fire per tick cost ~1.4 M block reads at 300 fires. The budget
+  loaded chunk, `SoundFilters.reach`). A ray per fire per tick cost ~1.4 M block reads a tick at 300 fires. The budget
   refines obstruction, not audibility: an untraced fire joins at once with its sector's openness
   (`FireRays.known`). Order: `CraterFire.hear`, rays, mix (`FireRays.tick`); refresh every `FireRays.lag` ticks, volume
   approaching by 0.05 a tick (`FireRaysTest`). The fire core has no Minecraft (`SoundFilters.Path`).

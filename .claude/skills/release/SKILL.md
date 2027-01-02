@@ -23,14 +23,14 @@ A release is a public step: only on Artem's explicit word (AGENTS.md, "How we wo
    If `main` has moved on from the commit checked in the game: a branch `claude/release-…` from that commit with only
    the notes, and the run on it.
 5. The open-skies-friends build takes the jar by itself (its `update` workflow runs every 3 hours; start it manually on
-   its `main` to run at once), checks it and releases it. While it holds pinned test jars of ours, a PR there first moves
-   `incoming.pw.toml` to the release file without the pin (its `jars/README.md`); players with auto-update get it on their next launch.
+   its `main` to run at once), checks it and releases it. For 4.0.0 a PR there first takes
+   our pinned test jars away: `incoming.pw.toml` goes to the release file without the pin (its `jars/README.md`). Players with auto-update get it on their next launch.
 6. A PR moves `mod_version` on `main` to the next `X.Y.Z-dev`.
 
 ## A fix for the released version
 While `main` holds an unfinished next version, a fix for players goes by PR into `claude/release-<X.Y>` (3.15.2:
 `claude/release-3.15`) with its version bump and notes; the `build` workflow runs on that branch with `release=true`. Stores
-and packs follow as in steps 4 and 5; step 6 and the README line do not apply.
+and packs follow as in steps 4 and 5, but the friends' pack is left alone while it holds the 4.0.0 test jars (a 3.15.x would be a step back); step 6 and the README line do not apply.
 
 ## Test builds and pins
 - A test build for players or a server is `X.Y.Z-rc.N` (the next N for every rebuild; the release preflight refuses

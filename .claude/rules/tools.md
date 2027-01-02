@@ -83,7 +83,7 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
   `SOUND-CREDITS.md` (`client-sound-assets.md`). `freesound.py login|fetch`: OAuth2 login kept outside the repository
   (`~/.config/incoming`); downloaded originals need no login. `audition_sounds.py`: offline near/far, small-speaker and
   overlap check, read-only (`docs/sound-audition.md`). `tools/sound_judge/judge.py`: does a passing wave read as one blow to a person, or as an engine, a tone, a swell
-  (networks taught by listeners, loudness standards; what it needs and liked recordings beside ours: `yardstick.md` there).
+  (networks taught by listeners, loudness standards; what it needs and liked recordings measured by it: `yardstick.md` there).
 - Generators (never edit their output by hand): `gen_textures.py` (fixed seed; each group has its own random
   generator, a new group goes at the end so existing files do not change), `gen_particles.py`, `gen_models.py`
   (`client-models.md`), `gen_ui.py` (sprites of the interface), `bake_fx/` (flipbooks of fire and smoke: `client-fx.md`; `eddies.py`: the eddies of a rising cloud), `gen_grid_assets.py`, `mod/scripts/gen_test_structures.py` (GameTest pad, range, runway),
