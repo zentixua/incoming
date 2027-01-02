@@ -1,6 +1,5 @@
 package ua.zentix.destruction.law;
 
-import front.OneFront;
 import ua.zentix.base.api.Shock;
 
 import java.util.*;

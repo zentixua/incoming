@@ -1,13 +1,10 @@
-package front;
+package ua.zentix.destruction.law;
 
 // from #1668, one line changed (laws-one) and the outer names
 
 import java.util.Arrays;
 
 import ua.zentix.base.api.Shock;
-import ua.zentix.destruction.law.EvenBreak;
-import ua.zentix.destruction.law.Cells;
-import ua.zentix.destruction.law.Stuff;
 
 /**
  * A trial, not the mod's code (docs/design/laws/trial-blast.md): one front for a charge of any size. It is worked shell by shell from the

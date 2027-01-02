@@ -91,6 +91,10 @@ public final class Blast {
     private final Long2DoubleOpenHashMap fast = new Long2DoubleOpenHashMap();
     private final Long2IntOpenHashMap index = new Long2IntOpenHashMap();
 
+    {
+        index.defaultReturnValue(-1);
+    }
+
     /**
      * @param ax ay az unit way into the face the charge lies on; all zero: it hangs in the air
      * @param crater enlarges the crater alone, 1 = the law
@@ -109,7 +113,6 @@ public final class Blast {
         fast.clear();
         index.clear();
         bent.clear();
-        index.defaultReturnValue(-1);
         contact.clear();
         working = 0;
         out = kg;

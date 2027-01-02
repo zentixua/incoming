@@ -512,6 +512,22 @@ public final class Burst {
 
     // ---- for tests ----
 
+    private static final Set<Integer> MADE = new HashSet<>();
+
+    /** Flat land of its own, far from every other test's. */
+    static BlockPos land(net.minecraft.gametest.framework.GameTestHelper test, int number) {
+        BlockPos at = new BlockPos(-60_000 + 320 * number, 0, 60_000);
+        if (!MADE.add(number)) return at;
+        Own.after(test, () -> MADE.remove(number));
+        var level = test.getLevel();
+        int cx = at.getX() >> 4, cz = at.getZ() >> 4;
+        Own.hold(test, cx - 7, cz - 7, cx + 9, cz + 9);
+        for (int x = -7; x <= 9; x++) for (int z = -7; z <= 9; z++) level.getChunk(cx + x, cz + z);
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-24, -3, -24), at.offset(40, -1, 34))) level.setBlock(p, Blocks.DIRT.defaultBlockState(), 2);
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-24, 0, -24), at.offset(40, 31, 34))) if (!level.getBlockState(p).isAir()) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+        return at;
+    }
+
     boolean over() {
         return over;
     }

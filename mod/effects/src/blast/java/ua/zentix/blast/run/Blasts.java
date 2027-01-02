@@ -56,6 +56,7 @@ import ua.zentix.base.api.Heat;
 import ua.zentix.base.api.Trace;
 import ua.zentix.base.api.WorkBudget;
 import ua.zentix.base.api.WorkClock;
+import ua.zentix.base.api.WorldRules;
 import ua.zentix.blast.BlastMod;
 import ua.zentix.blast.api.Detonation;
 import ua.zentix.blast.law.Blast;
@@ -67,6 +68,7 @@ import ua.zentix.blast.law.Worn;
 import ua.zentix.destruction.api.Destruction;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Opening;
+import ua.zentix.destruction.law.Ruin;
 import ua.zentix.destruction.law.Stuff;
 
 /**
@@ -127,7 +129,7 @@ public final class Blasts {
      * Fronts under way in a level, and the blocks they have taken that the world still shows: destruction takes them out some ticks later, and
      * a blast in between must not find the wall that has gone.
      */
-    private static final class Going {
+    static final class Going {
         /** Longest wait: a place that never empties was refused, by a player who built there or by a chunk that left. */
         static final int TICKS = 200;
         final List<Front> fronts = new ArrayList<>();
@@ -139,6 +141,7 @@ public final class Blasts {
         final List<Emptying> emptying = new ArrayList<>();
         final Long2LongOpenHashMap until = new Long2LongOpenHashMap();
         final Shown shown = new Shown();
+        final Bursts bursts;
         /** What blasts counted one after another read alike, until one of them or a new tick changes it: {@link #until}'s places, and the cracks far round a place. */
         private @Nullable LongOpenHashSet taken;
         private @Nullable Cells worn;
@@ -147,6 +150,10 @@ public final class Blasts {
         /** Lit TNT that has gone off in this tick. */
         private long tick;
         private int lit;
+
+        Going(Blasts blasts, ServerLevel level) {
+            bursts = new Bursts(blasts, level);
+        }
 
         void take(long p, long until) {
             this.until.put(p, until);
@@ -245,7 +252,7 @@ public final class Blasts {
 
     /** One more lit TNT goes off. How many have in this tick, with it. */
     int lit(ServerLevel level) {
-        Going g = going.computeIfAbsent(level, k -> new Going());
+        Going g = going(level);
         if (g.tick != level.getGameTime()) g.lit = 0;
         g.tick = level.getGameTime();
         return ++g.lit;
@@ -253,7 +260,11 @@ public final class Blasts {
 
     /** A charge of this tick: those of one tick are all counted over the world as it stands at its end, and only then break it. */
     void ask(ServerLevel level, Waiting w) {
-        going.computeIfAbsent(level, k -> new Going()).asked.add(w);
+        going(level).asked.add(w);
+    }
+
+    private Going going(ServerLevel level) {
+        return going.computeIfAbsent(level, k -> new Going(this, k));
     }
 
     private ArrayDeque<Runnable> queue(ServerLevel level) {
@@ -306,7 +317,10 @@ public final class Blasts {
 
         @Override
         public void after(MinecraftServer server, List<ServerLevel> levels) {
-            for (var e : going.entrySet()) e.getValue().shown.tick(e.getKey());
+            for (var e : going.entrySet()) {
+                e.getValue().shown.tick(e.getKey());
+                e.getValue().bursts.tick(e.getValue());
+            }
         }
     }
 
@@ -322,6 +336,11 @@ public final class Blasts {
         if (g != null) g.last.join();
     }
 
+    /** Whether the law of bursts still has to say what goes, and what it has said of late: for tests. */
+    public Bursts bursts(ServerLevel level) {
+        return going(level).bursts;
+    }
+
     /** Everything asked for and under way ends now, but its fire: a stopping server must not save half a blast. Destruction ends its falls after this. */
     public void finish() {
         long until = System.nanoTime() + LAST;
@@ -335,6 +354,11 @@ public final class Blasts {
             }
             for (ArrayDeque<Runnable> queue : List.copyOf(queues.values())) while (!queue.isEmpty()) queue.poll().run();
             for (Going g : going.values()) {
+                if (g.bursts.busy()) {
+                    g.bursts.tick(g);
+                    LockSupport.parkNanos(500_000);
+                    more = true;
+                }
                 for (Front f : g.fronts) f.finish();
                 g.fronts.clear();
                 more |= !g.beside.isEmpty() || !g.asked.isEmpty();
@@ -352,7 +376,7 @@ public final class Blasts {
     }
 
     private void run(ServerLevel level, Waiting w) {
-        Going g = going.computeIfAbsent(level, k -> new Going());
+        Going g = going(level);
         Vec3 at = w.at;
         BlockPos middle = BlockPos.containing(at);
         World world = world(level, g, middle);
@@ -378,6 +402,7 @@ public final class Blasts {
         }
         long t0 = System.nanoTime();
         Cells cells = Worn.of(world::stuff, cracks(level, at, Wave.reach(1.8 * w.kg) + 2));
+        Blast blast = Bursts.on ? new Blast() : this.blast;
         blast.run(cells, at.x, at.y, at.z, w.kg, 0, grounded(world::stuff, at) ? -1 : 0, 0, w.crater());
         law += System.nanoTime() - t0;
         done(level, w, at, w.kg, seen(world, world::stuff, at, w.kg), world, blast, g);
@@ -405,7 +430,9 @@ public final class Blasts {
 
     private void done(ServerLevel level, Waiting w, Vec3 at, double kg, Shown.Seen seen, BlockWindow window, Blast blast, Going g) {
         List<BlockPos> blocks = reaches(level, w, at, kg, seen, blast, g);
-        if (w.breaks) goes(level, w, blocks, window, blast, g);
+        if (!w.breaks) return;
+        if (Bursts.takes(blast, kg)) g.bursts.add(w, at, blast, window, () -> {});
+        else goes(level, w, blocks, window, blast, g);
     }
 
     /**
@@ -442,7 +469,7 @@ public final class Blasts {
             g.shown.add(w.cause, there, s, true);
             heat(level, there, s, w.cause);
         }
-        Far far = blast.told ? null : Far.of(at, blast, w.breaks);
+        Far far = blast.told ? null : Far.of(at, blast, w.breaks, w.breaks && Bursts.takes(blast, kg) ? Ruin.reach(blast.out) : 0);
         if (far != null) Destruction.sweep(level, far, w.cause);
         if (w.order != null && w.order.what.fuel() > 0)
             Consequences.of(w.cause).heat(level, new Heat.Fall(Heat.Fuel.LIQUID, w.order.what.fuel(), at, STREWN * Math.cbrt(w.order.what.fuel())), w.cause);
@@ -571,12 +598,17 @@ public final class Blasts {
             Blast blast = answer(c.laws, w);
             if (blast == null) breaks.add(() -> w.order.then.accept(Detonation.Answer.REFUSED));
             else {
-                long[] shared = w.breaks ? Arrays.stream(blast.place, 0, blast.size).filter(g.until::containsKey).toArray() : new long[0];
+                boolean other = w.breaks && Bursts.takes(blast, w.kg);
+                long[] shared = w.breaks && !other ? Arrays.stream(blast.place, 0, blast.size).filter(g.until::containsKey).toArray() : new long[0];
                 List<BlockPos> blocks = reaches(level, w, w.at, w.kg, c.seen, blast, g);
                 blast.free();
                 if (c.crafts != null) c.crafts.go(level, w);
-                for (BlockPos p : blocks) g.take(p.asLong(), level.getGameTime() + Going.TICKS);
-                breaks.add(() -> {
+                if (!other) for (BlockPos p : blocks) g.take(p.asLong(), level.getGameTime() + Going.TICKS);
+                if (other) breaks.add(() -> {
+                    w.order.then.accept(Detonation.Answer.WENT_OFF);
+                    g.bursts.add(w, w.at, blast, c.left, w.order.gone);
+                });
+                else breaks.add(() -> {
                     Front front = w.breaks ? goes(level, w, blocks, c.left, blast, g) : null;
                     w.order.then.accept(Detonation.Answer.WENT_OFF);
                     if (front == null && shared.length == 0) w.order.gone.run();
@@ -673,6 +705,23 @@ public final class Blasts {
         places.removeIf(p -> w.shut.contains(ChunkPos.asLong(p)));
         BlockWriter.of(level, w.cause).filter(places);
         w.author.spare(level, places);
+    }
+
+    /**
+     * Part of what the law of bursts has said ({@link Bursts}) goes: nothing else may fall for it, as that law has said what does.
+     *
+     * @param first the burst's first part: its fire and what goes whatever a law says come with it
+     * @param gone  told when the last of it has left the world
+     */
+    void goes(ServerLevel level, Waiting w, boolean first, BlockWindow window, Blast part, Runnable gone) {
+        Going g = going(level);
+        List<BlockPos> blocks = new ArrayList<>();
+        for (int i = 0; i < part.size; i++) if (!g.until.containsKey(part.place[i])) blocks.add(BlockPos.of(part.place[i]));
+        allowed(level, w, blocks);
+        WorldRules may = w.cause.may();
+        Cause cause = new Cause(w.cause.event(), w.cause.origin(), w.cause.player(), w.cause.by(), new WorldRules(may.breaks(), may.glass(), may.burns(), may.rubbleStays(), false));
+        Front front = goes(level, new Waiting(w.author, cause, w.at, w.kg, null, first ? w.weak : List.of(), true, first ? w.lights : List.of(), w.shut, w.order), blocks, window, part, g);
+        g.emptying.add(new Emptying(front, new long[0], gone));
     }
 
     private Front goes(ServerLevel level, Waiting w, List<BlockPos> list, BlockWindow window, Blast blast, Going g) {
