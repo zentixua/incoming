@@ -22,6 +22,8 @@ public final class Blown {
     /** When each block that the push took went, s after the burst; and the last of them. What falls falls then. */
     final double[] when;
     double lastWent;
+    /** Height of the land under the charge. */
+    int floor;
     final Stand.Push px, pz;
     /** What the front brings to each face: peak, how long, when. */
     final double[] peak, lasts, comes;
@@ -57,9 +59,11 @@ public final class Blown {
     /** As {@link #over}, but for the others: who is calm waits for them, for the air is one. */
     boolean calm;
     Blown(Cells world, Stand s, int[] charge, double kg, double fine) { this(world, s, charge, kg, fine, true); }
-    Blown(Cells world, Stand s, int[] charge, double kg, double fine, boolean through) { this(world, s, charge, kg, fine, through, null); }
+    Blown(Cells world, Stand s, int[] charge, double kg, double fine, boolean through) { this(world, s, charge, kg, fine, through, null, false); }
     /** All but the time: the front, the box of air, the faces. */
-    Blown(Cells world, Stand s, int[] charge, double kg, double fine, boolean through, With with) {
+    Blown(Cells world, Stand s, int[] charge, double kg, double fine, boolean through, With with) { this(world, s, charge, kg, fine, through, with, false); }
+    /** dry: without the gas, for the trial of what it adds (Sure). */
+    Blown(Cells world, Stand s, int[] charge, double kg, double fine, boolean through, With with, boolean dry) {
         this.with = with;
         this.fine = fine; this.s = s; this.world = world; c = charge; this.kg = kg;
         int n = s.n;
@@ -81,7 +85,7 @@ public final class Blown {
         // the ground of bare ground is the land under the charge, listed or not
         int low = 0;
         while (low < c[1] && t.at(c[0], low, c[2]).natural()) low++;
-        int lift = low;
+        int lift = floor = low;
         OneFront.Wave wave = OneFront.Wave.tnt(kg);
         // a charge set into a block has that block first: its gas is shut in there with it and presses until it goes; from then on the charge stands in the room the block has left
         int in = s.at(c[0], c[1], c[2]);
@@ -117,7 +121,8 @@ public final class Blown {
         // the front's curve has in it what the gas does in the open; the air gives only what the walls add to that: the same charge is worked twice on one grid, among the walls and on bare ground, and the second is taken off. So no rule
         // says what is "inside", and where nothing shuts the gas in the difference is nothing by itself. Past NEAR it is not worked, for so far off nothing of a house breaks, gas or no gas (Far)
         double far = Math.sqrt(sq(c[0], lo[0], hi[0]) + sq(c[2], lo[1], hi[2]) + sq(c[1], 0, hi[1])), cube = Math.cbrt(kg);
-        boolean roof = far <= NEAR * cube;
+        double[] room = dry || with != null ? null : room(lift);
+        boolean roof = !dry && far <= NEAR * cube && (room == null || room[1] > .5 || !holds(Math.min(1e4, SURE / room[0])));
         int edge = 3 + (int) Math.ceil(EDGE * cube);
         int[] box = {Math.min(lo[0], c[0] - 1) - edge, -1, Math.min(lo[1], c[2] - 1) - edge, Math.max(hi[0], c[0] + 1) + edge + 1, Math.max(hi[1], c[1] + 1) + edge + 1, Math.max(hi[2], c[2] + 1) + edge + 1};
         this.box = box;
@@ -144,6 +149,41 @@ public final class Blown {
         looks = list(node, list);
         if (through) on(Double.MAX_VALUE);
     }
+
+    /** Whether every wall holds so many times what the front brings to it, peak and push: then what gas and echoes add cannot take one either, and the air need not be worked. */
+    boolean holds(double times) {
+        if (times <= 0) return false;
+        for (int o = 0; o < peak.length; o++) if (peak[o] > 0 && Break.breaks(Break.press(t, s.x[o / 6], s.y[o / 6], s.z[o / 6], times * peak[o], times * peak[o] * lasts[o] / Math.E, o % 6 ^ 1))) return false;
+        return true;
+    }
+    /**
+     * How much of the room its gas would have on bare ground the charge sees round it, 0 to 1: what shuts it in presses it up by as much; and how much of it this building takes. What takes more than half of it has the gas in it: that blows out by its
+     * openings, and whoever wants to see it has to have it worked, though every wall stands. Lines to all the places on a cube's sides, so it is the same turned.
+     */
+    double[] room(int floor) {
+        int far = (int) Math.ceil(ROOM * Math.cbrt(kg));
+        double has = 0, open = 0, own = 0;
+        for (int a = -4; a <= 4; a++) for (int b = -4; b <= 4; b++) for (int d = -4; d <= 4; d++) {
+            if (Math.max(Math.abs(a), Math.max(Math.abs(b), Math.abs(d))) < 4) continue;
+            double l = Math.sqrt(a * a + b * b + d * d);
+            int free = 0, bare = 0, by = -1;
+            for (boolean on = true; bare < far; ) {
+                int x = (int) Math.rint((bare + 1) * a / l), y = c[1] + (int) Math.rint((bare + 1) * b / l), z = (int) Math.rint((bare + 1) * d / l);
+                if (y < floor) break;
+                bare++;
+                if (on && solid(c[0] + x, y, c[2] + z)) { on = false; by = s.at(c[0] + x, y, c[2] + z); }
+                if (on) free = bare;
+            }
+            // a line stands for the less of the sky the nearer it is to a corner of the cube
+            double of = 1 / (l * l * l);
+            has += of * free * free * free;
+            open += of * bare * bare * bare;
+            if (by >= 0 && !s.ground[by]) own += of * (bare * bare * bare - free * free * free);
+        }
+        return new double[]{has / open, own / open};
+    }
+    /** m / kg^(1/3): twice as far as the gas of a charge goes on bare ground until it presses no more than the air does (15 MJ/kg at 1 atm: 59 m³ a kg, a half ball of 3). */
+    private static final double ROOM = 6;
 
     /** The worked air, and if the charge is too far off for it the land it would have been. */
     private final int[] box;
@@ -283,7 +323,7 @@ public final class Blown {
         /** For who answers otherwise. */
         Bare() { wide = high = 0; rest = null; }
         static Bare of(double kg, int y, double fine) {
-            String k = kg + " " + y + " " + fine;
+            String k = kg + " " + y + " " + fine + " " + REACH;
             FutureTask<Bare> mine = new FutureTask<>(() -> new Bare(kg, y, fine, false)), b;
             synchronized (KEPT) { b = KEPT.get(k); if (b == null) KEPT.put(k, mine); }
             // who asks first works it, the others wait for it: twenty houses with one weight of charge need it once
@@ -293,7 +333,7 @@ public final class Blown {
         }
         Bare(double kg, int y, double fine, boolean full) {
             double cube = Math.cbrt(kg);
-            wide = (int) Math.ceil(5 * cube) + 1; high = y + wide;
+            wide = (int) Math.ceil(REACH * cube) + 1; high = y + wide;
             rest = new float[(wide + 1) * (wide + 2) / 2 * (high + 1)];
             OneFront.Wave w = OneFront.Wave.tnt(kg);
             till = arrives(w, wide) + Math.E * w.impulse(wide) / w.peak(wide);
@@ -326,6 +366,9 @@ public final class Blown {
         }
         /** The next step of it, for a thread that has nothing better to do; false: there is none. */
         boolean ahead() { return has(worked.n, -1); }
+        /** All of it at once, for a clock. */
+        Bare whole() { has(Integer.MAX_VALUE, 0); return this; }
+        String says() { whole(); return worked.n + " steps of play, a ball of " + wide + " blocks, " + worked.n * (long) rest.length * 4 / 1000000 + " MB kept"; }
         String apart(Bare o) { has(Integer.MAX_VALUE, 0); o.has(Integer.MAX_VALUE, 0); float m = 0; for (int i = 0; i < worked.n; i++) for (int j = 0; j < worked.at[i].length; j++) m = Math.max(m, Math.abs(worked.at[i][j] - o.worked.at[i][j])); return worked.n + " and " + o.worked.n + " steps, " + m + " Pa apart"; }
         int at(int x, int y, int z) { int a = Math.max(Math.abs(x), Math.abs(z)), c = Math.min(Math.abs(x), Math.abs(z)); return y < 0 || y > high || a > wide ? -1 : y * (wide + 1) * (wide + 2) / 2 + a * (a + 1) / 2 + c; }
         /** How far along the way from the charge to there the worked ball ends, of the whole. */
@@ -390,6 +433,11 @@ public final class Blown {
     /** In units of a charge's own size, m / kg^(1/3): past this from all that is asked the gas is not worked. At 4 a fence post that came nearer than the house turned it on for the house too. */
     static final boolean RIM = !Boolean.getBoolean("still");
     static double EDGE = Double.parseDouble(System.getProperty("edge", "1"));
+    /** How large a ball of bare ground is worked, in the same units; past it its gas goes on as a ball does ({@link Bare#within}). At 3, 4 and 5 the same ruins, at 2 no longer (Balls); its price goes with the cube. */
+    static double REACH = Double.parseDouble(System.getProperty("reach", "3"));
+    /** So many times what the front brings a house holds in every wall when its gas is left out. In 855 runs the gas changed the answer of none that held more than 2.3 times (Sure); a house with panes seldom holds that much, and there it is worked. */
+    /** So many times what the front brings a house holds in every wall when its gas is left out, and as many times more as the charge is shut in ({@link #room}). Of a thousand houses whose answer the gas changed none held more than 3.2 times (Sure). */
+    static double SURE = Double.parseDouble(System.getProperty("sure", "5"));
     static final double NEAR = Double.parseDouble(System.getProperty("near", "16"));
     private static double sq(int v, int lo, int hi) { double d = Math.max(0, Math.max(lo - v, v - hi)); return d * d; }
     private static double whole(double v, double of) { return Math.rint(v * of) / of; }

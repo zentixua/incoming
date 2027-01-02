@@ -41,7 +41,7 @@ final class Stand {
     final int n;
     final int[] x, y, z;
     final Stuff[] stuff;
-    private final Cells cells;
+    private Cells cells;
     private final int x0, y0, z0, w, h, d;
     private final int[] grid;
     private final int dx = 1, dz, dy;
@@ -106,15 +106,7 @@ final class Stand {
             loose[i] = s.form() == Stuff.Form.LOOSE;
             crown[i] = s.form() == Stuff.Form.CROWN;
             slight[i] = s.form() != Stuff.Form.PLATE && s.form() != Stuff.Form.FIRM;
-            kg[i] = (int) Math.max(1, Math.round(s.mass()));
-            // a fence or a torch is as much wood as it weighs (600 kg/m³), not a metre of it
-            cm[i] = (int) Math.max(1, Math.round(loose[i] ? s.mass() / 6 : s.thickness() * 100));
-            // what bends before it is lost is pulled as well as pressed; brick and stone hold together by what lies on them (est.: a tenth)
-            pull[i] = (int) Math.round(s.bend() / 1000 * (s.turn() > 0 ? 1 : BRITTLE));
-            // est.: brick 5 MPa, the others by the support law's own table
-            crush[i] = (int) Math.round(5000 * s.hold().crush() / 30);
-            // what never breaks has no bending strength in the table: it holds together all the same
-            if (pull[i] == 0) pull[i] = Math.max(1, crush[i] / 10);
+            numbers(i, s);
             based[i] = grid[cell[i] - dy] < 0 && cells.at(x[i], y[i] - 1, z[i]).solid();
             Stuff below = cells.at(x[i], y[i] - 1, z[i]);
             rests[i] = (based[i] || below.natural()) && !below.name().equals(s.name());
@@ -157,6 +149,36 @@ final class Stand {
         bore = loads();
         foot(true, null, null, 0, false);
     }
+
+    /** What a block weighs and bears by its stuff. */
+    private void numbers(int i, Stuff s) {
+        kg[i] = (int) Math.max(1, Math.round(s.mass()));
+        // a fence or a torch is as much wood as it weighs (600 kg/m³), not a metre of it
+        cm[i] = (int) Math.max(1, Math.round(loose[i] ? s.mass() / 6 : s.thickness() * 100));
+        // what bends before it is lost is pulled as well as pressed; brick and stone hold together by what lies on them (est.: a tenth)
+        pull[i] = (int) Math.round(s.bend() / 1000 * (s.turn() > 0 ? 1 : BRITTLE));
+        // est.: brick 5 MPa, the others by the support law's own table; what has no strength there bears a trace, for what stands as found must have something that can be proven
+        crush[i] = (int) Math.max(1, Math.round(5000 * s.hold().crush() / 30));
+        // what never breaks has no bending strength in the table: it holds together all the same
+        if (pull[i] == 0) pull[i] = Math.max(1, crush[i] / 10);
+    }
+
+    /**
+     * What stands has other numbers now: its wood has rotted, its iron is cold, its roof is wet. {@code now} says for each block that still stands what it is made of, the same kind of block with other strength or weight. How it was found stays as it was noted, so what
+     * bore well before and bears little now is seen to; {@link #settle} then says what comes down.
+     */
+    void becomes(Cells now) {
+        if (proven == null && !judged) proven = new float[][]{usual(0), usual(1), null, null, usual(4), usual(5)};
+        cells = now;
+        for (int i = 0; i < n; i++) if (here[i]) {
+            Stuff s = now.at(x[i], y[i], z[i]);
+            if (s.form() != stuff[i].form()) throw new IllegalArgumentException("another kind of block at " + x[i] + " " + y[i] + " " + z[i] + ": " + s.name() + " for " + stuff[i].name());
+            numbers(i, stuff[i] = s);
+        }
+        costs();
+    }
+    /** How each foot bore the usual wind as it was found, by way. */
+    private float[][] proven;
 
     private static final int[] SX = {1, -1, 0, 0}, SZ = {0, 0, 1, -1};
     private static final int[] EX = {1, 1, -1, -1, 1, 1, -1, -1, 0, 0, 0, 0}, EY = {0, 0, 0, 0, 1, -1, 1, -1, 1, 1, -1, -1}, EZ = {1, -1, 1, -1, 0, 0, 0, 0, 1, -1, 1, -1};
@@ -807,7 +829,7 @@ final class Stand {
                 if (p >= 0 && !slight[p] && stands(p)) continue;
                 int r = find(i);
                 // added up in whole newtons, in any order
-                rack[r] += Math.rint(bears(i, o, runs, (double) m[r] * G / a[r] * cm[i], push.alongX));
+                rack[r] += Math.rint(bears(i, o, runs, (double) m[r] * G / a[r], push.alongX));
             }
             for (int q = from; q < to; q++) {
                 int i = order[q];
@@ -976,7 +998,7 @@ final class Stand {
     /**
      * What a run of blocks along the push bears of it at this height, N: bent between the floors, held down by what lies on it, or shorn; and a slant in it from floor to floor bears by its length.
      *
-     * @param each weight on one block of it, N
+     * @param each weight on a centimetre of its thickness, N
      */
     private double bears(int i, int o, int[][] runs, double each, boolean alongX) {
         int l = 0;
@@ -991,7 +1013,7 @@ final class Stand {
         }
         for (int c = cell[i], k = 0; k < l; k++, c += o) high = Math.max(high, clear(c, o, l, runs[0]));
         double thick = t / l / 100, pulls = bend / t * 1000, presses = crushes / t * 1000, deep = l == 1 ? thick : l;
-        double moment = pulls * (l == 1 ? thick * thick / 6 : thick * l * l / 6.) + each * l * deep / 2;
+        double moment = pulls * (l == 1 ? thick * thick / 6 : thick * l * l / 6.) + each * t * deep / 2;
         // where a slant meets its post the block of it there hangs on the post: all that is joined in this row counts
         boolean slants = braced(cell[i], o, runs[0]);
         return Math.max(Math.min(2 * moment / high, .1 * presses * thick * l), slants ? .7 * thick * presses : 0);
@@ -1110,6 +1132,7 @@ final class Stand {
 
     private float[] usual(int way) {
         if (judged) return new float[n];
+        if (proven != null) return proven[way].clone();
         boolean[] now = here;
         here = new boolean[n];
         Arrays.fill(here, true);
