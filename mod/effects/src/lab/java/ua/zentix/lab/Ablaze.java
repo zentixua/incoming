@@ -16,8 +16,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.StructureTags;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.neoforged.bus.api.EventPriority;
@@ -64,14 +62,7 @@ public final class Ablaze {
     private void tower(ServerLevel l) {
         BlockPos o = new BlockPos(1600, l.getMinBuildHeight() + 4, 1600);
         for (int x = -4; x <= WIDE / 16 + 4; x++) for (int z = -4; z <= WIDE / 16 + 4; z++) l.setChunkForced((o.getX() >> 4) + x, (o.getZ() >> 4) + z, true);
-        int keep = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
-        for (int s = 0; s < STOREYS; s++) for (int x = 0; x < WIDE; x++) for (int z = 0; z < WIDE; z++) {
-            boolean side = x == 0 || z == 0 || x == WIDE - 1 || z == WIDE - 1, post = x % 6 == 0 && z % 6 == 0, wall = x % 6 == 0 && z % 6 != 3 || z % 6 == 0 && x % 6 != 3;
-            BlockState stands = post ? Blocks.OAK_LOG.defaultBlockState() : side ? (x + z) % 6 > 1 ? Blocks.GLASS.defaultBlockState() : Blocks.BRICKS.defaultBlockState() : Blocks.OAK_PLANKS.defaultBlockState();
-            if (side || wall) for (int k = 0; k < 3; k++) l.setBlock(o.offset(x, 4 * s + k, z), stands, keep);
-            else if ((x * 31 + z * 17 + s * 7) % 100 < 9) l.setBlock(o.offset(x, 4 * s, z), Blocks.BOOKSHELF.defaultBlockState(), keep);
-            l.setBlock(o.offset(x, 4 * s + 3, z), (post ? Blocks.OAK_LOG : side ? Blocks.BRICKS : Blocks.SPRUCE_PLANKS).defaultBlockState(), keep);
-        }
+        House.timber(l, o, WIDE, STOREYS);
         for (int x = 3; x < WIDE; x += 6) for (int z = 3; z < WIDE; z += 6) lit.add(o.offset(x, 11, z));
         System.out.println("ABLAZE a tower of " + STOREYS + " storeys at " + o.toShortString());
     }

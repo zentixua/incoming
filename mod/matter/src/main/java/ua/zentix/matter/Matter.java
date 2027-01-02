@@ -136,6 +136,8 @@ public final class Matter {
         private @Nullable BooleanSupplier stands;
         /** The clock at its first step, and how late that came, s, at most 1; 0 where a past ran unseen. */
         private double begun, lag;
+        /** It goes on with others like it ({@link #piece}). */
+        private boolean breath;
         /** Gas shut in by the walls round it, m³. */
         private double pent;
         /** Walls round it and the air's clock when they were counted, s. */
@@ -171,7 +173,7 @@ public final class Matter {
         /**
          * A piece of what goes on for long and is told of piece by piece, each as the one before ends, as a fire's smoke: {@link #steady}, and it begins {@link #AHEAD} later than it is told of. By the air's clock, not one of its own.
          */
-        public Event piece() { born += AHEAD; return steady(); }
+        public Event piece() { born += AHEAD; breath = true; return steady(); }
 
         /** Its matter is born over a stretch of land: the walls round its middle do not hold it. */
         public Event wide() { wide = true; return this; }
@@ -814,6 +816,15 @@ public final class Matter {
     /** Height its wave comes from where it has a roof over it ({@link Waves.Wave#from}): the land over a cave gives no dust to a blast in it. */
     private double from(Event s, double age, double t) { return covered(s, age, t) != null ? blocks.above(s.at.x - originX, s.at.y, s.at.z - originZ) : Double.NaN; }
 
+    /** What the gas of the step at hand takes of the openings. */
+    private final Vents vents = new Vents();
+
+    /** How an event stands among its walls: in the open they are looked for near by, for great bursts are seen over hills; under a roof as far as all it will give reaches, from its first step on. */
+    private Release.Room lies(Event s, double age, double t) {
+        boolean under = covered(s, age, t) != null;
+        return new Release.Room(under ? Math.max(s.walls, MatterBlocks.INSIDE) : s.walls, under ? Release.far(s.source.released(0, s.source.end()).gas()) : MatterBlocks.HALL, s.breath, s.aside, s.steady ? Float.POSITIVE_INFINITY : (float) age);
+    }
+
     final Rooms rooms = new Rooms();
 
     /** Looks for the room an event gives its matter in ({@link Rooms}); where no chunk is held yet there is nothing to look at. */
@@ -1246,7 +1257,7 @@ public final class Matter {
             engine.vast = events.stream().anyMatch(s -> s.vast && s.age(t, now) + STEP > 0); whole(t, now, step); engine.thin = thin(events, t, now); skin(t, now); hot(t, now); engine.law.windX = (float) w.x(); engine.law.windZ = (float) w.z(); engine.law.stirred = (float) w.stirred();
             // of very many the engine may have no place for all: who had to wait goes first, and gives at once what it owes
             List<Event> all = events; if (waiting || events.stream().anyMatch(Event::leads)) { all = new ArrayList<>(events); all.sort(java.util.Comparator.comparingDouble(s -> turn(s.leads(), s.given, s.due, s.age(t, now)))); }
-            int places = engine.places(), fresh = 0; waiting = false; long first = 0;
+            vents.clear(); int places = engine.places(), fresh = 0; waiting = false; long first = 0;
             for (Event s : all) {
                 double age = s.age(t, now), until = age + step;
                 if (until <= 0) continue;
@@ -1277,7 +1288,7 @@ public final class Matter {
                 double room = !s.sudden || s.wide || of.isEmpty() ? 1 : Release.room(blocks, x, s.at.y, z, s.source.released(0, until));
                 if (room < 1) { if (age < Release.OPENS) continue; double held = Release.room(blocks, x, s.at.y, z, s.source.released(0, s.source.end())); of.replaceAll(r -> r.times(held)); }
                 if (!fits(in.size(), of.size(), places)) { waiting = true; continue; }
-                if (!s.wide) { MatterCalls.mark("events"); if (!of.isEmpty() || s.pent > Release.NONE) s.pent = Release.indoors(of, blocks, covered(s, age, t) == null ? s.walls : Math.max(s.walls, MatterBlocks.INSIDE), x, s.at.y, z, s.pent, step, s.aside, s.steady ? Float.POSITIVE_INFINITY : (float) age); MatterCalls.mark("indoors"); }
+                if (!s.wide) { MatterCalls.mark("events"); if (!of.isEmpty() || s.pent > Release.NONE) s.pent = Release.indoors(of, blocks, lies(s, age, t), x, s.at.y, z, s.pent, step, vents); MatterCalls.mark("indoors"); }
                 if (!of.isEmpty() || s.wave != null) engine.gave(s.fades);
                 in.addAll(of);
                 s.given = until;
