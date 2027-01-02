@@ -1,0 +1,7 @@
+the same event: blocks given in another order, the building turned and mirrored, moved by whole blocks; how many fall, and in how many cases the same blocks do
+  tower, half of its foot    A: fell 989; order: same in 3 of 3; turned: 989 989 989 989 989 989 989 (same in 7 of 7); moved: 989 989 989 (same in 3 of 3)
+  tower, half of its foot    B: fell 998; order: same in 3 of 3; turned: 998 998 998 998 998 998 998 (same in 7 of 7); moved: 998 998 998 (same in 3 of 3)
+  tower, half of its foot    B (0.15 of the strength): fell 998; order: same in 3 of 3; turned: 998 998 998 998 998 998 998 (same in 7 of 7); moved: 998 998 998 (same in 3 of 3)
+  tower, half of its foot    C: fell 1007; order: same in 3 of 3; turned: 1007 1007 1007 1007 1007 1007 1007 (same in 7 of 7); moved: 1007 1007 1007 (same in 3 of 3)
+  tower, half of its foot    C (0.15 of the strength): fell 1007; order: same in 3 of 3; turned: 1007 1007 1007 1007 1007 1007 1007 (same in 7 of 7); moved: 1007 1007 1007 (same in 3 of 3)
+(order: 4 s)

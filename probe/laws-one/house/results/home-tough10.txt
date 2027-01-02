@@ -1,0 +1,6 @@
+wood, strength .2, charge at [4, 1, 5], of 854, far half 374: 1 kg: 69 (far half 0), 2 kg: 408 (far half 0), 4 kg: 846 (far half 374), 8 kg: 854 (far half 374), 19 kg: 848 (far half 368)
+brick, strength .2, charge at [4, 1, 5], of 854, far half 374: 1 kg: 6 (far half 0), 2 kg: 7 (far half 0), 4 kg: 151 (far half 0), 8 kg: 294 (far half 0), 19 kg: 843 (far half 370)
+masonry, strength .2, charge at [4, 1, 5], of 854, far half 374: 1 kg: 69 (far half 0), 2 kg: 70 (far half 0), 4 kg: 164 (far half 0), 8 kg: 426 (far half 149), 19 kg: 674 (far half 202)
+wood, strength .2, charge at [-2, 1, 5], of 854, far half 374: 1 kg: 18 (far half 0), 19 kg: 88 (far half 0)
+brick, strength .2, charge at [-2, 1, 5], of 854, far half 374: 1 kg: 0 (far half 0), 19 kg: 23 (far half 0)
+masonry, strength .2, charge at [-2, 1, 5], of 854, far half 374: 1 kg: 0 (far half 0), 19 kg: 70 (far half 0)

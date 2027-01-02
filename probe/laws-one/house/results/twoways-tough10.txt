@@ -1,0 +1,11 @@
+wooden house, 1.0 kg, strength 0.2: the quick rule takes 6, the joints 69 of 854; of the quick rule's 6 the joints take too
+wooden house, 2.0 kg, strength 0.2: the quick rule takes 11, the joints 408 of 854; of the quick rule's 11 the joints take too
+wooden house, 4.0 kg, strength 0.2: the quick rule takes 32, the joints 846 of 854; of the quick rule's 32 the joints take too
+wooden house, 8.0 kg, strength 0.2: the quick rule takes 68, the joints 854 of 854; of the quick rule's 68 the joints take too
+brick house, 2.0 kg, strength 0.2: the quick rule takes 6, the joints 7 of 854; of the quick rule's 6 the joints take too
+brick house, 8.0 kg, strength 0.2: the quick rule takes 6, the joints 294 of 854; of the quick rule's 6 the joints take too
+brick house, 19.0 kg, strength 0.2: the quick rule takes 11, the joints 843 of 854; of the quick rule's 11 the joints take too
+cottage, on its floor, 0.5 kg, strength 0.2: the quick rule takes 16, the joints 93 of 295; of the quick rule's 15 the joints take too
+cottage, on its floor, 1.0 kg, strength 0.2: the quick rule takes 59, the joints 247 of 295; of the quick rule's 59 the joints take too
+cottage, on its floor, 2.0 kg, strength 0.2: the quick rule takes 87, the joints 284 of 295; of the quick rule's 87 the joints take too
+cottage, on its floor, 4.0 kg, strength 0.2: the quick rule takes 129, the joints 265 of 295; of the quick rule's 129 the joints take too

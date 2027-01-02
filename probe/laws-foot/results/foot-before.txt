@@ -1,0 +1,3 @@
+more walls gone: 12000 steps, 102 leave a block the smaller took, 20 a tenth of the house
+more push: 13500 steps, 0, 0
+turned and mirrored: 10500, 0 differ; something fell in 1004 of 1500

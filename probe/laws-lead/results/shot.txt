@@ -1,0 +1,18 @@
+a shot: 1.5 g of gas in 1 ms
+   in the same room, 6 m                     136 dB, middle of its power at   905 Hz, begins after  17.5 ms
+   behind a brick wall, door shut             71 dB, middle of its power at   467 Hz, begins after  17.5 ms
+   behind boards                              95 dB, middle of its power at   470 Hz, begins after  17.5 ms
+   brick wall, the door open, round by it    127 dB, middle of its power at   905 Hz, begins after  17.5 ms
+   in the street, 500 m                       97 dB, middle of its power at   905 Hz, begins after 1457.7 ms
+with a silencer: the same gas let out in 5 ms (how long is the mod's number)
+   in the same room, 6 m                     108 dB, middle of its power at   181 Hz, begins after  17.5 ms
+   behind a brick wall, door shut             57 dB, middle of its power at    94 Hz, begins after  17.5 ms
+   behind boards                              80 dB, middle of its power at    97 Hz, begins after  17.5 ms
+   brick wall, the door open, round by it     99 dB, middle of its power at   180 Hz, begins after  17.5 ms
+   in the street, 500 m                       70 dB, middle of its power at   181 Hz, begins after 1457.7 ms
+with a silencer: the same gas let out in 20 ms (how long is the mod's number)
+   in the same room, 6 m                      84 dB, middle of its power at    45 Hz, begins after  17.5 ms
+   behind a brick wall, door shut             45 dB, middle of its power at    24 Hz, begins after  17.5 ms
+   behind boards                              68 dB, middle of its power at    27 Hz, begins after  17.5 ms
+   brick wall, the door open, round by it     76 dB, middle of its power at    45 Hz, begins after  17.5 ms
+   in the street, 500 m                       45 dB, middle of its power at    45 Hz, begins after 1457.7 ms

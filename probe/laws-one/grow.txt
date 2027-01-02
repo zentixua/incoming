@@ -1,0 +1,5 @@
+BREAKS a record the mod makes gets a field: NoSuchMethodError
+BREAKS an enum gets a value, the mod switches over it: MatchException
+BREAKS a sealed type gets a case, the mod switches over it: MatchException
+BREAKS an interface the mod implements gets a method: AbstractMethodError
+lives  an interface only the engine implements gets a method

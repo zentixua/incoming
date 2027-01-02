@@ -1,0 +1,23 @@
+at 1.0 of the strength
+02 cabin without its front: back wall                        0.0 %  at most   0 %  yes
+04 hall, 1 kg: a corner, 3 x 3                               0.0 %  at most   0 %  yes
+05-07 house of boards, 1 kg: the half without the charge     2.1 %  at most   5 %  yes
+05-07 house of boards, 3 kg: the half without the charge     8.2 %  at most 100 %  yes
+05-07 house of boards, 8 kg: the half without the charge    19.4 %  at most 100 %  yes
+05-07 house of boards, 19 kg: the half without the charge   52.1 %  at most 100 %  yes
+05-07 house of brick, 1 kg: the half without the charge      0.0 %  at most   5 %  yes
+05-07 house of brick, 3 kg: the half without the charge      2.1 %  at most 100 %  yes
+05-07 house of brick, 8 kg: the half without the charge      2.1 %  at most 100 %  yes
+05-07 house of brick, 19 kg: the half without the charge     9.0 %  at most 100 %  yes
+05-07 house of masonry, 1 kg: the half without the charge    0.0 %  at most   5 %  yes
+05-07 house of masonry, 3 kg: the half without the charge    2.1 %  at most 100 %  yes
+05-07 house of masonry, 8 kg: the half without the charge    2.1 %  at most 100 %  yes
+05-07 house of masonry, 19 kg: the half without the charge   8.2 %  at most 100 %  yes
+10 five storeys without a corner's posts: opposite corner    0.0 %  at most   0 %  yes
+14 bridge without a pier: spans beyond the next              0.0 %  at most   0 %  yes
+21 cottage without its front half: back wall                 0.0 %  at most   0 %  yes
+23 flats without a corner: the far end                       0.0 %  at most   0 %  yes
+856 blocks: 26 MB for a solve of the whole
+1037 blocks: 32 MB for a solve of the whole
+1520 blocks: 31 MB for a solve of the whole
+8532 blocks: 732 MB for a solve of the whole

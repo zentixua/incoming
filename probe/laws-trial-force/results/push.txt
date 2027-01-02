@@ -1,0 +1,6 @@
+one push of the same size on the same blocks from four sides: kN/m2 on the face at which the first block falls (B, C), pressed so (A)
+  free wall 13x6, brick              B: from the front 5.2 from behind 5.2 along 38.7 down 888.9 | C: from the front 5.2 from behind 5.2 along 64.8 down 888.9 | A: 11.4 whatever the side
+  the same with buttresses behind    B: from the front 28.8 from behind 18.7 along 46.2 down 727.2 | C: from the front 35.7 from behind 22.4 along 84.1 down 708.5 | A: 15.9 whatever the side
+  front of a brick hut               B: from the front 85.6 from behind 105.6 along 125.6 down 1150.7 | C: from the front 212.9 from behind 220.5 along 202.0 down 1003.7 | A: 22.5 whatever the side
+  front of the wooden hut            B: from the front 42.0 from behind 36.9 along 80.5 down 313.1 | C: from the front 191.9 from behind 178.5 along 141.5 down 664.5 | A: 8.9 whatever the side
+(push: 6 s)

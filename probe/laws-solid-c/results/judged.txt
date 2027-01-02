@@ -1,0 +1,14 @@
+what stands has stood in 20 m/s
+  log mast 20 high, 1 2 3 4 6 thick:  31.4 31.4 31.4 34.6 54.6 m/s
+  two thick on a footing of stone 1 and 2 wider: 40.6, 69.3 m/s
+  frame of three storeys: bare 0.40 g and 49 m/s, with braces 0.47 g and 57 m/s
+  a log deck over 8: 0 of 60 cannot stand
+  a log deck over 20: 0 of 96 cannot stand
+  a log deck over 32: 0 of 132 cannot stand
+nothing as found is proof
+  log mast 20 high, 1 2 3 4 6 thick:  4.9 15.4 25.2 34.6 54.6 m/s
+  two thick on a footing of stone 1 and 2 wider: 40.6, 69.3 m/s
+  frame of three storeys: bare 0.40 g and 49 m/s, with braces 0.47 g and 57 m/s
+  a log deck over 8: 0 of 60 cannot stand
+  a log deck over 20: 96 of 96 cannot stand
+  a log deck over 32: 132 of 132 cannot stand

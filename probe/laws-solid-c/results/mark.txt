@@ -1,0 +1,32 @@
+blast wood at 6 1 5          K   647  T 0.82  step back  67 of  840  greatest gap 0.58  old mark, +-1 % of charge: 9 % of the lost
+blast wood at 7 1 2          K   649  T 0.42  step back  69 of  842  greatest gap 0.59  old mark, +-1 % of charge: 14 % of the lost
+blast wood at 13 6 5         K   533  T 2.11  step back   0 of    1  greatest gap 0.25  old mark, +-1 % of charge: 48 % of the lost
+blast wood at -4 1 4         K    37 not live  T 0.00  step back   0 of    1  greatest gap 0.11  old mark, +-1 % of charge: 50 % of the lost
+strength wood                K     0 not live  T 0.00  step back   0 of    1  greatest gap 0.00  old mark, +-1 % of charge: 0 % of the lost
+shaking wood                 K     0 not live  T 0.00  step back   0 of    1  greatest gap 0.00  old mark, +-1 % of charge: 0 % of the lost
+mined on wood                K   670  T 0.00  step back   0 of    1  greatest gap 0.14  old mark, +-1 % of charge: 0 % of the lost
+blast brick at 5 1 4         K   828  T 0.00  step back   0 of    1  greatest gap 0.70  old mark, +-1 % of charge: 4 % of the lost
+blast brick at 7 1 8         K   835  T 0.37  step back   0 of    1  greatest gap 0.68  old mark, +-1 % of charge: 20 % of the lost
+blast brick at 11 6 6        K   698  T 0.00  step back   0 of    1  greatest gap 0.28  old mark, +-1 % of charge: 2 % of the lost
+blast brick at -4 1 4        K    11 not live  T 0.00  step back   0 of    1  greatest gap 0.00  old mark, +-1 % of charge: 33 % of the lost
+strength brick               K     0 not live  T 0.00  step back   0 of    1  greatest gap 0.00  old mark, +-1 % of charge: 0 % of the lost
+shaking brick                K     0 not live  T 0.00  step back   0 of    1  greatest gap 0.00  old mark, +-1 % of charge: 0 % of the lost
+mined on brick               K   839  T 0.00  step back   0 of    1  greatest gap 0.86  old mark, +-1 % of charge: 0 % of the lost
+blast tower at 2 1 4         K   896  T 0.00  step back   0 of    1  greatest gap 0.98  old mark, +-1 % of charge: 0 % of the lost
+blast tower at 1 1 3         K   896  T 0.00  step back   0 of    1  greatest gap 0.98  old mark, +-1 % of charge: 0 % of the lost
+blast tower at 3 16 2        K   543  T 0.00  step back   0 of    1  greatest gap 0.96  old mark, +-1 % of charge: 0 % of the lost
+blast tower at -3 1 4        K     7 not live  T 0.00  step back   0 of    1  greatest gap 0.00  old mark, +-1 % of charge: 0 % of the lost
+strength tower               K  1004  T 0.00  step back   0 of    1  greatest gap 0.96  old mark, +-1 % of charge: 0 % of the lost
+shaking tower                K  1037  T 0.00  step back   0 of    1  greatest gap 1.00  old mark, +-1 % of charge: 0 % of the lost
+mined on tower               K  1031  T 0.00  step back   0 of    1  greatest gap 0.98  old mark, +-1 % of charge: 0 % of the lost
+blast flats at 3 1 3         K   201 not live  T 2.71  step back   0 of    1  greatest gap 0.32  old mark, +-1 % of charge: 42 % of the lost
+blast flats at 10 1 1        K    97 not live  T 0.00  step back   0 of    1  greatest gap 0.31  old mark, +-1 % of charge: 8 % of the lost
+blast flats at 15 17 2       K   136 not live  T 0.00  step back   0 of    1  greatest gap 0.14  old mark, +-1 % of charge: 11 % of the lost
+blast flats at 20 1 -3       K    40 not live  T 0.00  step back   0 of    1  greatest gap 0.00  old mark, +-1 % of charge: 13 % of the lost
+strength flats               K     0 not live  T 0.00  step back   0 of    1  greatest gap 0.00  old mark, +-1 % of charge: 0 % of the lost
+shaking flats                K  8532  T 0.00  step back   0 of    1  greatest gap 0.98  old mark, +-1 % of charge: 0 % of the lost
+mined on flats               K  8493  T 0.00  step back   0 of    1  greatest gap 0.99  old mark, +-1 % of charge: 0 % of the lost
+blast: live 9, T 0.41 in the mean
+strength: live 1, T 0.00 in the mean
+shaking: live 2, T 0.00 in the mean
+steps back over max(20, 10 %): 0 rows, over max(20, 25 %): 0; median greatest gap of the live blasts 0.68

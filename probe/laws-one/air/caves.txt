@@ -1,0 +1,10 @@
+cave 1, 1141 m3, 100 kg:  0.1 s: judge  239, ours   59.. 153 kPa  0.3 s: judge  -12, ours    8..  19 kPa  gas out at 3 s: judge  75, ours  71.. 81 %
+cave 2, 2161 m3, 19 kg:  0.1 s: judge   50, ours   30..  38 kPa  0.3 s: judge    7, ours  -19.. -12 kPa  gas out at 3 s: judge  23, ours  18.. 22 %
+cave 3, 1310 m3, 100 kg:  0.1 s: judge  408, ours  285.. 341 kPa  0.3 s: judge  194, ours   41.. 110 kPa  gas out at 3 s: judge  77, ours  69.. 71 %
+cave 4, 1462 m3, 19 kg:  0.1 s: judge   69, ours   38..  51 kPa  0.3 s: judge    6, ours  -18.. -12 kPa  gas out at 3 s: judge  24, ours  22.. 39 %
+cave 5, 1243 m3, 100 kg:  0.1 s: judge  161, ours   55.. 149 kPa  0.3 s: judge   -5, ours    0..  12 kPa  gas out at 3 s: judge  76, ours  70.. 80 %
+cave 6, 632 m3, 19 kg:  0.1 s: judge  154, ours   56..  95 kPa  0.3 s: judge   19, ours  -15..   5 kPa  gas out at 3 s: judge  47, ours  46.. 53 %
+cave 7, 2302 m3, 100 kg:  0.1 s: judge  191, ours  101.. 129 kPa  0.3 s: judge   -2, ours  -18.. -10 kPa  gas out at 3 s: judge  60, ours  55.. 63 %
+cave 8, 1559 m3, 19 kg:  0.1 s: judge   73, ours   40..  51 kPa  0.3 s: judge   26, ours  -13..  -3 kPa  gas out at 3 s: judge  42, ours  24.. 34 %
+cave 9, 1482 m3, 100 kg:  0.1 s: judge  282, ours  142.. 195 kPa  0.3 s: judge   14, ours  -18..  -6 kPa  gas out at 3 s: judge  71, ours  63.. 68 %
+cave 10, 1139 m3, 19 kg:  0.1 s: judge   74, ours   11..  32 kPa  0.3 s: judge   -5, ours   -2..   8 kPa  gas out at 3 s: judge  29, ours  29.. 42 %

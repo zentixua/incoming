@@ -1,0 +1,3 @@
+five storeys, 4 posts of a corner, 1120 blocks: A 165 ms, 636 fell; B at 0.3 of the strength 18810 ms, 493 fell, 172 answers; C at 0.3 of the strength 14 ms, 0 fell, 4 answers;
+flats, end 12 of the ground floor, 8532 blocks: A 94 ms, 3012 fell; B at 0.3 of the strength 30331 ms, 7821 fell, 129 answers; C at 0.3 of the strength 38 ms, 0 fell, 5 answers;
+(whole: 51 s)

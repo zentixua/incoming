@@ -1,0 +1,50 @@
+A cave with one mouth and a side pocket, 19 kg of TNT
+   yes who stands in the mouth is thrown out, who is in the pocket much less: 8.2 and 0.4 m/s, the first now at x = 42
+   yes smoke came out by the mouth: 1.1 of 19 kg
+Methane under the roof of a stone room with a glass window; a lamp is switched, or not; or there is too little
+   yes 14 kg, spark: most pressure 15.2 kPa, panes left 0 of 8, stone gone 0
+   yes 14 kg, no spark: most pressure 3.4 kPa, panes left 8 of 8, stone gone 0
+   yes 3 kg, spark: most pressure 0.7 kPa, panes left 8 of 8, stone gone 0
+   yes 160 kg, spark: most pressure 5.1 kPa, panes left 8 of 8, stone gone 0
+The same laws, another fuel: a mist of 150 kg let go outside an open door, then lit
+      mist kg/m3: at the place 0.094, before the door 0.094, behind it 0.039; wind in the door [10.935591063209895, 0.15758457081847954, -1.3518701732210912]
+   yes it went in by the door before it was lit: 12.4 kg inside
+   yes the house is burst from within: 74 boards gone, most 16 kPa, then -5.3 kPa
+A fire in a shut stone room; the door is opened later
+      10 s: oxygen 87 %, wood 13498 kg, 480 K, 51.6 kPa
+      20 s: oxygen 77 %, wood 13495 kg, 599 K, 81.2 kPa
+      30 s: oxygen 68 %, wood 13492 kg, 689 K, 102.5 kPa
+      40 s: oxygen 59 %, wood 13489 kg, 790 K, 126.2 kPa
+      50 s: oxygen 41 %, wood 13480 kg, 1070 K, 196.7 kPa
+      60 s: oxygen 43 %, wood 13480 kg, 887 K, 155.7 kPa
+   yes shut in, it uses up its air and nearly dies; the open door wakes it: oxygen 43 %, burns 0.05 kg/s shut, 0.75 open
+Dust that makes a wall weigh a tenth, for a time; the same push on both
+   yes dusted boards fly further: 1 and 5 m
+Weight turned round in the middle of a house; nothing is told to look
+      crates in flight 0
+   yes the crate falls up and, when it ends, down: up at y = 5, after it at y = 1
+Cold first, then the blow; the same blow alone
+   yes the cold wall breaks more: 0 and 33 blocks
+A bridge on one latch: pushed, or made to bear nothing
+   yes 400 N s on the latch at once: it goes, the bridge falls: 9 of 9 boards down
+   yes the latch bears nothing any more: the same: 9 of 9 boards down
+   yes 40 N s: nothing: 0 of 9 boards down
+Lead that burns: one line of data
+   yes it burns: 46 kg gone
+A guarded house beside the charge, and who is to blame for a fall
+   yes no block on the guarded side is lost: 125 of 125 there, 0 gone on the other side
+   yes every break has the player as its author: 124 breaks
+An island in the air as found; a torch beside it; then it is cut in two
+   yes nobody touched it: it stands: 190 blocks
+   yes a torch burns on it: it stands: 190 blocks
+   yes cut in two, both halves hang: 60 of 60 and 120 of 120 still up
+   yes a small end cut off it falls, no more: 0 of 10 and 160 of 160 still up
+Ash on a roof: weight that nobody made a blow
+   yes the roof gives way under enough of it: pressed, bore 12072 Pa, bears 12000
+A charge announced two seconds ahead, moved, while a wall is changed; one that is called off; and one said at the last moment
+   yes announced and moved, it ends as if said at the last moment: 26386d1b | 26386d1b
+   yes called off, nothing has happened: 5e8ff492 nothing
+The account, and the same again
+   yes three gifts given in three orders end alike to the last digit: 5ad03960 1.831688419 | 5ad03960 1.831688419 | 5ad03960 1.831688419
+   yes kilograms given are found again: 18.000 kg given, 1.5e-10 off
+27 as asked, 0 not

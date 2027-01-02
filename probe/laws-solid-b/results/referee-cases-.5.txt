@@ -1,0 +1,12 @@
+at 0.50 of the strength
+hall, its layer y = 2 taken                                    falls  283 of  397, hovers 0, more if asked again 0
+cabin, its layer y = 1                                         falls   91 of  118, hovers 0, more if asked again 0
+village house, its layer y = 3                                 falls   81 of  153, hovers 0, more if asked again 0
+post of boards 6 high, its foot                                falls    5 of    5, hovers 0, more if asked again 0
+T of brick, one arm taken                                      falls   12 of   13, hovers 0, more if asked again 0
+spiral stair, a step                                           falls   16 of   52, hovers 0, more if asked again 0
+tee, its foot on one side                                      falls  102 of  110, hovers 0, more if asked again 0
+tee, a heavy arm's end                                         falls   80 of  112, hovers 0, more if asked again 0
+tee, more of that arm                                          falls    0 of  108, hovers 0, more if asked again 0
+beam of metal on leaves without its pier: round the loss only, falls 0; the whole, falls 176
+beam of log on leaves without its pier: round the loss only, falls 176; the whole, falls 176

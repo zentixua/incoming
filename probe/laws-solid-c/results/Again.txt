@@ -1,0 +1,294 @@
+balconies                     1060 untouched 0 | mined: some 40 over3% 0 most 4 at [3, 4, 0]
+wood balcony 4 deep            552 untouched 0 | mined: some 24 over3% 0 most 4 at [0, 0, 0]
+hall with lamps                469 untouched 0 | mined: some 13 over3% 0 most 11 at [7, 4, 3]
+platform on chains (trifle)    366 untouched 0 | mined: some 28 over3% 24 most 16 at [3, 10, 1]
+platform on fences             366 untouched 0 | mined: some 28 over3% 24 most 16 at [3, 10, 1]
+roof between towers           1124 untouched 0 | mined: some 0 over3% 0 most 0 at null
+tower half over neighbour     1117 untouched 0 | mined: some 0 over3% 0 most 0 at null
+flat roof 25x25 concrete       705 untouched 0 | mined: some 96 over3% 96 most 81 at [8, 0, 8]
+flat roof 21x21 wood           927 untouched 0 | mined: some 54 over3% 54 most 286 at [10, 0, 10]
+tower+hall gap1               2057 untouched 0 | mined: some 0 over3% 0 most 0 at null
+glass shopfront                336 untouched 0 | mined: some 7 over3% 0 most 1 at [1, 3, 0]
+awning                         519 untouched 0 | mined: some 20 over3% 0 most 2 at [1, 6, -1]
+chapel, tower on roof          480 untouched 0 | mined: some 0 over3% 0 most 0 at null
+treehouse                      292 untouched 0 | mined: some 15 over3% 14 most 291 at [5, 0, 5]
+pier2                          424 untouched 0 | mined: some 36 over3% 0 most 8 at [1, 0, 0]
+pier3                          456 untouched 0 | mined: some 36 over3% 0 most 8 at [2, 0, 0]
+== tower tied by 1x1 to the floor of a hall, gap 1, tower foot gone: 2057 blocks, taken 48, fell 487, left 1522
+== tower tied by 1x1 to the floor of a hall, gap 2, tower foot gone: 2058 blocks, taken 48, fell 488, left 1522
+== tower tied by 1x1 to the floor of a hall, gap 3, tower foot gone: 2059 blocks, taken 48, fell 486, left 1525
+== tower tied by 1x1 to the floor of a hall, gap 4, tower foot gone: 2060 blocks, taken 48, fell 487, left 1525
+==   gap 1, hall alone kept only its floor tie: 2057 blocks, taken 153, fell 382, left 1522
+==   gap 2, hall alone kept only its floor tie: 2058 blocks, taken 153, fell 383, left 1522
+==   gap 3, hall alone kept only its floor tie: 2059 blocks, taken 153, fell 381, left 1525
+== half tower: its own side's foot gone: 1117 blocks, taken 170, fell 752, left 195
+......xxxxxxxxx   ......xxxxxxxxx   ......xxxxxxxxx   
+......xxxxxxxxx   ......x.......x   ......xxxxxxxxx   
+......xxxxxxxxx   ......x.......x   ......xxxxxxxxx   
+......xxxxxxxxx   ......x.......x   ......xxxxxxxxx   
+......xxxxxxxxx   ......x.......x   ......xxxxxxxxx   
+......xxxxxxxxx   ......x.......x   ......xxxxxxxxx   
+......xxxxxxxxx   ......x.......x   ......xxxxxxxxx   
+......xxxxxxxxx   ......x.......x   ......xxxxxxxxx   
+......xxxxxxxxx   ......x.......x   ......xxxxxxxxx   
+......xxxxxxxxx   ......x.......x   ......xxxxxxxxx   
+......xxxxxxxxx   ......x.......x   ......xxxxxxxxx   
+......xxxxxxxxx   ......x.......x   ......xxxxxxxxx   
+......xxxxxxxxx   ......x.......x   ......xxxxxxxxx   
+......xxxxxxxxx   ......x.......x   ......xxxxxxxxx   
+......xxxxxxxxx   ......x.......x   ......xxxxxxxxx   
+xxxxxxxxx.ooooo   xxxxxxxxx.....o   xxxxxxxxx.ooooo   
+xxxxxxxxx.ooooo   x.......x.....o   xxxxxxxxx.ooooo   
+xxxxxxxxx.ooooo   x.......x.....o   xxxxxxxxx.ooooo   
+xxxxxxxxx.ooooo   x.......x.....o   xxxxxxxxx.ooooo   
+xxxxxxxxx.ooooo   x.......x.....o   xxxxxxxxx.ooooo   
+#########.ooooo   ######xx#.....o   #########.ooooo   
+#########.ooooo   #.......#.....o   #########.ooooo   
+#########.ooooo   #.......#.....o   #########.ooooo   
+#########.ooooo   #.......#.....o   #########.ooooo   
+#########.ooooo   #.......#.....o   #########.ooooo   
+== half tower: neighbour's right wall gone: 1117 blocks, taken 90, fell 0, left 1027
+......#########   ......#########   ......#########   
+......#########   ......#.......#   ......#########   
+......#########   ......#.......#   ......#########   
+......#########   ......#.......#   ......#########   
+......#########   ......#.......#   ......#########   
+......#########   ......#.......#   ......#########   
+......#########   ......#.......#   ......#########   
+......#########   ......#.......#   ......#########   
+......#########   ......#.......#   ......#########   
+......#########   ......#.......#   ......#########   
+......#########   ......#.......#   ......#########   
+......#########   ......#.......#   ......#########   
+......#########   ......#.......#   ......#########   
+......#########   ......#.......#   ......#########   
+......#########   ......#.......#   ......#########   
+########o.#####   ########o.....#   ########o.#####   
+########o.#####   #.......o.....#   ########o.#####   
+########o.#####   #.......o.....#   ########o.#####   
+########o.#####   #.......o.....#   ########o.#####   
+########o.#####   #.......o.....#   ########o.#####   
+########o.#####   ########o.....#   ########o.#####   
+########o.#####   #.......o.....#   ########o.#####   
+########o.#####   #.......o.....#   ########o.#####   
+########o.#####   #.......o.....#   ########o.#####   
+########o.#####   #.......o.....#   ########o.#####   
+== roof between towers: left end cut: 1124 blocks, taken 7, fell 36, left 1081
+#####........#####   #####........#####   
+#####........#####   #...#........#...#   
+#####........#####   #...#........#...#   
+#####........#####   #...#........#...#   
+#####........#####   #...#........#...#   
+#####........#####   #####........#####   
+#####........#####   #...#........#...#   
+#####........#####   #...#........#...#   
+#####........#####   #...#........#...#   
+#####........#####   #...#........#...#   
+#####........#####   #####........#####   
+#####........#####   #...#........#...#   
+#####........#####   #...#........#...#   
+#####oxxxxxx######   #...#........#...#   
+#####oxxxxx#######   #...#oxxxx####...#   
+#####........#####   #####........#####   
+#####........#####   #...#........#...#   
+#####........#####   #...#........#...#   
+#####........#####   #...#........#...#   
+#####........#####   #...#........#...#   
+#####........#####   #####........#####   
+#####........#####   #...#........#...#   
+#####........#####   #...#........#...#   
+#####........#####   #...#........#...#   
+#####........#####   #...#........#...#   
+#####........#####   #####........#####   
+#####........#####   #...#........#...#   
+#####........#####   #...#........#...#   
+#####........#####   #...#........#...#   
+#####........#####   #...#........#...#   
+== chains: two of four cut: 366 blocks, taken 2, fell 43, left 321
+#############   #############   
+#..#.....#..#   #..#.....#..#   
+#..#.....#..#   #..#.....#..#   
+#..#.....#..#   #..#.....#..#   
+#..o.....#..#   #..o.....#..#   
+#..x.....#..#   #..x.....#..#   
+#..xxxxxx#..#   #..xxxxxx#..#   
+#...........#   #...........#   
+#...........#   #...........#   
+#...........#   #...........#   
+#...........#   #...........#   
+== chains: three of four: 366 blocks, taken 3, fell 46, left 317
+#############   #############   
+#..#.....#..#   #..#.....#..#   
+#..#.....#..#   #..#.....#..#   
+#..#.....#..#   #..#.....#..#   
+#..o.....o..#   #..o.....#..#   
+#..x.....x..#   #..x.....#..#   
+#..xxxxxxx..#   #..xxxxxx#..#   
+#...........#   #...........#   
+#...........#   #...........#   
+#...........#   #...........#   
+#...........#   #...........#   
+== fences: three of four: 366 blocks, taken 3, fell 46, left 317
+#############   #############   
+#..#.....#..#   #..#.....#..#   
+#..#.....#..#   #..#.....#..#   
+#..#.....#..#   #..#.....#..#   
+#..o.....o..#   #..o.....#..#   
+#..x.....x..#   #..x.....#..#   
+#..xxxxxxx..#   #..xxxxxx#..#   
+#...........#   #...........#   
+#...........#   #...........#   
+#...........#   #...........#   
+#...........#   #...........#   
+== glass front: glass out: 336 blocks, taken 27, fell 0, left 309
+#########   #########   
+#########   #.......#   
+#########   #.......#   
+#########   #.......#   
+#########   #.......#   
+#########   #.......#   
+#########   #.......#   
+#########   #.......#   
+#########   #.......#   
+#########   #.......#   
+#########   #.......#   
+ooooooooo   #.......#   
+ooooooooo   #.......#   
+ooooooooo   #.......#   
+== glass front: side walls' ground storey out, glass stays: 336 blocks, taken 36, fell 282, left 18
+xxxxxxxxx   xxxxxxxxx   
+xxxxxxxxx   x.......x   
+xxxxxxxxx   x.......x   
+xxxxxxxxx   x.......x   
+xxxxxxxxx   x.......x   
+xxxxxxxxx   x.......x   
+xxxxxxxxx   x.......x   
+xxxxxxxxx   x.......x   
+xxxxxxxxx   x.......x   
+xxxxxxxxx   x.......x   
+xxxxxxxxx   x.......x   
+xxxxxxxxx   o.......o   
+#########   o.......o   
+#########   o.......o   
+== flat roof: four inner posts: 705 blocks, taken 20, fell 277, left 408
+#########################   ####xxxxxxxxxxxxxxxxx####   ######xxxxxxxxxxxxx######   
+#.......#.......#.......#   #.......o.......o.......#   .........................   
+#.......#.......#.......#   #.......o.......o.......#   .........................   
+#.......#.......#.......#   #.......o.......o.......#   .........................   
+#.......#.......#.......#   #.......o.......o.......#   .........................   
+#.......#.......#.......#   #.......o.......o.......#   .........................   
+== flat wood: middle post: 927 blocks, taken 5, fell 282, left 640
+#####################   ###xxxxxxxxxxxxxxx###   
+#####################   ###xxxxxxxxxxxxxxx###   
+#.........#.........#   #.........o.........#   
+#.........#.........#   #.........o.........#   
+#.........#.........#   #.........o.........#   
+#.........#.........#   #.........o.........#   
+#.........#.........#   #.........o.........#   
+== treehouse: trunk cut at 3: 292 blocks, taken 1, fell 288, left 3
+xxxxxxx   
+xxxxxxx   
+xxxxxxx   
+...x...   
+xxxxxxx   
+x..x..x   
+x..x..x   
+x..x..x   
+xxxxxxx   
+...x...   
+...x...   
+...x...   
+...o...   
+...#...   
+...#...   
+...#...   
+== balconies: front wall storey 2: 1060 blocks, taken 44, fell 0, left 1016
+...#...#...   ...........   ...........   
+...#####...   ###########   ###########   
+...........   ###########   #.........#   
+...........   ###########   #.........#   
+...........   ###########   #.........#   
+...#...#...   ###########   #.........#   
+...#####...   ###########   ###########   
+...........   ###########   #.........#   
+...........   ###########   #.........#   
+...........   ###########   #.........#   
+...#...#...   ###########   #.........#   
+...#####...   ###########   ###########   
+...........   ooooooooooo   #.........#   
+...........   ooooooooooo   #.........#   
+...........   ooooooooooo   #.........#   
+...#...#...   ooooooooooo   #.........#   
+...#####...   ###########   ###########   
+...........   ###########   #.........#   
+...........   ###########   #.........#   
+...........   ###########   #.........#   
+...........   ###########   #.........#   
+== chapel: front and one side wall: 480 blocks, taken 93, fell 120, left 267
+...........   ...xx###...   ...........   
+...........   ...x...#...   ...........   
+...........   ...x...#...   ...........   
+...........   ...x...#...   ...........   
+...........   ...x...#...   ...........   
+...........   ...x...#...   ...........   
+...........   ...x...#...   ...........   
+...........   ...x...#...   ...........   
+...........   ...x...#...   ...........   
+...........   ...x...#...   ...........   
+...........   ...x...#...   ...........   
+.xxxx#####.   .xxxx#####.   .#xx######.   
+.ooooooooo.   .o.......#.   .o.......#.   
+.ooooooooo.   .o.......#.   .o.......#.   
+.ooooooooo.   .o.......#.   .o.......#.   
+.ooooooooo.   .o.......#.   .o.......#.   
+== two brick houses with one wall between, all other walls of the right one's ground storey gone: 1492 blocks, taken 92, fell 56, left 1344
+#################   ##############xx#   #################   
+#################   #.......#.......#   #################   
+#################   #.......#.......#   #################   
+#################   #.......#.......#   #################   
+#################   #.......#.......#   #################   
+#################   ##############xx#   #################   
+#################   #.......#.......#   #################   
+#################   #.......#.......#   #################   
+#################   #.......#.......#   #################   
+#################   #.......#.......#   #################   
+#################   ##############xx#   #################   
+#################   #.......#.......#   #################   
+#################   #.......#.......#   #################   
+#################   #.......#.......#   #################   
+#################   #.......#.......#   #################   
+#################   ##############xx#   #################   
+#########oooooooo   #.......#.......o   #########oooooooo   
+#########oooooooo   #.......#.......o   #########oooooooo   
+#########oooooooo   #.......#.......o   #########oooooooo   
+#########oooooooo   #.......#.......o   #########oooooooo   
+piers 1 wide x 1, 8 high: shake along 0.0384 g, wind along 60.7 m/s
+piers 2 wide x 1, 8 high: shake along 0.262 g, wind along 165 m/s
+piers 3 wide x 1, 8 high: shake along 0.399 g, wind along 211 m/s
+piers 4 wide x 1, 8 high: shake along 0.541 g, wind along 254 m/s
+piers 5 wide x 1, 8 high: shake along 0.684 g, wind along 295 m/s
+deck on logs, none                                     shake 0.0693 g
+deck on logs, 3-block heap of steps at the foot        shake 0.105 g
+deck on logs, slant of 3 from a post into the air      shake 0.0690 g
+deck on logs, slant of 3 under the deck                shake 0.126 g
+deck on logs, slant of 3, post to ground               shake 0.129 g
+deck on logs, bracket zigzag in the air                shake 0.103 g
+deck on logs, boards slant under the deck              shake 0.127 g
+deck on logs, hay slant whole                          shake 0.724 g
+same: runs 1673 differ 0 blocks 413266
+awning                   tries 20 | other order other end: reach 0, foot 0 | loses more keeps more: reach 0 (most 0), foot 0 (most 0)
+balconies                tries 20 | other order other end: reach 0, foot 0 | loses more keeps more: reach 0 (most 0), foot 0 (most 0)
+chapel, tower on roof    tries 20 | other order other end: reach 0, foot 0 | loses more keeps more: reach 0 (most 0), foot 1 (most 80)
+flat roof 21x21 wood     tries 20 | other order other end: reach 0, foot 0 | loses more keeps more: reach 0 (most 0), foot 0 (most 0)
+flat roof 25x25 concrete tries 20 | other order other end: reach 0, foot 0 | loses more keeps more: reach 0 (most 0), foot 0 (most 0)
+glass shopfront          tries 20 | other order other end: reach 0, foot 0 | loses more keeps more: reach 0 (most 0), foot 0 (most 0)
+hall with lamps          tries 20 | other order other end: reach 0, foot 0 | loses more keeps more: reach 0 (most 0), foot 0 (most 0)
+pier2                    tries 20 | other order other end: reach 0, foot 0 | loses more keeps more: reach 0 (most 0), foot 0 (most 0)
+pier3                    tries 20 | other order other end: reach 0, foot 0 | loses more keeps more: reach 0 (most 0), foot 0 (most 0)
+platform on chains (trifle) tries 20 | other order other end: reach 0, foot 0 | loses more keeps more: reach 0 (most 0), foot 0 (most 0)
+platform on fences       tries 20 | other order other end: reach 0, foot 0 | loses more keeps more: reach 0 (most 0), foot 0 (most 0)
+roof between towers      tries 20 | other order other end: reach 0, foot 0 | loses more keeps more: reach 0 (most 0), foot 0 (most 0)
+tower half over neighbour tries 20 | other order other end: reach 0, foot 0 | loses more keeps more: reach 0 (most 0), foot 0 (most 0)
+tower+hall gap1          tries 20 | other order other end: reach 0, foot 0 | loses more keeps more: reach 0 (most 0), foot 0 (most 0)
+treehouse                tries 20 | other order other end: reach 0, foot 0 | loses more keeps more: reach 0 (most 0), foot 0 (most 0)
+wood balcony 4 deep      tries 20 | other order other end: reach 0, foot 0 | loses more keeps more: reach 0 (most 0), foot 0 (most 0)

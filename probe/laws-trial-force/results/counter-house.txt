@@ -1,0 +1,7 @@
+random 29 mined [20, 20, 21]: 636 fell
+order 0 mine each hold of order 0: [12, 22, 10]=0 [12, 20, 21]=0 [20, 22, 10]=0 [20, 20, 21]=636
+order 1 mine each hold of order 0: [12, 22, 10]=0 [12, 20, 21]=0 [20, 22, 10]=0 [20, 20, 21]=636
+order 2 mine each hold of order 0: [12, 22, 10]=0 [12, 20, 21]=0 [20, 22, 10]=0 [20, 20, 21]=636
+order 3 mine each hold of order 0: [12, 22, 10]=0 [12, 20, 21]=0 [20, 22, 10]=0 [20, 20, 21]=636
+order 4 mine each hold of order 0: [12, 22, 10]=0 [12, 20, 21]=0 [20, 22, 10]=0 [20, 20, 21]=636
+(13 s)

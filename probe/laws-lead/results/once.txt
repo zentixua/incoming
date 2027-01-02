@@ -1,0 +1,9 @@
+wood      1 kg: 149 gone, 42 of them fell; the first after 0.038 s, half by 0.078, the last at 0.214; as by the door
+wood      4 kg: 508 gone, 240 of them fell; the first after 0.010 s, half by 0.044, the last at 0.167; as by the door
+wood     19 kg: 854 gone, 322 of them fell; the first after 0.005 s, half by 0.045, the last at 0.167; as by the door
+brick     1 kg: 12 gone, 0 of them fell; the first after 0.038 s, half by 0.112, the last at 0.125; as by the door
+brick     4 kg: 75 gone, 0 of them fell; the first after 0.020 s, half by 0.162, the last at 0.262; as by the door
+brick    19 kg: 356 gone, 145 of them fell; the first after 0.009 s, half by 0.064, the last at 0.268; as by the door
+masonry   1 kg: 54 gone, 0 of them fell; the first after 0.038 s, half by 0.078, the last at 0.188; as by the door
+masonry   4 kg: 220 gone, 28 of them fell; the first after 0.010 s, half by 0.082, the last at 0.332; as by the door
+masonry  19 kg: 528 gone, 129 of them fell; the first after 0.005 s, half by 0.095, the last at 0.260; as by the door

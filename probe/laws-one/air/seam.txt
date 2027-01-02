@@ -1,0 +1,37 @@
+room 12 x 6 x 12, charge in the middle, push on the middle 2 x 2 m of a wall 6 m off, Pa s, from the burst until .005 .01 .02 .05 .1 s
+shut, 1 kg (front 46 kPa on the wall, comes at 11.5 ms; gas at rest 2 kPa)
+   equations .5 m             0       5      63     109     210
+   equations .25 m            0       1      63     126     205
+   front alone                0       0      72      72      72
+   front + gas                0       0      90     154     260
+   greater of the two         0       0      77     141     247
+shut, 5 kg (front 144 kPa on the wall, comes at 8.7 ms; gas at rest 11 kPa)
+   equations .5 m             0      82     318     546    1078
+   equations .25 m            0      76     339     570    1130
+   front alone                0     131     233     233     233
+   front + gas                0     144     352     670    1199
+   greater of the two         0     131     292     609    1138
+shut, 20 kg (front 516 kPa on the wall, comes at 6.1 ms; gas at rest 43 kPa)
+   equations .5 m             8     459     839    2273    4492
+   equations .25 m            0     497     845    2442    4595
+   front alone                0     637     675     675     675
+   front + gas                0     795    1245    2507    4615
+   greater of the two         0     640    1051    2314    4421
+door of 3 x 3, 1 kg (front 46 kPa on the wall, comes at 11.5 ms; gas at rest 2 kPa)
+   equations .5 m             0       5      63     101     146
+   equations .25 m            0       1      63     118     140
+   front alone                0       0      72      72      72
+   front + gas                0       0      89     144     180
+   greater of the two         0       0      76     131     167
+door of 3 x 3, 5 kg (front 144 kPa on the wall, comes at 8.7 ms; gas at rest 11 kPa)
+   equations .5 m             0      82     318     506     769
+   equations .25 m            0      76     339     526     791
+   front alone                0     131     233     233     233
+   front + gas                0     144     349     617     845
+   greater of the two         0     131     289     558     785
+door of 3 x 3, 20 kg (front 516 kPa on the wall, comes at 6.1 ms; gas at rest 43 kPa)
+   equations .5 m             8     459     839    2025    3370
+   equations .25 m            0     497     845    2139    3444
+   front alone                0     637     675     675     675
+   front + gas                0     792    1227    2277    3454
+   greater of the two         0     639    1037    2087    3264

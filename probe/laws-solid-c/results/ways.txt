@@ -1,0 +1,26 @@
+brick wall 13 x 5, pushed across for 0.1 s                       3.09e+03 Pa
+the same for 0.01 s                                              2.87e+04 Pa
+the same for 1 s                                                 609 Pa
+the same, pushed on its end for 1 s                              4.02e+05 Pa
+the same, shaken across                                          0.170 g
+the same, shaken along                                           4.17 g
+brick wall 13 x 5 with ribs, pushed across for 0.1 s             4.68e+04 Pa
+the same for 0.01 s                                              4.48e+05 Pa
+the same for 1 s                                                 8.07e+03 Pa
+the same, pushed on its end for 1 s                              4.56e+05 Pa
+the same, shaken across                                          0.587 g
+the same, shaken along                                           2.67 g
+shed on four posts, shaken                                       1.16 g
+shed on four posts, braced, shaken                               4.44 g
+five storeys on posts, shaken                                    0.147 g
+five storeys on posts, a slant in six bays of each storey, shaken 0.510 g
+the same, shaken across the slants                               0.166 g
+two storeys wood, shaken                                         2.29 g
+two storeys brick, shaken                                        1.01 g
+stone tower 38 high, shaken                                      0.139 g
+log mast 20 high, 1 wide, wind                                   31.0 m/s
+log mast 20 high, 2 wide, wind                                   68.2 m/s
+log mast 20 high, 3 wide, wind                                   102 m/s
+log mast 20 high, 4 wide, wind                                   136 m/s
+stone tower 38 high, wind                                        62.4 m/s
+two storeys wood, wind                                           96.2 m/s

@@ -1,0 +1,15 @@
+at 0.50 of the strength
+building; of 16 random losses, each then doubled in size: verdicts apart from the whole solve; blocks worked against all; lost by the smaller and the greater; blocks the smaller took and the greater left
+cabin                   0 of 32 apart,   0 blocks; worked  91 %,    10 ms for    11; lost     0 and     0; 0 blocks in 0 cases; less by over a tenth: 0
+hall                    0 of 32 apart,   0 blocks; worked  29 %,    10 ms for    50; lost     0 and     0; 0 blocks in 0 cases; less by over a tenth: 0
+village                 0 of 32 apart,   0 blocks; worked  89 %,    13 ms for    14; lost     0 and     0; 0 blocks in 0 cases; less by over a tenth: 0
+cottage                 0 of 32 apart,   0 blocks; worked  38 %,    13 ms for    46; lost     0 and     0; 0 blocks in 0 cases; less by over a tenth: 0
+wood                    0 of 32 apart,   0 blocks; worked  32 %,    42 ms for   259; lost     0 and     0; 0 blocks in 0 cases; less by over a tenth: 0
+brick                   0 of 32 apart,   0 blocks; worked  46 %,   145 ms for   339; lost     0 and     0; 0 blocks in 0 cases; less by over a tenth: 0
+stone                   0 of 32 apart,   0 blocks; worked  57 %,   221 ms for   324; lost     0 and     0; 0 blocks in 0 cases; less by over a tenth: 0
+tower                   0 of 32 apart,   0 blocks; worked  49 %,  1078 ms for  1216; lost     0 and     0; 0 blocks in 0 cases; less by over a tenth: 0
+five storeys on posts   0 of 32 apart,   0 blocks; worked  36 %,   199 ms for   346; lost     0 and     0; 0 blocks in 0 cases; less by over a tenth: 0
+bridge                  0 of 32 apart,   0 blocks; worked  36 %,   177 ms for   310; lost     0 and   634; 0 blocks in 0 cases; less by over a tenth: 0
+stair                   0 of 32 apart,   0 blocks; worked  61 %,    23 ms for    13; lost   497 and   739; 28 blocks in 4 cases; less by over a tenth: 1
+barn                    0 of 32 apart,   0 blocks; worked  72 %,    26 ms for    27; lost     3 and     0; 2 blocks in 1 cases; less by over a tenth: 0
+0 solves did not arrive; 91 s

@@ -1,0 +1,8 @@
+sag 0 rubble 0 hang 193
+sag 0 rubble 0 hang 0
+sag 0 rubble 0 hang 0
+sag 0 rubble 0 hang 0
+sag 0 rubble 0 hang 0
+as found hanging blocks 197, share at 6 8 3: 0.25583526, at 6 8 1: 0.25583526
+after one: share 2.7907758 at 6 6 2 2.7907758
+{0.0=133, 0.010791=3, 0.25583526=1, 2.7907758=193}

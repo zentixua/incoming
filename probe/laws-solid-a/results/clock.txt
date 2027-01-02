@@ -1,0 +1,7 @@
+cabin, its front                             173 blocks: at rest once    3 ms, then     21 ms for  0.7 s of play,    0 fall,  0.2 MB | today's law    1.3 ms,    0 fall
+brick house, a room's front                  854 blocks: at rest once   31 ms, then    112 ms for  0.7 s of play,    0 fall,  1.0 MB | today's law    2.9 ms,    0 fall
+stone tower, half its foot                  1037 blocks: at rest once   13 ms, then    695 ms for  5.9 s of play,  989 fall,  1.2 MB | today's law    5.2 ms,  989 fall
+bridge, a pier                              1047 blocks: at rest once   78 ms, then    420 ms for  2.6 s of play,  210 fall,  1.2 MB | today's law    5.2 ms,  232 fall
+five storeys, one post                      1120 blocks: at rest once   31 ms, then    136 ms for  0.8 s of play,    0 fall,  1.2 MB | today's law    2.9 ms,    0 fall
+flats of nine storeys, one block            8532 blocks: at rest once  843 ms, then   1250 ms for  0.8 s of play,    0 fall, 10.2 MB | today's law   19.3 ms,    0 fall
+flats of nine storeys, 12 m of their foot   8532 blocks: at rest once  848 ms, then  20513 ms for  7.6 s of play, 2416 fall, 10.1 MB | today's law   29.1 ms, 3012 fall

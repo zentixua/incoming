@@ -1,0 +1,39 @@
+at 0.50 of the strength
+apart when: shuffled, shuffled and moved 10^6, turned by 1, 2, 3 quarters, mirrored, mirrored and turned
+cabin                   1 kg  lost   85; apart:   0   0   0   0   0   0   0
+cabin                   5 kg  lost  105; apart:   0   0   0   0   0   0   0
+cabin                  12 kg  lost  105; apart:   0   0   0   0   0   0   0
+hall                    1 kg  lost   65; apart:   0   0   0   0   0   0   0
+hall                    5 kg  lost  345; apart:   0   0   0   0   0   0   0
+hall                   12 kg  lost  353; apart:   0   0   0   0   0   0   0
+hall, a corner          1 kg  lost   65; apart:   0   0   0   0   0   0   0
+hall, a corner          5 kg  lost  345; apart:   0   0   0   0   0   0   0
+hall, a corner         12 kg  lost  353; apart:   0   0   0   0   0   0   0
+village                 1 kg  lost   35; apart:   0   0   0   0   0   0   0
+village                 5 kg  lost  126; apart:   0   0   0   0   0   0   0
+village                12 kg  lost  169; apart:   0   0   0   0   0   0   0
+cottage                 1 kg  lost   44; apart:   0   0   0   0   0   0   0
+cottage                 5 kg  lost  219; apart:   0   0   0   0   0   0   0
+cottage                12 kg  lost  259; apart:   0   0   0   0   0   0   0
+wood                    1 kg  lost   92; apart:   0   0   0   0   0   0   0
+wood                    5 kg  lost  321; apart:   0   0   0   0   0   0   0
+wood                   12 kg  lost  577; apart:   0   0   0   0   0   0   0
+wood, upstairs          1 kg  lost  121; apart:   0   0   0   0   0   0   0
+wood, upstairs          5 kg  lost  331; apart:   0   0   0   0   0   0   0
+wood, upstairs         12 kg  lost  543; apart:   0   0   0   0   0   0   0
+brick                   1 kg  lost   35; apart:   0   0   0   0   0   0   0
+brick                   5 kg  lost  167; apart:   0   0   0   0   0   0   0
+brick                  12 kg  lost  799; apart:   0   0   0   0   0   0   0
+brick, by a wall        1 kg  lost   35; apart:   0   0   0   0   0   0   0
+brick, by a wall        5 kg  lost  167; apart:   0   0   0   0   0   0   0
+brick, by a wall       12 kg  lost  811; apart:   0   0   0   0   0   0   0
+stone                   1 kg  lost    8; apart:   0   0   0   0   0   0   0
+stone                   5 kg  lost  178; apart:   0   0   0   0   0   0   0
+stone                  12 kg  lost  269; apart:   0   0   0   0   0   0   0
+stone, by a wall        1 kg  lost    8; apart:   0   0   0   0   0   0   0
+stone, by a wall        5 kg  lost  177; apart:   0   0   0   0   0   0   0
+stone, by a wall       12 kg  lost  271; apart:   0   0   0   0   0   0   0
+tower                   1 kg  lost   42; apart:   0   0   0   0   0   0   0
+tower                   5 kg  lost 1037; apart:   0   0   0   0   0   0   0
+tower                  12 kg  lost 1037; apart:   0   0   0   0   0   0   0
+0 solves did not arrive; 129 s

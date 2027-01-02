@@ -1,0 +1,23 @@
+log no brace                               shake along 0.0693 g, across 0.0693 g; wind along 53.5 m/s
+log full X half                            shake along 1.25 g, across 0.0686 g; wind along 261 m/s
+log K brace                                shake along 0.0891 g, across 0.0686 g; wind along 61.3 m/s
+log knee braces 4 long                     shake along 0.183 g, across 0.0687 g; wind along 87.7 m/s
+log steep 2:1 braces                       shake along 0.337 g, across 0.0681 g; wind along 159 m/s
+log slant one joggle                       shake along 0.0686 g, across 0.0686 g; wind along 53.7 m/s
+log slant of goods, not joined at the foot shake along 0.318 g, across 0.0708 g; wind along 154 m/s
+metal no brace                               shake along 0.0372 g, across 0.0372 g; wind along 39.7 m/s
+metal full X half                            shake along 0.575 g, across 0.0362 g; wind along 158 m/s
+metal K brace                                shake along 0.0471 g, across 0.0362 g; wind along 45.3 m/s
+metal knee braces 4 long                     shake along 0.0970 g, across 0.0364 g; wind along 64.8 m/s
+metal steep 2:1 braces                       shake along 0.337 g, across 0.0356 g; wind along 159 m/s
+metal slant one joggle                       shake along 0.0362 g, across 0.0362 g; wind along 39.7 m/s
+metal slant of goods, not joined at the foot shake along 0.318 g, across 0.0392 g; wind along 154 m/s
+wall 20x8 masonry: wind across 31.0 / back 31.0 m/s, along 725; shake across 0.116 along 3.17 g
+wall 20x8 masonry with a return: wind across 60.9 / back 60.9 m/s, along 279; shake across 0.344 along 2.53 g
+1.0kg 2m: front 0 end 0; 5.0kg 2m: front 5 end 0; 19.0kg 2m: front 160 end 0; 1.0kg 4m: front 0 end 0; 5.0kg 4m: front 0 end 0; 19.0kg 4m: front 160 end 0; 1.0kg 6m: front 0 end 0; 5.0kg 6m: front 0 end 0; 19.0kg 6m: front 160 end 0; 1.0kg 10m: front 0 end 0; 5.0kg 10m: front 0 end 0; 19.0kg 10m: front 0 end 0; 
+glass pavilion 1 kg at 10 m: lost 121 of 121; glass pavilion 1 kg at 20 m: lost 121 of 121; glass pavilion 1 kg at 40 m: lost 0 of 121; glass pavilion 1 kg at 80 m: lost 0 of 121; 
+Lbrick                       669 blocks: mean 3.2 ms, worst 5.9, rounds to 2
+church                       1033 blocks: mean 4.5 ms, worst 5.4, rounds to 4
+big manor 31x21x3            3879 blocks: mean 11.9 ms, worst 18.1, rounds to 4
+manor 41x41x4                12724 blocks: mean 28.7 ms, worst 37.4, rounds to 3
+corridor of arches 80 long   720 blocks: mean 1.2 ms, worst 1.6, rounds to 2

@@ -1,0 +1,17 @@
+brick hall 60 long [4, 0, 4]                   live large cells  0.00 %,    0 blocks; half the step  0.46 %,   45 | metre grid 171 408 631 942 1021 1097 1137 1132 1137 1172 | large 171 408 631 942 1021 1097 1137 1132 1137 1172
+brick hall 60 long [30, 0, 4]                  live large cells  0.00 %,    0 blocks; half the step  0.00 %,   16 | metre grid 157 265 644 878 936 1031 1149 1147 1153 1172 | large 157 265 644 878 936 1031 1149 1147 1153 1172
+stone hall 40 long, no window [3, 0, 3]        live large cells  0.00 %,    7 blocks; half the step  0.00 %,    8 | metre grid 0 0 57 628 638 783 818 818 818 818 | large 0 1 61 626 638 783 818 818 818 818
+stone hall 40 long, no window [20, 0, 2]       live large cells  0.00 %,    3 blocks; half the step  0.90 %,   52 | metre grid 4 49 353 513 729 786 818 818 818 818 | large 5 49 353 513 729 786 818 818 818 818
+concrete hall 90 long [5, 0, 5]                dead large cells  0.00 %,    0 blocks; half the step  0.00 %,    4 | metre grid 0 0 0 0 0 0 0 0 7 59 | large 0 0 0 0 0 0 0 0 7 59
+concrete hall 90 long [45, 0, 8]               dead large cells  0.00 %,    0 blocks; half the step  0.00 %,    4 | metre grid 0 0 0 0 0 0 0 0 2 30 | large 0 0 0 0 0 0 0 0 2 30
+wooden hall 30 long [6, 0, 6]                  live large cells  0.00 %,    0 blocks; half the step  0.82 %,   19 | metre grid 546 631 872 902 904 904 904 904 904 904 | large 546 631 872 902 904 904 904 904 904 904
+round brick house, two storeys [0, 0, 0]       live large cells  0.00 %,    0 blocks; half the step  1.02 %,   21 | metre grid 269 396 550 556 556 571 577 583 585 585 | large 269 396 550 556 556 571 577 583 585 585
+round brick house, two storeys [4, 4, 1]       live large cells  0.00 %,    0 blocks; half the step  2.96 %,   33 | metre grid 267 314 323 342 362 390 400 418 450 495 | large 267 314 323 342 362 390 400 418 450 495
+round stone tower, four [0, 0, 0]              live large cells  0.00 %,    2 blocks; half the step  0.00 %,   28 | metre grid 100 108 148 134 146 158 177 185 197 211 | large 100 106 148 134 146 158 177 185 197 211
+round stone tower, four [1, 8, 1]              live large cells  0.00 %,    0 blocks; half the step  0.00 %,    3 | metre grid 117 136 148 156 156 156 158 184 210 220 | large 117 136 148 156 156 156 158 184 210 220
+brick dome [0, 0, 0]                           live large cells  3.78 %,   78 blocks; half the step  0.00 %,    0 | metre grid 0 0 0 0 420 506 498 516 522 528 | large 0 0 0 0 420 446 510 510 522 528
+brick dome [5, 0, 2]                           live large cells  1.83 %,   62 blocks; half the step  0.00 %,    4 | metre grid 0 0 3 126 422 488 511 516 523 528 | large 0 0 4 124 409 464 510 507 523 528
+thirty small brick rooms [2, 0, 2]             live large cells  0.00 %,    0 blocks; half the step  0.38 %,   24 | metre grid 20 34 51 87 115 166 203 255 295 328 | large 20 34 51 87 115 166 203 255 295 328
+thirty small brick rooms [14, 0, 10]           live large cells  0.43 %,    5 blocks; half the step  0.34 %,   15 | metre grid 9 10 25 57 141 198 244 290 310 352 | large 9 10 25 62 141 198 244 290 310 352
+one great wooden room [10, 0, 9]               live large cells  0.00 %,    0 blocks; half the step  0.00 %,    3 | metre grid 565 668 832 922 922 922 922 922 922 922 | large 565 668 832 922 922 922 922 922 922 922
+LIVE 14: large cells 0.43 % of the charge from the metre grid, 157 blocks; half the step 0.49 %, 279 blocks; all runs of each: 25 s 12 s 39 s
