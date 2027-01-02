@@ -3,6 +3,8 @@ package ua.zentix.blast.law;
 import ua.zentix.base.api.SiteAir;
 import ua.zentix.base.api.Stability;
 
+import java.util.Arrays;
+
 /**
  * Warm cloud as one Morton–Taylor–Turner thermal (Proc. R. Soc. A 234, 1956; equations in Bhamidipati &amp; Woods,
  * JFM 2023 form, eq. 2.1–2.3), without Minecraft: sphere radius R rises at speed W, entraining air through
@@ -23,16 +25,22 @@ public final class Thermal {
     };
     /** Rise integration step, s. */
     static final double DT = 0.05;
+    /** Steps of drift a cloud begins with: six seconds. */
+    static final int FIRST = 128;
 
     public final SiteAir air;
     /** Wind at 10 m, m/s ({@link #after}: asked for each puff twice a frame). */
     private final double wind;
     private final Rise rise;
-    /** Drift at {@link #DT} steps, x and z. */
-    private final double[] dx, dz;
+    /**
+     * Drift at {@link #DT} steps, x and z. As long as somebody has asked, like the rise itself: to its top it is thousands of steps, a burning drop is gone in a hundred or two, and the whole tables of all the
+     * drops of a town's bursts were 10 MB that every collection found alive and copied.
+     */
+    private double[] dx, dz;
     /** The air's wind at the centre's height at each of these steps, share of that at 10 m: the power law and the site's logarithms are the dear part of a cloud's place. */
-    private final double[] blow;
-    private int driftThrough;
+    private double[] blow;
+    /** Written after the tables: who reads it finds them so long. */
+    private volatile int driftThrough;
 
     /** Buoyancy of heat heat, J: B = g·Q/(ρ·c_p·T), m⁴/s². */
     public static double buoyancy(double heat) {
@@ -56,10 +64,14 @@ public final class Thermal {
             if (rise.n <= 16_384) synchronized (RISES) { RISES.put(key, rise); }
         }
         this.rise = rise;
-        dx = new double[rise.n];
-        dz = new double[rise.n];
-        blow = new double[rise.n];
+        int first = Math.min(rise.n, FIRST);
+        dx = new double[first];
+        dz = new double[first];
+        blow = new double[first];
     }
+
+    /** Steps of drift there is room for, for tests. */
+    int room() { return dx.length; }
 
     /** Maximum rise speed, m/s. */
     public double maxRise() {
@@ -84,7 +96,17 @@ public final class Thermal {
     /** Integrate only the wind history already needed, with exactly the original node order. */
     private void drift(double t) {
         int through = (int) Math.min(rise.n - 1, Math.floor(step(t)) + 1);
+        if (through > driftThrough) follow(through);
+    }
+
+    private synchronized void follow(int through) {
         if (through <= driftThrough) return;
+        if (through >= dx.length) {
+            int room = Math.min(rise.n, Math.max(through + 1, 2 * dx.length));
+            dx = Arrays.copyOf(dx, room);
+            dz = Arrays.copyOf(dz, room);
+            blow = Arrays.copyOf(blow, room);
+        }
         rise.to(through);
         double[] z = rise.z;
         int stopped = rise.stopped;
@@ -100,7 +122,7 @@ public final class Thermal {
                 dz[i] = dz[i - 1] + air.windZ() * blow[i] * DT;
             }
         }
-        driftThrough = Math.max(driftThrough, through);
+        driftThrough = through;
     }
 
     /**
