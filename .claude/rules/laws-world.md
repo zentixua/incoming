@@ -10,6 +10,7 @@ The one place that names both Minecraft and the engine (`laws.md`). Off without 
 
 - `WorldLaws` is the way in (`burst`, `goes`) and the events; `LevelLaws` the runtime of one world; `Hand` the engine's writer over `BlockWriter`; `Away` and `Made` land read from its save; `Things` what lies about; `Names`, `Deeds` numbers that outlive a start.
 - A mod comes in by `LawsOf.level(level)` and the language alone; `LawsOf` holds what a version of the game adds (places, our causes both ways, `pierced`). What a burst does that the engine has no law for hangs on `WorldLaws.onBurst`, whoever gave it. `/why` is there when a mod asks for it (`WorldLaws.command`).
+- **Who flies what comes loose (`Flyer`) also shows the rest:** `breaks` for what is in bits where it stood, `bends` for what holds and has cracked. What a player is told of a burst by both ways, block by block: `ToldGameTests` (`runPartsTest -PpartsOnly='theEngineTellsAPlayer.*'`), the numbers in the log under `TOLD`.
 - Substances are data of any mod, `data/<mod>/zentix_laws/substance/<name>.json`, said as `mod:name`; read when a world is opened, and those a world has named stay in its save (`Substances`).
 - Mods' guards are asked once for a block and a deed, after claims: as the engine asks, and at the write only if it never did (`LevelLaws.kept`).
 - **Each change of the world is told once, at the end of its tick,** by `Became`. The hand's own write is told by the writer (`Hand.own`); what follows from it beside that place is the game's.

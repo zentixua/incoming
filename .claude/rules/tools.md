@@ -69,7 +69,7 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
 - `wave_passport/`: a dust wave's motion, crest and light in numbers from its frames and camera (the far roll, the mass near the eye, the light of the crest; what a take is: the header of its `source`), beside those of the reference in `docs/design/wave-passport.md`.
 - `matter_scenes/` (README there): the hard scenes for smoke, dust and haze (house, pit, street, sand, afar, inside,
   night, raid, nuclear haze) played in the sandbox; frame sheets per scene and branch, for the picture only, not cost.
-- `six_scenes.sh`: whole events (TNT in a house, a Shahed on flats, a Grad salvo, a great fall, a house on fire, a burst in a hall, a cave) before and after a change: frames, sound, bytes told to the player by packet; `weapons`: every weapon, for pairs of two laws.
+- `six_scenes.sh`: whole events (TNT in a house, a Shahed on flats, a Grad salvo, a great fall, a house on fire, a burst in a hall, in flats, at a tower, in a cave) before and after a change: frames, sound, bytes told to the player by packet; `weapons`: every weapon, for pairs of two laws.
 - `dev_client.sh probe` (skill `client-runs`): the speed of one change; `FrameProfile.java` reads what it recorded.
 - `client_bench.sh` (`client_bench.py`, `BenchProfile.java`, `gl_count/`): the whole client by system in ten fixed scenes, from idle to 1 Mt beside a town, on a card or on the processor: time on each thread, garbage, calls of the
   driver, memory, the card by pass; `table <before> <after>` lays runs side by side. A new package of ours gets its system in `BenchProfile.SYSTEMS`, or it is counted as "other of ours".
