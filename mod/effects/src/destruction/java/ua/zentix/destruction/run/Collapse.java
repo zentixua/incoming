@@ -637,8 +637,12 @@ public final class Collapse {
         if (crushed || broke > 0) blows.add(new Blow(c.x, c.y, c.z, b, crushed ? (float) s.mass() * CRUSH : 0, (float) (s.mass() * Math.min(FINEST, broke))));
     }
 
-    /** One of {@link #guests}, which the world has no more: its number. Then it is {@link #fly flown} or {@link #falls(int[]) falls}. */
+    /** One of {@link #guests}, which leaves its cell now, whether the world shows it there yet or not: its number. Then it is {@link #fly flown} or {@link #falls(int[]) falls}. */
     public int guest(int x, int y, int z, Stuff s) {
+        if (at(x, y, z).form() != Stuff.Form.VOID) {
+            now.put(x, y, z, EMPTY);
+            if (solids != null) solids.changed(x - x0, y - y0, z - z0);
+        }
         return number(x, y, z, s);
     }
 
@@ -1349,7 +1353,6 @@ public final class Collapse {
         if (great) {
             if (ahead) return ASKS;
             crushed = blow > .05f && yields(p, blow, change);
-            if ((steps + p.id) % CARRIES == 0 && parts(p, change)) return GOES;
         }
         if (p.ground) {
             if (ahead) return ASKS;
@@ -1369,6 +1372,7 @@ public final class Collapse {
         if (ahead && (tells || breaks || thrown || crumbles)) return ASKS;
         p.told = tells ? lost / p.kg : 0;
         if (tells) struck(p, lost, change);
+        if (great && (steps + p.id) % CARRIES == 0 && parts(p, blow > .05f, crushed)) return GOES;
         if (breaks) {
             if (s > BIG) chip(p);
             else shatter(p, s > 40 ? 14 : s > 8 ? 4 : 1, s > 40 ? .95f : .8f);
@@ -1665,6 +1669,7 @@ public final class Collapse {
         double bears = caught(p, change);
         float may = (float) (bears / p.mass) * G * DT;
         p.load += Math.min(blow, may);
+        p.pressed.add(new Vector3f(change).mul(Math.min(1, may / blow)));
         if (blow <= may || blow <= breaks(p.size()) && (p.mass <= bears || blow < .5f * G * DT)) return false;
         for (Piece q : between) q.ground = true;
         float share = Math.min(1, may / blow);
@@ -1673,15 +1678,15 @@ public final class Collapse {
         return true;
     }
 
-    /** What of a great piece reaches too far from where it is caught breaks off, by the law of the solid. */
-    private boolean parts(Piece p, Vector3f change) {
+    /** What of a great piece is joined too weakly to what it is caught on breaks off ({@link Carried}). {@code touches}: it meets something in this very step; {@code crushed}: what it is caught on goes to bits with it. */
+    private boolean parts(Piece p, boolean touches, boolean crushed) {
         float times = p.load / (CARRIES * G * DT);
+        Vector3f change = new Vector3f(p.pressed);
         p.load = 0;
-        if (times < .2f) return false;
-        int s = p.size(), many = 0;
+        p.pressed.set(0);
+        if (!touches || times < .2f) return false;
+        int s = p.size();
         caught(p, change);
-        for (int k = 0; k < s; k++) if (on[k]) many++;
-        if (many == 0) return false;
         // against what presses it, in its own axes
         Vector3f up = p.turn.transformInverse(change, new Vector3f());
         int way = way(up);
@@ -1694,11 +1699,12 @@ public final class Collapse {
         for (int k = 0; k < s; k++) is[k] = stuff[p.block[k]];
         boolean[] breaks = Carried.breaks(is, a, h, b, Arrays.copyOf(on, s), times);
         if (breaks == null) return false;
-        int[] rest = new int[s], off = new int[s];
-        int r = 0, o = 0;
-        for (int k = 0; k < s; k++) if (breaks[k]) off[o++] = k; else rest[r++] = k;
-        if (o == 0 || r == 0) return false;
+        int[] rest = new int[s], off = new int[s], foot = new int[s];
+        int r = 0, o = 0, f = 0;
+        for (int k = 0; k < s; k++) if (breaks[k]) off[o++] = k; else if (crushed && on[k]) foot[f++] = k; else rest[r++] = k;
+        if (r + f == 0) return false;
         for (int half = 0; half < 2; half++) {
+            if ((half == 0 ? r : o) == 0) continue;
             Groups g = new Groups(p.lx, p.ly, p.lz, half == 0 ? rest : off, half == 0 ? r : o);
             g.connect();
             for (int i = 0; i < g.count; i++) {
@@ -1706,6 +1712,7 @@ public final class Collapse {
                 part(p, q, q.length, 1, 0);
             }
         }
+        if (f > 0) bits(p, foot, f, 3, .85f, .6f, 2);
         return true;
     }
 

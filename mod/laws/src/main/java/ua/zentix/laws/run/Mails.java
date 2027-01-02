@@ -193,6 +193,7 @@ final class Mails {
      */
     record Awake(long deed, long[] at, int[] code, long[] goes, long[] by, float[] way, float[] on, boolean shaken, long until, long[] chunks) implements Kept {
         Awake(long deed, long[] at, int[] code, long[] goes, long[] by, float[] way, float[] on, boolean shaken, long until) { this(deed, at, code, goes, by, way, on, shaken, until, Mails.chunks(at)); }
+        @Override public void goes(Goes to) { for (int k = 0; k < at.length; k++) if (goes[k] != 0) to.goes(by[k], at[k], goes[k]); }
         boolean stands(int k, long tick) { return goes[k] == 0 || goes[k] >= tick; }
         boolean goes(long tick) { for (long g : goes) if (g == tick) return true; return false; }
         /** The next tick after that one in which something goes; 0: none. */

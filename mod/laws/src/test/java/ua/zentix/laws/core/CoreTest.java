@@ -278,13 +278,15 @@ class CoreTest {
     }
 
     /** Two huts shaken each by a charge of its own, then one between them: they are asked as one, and what each has lost by then is not forgotten, or what is left would count as built so and nothing that hangs or stands on too little would ever fall. */
-    @Test
-    void housesAskedTogetherStayAsTheyWereFound() {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void housesAskedTogetherStayAsTheyWereFound(boolean one) {
         Scene s = new Scene("two");
         s.land(-64, -64, 79, 79);
         for (int x : new int[]{0, 11}) s.house(x, 0, 7, 7, 1, ua.zentix.laws.plain.PlainFacts.BOARDS, ua.zentix.laws.plain.PlainFacts.BOARDS);
         s.burst(3, 0, 3, 0, -2, 1);
-        s.burst(3, 0, 14, 0, -2, 1);
+        // or the other has not been touched yet
+        if (!one) s.burst(3, 0, 14, 0, -2, 1);
         s.burst(20, 0, 9, 0, 3, 2);
         s.until = 40;
         Engine e = new Engine(Scene.laws());
@@ -300,7 +302,7 @@ class CoreTest {
             do { while (e.work()) { } } while (g.serve());
             if (e.world() == 19) first = lost.get();
         }
-        assertTrue(first.stream().anyMatch(a -> At.x(a) < 9) && first.stream().anyMatch(a -> At.x(a) > 9), "both have lost something");
+        assertTrue(first.stream().anyMatch(a -> At.x(a) < 9) && (one || first.stream().anyMatch(a -> At.x(a) > 9)), "they have lost something");
         assertEquals(first, lost.get());
     }
 

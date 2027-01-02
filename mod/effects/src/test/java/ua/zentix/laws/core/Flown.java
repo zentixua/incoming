@@ -21,7 +21,7 @@ import ua.zentix.laws.run.Run;
 
 /**
  * The engine and today's flight of what it lets loose, joined as the game joins them ({@code world/LevelLaws.flies}, {@code destruction/game/Wreck}), over a made-up place and without the game: what comes loose is handed over a tick later, the flight answers
- * in the tick after, a block leaves its place when its piece is shown. One thread, so a run comes again from its seed.
+ * in the tick after. One thread, so a run comes again from its seed.
  */
 final class Flown {
     static final PlainFacts FACTS = new PlainFacts();
@@ -31,9 +31,9 @@ final class Flown {
 
     final Game g;
     final Collapse run;
-    private final Map<Write.Piece, Boolean> begun = new HashMap<>();
+    /** Handed over already. */
+    private final Set<Write.Piece> begun = new HashSet<>();
     private final Int2ObjectOpenHashMap<Loose> keys = new Int2ObjectOpenHashMap<>();
-    private final List<Loose> shown = new ArrayList<>();
     private final Map<Long, Integer> leaving = new HashMap<>();
     private final int x0, z0;
     private int ticks, shotAt = -100;
@@ -55,7 +55,6 @@ final class Flown {
         run.falls = false;
         run.guests = true;
         g.flyer = this::flies;
-        g.leaves = w -> w.what() != Write.What.TAKE || !g.engine.loose(w.piece()) || begun.getOrDefault(w.piece(), false);
     }
 
     private static final Answers KNOWN = new Answers();
@@ -80,8 +79,6 @@ final class Flown {
     /** Takes up what the flight found out, hands over what has come loose, and lets it fly a tick. */
     private void flies() {
         ticks++;
-        for (Loose l : shown) begun.put(l.piece(), true);
-        shown.clear();
         for (Collapse.Knock k : run.knocks) {
             int axis = k.dx() != 0 ? 0 : k.dy() != 0 ? 1 : 2, up = k.dx() + k.dy() + k.dz() > 0 ? 0 : 1;
             g.journal.hear(new Line.Give(0, Run.knock(keys.get(k.block()).deed(), At.of(k.x(), k.y(), k.z()), 2 * axis + up, k.peak(), k.push(), k.speed())));
@@ -89,9 +86,8 @@ final class Flown {
         for (Collapse.Rest r : run.rests) ends(keys.remove(r.block()), At.of(r.x(), r.y(), r.z()), false);
         for (Collapse.Crumb c : run.crumbs) ends(keys.remove(c.block()), At.of((int) Math.floor(run.x0 + c.x()), (int) Math.floor(run.y0 + c.y()), (int) Math.floor(run.z0 + c.z())), true);
         run.taken();
-        again.entrySet().removeIf(e -> end(e.getKey(), e.getValue()));
         Map<Long, List<Loose>> fresh = new java.util.LinkedHashMap<>();
-        for (Loose l : g.engine.loose()) if (begun.putIfAbsent(l.piece(), false) == null) fresh.computeIfAbsent(l.deed(), d -> new ArrayList<>()).add(l);
+        for (Loose l : g.engine.aloft()) if (begun.add(l.piece())) fresh.computeIfAbsent(l.deed(), d -> new ArrayList<>()).add(l);
         if (old && ticks - shotAt >= FRESH) {
             old = false;
             shotAt = ticks;
@@ -108,7 +104,6 @@ final class Flown {
                 int n = run.guest(At.x(at), At.y(at), At.z(at), FACTS.stuff(l.code()));
                 keys.put(n, l);
                 codes.put(n, l.code());
-                shown.add(l);
                 leaving.put(at, ticks);
                 if (l.vx() != 0 || l.vy() != 0 || l.vz() != 0) run.fly(n, (float) l.vx() * 20, (float) l.vy() * 20, (float) l.vz() * 20);
                 else falls.add(n);
@@ -128,20 +123,8 @@ final class Flown {
         return codes.get(block);
     }
 
-    /** Ends told before their blocks were out of their places. */
-    private final Map<Loose, Laws.Mail> again = new HashMap<>();
-
     private void ends(Loose l, long at, boolean bits) {
-        if (l == null) return;
-        Laws.Mail m = bits ? Run.shattered(l, at) : Run.landed(l, at);
-        if (!end(l, m)) again.put(l, m);
-    }
-
-    private boolean end(Loose l, Laws.Mail m) {
-        begun.put(l.piece(), true);
-        if (!g.engine.flies(l.piece())) return !g.engine.loose(l.piece());
-        g.journal.hear(new Line.Give(0, m));
-        return true;
+        if (l != null) g.journal.hear(new Line.Give(0, bits ? Run.shattered(l, at) : Run.landed(l, at)));
     }
 
     /** What stands or lies, and hangs: a block that lay down with nothing under it, or a part of a house with no way to the ground over faces. By its lowest block: how many. */
@@ -209,7 +192,6 @@ final class Flown {
             long at = e.getKey(), now = g.engine.world();
             StringBuilder b = new StringBuilder("  at " + now + " " + At.x(at) + " " + At.y(at) + " " + At.z(at) + " " + FACTS.name(g.code(At.x(at), At.y(at), At.z(at))) + ": of " + hanging().get(at) + ", stands for the engine " + (g.engine.stood(at) != 0) + ", loose " + g.engine.loose(at, g.code(At.x(at), At.y(at), At.z(at)), now + 1));
             for (Laws.Kept k : g.engine.kept(At.chunk(at))) k.goes((deed, a, tick) -> { if (a == at) b.append(", goes at ").append(tick); });
-            b.append(", is in the air ").append(g.engine.loose().stream().anyMatch(l -> l.piece().at() == at));
             b.append(", behind ").append(g.engine.behind());
             for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
                 long near = At.of(At.x(at) + dx, At.y(at) + dy, At.z(at) + dz);
@@ -224,8 +206,8 @@ final class Flown {
 
     /** What the engine holds to be in the air and nobody flies any more. */
     String waits() {
-        StringBuilder b = new StringBuilder("keys " + keys.size() + ", ends untold " + again.size() + ";");
-        for (Loose l : g.engine.loose()) if (!keys.containsValue(l)) b.append(" ").append(FACTS.name(l.code())).append(" of tick ").append(l.piece().tick()).append(" at ").append(At.x(l.piece().at())).append(" ").append(At.y(l.piece().at())).append(" ").append(At.z(l.piece().at())).append(g.engine.flies(l.piece()) ? " out" : " not out");
+        StringBuilder b = new StringBuilder("keys " + keys.size() + ";");
+        for (Loose l : g.engine.aloft()) if (!keys.containsValue(l)) b.append(" ").append(FACTS.name(l.code())).append(" of tick ").append(l.piece().tick()).append(" at ").append(At.x(l.piece().at())).append(" ").append(At.y(l.piece().at())).append(" ").append(At.z(l.piece().at()));
         return b.toString();
     }
 

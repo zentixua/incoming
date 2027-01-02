@@ -236,10 +236,8 @@ final class Game implements Writer.Game {
 
     /** Whether it flies what the engine lets go: each after a while of its own straight down, on what stands there then, which it strikes; some break to bits, some are left as items. What it has in the air is in no save: after a cut it asks anew. */
     boolean falls;
-    /** Who flies it in place of that, asked once a tick; and whether a block may leave its place yet. */
+    /** Who flies it in place of that, asked once a tick. */
     Runnable flyer;
-    java.util.function.Predicate<Write> leaves;
-    @Override public boolean ready(Write w) { return leaves == null || leaves.test(w); }
     /** What stands or lies there in the game, 0 for nothing; land no chunk was made for is soil up to 0. */
     int code(int x, int y, int z) { Chunk c = chunks.get(At.chunk(x >> 4, z >> 4)); return c == null ? y < 0 ? ua.zentix.laws.plain.PlainFacts.SOIL : 0 : y < -1 ? ua.zentix.laws.plain.PlainFacts.SOIL : y >= Scene.HIGH ? 0 : code(c.of[(x & 15) | (z & 15) << 4 | y + 1 << 8]); }
     int struck;

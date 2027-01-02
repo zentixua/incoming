@@ -37,6 +37,8 @@ public final class Piece {
     int still;
     /** Of a great one: how hard it was stopped since it was last asked what it carries of itself, m/s. */
     float load;
+    /** And which way, all together. */
+    final Vector3f pressed = new Vector3f();
     /** Crushed by a greater one that came down on it. */
     boolean ground;
 

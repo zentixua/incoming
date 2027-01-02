@@ -161,7 +161,7 @@ final class Buildings {
             awake.sort(Comparator.comparing(a -> a.at()[0], Hangs.ORDER));
             asked.addAll(awake);
             // as it was found, if it is awake and nothing was added to it: the solid takes no new block into a building
-            Awake all = together(awake), was = all != null && covers(all, now) ? all : null;
+            Awake all = together(awake, now), was = all != null && covers(all, now) ? all : null;
             if (was != null && !before.isEmpty()) { Set<Long> in = new HashSet<>(); for (long a : was.at()) in.add(a); if (!in.containsAll(before)) was = null; }
             SortedSet<Long> whole = new TreeSet<>(Hangs.ORDER);
             whole.addAll(now);
@@ -287,7 +287,7 @@ final class Buildings {
             for (int i = 0; i < at.length; i++) when[i] = goes[i] == 0 ? Holds.EVER : goes[i];
             for (Struck.Gone g : w) when[of[g.block()]] = tick(g.when());
             for (int i : of) if (taken[i]) when[i] = h.absent.containsKey(at[i]) ? s.tick - 1 : s.tick;
-            long[] until = Holds.until(at, index, when, i -> firm.contains(at[i]) || stands(at[i]));
+            long[] until = Holds.until(at, index, when, i -> firm.contains(at[i]) || stands(at[i]), i -> by.loose(code[i]));
             Map<Integer, Struck.Gone> by = new TreeMap<>();
             for (Struck.Gone g : w) by.put(g.block(), g);
             for (int k = 0; k < of.length; k++) {
@@ -403,9 +403,25 @@ final class Buildings {
         s.send(next - s.tick, g);
     }
 
-    /** Houses asked as one for a charge between them, or that have become one: each stays as it was found, or what is left of them would count as built so. Null: none is awake. */
-    private Awake together(List<Awake> l) {
-        if (l.size() < 2) return l.isEmpty() ? null : l.getFirst();
+    /**
+     * Houses asked as one for a charge between them, or that have become one: each stays as it was found, or what is left of them would count as built so; one nobody has shaken yet is found now. Null: none is awake, or something
+     * was built on to one that is.
+     */
+    private Awake together(List<Awake> l, List<Long> now) {
+        if (l.isEmpty()) return null;
+        Set<Long> known = new HashSet<>(), here = new HashSet<>(now);
+        for (Awake a : l) for (long b : a.at()) known.add(b);
+        long[] fresh = now.stream().filter(b -> !known.contains(b)).mapToLong(b -> b).toArray();
+        for (long b : fresh) for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
+            long o = At.of(At.x(b) + dx, At.y(b) + dy, At.z(b) + dz);
+            if (dx * dx + dy * dy + dz * dz <= 2 && known.contains(o) && here.contains(o)) return null;
+        }
+        if (fresh.length > 0) {
+            int m = fresh.length;
+            l = new ArrayList<>(l);
+            l.add(new Awake(0, fresh, Arrays.stream(fresh).mapToInt(s::at).toArray(), new long[m], new long[m], new float[3 * m], new float[2 * m], false, 0));
+        }
+        if (l.size() < 2) return l.getFirst();
         // of a place that two of them know the one counts in whose word it stands yet
         SortedMap<Long, int[]> by = new TreeMap<>(Hangs.ORDER);
         for (int a = 0; a < l.size(); a++) for (int k = 0; k < l.get(a).at().length; k++) {
@@ -415,14 +431,15 @@ final class Buildings {
         int n = by.size(), i = 0;
         long[] at = new long[n], goes = new long[n], whose = new long[n];
         int[] code = new int[n];
-        float[] way = new float[3 * n];
+        float[] way = new float[3 * n], on = new float[2 * n];
         for (var e : by.entrySet()) {
             Awake a = l.get(e.getValue()[0]);
             int k = e.getValue()[1];
             at[i] = e.getKey(); code[i] = a.code()[k]; goes[i] = a.goes()[k]; whose[i] = a.by()[k];
+            System.arraycopy(a.on(), 2 * k, on, 2 * i, 2);
             System.arraycopy(a.way(), 3 * k, way, 3 * i++, 3);
         }
-        return new Awake(l.getFirst().deed(), at, code, goes, whose, way, l.stream().mapToLong(Awake::until).max().orElse(0));
+        return new Awake(l.getFirst().deed(), at, code, goes, whose, way, on, l.stream().anyMatch(Awake::shaken), l.stream().mapToLong(Awake::until).max().orElse(0));
     }
     private boolean went(long goes) { return goes != 0 && goes < s.tick; }
 

@@ -13,6 +13,10 @@ class HoldsTest {
 
     /** {@code at}: x, y, goes, by block; all in one plane, ground under y = 0. */
     private static long[] until(long[][] of) {
+        return until(of, -1);
+    }
+
+    private static long[] until(long[][] of, int loose) {
         long[] at = new long[of.length], goes = new long[of.length];
         Map<Long, Integer> index = new HashMap<>();
         for (int i = 0; i < of.length; i++) {
@@ -20,7 +24,7 @@ class HoldsTest {
             goes[i] = of[i][2];
             index.put(at[i], i);
         }
-        return Holds.until(at, index, goes, i -> At.y(at[i]) == 0);
+        return Holds.until(at, index, goes, i -> At.y(at[i]) == 0, i -> i == loose);
     }
 
     /** A post goes in tick 5, what is on it was to be pressed out in tick 40, and what lies on that never. */
@@ -48,5 +52,7 @@ class HoldsTest {
     void anEdgeHoldsOnlyWhereItWasBuilt() {
         assertArrayEquals(new long[]{E, E}, until(new long[][]{{0, 0, E}, {1, 1, E}}));
         assertArrayEquals(new long[]{E, 6, 6}, until(new long[][]{{0, 0, E}, {0, 1, 6}, {1, 1, E}}));
+        // a fence between them was never what held them
+        assertArrayEquals(new long[]{E, 6, E}, until(new long[][]{{0, 0, E}, {0, 1, 6}, {1, 1, E}}, 1));
     }
 }
