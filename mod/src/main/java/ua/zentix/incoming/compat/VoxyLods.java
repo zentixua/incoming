@@ -604,11 +604,15 @@ public final class VoxyLods {
         send(level, chunk, Long.MIN_VALUE, player);
     }
 
-    /** The same for a chunk the player does not hold, whose bytes are still to be made ({@code sections}, on a thread of its own; null: nothing goes); {@code lowered}: as {@link #fell}. Server thread. */
+    /** Whether a far copy of the chunk is for this player: they have a far picture that reaches it, and do not hold it. Server thread. */
+    public static boolean takes(ServerLevel level, ChunkPos pos, UUID player) {
+        ServerPlayer p = level.getServer().getPlayerList().getPlayer(player);
+        return p != null && p.level() == level && shows(p) && near(p, pos) && !level.getChunkSource().chunkMap.getPlayers(pos, false).contains(p);
+    }
+
+    /** The same as bytes, for one who {@link #takes} it: they are still to be made ({@code sections}, on a thread of its own; null: nothing goes); {@code lowered}: as {@link #fell}. Server thread. */
     public static void sendTo(ServerLevel level, ChunkPos pos, Supplier<byte[]> sections, int lowered, UUID player) {
         VoxyLods v = get(level.getServer());
-        ServerPlayer p = level.getServer().getPlayerList().getPlayer(player);
-        if (p == null || p.level() != level || !v.viewers.containsKey(player) || !near(p, pos) || level.getChunkSource().chunkMap.getPlayers(pos, false).contains(p)) return;
         v.build(level.dimension(), pos, sections, List.of(player), Long.MIN_VALUE, lowered);
     }
 

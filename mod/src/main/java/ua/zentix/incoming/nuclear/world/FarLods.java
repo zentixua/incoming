@@ -303,10 +303,21 @@ public final class FarLods {
         f.queue(level, chunk, TOLD);
     }
 
-    /** The chunk has come into the world while its copy was on the way: who was to have it alone gets it from there. */
-    private void fromWorld(ServerLevel level, long chunk) {
-        java.util.Set<java.util.UUID> only = refreshFor.remove(chunk);
-        if (only != null) for (java.util.UUID player : only) refresh(level, chunk, player);
+    /** Chunks a tick that go to single players from the world: their bytes are taken on the server thread, as {@code FarTold.LOADED}. */
+    private static final int FROM_WORLD = 4;
+    private int fromWorld;
+
+    /**
+     * The chunk has come into the world while its copy was on the way: who was to have it alone gets it from there.
+     *
+     * @return false: no more in this tick
+     */
+    private boolean fromWorld(ServerLevel level, long chunk) {
+        if (!refreshFor.containsKey(chunk)) return true;
+        if (fromWorld >= FROM_WORLD) return false;
+        fromWorld++;
+        for (java.util.UUID player : refreshFor.remove(chunk)) refresh(level, chunk, player);
+        return true;
     }
 
     /**
@@ -331,6 +342,7 @@ public final class FarLods {
         }
         // the ruins of an earlier burst in it are better than nothing
         if (most == null) return struck && loaded.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) == 0;
+        if (!ua.zentix.incoming.compat.VoxyLods.takes(level, pos, player)) return true;
         AheadChunks.Copy copy = AheadChunks.Copy.of(level, loaded, most, PowerGrid.get(level).dark(pos.x, pos.z, ua.zentix.incoming.grid.Blackouts.now(level)));
         if (copy != null) ua.zentix.incoming.compat.VoxyLods.sendTo(level, pos, copy::ruined, most.lowered(), player);
         return true;
@@ -493,6 +505,7 @@ public final class FarLods {
     }
 
     private void tick(ServerLevel level) {
+        fromWorld = 0;
         if (queued.isEmpty()) {
             // queues contain only removed requests
             ruinQueue.clear();
@@ -518,8 +531,8 @@ public final class FarLods {
         }
         feedRings(level, now);
         look(level, now);
-        // ruins that wait for plans begin nothing and need no haste
-        pace.tick(order.size() > 0 && order.seen(), reads.waiting() > 0);
+        // ruins that wait for plans begin nothing and need no haste; those for single players are planned
+        pace.tick(order.size() > 0 && order.seen() || !refreshFor.isEmpty(), reads.waiting() > 0);
         int perTick = pace.now(), most = ON_THE_WAY * perTick;
         int room = DhUpdates.room(level) - reading.size(), ruinRoom = DhUpdates.ruinRoom(level) - reading.size();
         NuclearWorld nuclear = NuclearWorld.get(level);
@@ -719,15 +732,18 @@ public final class FarLods {
                 return false;
             }
         }
-        boolean ruins = (kind & RUINS) != 0;
         ChunkPos pos = new ChunkPos(r.chunk);
         if (inWorld(level, r.chunk)) {
             // loaded: world supplies ruins/lamps, LOD via their mark (DhUpdates.mark)
-            done(r.chunk);
-            fromWorld(level, r.chunk);
+            if (fromWorld(level, r.chunk)) done(r.chunk);
+            else if (ofRuins) ruinQueue.add(r);
+            else order.add(r.chunk);
             return false;
         }
         RuinPlan plan = nuclear.prep().arrivedPlan(level, events, r.chunk, now);
+        // for one player, and its plan was used while it waited: as the disk has it now
+        if (plan == null && (kind & TOLD) != 0 && refreshFor.containsKey(r.chunk) && !nuclear.prep().expects(r.chunk)) kind &= ~RUINS;
+        boolean ruins = (kind & RUINS) != 0;
         if (nuclear.prep().shownBetter(r.chunk, plan, nuclear.scars())) {
             // the settlement sends it once it is written; whoever asked for the ruins gets them as soon as they are planned again
             if (ruins && nuclear.prep().expects(r.chunk)) ruinQueue.add(r);
@@ -867,7 +883,7 @@ public final class FarLods {
         if (order.unknown(b.chunk)) surface(b.copy);
         // loaded during read: world has own path
         if (inWorld(level, b.chunk)) {
-            fromWorld(level, b.chunk);
+            if (!fromWorld(level, b.chunk)) queue(level, b.chunk, TOLD);
             return;
         }
         // unruined copy for chunk with front-held ruined copy would overwrite it
