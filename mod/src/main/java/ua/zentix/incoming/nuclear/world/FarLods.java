@@ -320,7 +320,8 @@ public final class FarLods {
             struck = true;
             if (plan != null && (most == null || most.lowered() < plan.lowered())) most = plan;
         }
-        if (most == null) return struck;
+        // the ruins of an earlier burst in it are better than nothing
+        if (most == null) return struck && loaded.getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) == 0;
         AheadChunks.Copy copy = AheadChunks.Copy.of(level, loaded, most, PowerGrid.get(level).dark(pos.x, pos.z, ua.zentix.incoming.grid.Blackouts.now(level)));
         if (copy != null) ua.zentix.incoming.compat.VoxyLods.sendTo(level, pos, copy::ruined, most.lowered(), player);
         return true;
