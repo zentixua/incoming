@@ -112,7 +112,7 @@ After an ICBM strike, the distant terrain of Distant Horizons or Voxy shows the 
 wave reaches them: the server prepares them while the missile flies. At 15 kt the far edge of that area may show later.
 After a cruise missile, a bomb or `/incoming nuke now` the distant ruins show some time after the wave. Broken windows
 and fallen trees farther out show in the distant terrain once you come close. With Voxy, a player who missed the
-strike gets the ruins of the hardest-hit area once within about 4 km of them.
+strike sees the ruins of the hardest-hit area after coming within about 4 km of them.
 
 The flash also marks what it lights. Wood, wool and hay that face the fireball char black in patches, and brick,
 concrete, stone bricks and sandstone darken with soot. A player, a mob, an armor stand or a boat standing in the light

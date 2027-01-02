@@ -2,7 +2,9 @@
 paths:
   - "mod/matter/src/main/java/**"
   - "mod/src/main/java/ua/zentix/incoming/client/matter/**"
+  - "mod/src/main/java/ua/zentix/incoming/client/ClientStall.java"
   - "mod/src/test/java/ua/zentix/matter/**"
+  - "mod/src/test/java/ua/zentix/incoming/client/matter/**"
 ---
 
 # Time of matter: its clock and what a frame may take

@@ -72,7 +72,7 @@ When the budget is full, the bricks with the smallest value on screen coarsen fi
 the memory and the time of a step have a ceiling whatever the raid. The cells grow by a tenth a step, too slowly for a great burst, whose first step may ask for ten times the bricks there are: what was
 asked first then had them all, and the fireball's smoke stood as a square in its middle. Such a step asks again in larger cells before it reads anything (`MatterEngine.fit`; check: `run.sh surge crowd=1`).
 Its ground is the most of what the render thread has to do for it. Where a great burst is known to come (`Matter.expect` with its events, `Matter.plan`), the surfaces under the widest cells are asked for in flight (`GameBlocks.await`),
-and the bricks of its first half second are made beforehand, by the same pieces that prepare any step and whatever smoke is in the air (`MatterEngine.look`; how: `.claude/rules/matter.md`): made in the burst's first step, some 300 at
+and the bricks of its first half second are made beforehand, by the same pieces that prepare any step and whatever smoke is in the air (`MatterEngine.look`; how: `.claude/rules/matter-time.md`): made in the burst's first step, some 300 at
 once, they left the smoke up to .7 s behind. The burst's own steps find them there; what is not ready, or all of it for a burst nobody knew of, comes with those steps.
 
 ## 4. One step
@@ -328,7 +328,7 @@ In the first three seconds after a great burst, when the whole game is at work a
 20 frames a second may run slower than the clock for that time. The memory of an engine is made while the strike that needs it still flies (`Matter.expect`): in the burst's own frame the driver took
 15 to 100 ms for it.
 
-Memory is counted without the frames of a view (170 MB at 2560 × 1600), and all of it is freed in clean air: `matter/picture.md`.
+Memory is counted without the frames of a view (162 MB at 2560 × 1600), and all of it is freed in clean air: `matter/picture.md`.
 
 Needs OpenGL 4.3 with compute, and not from the driver nouveau (`Card`). Without it there is no engine matter, and with `effects_quality` OFF only a detonation's cloud; fire,
 flash and debris stay. No second drawer is kept for that case.
