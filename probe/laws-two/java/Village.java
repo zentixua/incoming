@@ -46,6 +46,8 @@ final class Village {
             double[] d = new double[b.size()];
             // as the plain law has it, from the building's box: who is in a hall is no way off it, whatever stands beside
             for (int i = 0; i < d.length; i++) best = Math.min(best, d[i] = away(q, box[i]));
+            // so far off that nothing of it is felt
+            if (best > Math.max(Blown.NEAR * Math.cbrt(q.kg()), OneFront.reach(q.kg(), true))) { to.add(-1); continue; }
             int first = -1;
             int[] span = none();
             for (int i = 0; i < d.length; i++) if (d[i] <= Math.max(reach, best)) { for (int k = 0; k < 6; k++) span[k] = k < 3 ? Math.min(span[k], box[i][k]) : Math.max(span[k], box[i][k]); if (first < 0) first = i; else up[root(up, i)] = root(up, first); }
@@ -153,8 +155,11 @@ final class Village {
                     if (w == null) { if (y < 0 || world.at(x, y, z).solid()) break; continue; }
                     Many o = many.get(w[0]);
                     if (o.s.ground[w[1]]) break;
-                    if (!o.s.here[w[1]] || !o.s.stuff[w[1]].solid()) continue;
-                    if (o != m) { by.get(w[0]).add(new double[]{w[1], f.way() ^ 1, f.blow(), f.peak(), f.since() + (d - 1) / f.speed()}); any = true; }
+                    if (!o.s.stuff[w[1]].solid() || o.s.stuff[w[1]].cover() < .5) continue;
+                    double comes = f.since() + (d - 1) / f.speed();
+                    // as it stands when the piece comes; what goes later stops it all the same
+                    if (!o.s.here[w[1]]) { if (o.when[w[1]] <= comes) continue; break; }
+                    if (o != m) { by.get(w[0]).add(new double[]{w[1], f.way() ^ 1, f.blow(), f.peak(), comes}); any = true; }
                     break;
                 }
             }

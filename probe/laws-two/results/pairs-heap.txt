@@ -1,0 +1,15 @@
+a heap of eight against one charge of all: 11.8 % of charge in the mean of 4 live scenes, 24.6 the worst
+  wooden house, ground floor and 7]              live  8.5 % | 137/181 271/278 294/298 323/320 371/343 509/510 510/510 510/510
+  brick house, ground floor and 6]               live  0.0 % | 14/13 22/20 36/34 49/49 75/77 106/103 125/123 148/150
+  stone tower, ground floor and 3]               live 24.6 % | 68/66 150/148 1013/363 1037/1037 1037/1037 1037/1037 1037/1037 1037/1037
+  flats, ground floor and 9]                     live 14.2 % | 9/9 20/19 43/41 73/242 356/355 377/375 421/420 447/449
+a heap of eight, bare ground added up against worked together: 3.6 % of charge in the mean of 4 live scenes, 14.1 the worst
+  wooden house, ground floor and 7]              live  0.3 % | 181/184 278/278 298/298 320/322 343/343 510/510 510/510 510/510
+  brick house, ground floor and 6]               live  0.0 % | 13/13 20/21 34/33 49/49 77/78 103/103 123/126 150/153
+  stone tower, ground floor and 3]               live  0.0 % | 66/62 148/146 363/364 1037/1033 1037/1037 1037/1037 1037/1037 1037/1037
+  flats, ground floor and 9]                     live 14.1 % | 9/9 19/19 41/41 242/74 355/355 375/376 420/421 449/452
+a row of six before the house, bare ground added up against worked together: 15.5 % of charge in the mean of 1 live scenes, 15.5 the worst
+  wooden house, ground floor and 7]              live 15.5 % | 28/29 41/41 62/62 89/86 133/149 246/203 320/251 402/412
+  brick house, ground floor and 6]               dead 10.2 % | 12/13 18/17 18/19 21/20 22/22 28/23 38/35 48/51
+  stone tower, ground floor and 3]               dead  4.1 % | 5/6 7/9 8/12 13/15 16/20 19/29 34/35 41/44
+  flats, ground floor and 9]                     dead  1.8 % | 26/30 34/38 43/44 47/49 59/63 67/69 74/81 89/93

@@ -1,13 +1,19 @@
-ok   goods beside the charge in a brick room, as a village: 81 without, 82 with, one air 82
-ok   a fence post beside 1.0 kg in a hall: 342 and 342
-ok   a fence post beside 2.0 kg in a hall: 522 and 522
+ok   goods beside the charge in a brick room, as a village: 189 without, 190 with, one air 190
+ok   a fence post beside 1.0 kg in a hall: 303 and 303
+ok   a fence post beside 2.0 kg in a hall: 498 and 498
 ok   a fence post beside 4.0 kg in a hall: 618 and 618
 ok   a pillar overturned by the later charge: 7 gone, the first at 3.0
-ok   a charge far off that takes nothing: 207 alone, 208 and 210 with it 0.01 and 0.02 s later
-ok   heat closes over a rest: 1.2 J of 29999154 missing
+ok   a charge far off that takes nothing: 254 alone, 263 and 254 with it 0.01 and 0.02 s later
+ok   heat closes over a rest: 5.3 J of 29992018 missing
 ok   no charge, no blocks, nothing that weighs: nothing lost
-ok   every block listed twice: 207 and 207
+ok   every block listed twice: 254 and 254
 ok   what is lost before a second charge at 10 s is what the first takes alone: 0 of 18 differ
 ok   what the push took before a second charge at 0.05 s: 0 of 9 differ in one house; where it joins two houses into one event 0 of 6, at most 0 blocks
-ok   what the push took before a second charge at 0.3 s: 0 of 9 differ in one house; where it joins two houses into one event 6 of 6, at most 4 blocks
+ok   what the push took before a second charge at 0.3 s: 0 of 9 differ in one house; where it joins two houses into one event 0 of 6, at most 0 blocks
+ok   blocks a charge has cut in a house it does not reach, one that does not burst too: 128/128 128/128 128/128 128/128 128/128 
+ok   nothing but land: nothing lost
+ok   heat of a charge shut in rock: -13000.0 J of 4600000 missing
+ok   glass behind a wall, behind one that is cut away at 3 s, behind none: [0, 0, 28]
+ok   a speck of 1e-6 kg while it goes on: 19 of 2889 blocks others
+ok   charges that nothing is felt of: 0.03 s
 ok   a charge at no moment: refused
