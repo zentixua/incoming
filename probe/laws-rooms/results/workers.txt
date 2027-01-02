@@ -1,0 +1,5 @@
+1 workers: 0 of 32 other than with one
+2 workers: 0 of 32 other than with one
+4 workers: 0 of 32 other than with one
+8 workers: 0 of 32 other than with one
+3 workers, a little of each in turn: 0 of 32 other than with one
