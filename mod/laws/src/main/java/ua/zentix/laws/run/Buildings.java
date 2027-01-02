@@ -534,7 +534,7 @@ final class Buildings {
             // the last of it burns too
             if (store == null) s.move(deed, Holder.FUEL, Holder.SKY, Holder.J, Math.round(by.joules(c, mg) * 100));
             else {
-                s.send(1, by.lain(deed, at, store.substance(), store.kg(), -1, false));
+                s.send(1, by.lain(deed, at, store.substance(), store.kg(), -1, 0, false));
                 s.send(2, new Burst(deed, at, store.substance(), store.kg(), false));
             }
             return;

@@ -35,15 +35,16 @@ final class Mails {
      * A charge lies there as it goes off, and takes what it touches ({@link Digs}): the tick before its {@link Burst}, whose front then finds the hole.
      *
      * @param way   the face it lies on is that of the block this way from it, in the order of the faces; -1: it lies on nothing but the ground under it
+     * @param deep  m it has gone into that face; what of it comes out again is a {@link Burst} of its own
      * @param reach blocks within which it may take anything
      */
-    record Lain(long deed, long at, String substance, double kg, byte way, int reach, boolean given) implements Mail {
+    record Lain(long deed, long at, String substance, double kg, byte way, double deep, int reach, boolean given) implements Mail {
         public long[] chunks() {
             List<Long> l = new ArrayList<>();
             for (int x = At.x(at) - reach >> 4; x <= At.x(at) + reach >> 4; x++) for (int z = At.z(at) - reach >> 4; z <= At.z(at) + reach >> 4; z++) l.add(At.chunk(x, z));
             return l.stream().sorted().mapToLong(c -> c).toArray();
         }
-        public void write(DataOutput o) throws IOException { o.writeByte(17); o.writeLong(deed); o.writeLong(at); o.writeUTF(substance); o.writeDouble(kg); o.writeByte(way); o.writeInt(reach); o.writeBoolean(given); }
+        public void write(DataOutput o) throws IOException { o.writeByte(17); o.writeLong(deed); o.writeLong(at); o.writeUTF(substance); o.writeDouble(kg); o.writeByte(way); o.writeDouble(deep); o.writeInt(reach); o.writeBoolean(given); }
     }
     /**
      * A burst comes to one building: what its front brings to each face that is open, at the tick at which it first gets there, and what the gas behind it is made of. {@code from}, {@code since}: where and in which tick it went off; {@code gas}: whether its gas is this building's affair ({@link ua.zentix.laws.seam.Struck#LINK}).
@@ -192,7 +193,7 @@ final class Mails {
             case 7 -> new Goes(i.readLong(), Bytes.longs(i));
             case 10 -> Dug.read(i);
             case 16 -> new Slips(i.readLong(), Bytes.longs(i), i.readBoolean(), i.readBoolean());
-            case 17 -> new Lain(i.readLong(), i.readLong(), i.readUTF(), i.readDouble(), i.readByte(), i.readInt(), i.readBoolean());
+            case 17 -> new Lain(i.readLong(), i.readLong(), i.readUTF(), i.readDouble(), i.readByte(), i.readDouble(), i.readInt(), i.readBoolean());
             case 13 -> Ruled.read(i);
             case 14 -> new Judge(i.readLong(), i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble());
             case 15 -> new Sweep(i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readUTF(), i.readLong());

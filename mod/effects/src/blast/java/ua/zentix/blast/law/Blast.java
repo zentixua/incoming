@@ -15,6 +15,7 @@ import ua.zentix.destruction.law.Crater;
 import ua.zentix.destruction.law.Cut;
 import ua.zentix.destruction.law.Opening;
 import ua.zentix.destruction.law.Removals;
+import ua.zentix.destruction.law.Under;
 import ua.zentix.destruction.law.Stuff;
 
 /**
@@ -49,9 +50,6 @@ public final class Blast {
     public @Nullable Blast inside;
     /** Where it began. */
     public double x, y, z;
-    /** Ways looked along for such a hollow, and the step, m. */
-    private static final int LOOKS = 400;
-    private static final double STEP = .2;
 
     public int size;
     public long[] place = new long[256];
@@ -149,49 +147,13 @@ public final class Blast {
         sort();
     }
 
-    /**
-     * What does not come out of the ground stays in it, unless the charge has cut its way to a cave or a bunker: then it goes there, by the
-     * thinnest way, less what cutting it took ({@link Removals#through} has the same measure for a wall).
-     */
+    /** Into a cave or a bunker it has broken through to ({@link Under}). */
     private void into(Cells cells, double x, double y, double z, double kg, double ax, double ay, double az, double deep) {
-        if (contact.size == 0) return;
-        LongOpenHashSet cut = new LongOpenHashSet();
-        for (int i = 0; i < contact.size; i++) cut.add(Room.key(contact.x[i], contact.y[i], contact.z[i]));
-        double[] cuts = new double[Cut.values().length];
-        for (Cut c : Cut.values()) cuts[c.ordinal()] = c.depth(kg, Cut.INSIDE);
-        double cx = x + ax * deep, cy = y + ay * deep, cz = z + az * deep, far = cuts[Cut.EARTH.ordinal()] + 1, least = 1, ex = 0, ey = 0, ez = 0;
-        // the hole itself goes as far as its material lets it
-        for (int i = 0; i < contact.size; i++) if (!contact.crater[i]) {
-            double dx = contact.x[i] + .5 - cx, dy = contact.y[i] + .5 - cy, dz = contact.z[i] + .5 - cz;
-            far = Math.max(far, Math.sqrt(dx * dx + dy * dy + dz * dz) + 1.5);
-        }
-        for (int i = 0; i < LOOKS; i++) {
-            double up = 1 - 2 * (i + .5) / LOOKS, flat = Math.sqrt(1 - up * up), turn = i * Math.PI * (3 - Math.sqrt(5)), wx = flat * Math.cos(turn), wz = flat * Math.sin(turn), used = 0;
-            for (double d = 0; d < far && used < least; d += STEP) {
-                double px = cx + wx * d, py = cy + up * d, pz = cz + wz * d;
-                // back out by the face it went in at
-                if ((px - x) * ax + (py - y) * ay + (pz - z) * az < .5) break;
-                int bx = Charge.floor(px), by = Charge.floor(py), bz = Charge.floor(pz);
-                Stuff s = cells.at(bx, by, bz);
-                if (s.solid()) {
-                    if (!cut.contains(Room.key(bx, by, bz))) break;
-                    used += STEP * s.thickness() / cuts[s.cut().ordinal()];
-                } else if (used > 0) {
-                    // a slope beside it is no hollow
-                    if (!Room.roofed(cells, bx, by, bz)) break;
-                    least = used;
-                    ex = bx + .5;
-                    ey = by + .5;
-                    ez = bz + .5;
-                    break;
-                }
-            }
-        }
-        double in = (kg - out) * (1 - least * least * least);
-        if (least >= 1 || in < .1) return;
+        Under.Hollow h = Under.into(cells, contact, x, y, z, kg, ax, ay, az, deep);
+        if (h == null) return;
         inside = new Blast();
         // the charge itself is not there: it digs nothing
-        inside.run(Worn.of((bx, by, bz) -> cut.contains(Room.key(bx, by, bz)) ? Stuff.AIR : cells.at(bx, by, bz), cells), ex, ey, ez, in, 0, 0, 0, 0);
+        inside.run(Worn.of((bx, by, bz) -> h.cut().contains(Under.key(bx, by, bz)) ? Stuff.AIR : cells.at(bx, by, bz), cells), h.x() + .5, h.y() + .5, h.z() + .5, h.kg(), 0, 0, 0, 0);
         for (var b : inside.bent.long2FloatEntrySet()) if (b.getFloatValue() > bent.get(b.getLongKey())) bent.put(b.getLongKey(), b.getFloatValue());
         for (int i = 0; i < inside.size; i++) {
             long k = inside.place[i];

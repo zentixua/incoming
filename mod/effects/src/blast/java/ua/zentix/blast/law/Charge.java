@@ -30,13 +30,9 @@ public final class Charge {
         return Math.min(MOST, kg);
     }
 
-    /**
-     * Share of a charge {@code deep} m under a face that comes out of it as a wave and fire: whole on the face, none from the depth on at which
-     * nothing is thrown out either, 1 m for the cube root of its kilograms (est.).
-     */
+    /** {@link ua.zentix.destruction.law.Under#vents} */
     public static double vents(double kg, double deep) {
-        double left = Math.max(0, 1 - Math.max(0, deep) / Math.cbrt(kg));
-        return left * left * left;
+        return ua.zentix.destruction.law.Under.vents(kg, deep);
     }
 
     /**

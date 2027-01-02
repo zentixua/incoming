@@ -139,19 +139,23 @@ public final class WorldLaws {
      * @param substance what it is made of
      */
     public static void burst(ServerLevel level, BlockPos at, String substance, double kg, Cause cause, int in) {
-        burst(level, at, null, substance, kg, cause, in);
+        burst(level, at, null, 0, substance, kg, cause, in);
     }
 
-    /** @param into the face it lies on is that of the block this way from it; null: it lies on natural ground if that is near under it, and hangs in the air if not */
-    public static void burst(ServerLevel level, BlockPos at, @Nullable Direction into, String substance, double kg, Cause cause, int in) {
+    /**
+     * @param into the face it lies on is that of the block this way from it; null: it lies on natural ground if that is near under it, and hangs in the air if not
+     * @param deep m it has gone into that face: what of it bursts where it went in, what in a cave or a bunker it comes through to and what the ground takes, the laws say
+     */
+    public static void burst(ServerLevel level, BlockPos at, @Nullable Direction into, double deep, String substance, double kg, Cause cause, int in) {
         LevelLaws l = of(level);
         if (l == null) throw new IllegalStateException("the engine is off");
         long place = At.of(at.getX(), at.getY(), at.getZ());
         int way = into == null ? -1 : 2 * into.getAxis().ordinal() + (into.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 0 : 1);
         // what it touches goes a tick before its front, which finds the hole
         int dig = Math.max(0, in - 1);
-        l.give(cause, dig, deed -> l.run.lies(deed, place, substance, kg, way));
-        l.give(cause, dig + 1, deed -> Run.burst(deed, place, substance, kg));
+        l.give(cause, dig, deed -> l.run.lies(deed, place, substance, kg, way, deep));
+        double out = l.run.vents(substance, kg, deep);
+        if (out > 0) l.give(cause, dig + 1, deed -> Run.burst(deed, place, substance, out));
     }
 
     /** What was said ahead in the name of that cause and has not gone off yet does not. Said again with the same cause, it has moved. */

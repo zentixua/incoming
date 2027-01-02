@@ -18,6 +18,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.blast.api.Detonation;
@@ -60,9 +61,13 @@ public final class GroundGameTests {
 
     /** What the engine does to it, once it is over; the charge lies on the ground in the middle. */
     private static void burst(GameTestHelper t, double kg, Runnable then) {
+        burst(t, kg, null, 0, then);
+    }
+
+    private static void burst(GameTestHelper t, double kg, @Nullable Direction into, double deep, Runnable then) {
         LevelLaws laws = WorldLaws.of(t.getLevel());
         long began = System.nanoTime();
-        WorldLaws.burst(t.getLevel(), t.absolutePos(new BlockPos(5, DEEP + 2, 5)), "tnt", kg, LineGameTests.cause(WorldRules.ALL), 0);
+        WorldLaws.burst(t.getLevel(), t.absolutePos(new BlockPos(5, DEEP + 2, 5)), into, deep, "tnt", kg, LineGameTests.cause(WorldRules.ALL), 0);
         boolean[] told = {false};
         t.succeedWhen(() -> {
             LineGameTests.over(t, laws);
@@ -99,6 +104,21 @@ public final class GroundGameTests {
     @GameTest(template = "pad", batch = "ground_shahed", timeoutTicks = 1200)
     public static void fiftyKilogramsDigInAField(GameTestHelper t) {
         field(t, 50);
+    }
+
+    /** Gone into the ground and through it, a charge bursts in the bunker it comes to; over it there is a pit and no more. */
+    @GameTest(template = "pad", batch = "ground_bunker", timeoutTicks = 2400)
+    public static void aDeepChargeBurstsInTheBunker(GameTestHelper t) {
+        land(t, Blocks.DIRT, Blocks.GRASS_BLOCK);
+        for (BlockPos p : BlockPos.betweenClosed(new BlockPos(1, 3, 1), new BlockPos(9, 5, 9))) t.setBlock(p, p.getX() == 8 ? Blocks.OAK_PLANKS : Blocks.AIR);
+        int[] stood = {0};
+        for (BlockPos p : BlockPos.betweenClosed(new BlockPos(8, 3, 1), new BlockPos(8, 5, 9))) if (t.getBlockState(p).is(Blocks.OAK_PLANKS)) stood[0]++;
+        burst(t, 50, Direction.DOWN, 1.5, () -> {
+            int stands = 0;
+            for (BlockPos p : BlockPos.betweenClosed(new BlockPos(8, 3, 1), new BlockPos(8, 5, 9))) if (t.getBlockState(p).is(Blocks.OAK_PLANKS)) stands++;
+            Base.LOG.info("GROUND bunker: {} of {} boards stand, {} blocks missing over it", stands, stood[0], lost(t));
+            t.assertTrue(stands < stood[0] / 2, stands + " of " + stood[0] + " boards stand");
+        });
     }
 
     /** In sand the sides come down: no step higher than a block, two over three columns. */

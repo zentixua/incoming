@@ -17,11 +17,14 @@ final class Over implements Front.Land {
     private final int ox, oy, oz, low, high, cx, cz, wide;
     private final View[] chunks;
     private final int[][] tops;
+    /** Somebody has said that somewhere something is not what it usually is. */
+    private final boolean ruled;
     private Stuff[] stuffs = new Stuff[256];
 
     /** @param reach blocks from the charge within which it asks most; farther is answered too */
     Over(Step s, Run by, long at, Set<Long> firm, int reach, int low, int high) {
         this.s = s; this.by = by; this.firm = firm; this.low = low; this.high = high;
+        ruled = !s.rules().isEmpty();
         ox = At.x(at); oy = At.y(at); oz = At.z(at);
         cx = ox - reach >> 4; cz = oz - reach >> 4;
         wide = Math.max((ox + reach >> 4) - cx, (oz + reach >> 4) - cz) + 1;
@@ -45,7 +48,8 @@ final class Over implements Front.Land {
     @Override public Stuff at(int x, int y, int z) {
         int px = x + ox, py = y + oy, pz = z + oz;
         if (py < by.bottom || !firm.isEmpty() && firm.contains(At.of(px, py, pz))) return Run.FIRM;
-        return stuff(chunk(px, pz).at(px, py, pz));
+        int c = chunk(px, pz).at(px, py, pz);
+        return ruled ? by.ruled(s, At.of(px, py, pz), c, stuff(c)) : stuff(c);
     }
 
     @Override public int top(int x, int z) {

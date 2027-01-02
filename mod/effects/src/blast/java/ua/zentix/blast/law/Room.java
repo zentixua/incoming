@@ -811,11 +811,6 @@ public final class Room {
         return roofs.over(x, y, z) > 0;
     }
 
-    static boolean roofed(Cells cells, int x, int y, int z) {
-        for (int k = 1; k <= Indoors.HIGH; k++) if (keepsOff(cells, x, y + k, z) > 0) return true;
-        return false;
-    }
-
     /** What is out of the window's sight is no roof. */
     private static int keepsOff(Cells cells, int x, int y, int z) {
         Stuff s = cells.at(x, y, z);

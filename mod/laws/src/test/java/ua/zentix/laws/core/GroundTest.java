@@ -286,4 +286,51 @@ class GroundTest {
             }
         });
     }
+
+    private static void deep(Scene s, long tick, int x, int y, int z, double kg, double deep) {
+        Run r = (Run) Scene.laws();
+        long deed = 1000 + s.gives.size() + 1;
+        s.gives.add(new Scene.Give(tick, 0, r.lies(deed, At.of(x, y, z), "tnt", kg, 3, deep), kg));
+        double out = r.vents("tnt", kg, deep);
+        if (out > 0) s.gives.add(new Scene.Give(tick + 1, 0, Run.burst(deed, At.of(x, y, z), "tnt", out), 0));
+    }
+    private static int top(Game g, int x, int z) { int y = Scene.HIGH - 1; while (y >= 0 && g.at(At.of(x, y, z)).code() == 0) y--; return y; }
+
+    /** In the ground a charge digs by the law of its depth; so deep that nothing is thrown out, the ground over its hollow sinks, and what stands on it with it. */
+    @Test
+    void aChargeInTheGroundDigsAndDeeperItSinks() {
+        for (double[] w : new double[][]{{200, 2}, {2000, 14}}) {
+            Scene s = field("deep");
+            s.box(-24, 0, -24, 24, 20, 24, SOIL);
+            s.box(-1, 21, -1, 1, 23, 1, BRICK);
+            deep(s, 3, 3, 21, 3, w[0], w[1]);
+            Game g = play(s, Scene.laws());
+            ua.zentix.destruction.law.Crater law = ua.zentix.destruction.law.Crater.of(w[0], w[1], 1);
+            int low = 0, sunk = 0;
+            StringBuilder b = new StringBuilder(w[0] + " kg " + w[1] + " m deep, bowl of the law " + law.radius() + " m, " + law.volume());
+            for (int z = -12; z <= 18; z += 2) { b.append('\n'); for (int x = -14; x <= 20; x++) b.append((char) ('a' + Math.clamp(20 - top(g, x, z) + 3, 0, 25))); }
+            for (int x = -20; x <= 23; x++) for (int z = -20; z <= 23; z++) { int d = 20 - top(g, x, z); if (d > 0) { sunk++; low = Math.max(low, d); } }
+            System.out.println(b + "\n" + sunk + " columns lower, the lowest by " + low + "; thrown or fallen " + of(g, "LAY").size());
+            assertTrue(sunk > 8 && low > 0, b + "");
+            if (law.radius() == 0) assertTrue(g.history.keySet().stream().filter(k -> k.endsWith("LAY")).allMatch(k -> { String[] q = k.split(" "); return Math.hypot(Integer.parseInt(q[1]) - 3, Integer.parseInt(q[3]) - 3) < 9; }), "nothing is thrown out");
+        }
+    }
+
+    /** One that has come through to a bunker bursts in there; the same charge where there is none breaks nothing of the like. */
+    @Test
+    void aChargeThatComesThroughBurstsInTheBunker() {
+        int[] broken = new int[2];
+        for (int k = 0; k < 2; k++) {
+            Scene s = field("bunker");
+            s.box(-20, 0, -20, 20, 19, 20, SOIL);
+            for (int x = -5; x <= 5; x++) for (int z = -5; z <= 5; z++) for (int y = 8; y <= 12; y++) s.blocks.remove(At.of(x, y, z));
+            s.box(3, 8, -5, 3, 11, 5, BOARDS);
+            // without a hollow in reach: the charge lies to the side, as deep in soil
+            deep(s, 3, k == 0 ? 0 : 15, 20, 0, 60, 5);
+            Game g = play(s, Scene.laws());
+            for (int z = -5; z <= 5; z++) for (int y = 8; y <= 11; y++) if (g.at(At.of(3, y, z)).code() != BOARDS) broken[k]++;
+        }
+        System.out.println("60 kg 5 m deep break " + broken[0] + " of 44 boards in the bunker under them, " + broken[1] + " from 12 m beside it");
+        assertTrue(broken[0] > 22 && broken[1] == 0);
+    }
 }
