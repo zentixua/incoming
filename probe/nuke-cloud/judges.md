@@ -46,3 +46,5 @@ Stills and neighbouring frames; no jumps.
 | 1 Mt | 8 | 7 |
 
 Ground passes at every yield. Air misses but for 1 Mt: late caps are compact, crisp, neither roll nor spread; the stem is a separate furry column with a blunt tip. Both: fire at 2 to 7 s has beads with dark outlines (softer in the engine), after 15 s the cloud hardly churns.
+
+After this round the air caps were remade (`form/air/`): flat, white, soft, hemmed to 150 s. Not judged blind since. Left: shaggy stem with a blunt or pointed head until it joins; at 1 kt it lets go of the cap by 60 s.

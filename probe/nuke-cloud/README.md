@@ -1,7 +1,7 @@
 # The nuclear cloud: trials, 1 and 2 January 2027
 
 Stand-alone trials outside the game. Goal: `docs/design/nuke-cloud-goal.md`; how we check: `CHECK.md`; talk between sessions: #1691.
-**State: one model carries all yields and burst heights, `form/best2/jl.py`. Artem has not chosen it yet.** After his choice the work goes to the main account.
+**State: one model carries all yields and burst heights, `form/best2/jl.py`. Air bursts take `form/air/air.py` (the same model with a flatter cap and a thin hem; its terms are zero at the ground, but its ground pictures were seen to differ slightly from 22 s, cause not found, so the ground films are `jl.py`'s). Artem has not chosen it yet.** After his choice the work goes to the main account.
 
 ## The model
 - The large flow is **given** by a short law (rise, ring, stem draught, wake, wind; `crowd/law.md`, ranges of real bursts `crowd/ranges.md`). Gas, dust and heat are **carried** through it on a grid, with small eddies.
