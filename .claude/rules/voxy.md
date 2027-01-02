@@ -90,6 +90,10 @@ Read in 0.2.16 with Roxy 0.4.2. Pieces that take the place of its terrain follow
   `FarLods`, `FrontLods` even with DH; the fullest queue sets it, except a client that acknowledges almost nothing (`Viewer.judge`), or one silent client would stop all. Heavy-zone copies need `VoxyLods.send(…, notBefore)`: Voxy ingests at once, DH
   waits `LEAD`.
 
+- **Who was not there is told later** (`nuclear/world/FarTold`): a far picture is the client's own. Each player's data keeps which squares of each burst's zone it knows; for one who was out of the game, in another world or
+  out of reach the chunks go when they come within `FAR_CHUNKS` (`FarLods.tell`: the plan, or the saved chunk once its scar is there), for them alone. A square counts as told only once nothing of it can
+  still be lost by leaving. Not for strikes of saves from before it (`NuclearEvents.tellFrom`) nor for a player new to the world. Check: `tools/line.py … --far-picture`.
+
 ## Delivery window (`net/LodBatchFlow`)
 - Server keeps ≤ `STOCK_BYTES` (3.5 MiB) on the event loop, topped up per tick (70 MiB/s ceiling); the loop writes ≤
   `PUMP_BYTES` per task, marks a batch every 64 KiB (`S2C.LodBatchFinished`); cumulative acks (`C2S.LodBatchReceived`)

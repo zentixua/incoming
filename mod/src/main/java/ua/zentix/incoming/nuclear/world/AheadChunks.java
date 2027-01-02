@@ -56,9 +56,9 @@ public final class AheadChunks {
     /** Chunks copied a tick. */
     private static final int PER_TICK = 6;
     /** Ticks between two looks for newly planned chunks, in flight and after the burst. */
-    private static final int REFRESH = 20, REFRESH_BURST = 4;
+    static final int REFRESH = 20, REFRESH_BURST = 4;
     /** A chunk whose wave is nearer than this, ticks, is left to the wave: its picture would not be ready. */
-    private static final int LATE = 10;
+    static final int LATE = 10;
     /** A client that begins anew more often than this, ticks, gets its chunks again only then: they are taken from the same few a tick as everybody's. */
     static final int ANEW = 200;
     /** Chunks whose burnt land is told a tick, to a player: some dozens of blocks each. */

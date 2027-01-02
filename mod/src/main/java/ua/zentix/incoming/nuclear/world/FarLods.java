@@ -80,9 +80,10 @@ public final class FarLods {
     /**
      * Chunk queue reason: behind nuke wave, await ruin plan ({@link #RUINS}); district light changed, send LOD
      * even unchanged from disk since DH may retain darkened district ({@link #LIGHTS}); ground trace without
-     * ruins, ring beyond heavy zone ({@link #SCORCH}, {@link #scorch}). Multiple simultaneous reasons possible.
+     * ruins, ring beyond heavy zone ({@link #SCORCH}, {@link #scorch}); a player who was not there when it was struck
+     * ({@link #TOLD}, {@link #tell}). Multiple simultaneous reasons possible.
      */
-    private static final byte RUINS = 1, LIGHTS = 2, SCORCH = 4;
+    private static final byte RUINS = 1, LIGHTS = 2, SCORCH = 4, TOLD = 8;
     /**
      * Server-thread trace snapshots per tick, tens of microseconds each.
      */
@@ -109,7 +110,7 @@ public final class FarLods {
     }
 
     /** Read trace chunk: snapshot on server thread ({@link #shoot}), plan/copy in background. */
-    private record Read(long chunk, Ring ring, DiskShots.Scorch scorch, boolean lights, long generation) {}
+    private record Read(long chunk, Ring ring, DiskShots.Scorch scorch, boolean lights, boolean told, long generation) {}
 
     /**
      * Distant ground trace ({@link #scorch}): chunks out to {@link RuinPlanner#scorchReach} on wave arrival, nearest
@@ -257,7 +258,8 @@ public final class FarLods {
     public static void refresh(ServerLevel level, long chunk, java.util.UUID player) {
         if (!DhUpdates.enabled(level)) return;
         if (inWorld(level, chunk)) {
-            LevelChunk loaded = level.getChunkSource().getChunkNow(ChunkPos.getX(chunk), ChunkPos.getZ(chunk));
+            // also one of the rings round a view, which the world holds below full loading
+            LevelChunk loaded = ua.zentix.incoming.util.Terrain.inMemory(level, chunk);
             if (loaded != null) ua.zentix.incoming.compat.VoxyLods.sendTo(level, loaded, player);
             return;
         }
@@ -281,6 +283,32 @@ public final class FarLods {
         else return;
         f.refreshFor.computeIfAbsent(chunk, c -> new java.util.HashSet<>()).add(player);
         f.queue(level, chunk, kind);
+    }
+
+    /**
+     * Struck chunk for one player whose far picture has never heard of it ({@link FarTold}): with the ruins planned for it, or as saved where they are written already. Where neither is so yet
+     * its ruins go to all who are there once they are written.
+     */
+    static void tell(ServerLevel level, long chunk, java.util.UUID player) {
+        if (inWorld(level, chunk)) {
+            refresh(level, chunk, player);
+            return;
+        }
+        FarLods f = get(level);
+        // asked for on its own account: it goes to everyone
+        if (!f.queued.containsKey(chunk) && !f.reading.contains(chunk)) f.refreshFor.computeIfAbsent(chunk, c -> new java.util.HashSet<>()).add(player);
+        else if (f.refreshFor.containsKey(chunk)) f.refreshFor.get(chunk).add(player);
+        f.queue(level, chunk, TOLD);
+    }
+
+    /** Chunks waiting to be read for single players. */
+    int toldWaiting() {
+        return refreshFor.size();
+    }
+
+    /** No ruins wait to be read for this player's far picture. */
+    boolean owesNothing(java.util.UUID player) {
+        return ruinQueue.isEmpty() && reading.size() == lesserReading.size() && refreshFor.values().stream().noneMatch(s -> s.contains(player));
     }
 
     /** Chunk inside heavy zone with trace: without plan copy is intact city with trace, not ruins. */
@@ -603,6 +631,14 @@ public final class FarLods {
                 continue;
             }
             tried++;
+            if (r.told && r.scorch.sections().scar() > 0) {
+                // its ruins are written, soot and all: soot laid over them anew changes nothing, and the copy would not go
+                DiskShots.Format f = format;
+                Read ruined = r;
+                java.util.concurrent.CompletableFuture.supplyAsync(() -> settled(f, ruined.scorch.sections(), ruined.lights), RuinWorkers.executor(RuinWorkers.Priority.FAR))
+                        .exceptionally(e -> new Built(ruined.chunk, null, false, ruined.lights, "error: " + e)).thenAccept(b -> built.add(new Completion(b, ruined.generation)));
+                continue;
+            }
             try {
                 // LOD-copy trace, not ruins: flash-layer chunk already traced
                 made.add(ChunkShot.fromDisk(r.scorch.read(), null, null));
@@ -669,7 +705,7 @@ public final class FarLods {
                 partial++;
                 return false;
             }
-            if (state != WHOLE && state != FINAL || now - r.since < PLAN_WAIT) {
+            if (state != WHOLE && state != FINAL || now - r.since < PLAN_WAIT || nuclear.prep().expects(r.chunk)) {
                 ruinQueue.add(r);
                 return false;
             }
@@ -693,18 +729,19 @@ public final class FarLods {
         DiskShots.Format f = format;
         // Voxy-only request: send copy only if different from disk
         boolean lights = (kind & LIGHTS) != 0 && !refreshFor.containsKey(r.chunk);
+        boolean told = (kind & TOLD) != 0, only = kind == TOLD;
         // unplanned chunk may carry ground trace (district light included): snapshot, trace plan, copy
-        Ring near = plan == null ? ringOf(r.chunk, now) : null;
+        Ring near = plan == null && !only ? ringOf(r.chunk, now) : null;
         // a chunk claim protection denied to the ring's detonation keeps its copy without trace (NuclearClaims)
         Ring ring = near != null && NuclearClaims.get(level).denied(near.d.id(), r.chunk) ? null : near;
         long revision = generation;
         if (ring != null) {
             // one read again for a single player (refresh) is still owed to the others
             if (!ring.done() && !refreshFor.containsKey(r.chunk)) ring.given.add(r.chunk);
-            DiskShots.readScorch(f, pos, reads).thenAccept(s -> shots.add(new Read(r.chunk, ring, s, lights, revision)));
+            DiskShots.readScorch(f, pos, reads).thenAccept(s -> shots.add(new Read(r.chunk, ring, s, lights, told, revision)));
             return true;
         }
-        DiskShots.readSections(f, pos, reads).thenApply(s -> build(f, s, plan, lights, false)).exceptionally(e -> new Built(r.chunk, null, false, false, "error: " + e))
+        DiskShots.readSections(f, pos, reads).thenApply(s -> plan == null && told && (only || s.scar() > 0) ? settled(f, s, lights) : build(f, s, plan, lights, false)).exceptionally(e -> new Built(r.chunk, null, false, false, "error: " + e))
                 .thenAccept(b -> built.add(new Completion(b, revision)));
         return true;
     }
@@ -742,12 +779,40 @@ public final class FarLods {
         return new Built(chunk, copy, plan != null && plan.changedBlocks() + biomes > 0, lights, null, scorch);
     }
 
+    /** Copy of a chunk whose ruins are on the disk already, from its surface up: what differs there from the far picture of one who was away nobody knows. */
+    private static Built settled(DiskShots.Format f, DiskShots.Sections s, boolean lights) {
+        long chunk = s.pos().toLong();
+        if (s.skip() != null) return new Built(chunk, null, false, lights, s.skip());
+        if (s.scar() == 0) return new Built(chunk, null, false, lights, "not ruined yet");
+        LevelChunkSection[] sections = s.sections();
+        long[] disk = ua.zentix.incoming.compat.LodSections.prints(sections);
+        for (int i = Math.max(0, lowestSurface(sections)); i < disk.length; i++) disk[i] = ~disk[i];
+        ProtoChunk copy = new ua.zentix.incoming.compat.LodSections.DiskCopy(s.pos(), sections, disk, LevelHeightAccessor.create(f.minY(), f.height()), f.biomes(), 0);
+        copy.setPersistedStatus(ChunkStatus.FULL);
+        return new Built(chunk, copy, true, lights, null);
+    }
+
+    /** The lowest section that has the top block of some column. */
+    static int lowestSurface(LevelChunkSection[] sections) {
+        int lowest = sections.length - 1;
+        for (int c = 0; c < 256; c++) {
+            int i = sections.length - 1;
+            column:
+            for (; i >= 0; i--) {
+                if (sections[i].hasOnlyAir()) continue;
+                for (int y = 15; y >= 0; y--) if (!sections[i].getBlockState(c & 15, y, c >> 4).isAir()) break column;
+            }
+            lowest = Math.min(lowest, i);
+        }
+        return lowest;
+    }
+
     /** Server thread: lamps by current grid; send to DH if changed from disk (or district light changed). */
     private void harvest(ServerLevel level, Built b, long revision) {
         reading.remove(b.chunk);
         lesserReading.remove(b.chunk);
         byte asked = again.remove(b.chunk);
-        for (byte kind : new byte[]{RUINS, SCORCH, LIGHTS}) if ((asked & kind) != 0) queue(level, b.chunk, kind);
+        for (byte kind : new byte[]{RUINS, SCORCH, LIGHTS, TOLD}) if ((asked & kind) != 0) queue(level, b.chunk, kind);
         if (revision != generation) return;
         if (b.copy == null) {
             if ("stale plan".equals(b.skip)) stale++;

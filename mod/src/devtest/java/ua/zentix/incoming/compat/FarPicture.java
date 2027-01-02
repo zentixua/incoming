@@ -16,9 +16,21 @@ public final class FarPicture {
         VoxyLods.testViewer(p.server, p.getUUID(), viewer);
     }
 
+    /** The same for one without a connection: what is queued for them stays. */
+    public static void hasWithoutLine(ServerPlayer p) {
+        VoxyLods.Viewer viewer = new VoxyLods.Viewer(null, (packet, listener) -> {});
+        viewer.dimension = p.level().dimension();
+        VoxyLods.testViewer(p.server, p.getUUID(), viewer);
+    }
+
     /** Whether the chunk went into their far picture's queue. */
     public static boolean got(MinecraftServer server, UUID id, long chunk) {
         return VoxyLods.testHolds(server, id, chunk);
+    }
+
+    /** All that waits for them goes out: a test's line takes nothing by itself. */
+    public static void sent(ServerPlayer p) {
+        VoxyLods.testSent(p.server, p.getUUID());
     }
 
     public static void forget(MinecraftServer server, UUID id) {

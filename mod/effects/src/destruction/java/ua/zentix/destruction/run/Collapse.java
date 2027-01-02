@@ -130,7 +130,7 @@ public final class Collapse {
     private final List<Hull> hulls = new ArrayList<>();
     private final SplittableRandom rnd;
     private final int reach, most;
-    /** So far sideways it is first asked whether anything gives for what fire or water took, blocks: more than twice what the stiffest floor reaches. */
+    /** So far sideways it is first asked whether anything gives for what fire or water took, blocks: more than twice what the stiffest floor reaches. A deep wall reaches farther ({@link Frame#leans}). */
     private static final int NEAR = 16;
     /** For tests. */
     boolean asksNear = true, keepsNear = true;
@@ -1023,7 +1023,8 @@ public final class Collapse {
 
     /**
      * Whether all stands though fire or water took from it, by a look at what is close by: most of what burns in a town brings nothing down, and a look at a whole city block takes a second.
-     * This one only answers that nothing gives. Where a single bond does the building is looked at as far as ever, as it stood before; what was taken is kept for that, or for the next question.
+     * This one only answers that nothing comes down. Where something does, or may past its end ({@link Frame#gave}, {@link Frame#leans}), the building is looked at as far as ever, as it stood before; what was taken is kept for
+     * that, or for the next question.
      */
     private boolean stands() {
         List<Near> kept = new ArrayList<>(nearby);
@@ -1095,15 +1096,15 @@ public final class Collapse {
             Stuff s = pending.get(key(bx, by, bz));
             return s == null ? at(bx, by, bz) : s;
         });
-        return new Near(Frame.around(seen, x, y, z, n, NEAR + room), seen, c, new LongOpenHashSet());
+        return new Near(Frame.near(seen, x, y, z, n, NEAR + room), seen, c, new LongOpenHashSet());
     }
 
-    /** Whether nothing gives by this look for all that is weak by now; then it is kept. */
+    /** Whether nothing comes down by this look, once all its bonds are at rest, for all that is weak by now; then it is kept. */
     private boolean bears(Near look, LongArrayList fire) {
         for (long k : fire) look.frame.weaken(keyX(k), keyY(k), keyZ(k), weak.get(k));
         look.told.addAll(fire);
         while (!look.frame.gave() && look.frame.step(LOOKS * DT)) {}
-        if (look.frame.gave()) return false;
+        if (look.frame.gave() || look.frame.leans()) return false;
         look.frame.idle();
         return nearby.add(look);
     }

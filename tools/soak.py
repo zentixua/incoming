@@ -160,12 +160,13 @@ class Soak:
             self.rcon("gamerule " + rule)
 
     def start_clients(self):
-        env = dict(os.environ, LIBGL_ALWAYS_SOFTWARE="1", PIPEWIRE_REMOTE="none", PULSE_SERVER="none", MALLOC_ARENA_MAX="2")
+        env = dict(os.environ, LIBGL_ALWAYS_SOFTWARE="1", LP_NUM_THREADS="1", PIPEWIRE_REMOTE="none", PULSE_SERVER="none", MALLOC_ARENA_MAX="2")
         for name in self.names:
             d = RUN / name
             d.mkdir(parents=True, exist_ok=True)
             (d / "options.txt").write_text("onboardAccessibility:false\npauseOnLostFocus:false\nrenderDistance:10\nsimulationDistance:8\nmaxFps:20\nsoundCategory_master:0.0\ntutorialStep:none\njoinedFirstServer:true\n")
-            self.clients.append(spawn(["xvfb-run", "-a", "-s", "-screen 0 320x240x24", str(MOD / f"build/rig/soak-{name}.sh")], RUN / f"{name}.out", env))
+            # the server is what is measured: where cores are few it has them first
+            self.clients.append(spawn(["nice", "-n", "15", "xvfb-run", "-a", "-s", "-screen 0 320x240x24", str(MOD / f"build/rig/soak-{name}.sh")], RUN / f"{name}.out", env))
         self.wait_players(900)
 
     def wait_players(self, limit):
