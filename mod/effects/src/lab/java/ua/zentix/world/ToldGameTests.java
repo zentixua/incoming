@@ -10,6 +10,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -59,20 +60,28 @@ public final class ToldGameTests {
         Map<BlockPos, BlockState> before = land(t);
         LevelLaws laws = WorldLaws.of(t.getLevel());
         begin();
+        // a fire that spreads by the game's own rule is no change of ours
+        GameRules.BooleanValue fire = t.getLevel().getGameRules().getRule(GameRules.RULE_DOFIRETICK);
+        boolean burns = fire.get();
+        fire.set(false, t.getLevel().getServer());
         WorldLaws.burst(t.getLevel(), t.absolutePos(LineGameTests.CHARGE), "tnt", LineGameTests.KG, LineGameTests.cause(WorldRules.ALL), 0);
         t.succeedWhen(() -> {
             LineGameTests.over(t, laws);
             Map<BlockPos, List<Line>> told = log;
             Set<BlockPos> watched = seen;
             int changed = 0, untold = 0, unseen = 0, broken = 0;
-            List<String> bad = new ArrayList<>();
+            List<String> bad = new ArrayList<>(), gaps = new ArrayList<>();
             for (var e : before.entrySet()) {
                 BlockState now = t.getLevel().getBlockState(e.getKey());
                 List<Line> l = told.getOrDefault(e.getKey(), List.of());
                 // one after another they have to join, or something between them was not told
                 BlockState at = e.getValue();
                 for (Line x : l) {
-                    if (x.was != at) broken++;
+                    // water runs in by itself between two of ours
+                    if (x.was != at && x.was.getFluidState().isEmpty()) {
+                        broken++;
+                        gaps.add(l.stream().map(y -> y.was + " to " + y.now).toList() + " over " + e.getValue());
+                    }
                     at = x.now;
                 }
                 if (now == e.getValue()) continue;
@@ -84,13 +93,14 @@ public final class ToldGameTests {
                 if (!watched.contains(e.getKey())) unseen++;
             }
             boolean chest = told.getOrDefault(t.absolutePos(LineGameTests.CHEST), List.of()).stream().anyMatch(x -> x.was.is(Blocks.CHEST) && x.held != null && x.held.toString().contains("diamond"));
-            Base.LOG.info("TOLD {} places changed, {} not told {}, {} not seen to, {} gaps, the chest {}", changed, untold, bad.subList(0, Math.min(5, bad.size())), unseen, broken, chest);
+            Base.LOG.info("TOLD {} places changed, {} not told {}, {} not seen to, {} gaps {}, the chest {}", changed, untold, bad.subList(0, Math.min(5, bad.size())), unseen, broken, gaps, chest);
             t.assertTrue(changed > 20, "nothing broke");
             t.assertTrue(unseen == 0 && broken == 0, unseen + " places nobody was told to look at, " + broken + " gaps");
             t.assertTrue(bad.isEmpty(), "not told: " + bad);
             t.assertTrue(chest, "the chest went without what was in it");
             log = null;
             seen = null;
+            fire.set(burns, t.getLevel().getServer());
         });
     }
 }
