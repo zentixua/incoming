@@ -3,7 +3,7 @@ The same eddies spread the smoke (MIX of K) and, as the strain they have worked 
 import sys; s=open(sys.argv[1]).read()
 def r(a,b,n=1):
     global s; assert s.count(a)==n,(s.count(a),a[:90]); s=s.replace(a,b)
-r("HX = (NX - 1) / 2\n","HX = (NX - 1) / 2\nGMAX, MIX, SOFT0, SOFT1, KEEPS = [float(os.environ.get(k, v)) for k, v in dict(GMAX=.5, MIX=.1, SOFT0=.4, SOFT1=1.2, KEEPS=.1).items()]\n")
+r("HX = (NX - 1) / 2\n","HX = (NX - 1) / 2\nGMAX, MIX, SOFT0, SOFT1, KEEPS = [float(os.environ.get(k, v)) for k, v in dict(GMAX=.5, MIX=.003, SOFT0=.4, SOFT1=1.2, KEEPS=.1).items()]\n")
 r("    fade: float; gro: float; lob: float;","    fade: float; soft: float; mixc: float; mixs: float; gro: float; lob: float;")
 i=s.index("lay = lay + WLAY * LAW.gale"); j=s.index("\n",i)
 s=s[:i]+"""add = WLAY * LAW.gale * GUST / LAW.L ** .5 * sum(k_ * math.exp(-(4 * s.rs * LAW.L / l_) ** 2) * np.sin(6.283 * (zr / l_ + f_)) for k_, l_, f_ in zip((1., .7), (1100., 480.), c.air[::-1])) * np.clip(zr / 250., 0, 1) * sm(8, 20, c.t)
@@ -25,6 +25,7 @@ r("    p = wp.vec3((c[0] - HX) * s.h, (c[1] - HX) * s.h, (c[2] + 0.5) * s.h)\n  
     if s.mixc + s.mixs > 0.0:
         mk = wp.lerp(s.mixs, s.mixc, wp.smoothstep(-1.2, -0.7, zn)); q += mk * (at3(src, i - 1, j, k) + at3(src, i + 1, j, k) + at3(src, i, j - 1, k) + at3(src, i, j + 1, k) + at3(src, i, j, wp.max(0, k - 1)) + at3(src, i, j, k + 1) - 6.0 * src[i, j, k]); q = wp.vec4(wp.max(0.0, q[0]), wp.max(0.0, q[1]), wp.max(0.0, q[2]), wp.max(0.0, q[3]))
     g = q[0]""")
-r("(s.om * CRISP * s.roll + s.edge0 + EDGE * (1.0 - s.flat) * s.roll) * 4.0","(s.om * CRISP * s.roll + s.edge0 + EDGE * (1.0 - s.flat) * s.roll) * (1.0 - s.soft) * 4.0")
+r("(s.om * CRISP * s.roll + s.edge0 + EDGE * (1.0 - s.flat) * s.roll) * 4.0","(s.om * CRISP * s.roll + s.edge0 + EDGE * (1.0 - s.flat) * s.roll) * (1.0 - s.soft / (1.0 - KEEPS)) * 4.0")
+r("    s.wm = 0.; s.drift = 0.;","    s.wm = 0.; s.drift = 0.; s.soft = 0.; s.mixc = 0.; s.mixs = 0.;")
 r("e.lumps = o.lumps;","e.lumps = o.lumps * (1 - s.soft);")
 open(sys.argv[2],"w").write(s)

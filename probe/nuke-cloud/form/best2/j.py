@@ -12,7 +12,7 @@ FRL, FR0, FR1, FQ0, FQ1, COOLED, LUMPP = [float(os.environ.get(k, v)) for k, v i
 B0, B1, WHITE, EDGE0, QUICK, SINK, RAGS, SOOT, BTOP, BLOW, BHOT, CREASE, HILL, BLOOM = [float(os.environ.get(k, v)) for k, v in dict(B0=.52, B1=.72, WHITE=.6, EDGE0=1.5, QUICK=1.2, SINK=0., RAGS=.8, SOOT=1.2, BTOP=.5, BLOW=1.3, BHOT=.78, CREASE=1.5, HILL=.65, BLOOM=1.).items()]
 HX = (NX - 1) / 2
 LOOSEK = float(os.environ.get('LOOSEK', 3.))
-GMAX, MIX, SOFT0, SOFT1, KEEPS = [float(os.environ.get(k, v)) for k, v in dict(GMAX=.5, MIX=.1, SOFT0=.4, SOFT1=1.2, KEEPS=.1).items()]
+GMAX, MIX, SOFT0, SOFT1, KEEPS = [float(os.environ.get(k, v)) for k, v in dict(GMAX=.5, MIX=.003, SOFT0=.4, SOFT1=1.2, KEEPS=.1).items()]
 WLAY, WCAP, WROUGH, WWAVE, WTHICK, WBROWN, WSMALL, WTHIN, WFAINT, WFADE, WTORN = [float(os.environ.get(k, v)) for k, v in dict(WLAY=3.5, WCAP=1.4, WROUGH=1.5, WWAVE=1., WTHICK=.5, WBROWN=1., WSMALL=.25, WTHIN=.3, WFAINT=.7, WFADE=.03, WTORN=.7).items()]
 LONG, RIMC, FILLA = [float(os.environ.get(k, v)) for k, v in dict(LONG=0., RIMC=.3, FILLA=1.).items()]
 ROLL = 2.5 * math.sqrt(70 * 15 ** .4 / 9.81)             # s, the ball's roll-up (the mod's law)
@@ -96,7 +96,7 @@ def state(t, dt, o):
     s.wind = 1 if o.wind else 0; s.w0, s.w5 = [w / LAW.L ** .5 for w in o.wind]; s.zw = 5000. / LAW.L
     s.vort = wp.vec3(*[float(v) for v in o.path(t)]) if o.tornado else wp.vec3(0., 0., 0.)
     s.vmax = o.vmax if o.tornado else 0.; s.rc = 60.; s.hv = 1300.
-    s.wm = 0.; s.drift = 0.; q = t / TR; fr = fire_rate(); qf = q * fr; s.q = qf; s.lc = LC / LAW.L; s.fade = WFADE * LAW.gale * LAW.lift; s.front = FR0 + FR1 * sm(FQ0, FQ1, q); s.turn = sm(RAMP0, RAMP1, t); late_ = LAW.lift * sm(22, 36, t) + (1 - LAW.lift) * sm(60, 100, t); s.tear = (EARLYT * s.roll + (1 - EARLYT) * s.turn) * (1 - (FILLB + (FILLA - FILLB) * LAW.lift) * late_); s.rough = ROUGH * (1 - LAW.lift) * sm(8, 12, t) * (1 - sm(24, 40, t)) + WROUGH * LAW.gale * sm(10, 25, t); s.blind = 1 - sm(BLIND0, BLIND1, q); s.side = sm(SIDE0, SIDE1, qf); s.plug = 0.; s.tx = 0.; s.ty = 0.; s.dim = 0. * (1 - sm(6., 9., t)); s.skirt = 1 - sm(.4, 1.1, LAW.hr); s.dry = sm(DRY0, DRY1, qf); s.young = EARLY * (1 - sm(EARLY0, EARLY1, q)); s.bell = BELL * (1 - sm(.4, 1.1, LAW.hr)) * sm(.2, .28, q) * (1 - sm(.9, 1.6, q)); s.zbell = s.zc - BTOP * s.b; s.cold = COLD * fr / TR * sm(.15, .4, qf); s.age = max(0., qf - .44); s.gone = sm(1.3, 5., q); s.edge0 = EDGE0 * (1 - sm(.65, 1.3, q))
+    s.wm = 0.; s.drift = 0.; s.soft = 0.; s.mixc = 0.; s.mixs = 0.; q = t / TR; fr = fire_rate(); qf = q * fr; s.q = qf; s.lc = LC / LAW.L; s.fade = WFADE * LAW.gale * LAW.lift; s.front = FR0 + FR1 * sm(FQ0, FQ1, q); s.turn = sm(RAMP0, RAMP1, t); late_ = LAW.lift * sm(22, 36, t) + (1 - LAW.lift) * sm(60, 100, t); s.tear = (EARLYT * s.roll + (1 - EARLYT) * s.turn) * (1 - (FILLB + (FILLA - FILLB) * LAW.lift) * late_); s.rough = ROUGH * (1 - LAW.lift) * sm(8, 12, t) * (1 - sm(24, 40, t)) + WROUGH * LAW.gale * sm(10, 25, t); s.blind = 1 - sm(BLIND0, BLIND1, q); s.side = sm(SIDE0, SIDE1, qf); s.plug = 0.; s.tx = 0.; s.ty = 0.; s.dim = 0. * (1 - sm(6., 9., t)); s.skirt = 1 - sm(.4, 1.1, LAW.hr); s.dry = sm(DRY0, DRY1, qf); s.young = EARLY * (1 - sm(EARLY0, EARLY1, q)); s.bell = BELL * (1 - sm(.4, 1.1, LAW.hr)) * sm(.2, .28, q) * (1 - sm(.9, 1.6, q)); s.zbell = s.zc - BTOP * s.b; s.cold = COLD * fr / TR * sm(.15, .4, qf); s.age = max(0., qf - .44); s.gone = sm(1.3, 5., q); s.edge0 = EDGE0 * (1 - sm(.65, 1.3, q))
     s.par = sm(2.2, 3.6, q); s.parh = min(s.par, sm(2.2, 3.6, qf)) if PARH else s.par; s.last = 1 - sm(2.5, 3.5, q); s.white = WHITE * (1 - sm(.3, .62, q)); s.fresh = FRESH * fr / TR; s.wet = WET * TR; s.sec = 1 / TR
     s.tone = (1 + WB * s.blind) * TONE * (math.expm1(23587 / core_k(t)) / math.expm1(23587 / 2400)) ** (.35 + .45 * max(0., .65 - qf) / .435)
     return s
@@ -461,7 +461,7 @@ def settle(on: wp.array(dtype=wp.vec3i), s: S, e: Ed, P: wp.array3d(dtype=float)
         ow = Q[i, j, k] / wp.max(P[i, j, k], 0.01)
         wet = 1.0 - (1.0 - wet) * wp.exp(-s.dt * WMIX * s.free * s.parh * s.om * (0.15 + 1.85 * ow * ow) * wp.smoothstep(0.5, 0.95, R) * (0.4 + 0.6 * wp.smoothstep(-0.7, 0.7, zn)) * (1.0 - wp.smoothstep(0.1, 0.35, ht / wp.max(g, 1.0e-3))))
     # a cloud of drops ends sharply: what is thinner than half dries, what is thicker is full; only in the cap
-    g1 = g + s.dt * (s.om * CRISP * s.roll + s.edge0 + EDGE * (1.0 - s.flat) * s.roll) * (1.0 - s.soft) * 4.0 * g * (1.0 - g) * (g - 0.4 - 0.04 * s.edge0) * (1.0 - wp.smoothstep(1.2, 1.5, R)); g1 = wp.clamp(g1, 0.0, 1.0); ht *= g1 / wp.max(g, 1.0e-4); g = g1
+    g1 = g + s.dt * (s.om * CRISP * s.roll + s.edge0 + EDGE * (1.0 - s.flat) * s.roll) * (1.0 - s.soft / (1.0 - KEEPS)) * 4.0 * g * (1.0 - g) * (g - 0.4 - 0.04 * s.edge0) * (1.0 - wp.smoothstep(1.2, 1.5, R)); g1 = wp.clamp(g1, 0.0, 1.0); ht *= g1 / wp.max(g, 1.0e-4); g = g1
     dry = wp.exp(-s.dt * e.crisp * (1.0 - wp.smoothstep(0.0, 0.2, g)))
     g *= dry; ht *= dry
     # dust: the air that the draught takes from near the ground is full of it; in the cap it is mixed away

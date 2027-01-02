@@ -1,0 +1,1 @@
+for d in "$@"; do for f in $d/*.log; do echo "$f $(grep -h "s real: top" $f | awk '{for(i=1;i<NF;i++){if($i=="cap")a=$(i+1);if($i=="tall")b=$(i+1);if($i=="W")w=$(i+1)};printf "%s:%.2f/%.2f ",$1,b/a,a/w}')"; done; done

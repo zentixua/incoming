@@ -1,14 +1,14 @@
 # The nuclear cloud: trials, 1 and 2 January 2027
 
 Stand-alone trials outside the game. Goal: `docs/design/nuke-cloud-goal.md`; how we check: `CHECK.md`; talk between sessions: #1691.
-**State: one model carries all yields and burst heights, `form/best2/` (its late 1 kt is being mended). Artem has not chosen it yet.** After his choice the work goes to the main account.
+**State: one model carries all yields and burst heights, `form/best2/jl.py`. Artem has not chosen it yet.** After his choice the work goes to the main account.
 
 ## The model
 - The large flow is **given** by a short law (rise, ring, stem draught, wake, wind; `crowd/law.md`, ranges of real bursts `crowd/ranges.md`). Gas, dust and heat are **carried** through it on a grid, with small eddies.
 - Inputs: yield `--kt`, burst height `--hob`. Lengths and times go by R = 70 m x Y^0.4 and sqrt(R/g).
 - Fire: skin temperature follows the height of a billow, soot wins lobe by lobe, light from within seeps through soot (`form/plus/plus_part.py`).
 - Cap: lumps go round the ring, the cap is wider than high, its hem hangs (`form/plus/cap_part.py`).
-- Pictures: `pictures/best-eight.jpg` (eight bursts, one scale), `pictures/best.jpg` (15 kt, 1 to 150 s). Blind judgings: `judges.md`.
+- Pictures: `pictures/best2-eight.jpg` (eight bursts, one scale), `pictures/best2-late.jpg` (150 to 600 s), `pictures/best.jpg` (15 kt, 1 to 150 s). Blind judgings: `judges.md`.
 
 ## Into the game
 `ENGINE.md`: our own step as compute shaders, lit and drawn by the engine. 15 kt on the ground 7.2 ms a frame on the mean, worst 15.5; in the air 2.4; RTX 4060 Ti, 1080p, still camera, in the lab only. Pictures `pictures/engine-own-fire.jpg`, step `own3/`.
