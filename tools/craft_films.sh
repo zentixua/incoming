@@ -4,7 +4,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 for law in ${LAWS:-new old}; do
-  ORG_GRADLE_PROJECT_law=$law tools/sandbox.sh start --beside sable,create,aeronautics --mods none "$@" || exit
+  ORG_GRADLE_PROJECT_law=$law tools/sandbox.sh start --beside sable,create,aeronautics "$@" || exit
   for s in ${SCENES:-inside struck beside hall}; do
     # the charge goes off two thirds of a second after the command
     if [ -n "${STILLS:-}" ]; then tools/sandbox.sh shot "craft-$s-$law" "lab craft-$s" --at 0.6,0.8,1.2,2,4
