@@ -43,7 +43,7 @@ final class Seen implements Cells {
         for (BlockPos p : allowed(writer)) open[(p.getX() >> 4) - cx + wide * ((p.getZ() >> 4) - cz)] = true;
     }
 
-    /** Claims go by chunk: one question for all of them. */
+    /** One question for all of them, each chunk by a place in its middle: where a claim ends inside one, what is refused there stands when it is written. */
     private List<BlockPos> allowed(BlockWriter writer) {
         List<BlockPos> ask = new ArrayList<>(open.length);
         for (int i = 0; i < open.length; i++) ask.add(new BlockPos((cx + i % wide << 4) + 8, y, (cz + i / wide << 4) + 8));
