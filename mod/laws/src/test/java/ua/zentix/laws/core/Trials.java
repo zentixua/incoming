@@ -13,6 +13,8 @@ final class Trials {
         String d = e.against(want);
         runs++; audits += g.audits; off += e.off();
         if (d == null) same++; else System.out.println("   NOT THE SAME " + what + ": " + d.lines().findFirst().orElse(""));
+        // a step whose law has failed ends empty, and then all else it says here follows from that
+        if (g.engine.faults > 0) System.out.println("   FAULTS " + what + ": " + g.engine.faults + ", the last " + g.engine.fault);
         if (e.whole()) whole++; else System.out.println("   NOT WHOLE " + what + ": off " + e.off() + ", chests lost " + e.lost() + ", twice " + e.twice() + ", " + e.count());
     }
     private static void sum(String line) {

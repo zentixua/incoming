@@ -22,7 +22,7 @@ public final class Journal implements AutoCloseable {
         void aside(String file, int version) throws IOException;
     }
 
-    static final int VERSION = 8;
+    static final int VERSION = 9;
     private final Disk disk;
     private final Laws laws;
     public final Engine engine;
@@ -174,7 +174,8 @@ public final class Journal implements AutoCloseable {
 
     /** All that runs, whole, in place of the log up to now. On the disk after {@link #sure()}. */
     public void record() {
-        if (engine.idle()) unsaved.tidy();
+        // debts may wait for days: of their land all is kept, and of no other. Not before the engine has let go of its land: what it has in hand would come to land it need not ask for again, and nobody would know which save that follows
+        if (engine.still() && !engine.holds()) unsaved.tidy(engine.owed());
         long number = line;
         int said = open;
         Bytes.Writes u = unsaved.write(), e = engine.write();
