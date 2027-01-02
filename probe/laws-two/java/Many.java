@@ -617,10 +617,10 @@ final class Many {
             double dx = x - c.x, dy = y - c.y, dz = z - c.z, r = Math.max(.5, Math.sqrt(dx * dx + dy * dy + dz * dz)), sh = front.share(x - c.x, y - c.y, z - c.z, false), la = front.share(x - c.x, y - c.y, z - c.z, true), p = wave.peak(r) * sh, im = wave.impulse(r) * la;
             if (part != null) part[6 * i + k] = whole(Math.min(1, im / wave.impulse(r)), 1e3);
             if (p < 100) continue;
-            double cos = Math.max(0, -(dx * D[k][0] + dy * D[k][1] + dz * D[k][2]) / r);
+            double cos = Blown.cos(dx, dy, dz, k);
             face[m] = 6 * i + k;
             v[0][m] = Math.rint(Break.onFace(p, cos));
-            v[1][m] = Math.E * whole(im / p, 1e6);
+            v[1][m] = Math.E * whole(Blown.push(r, c.kg, la, im, cos) / v[0][m], 1e6);
             peaks[6 * i + k] += v[0][m]; blows[6 * i + k] += v[0][m] * v[1][m] / Math.E;
             v[2][m] = whole(way.to(r), 1e6);
             v[3][m] = sh; v[4][m] = la; v[5][m] = cos; v[6][m] = r;
@@ -687,7 +687,7 @@ final class Many {
                 if (u < 1 && on[o] > 1) top[o] = Math.max(top[o], Break.onFace(Shock.peak(f.r[j], nowKg[o]) * f.share[j], f.cos[j]));
                 if (most2[o] >= 0) continue;
                 double p = Shock.peak(f.r[j], allKg[o]) * f.share[j];
-                fresh[o] = Math.max(fresh[o], Break.onFace(p, f.cos[j]) * Shock.impulse(f.r[j], allKg[o]) * f.late[j] / p);
+                fresh[o] = Math.max(fresh[o], Blown.push(f.r[j], allKg[o], f.late[j], Shock.impulse(f.r[j], allKg[o]) * f.late[j], f.cos[j]));
             }
         }
         for (int l = 0; l < touched; l++) {

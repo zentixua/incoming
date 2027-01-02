@@ -39,6 +39,27 @@ public final class Blown {
     private final double[] had, most, asked, bore, under, pace, gap;
     /** What a wall bears at a face however long it is pressed, Pa, 0 while nobody has asked; the motion it has under the push it has now, N s; and all that has come to the face, N s and Pa, for the building's own question. */
     private final double[] holds, moves, all, high;
+    /**
+     * How straight the front meets a face: from the charge to the middle of the face itself, half a block behind the air before it. From the middle of that air a charge that lies in it came along the wall, and with 50 kg a brick at three blocks had
+     * more than the one it touched.
+     */
+    static double cos(double dx, double dy, double dz, int k) {
+        double x = dx - .5 * D[k][0], y = dy - .5 * D[k][1], z = dz - .5 * D[k][2];
+        return Math.max(0, -(x * D[k][0] + z * D[k][2] + y * D[k][1]) / Math.sqrt(x * x + z * z + y * y));
+    }
+    /**
+     * Pa s the front brings to a face in the open, by how straight it comes, as {@link Break#onFace} has the peak: along the wall the wave's own, head-on what was measured on walls (Kingery and Bulmash 1984, free air). The wave's own times the ratio
+     * of the peaks is the same from 3 m of 1 kg on; nearer it has a quarter of it, for what the charge itself throws out is not in it.
+     */
+    static double push(double r, double kg, double share, double im, double cos) {
+        double c = Math.min(1, cos), w = Math.cbrt(kg);
+        return w * thrownBack(r / w) * share * c * c + im * (1 - c) * (1 - c);
+    }
+    /** Pa s on a wall, head-on, of 1 kg at so many metres; measured from 0.06 to 40. */
+    private static double thrownBack(double z) {
+        double u = -.204004553231 + 1.37882996018 * StrictMath.log10(Math.clamp(z, .06, 40));
+        return StrictMath.pow(10, 2.55875660396 - .903118886091 * u + .101771877942 * u * u - .0242139751146 * u * u * u);
+    }
     /** When a face has nothing more to get from the front. */
     private final double[] ends;
     /**
@@ -140,10 +161,10 @@ public final class Blown {
             double dx = x - c[0], dy = y - c[1], dz = z - c[2], r = Math.max(.5, Math.sqrt(dx * dx + dy * dy + dz * dz)), p = wave.peak(r) * front.share(x - c[0], y - c[1], z - c[2], false), im = wave.impulse(r) * front.share(x - c[0], y - c[1], z - c[2], true);
             part[6 * i + k] = whole(Math.min(1, im / wave.impulse(r)), 1e3);
             if (p < 100) continue;
-            double cos = Math.max(0, -(dx * D[k][0] + dy * D[k][1] + dz * D[k][2]) / r);
+            double cos = cos(dx, dy, dz, k);
             int o = 6 * i + k;
             peak[o] = Math.rint(Break.onFace(p, cos));
-            lasts[o] = Math.E * whole(im / p, 1e6);
+            lasts[o] = Math.E * whole(push(r, kg, im / wave.impulse(r), im, cos) / peak[o], 1e6);
             comes[o] = whole(road.to(r), 1e6);
             ends[o] = comes[o] + 12 * lasts[o];
             last = Math.max(last, comes[o] + lasts[o]);
