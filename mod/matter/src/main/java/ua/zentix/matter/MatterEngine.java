@@ -802,6 +802,9 @@ public final class MatterEngine {
         float wide = cell * Math.max(Math.min(tight, 1), Math.max(tight, far > 1 ? far : 0) / SPARED); return near && far > 1 ? Math.min(wide, Math.max(r / 7, cell * Math.max(tight, COARSEST) / SPARED)) : wide;
     }
 
+    /** How wide the cells are that the eye asks for at a place, m, and no wider than by its distance alone: a strike near the eye has wide cells too where bricks are short, and is large on the screen all the same. */
+    float cell(float x, float y, float z) { return Math.min(MatterGrid.ACROSS[open(x, y, z)], law.angle * (float) Math.sqrt((x - eyeX) * (x - eyeX) + (y - eyeY) * (y - eyeY) + (z - eyeZ) * (z - eyeZ))); }
+
     /** What the eye asks for at a place, whatever room it lies in. */
     private int open(float x, float y, float z) { return open(x, y, z, givers.far(x, y, z, 0, 0) ? 2 : 0); }
     private int open(float x, float y, float z, int way) { return levelFor(x, y, z, 1, grain(x, y, z, 1), widest(x, y, z, 0, 0, 1, way), Float.MAX_VALUE, tight(way), counts(x, y, z, 0, 0)); }
