@@ -1,0 +1,6 @@
+slope 0.0, uphill,  19 kg: first 1.46 s, again 0.97
+slope 0.0, uphill, 100 kg: first 2.10 s, again 1.89
+slope 0.0, uphill, 450 kg: first 3.36 s, again 1.80
+slope 0.5, uphill,  19 kg: first 1.02 s, again 1.44
+slope 0.5, uphill, 100 kg: first 2.25 s, again 2.08
+slope 0.5, uphill, 450 kg: first 5.26 s, again 2.97

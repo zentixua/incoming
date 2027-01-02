@@ -36,7 +36,7 @@ All on the law of 1ea806602 (#1755: a smaller ball of bare ground, the front on 
 | H4 the front on land | 113 of 130 within 1.5 times (110 before the law went round the slant); with shells 117 | **missed** |
 | H5 a hill is no wall | no block of land lost in 220 runs; land that changes 12 m off: 12 of 12 as on the plain | met |
 | H6 leaning | listed by 0, 1, 3 blocks: the same blocks and the same shakes in 20 cases | met |
-| H7 one block of land | at 8 kg 960 of 960; at limits, by a harder line, 515 of 528: brick 264 of 264; wood 251, the 13 others by 9 to 27 blocks with the charge outside, and by one to three blocks over the line where the whole house is at its limit; on the plain as on hills | met |
+| H7 one block of land | at 8 kg 960 of 960; at limits, by a harder line, 519 of 528: brick 264 of 264; wood 255, the 9 others by 8 to 31 blocks with the charge outside, and once by three over the line where the whole house is at its limit; on the plain as on hills | met |
 | H8 untouched | 22 of 22 | met |
 
 **The step (T2's sweep)** was not run on the patches: its scenes are flat, and on flat land they give the same blocks as the law without them.
@@ -59,13 +59,13 @@ On slopes, before and on ridges and behind a brow of 1:1 the front is right in m
 
 ## The questions
 
-1. **Slope, terrace, cliff, cellar, stilts.** With the charge in the house the land does not matter: wood 311 or 312 of 510 at 4 kg, all at 19, on every slope. Outside, 19 kg three blocks uphill of a wooden house takes 76 on the plain, 130 at 1:4, 108 at 1:2, 47 at 1:1, where the charge is high over the floor; downhill 85, 39, 17, 16; below the edge of a cliff of 12 blocks 4; between house and cliff 155. In sixteen even steps of the slope nothing leaps but the wooden house at its limit (point 4 above) and where the charge itself comes to lie a block lower or higher.
+1. **Slope, terrace, cliff, cellar, stilts.** With the charge in the house the land does not matter: wood 310 to 312 of 510 at 4 kg, all at 19, on every slope. Outside, 19 kg three blocks uphill of a wooden house takes 76 on the plain, 130 at 1:4, 108 at 1:2, 48 at 1:1, where the charge is high over the floor; downhill 86, 39, 17, 15; below the edge of a cliff of 12 blocks 4; between house and cliff 154. In sixteen even steps of the slope nothing leaps but the wooden house at its limit (point 4 above) and where the charge itself comes to lie a block lower or higher.
 2. **The front over a brow:** above.
 3. **A hill is not broken** and shuts gas in only as far as it does: that follows from the rule and has no case of its own.
 4. **A house that leans on its hill.** Before, one touch of land on one side held a house from every side: a wooden house by a cliff stood any shake to 8 g. Now 1.37 g by a cliff and 1.31 free, and 1.8 in a pit, held all round. Dig the soil beside it away: nothing falls, in all 16 cases. Dig out the ground under its free half: that half falls, wood 170 of 510, brick 106, as on the plain. Take the foot of the wall on the hill's side: the joints with the hill bear what stood on it; on the other side as on the plain. That soil presses on a cellar's wall is not in it.
 5. **One block of land:** the row H7.
 
-@@COST@@
+**Cost.** One plain for a charge, as on flat land. First burst of 450 kg at a slope of 1:2 5.3 s, on the plain 3.4; 19 kg 1.0 and 1.5; each again 1 to 3 s (one thread of a machine at work on four other things, so these are rough). Memory was not measured.
 
 ## For laws-lead-2: two patches on 1ea806602, in `probe/laws-hill/for-lead`
 
