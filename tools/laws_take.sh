@@ -55,6 +55,8 @@ grep -q '^    final double\[\] had, most, owed' $D/destruction/law/Blown.java &&
 # the doors by which several lands share one air (Together, Airs): no number of a law is changed by them, and a building alone is answered to the last bit as without
 # since 516fddce1 the law has them itself
 grep -q 'interface With' $D/destruction/law/Blown.java || patch -s -d mod/laws/src/law/java -p1 < mod/laws/src/law/doors.patch
+# a wave from without in place of a charge in the air (Wash), and under it the loops of laws-quick at 7fb5ce183, which keep every bit; till laws-lead has both
+grep -q 'Wash wash' $D/destruction/law/Blown.java || patch -s -d mod/laws/src/law/java -p1 < mod/laws/src/law/wash.patch
 # of the trial's stand-in for front and gas the law uses one answer
 { printf 'package ua.zentix.destruction.law;\n\n/** Of a push that breaks a plate, the share it bore until it did. */\nfinal class Bore {\n    private Bore() {}\n\n'; of laws-solid-c/java/Blast.java | sed -n '/static double bore(/,/^    }/p'; echo '}'; } > $D/destruction/law/Bore.java
 if [ -n "$2" ]; then

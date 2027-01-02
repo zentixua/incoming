@@ -1,0 +1,6 @@
+package ua.zentix.destruction.law;
+import java.util.*; import ua.zentix.laws.seam.*;
+/** The front alone, as Doors asks it, beside the wash. */
+final class Alone { public static void main(String[] a){ for(double kg:new double[]{19,180,900}) for(int i:new int[]{2,3,5,7,9}){ var h=Houses.kinds()[i]; StringBuilder s=new StringBuilder(String.format("%-20s %4.0f kg",h.name(),kg)); for(double z:new double[]{4,5,6,8,11}){ int d=(int)Math.ceil(z*Math.cbrt(kg)); var c=Doors.tnt(kg); var f=Far.field(h,-d,1,5,c);
+  Building b=new Building(h.town(),h.at()[0],h.at()[1],h.at()[2]); List<Solid.Press> p=new ArrayList<>(); for(int k=0;k<b.size();k++) for(int w=0;w<6;w++){ int[] D=new int[][]{{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}}[w]; if(h.town().at(b.x()[k]+D[0],b.y()[k]+D[1],b.z()[k]+D[2]).solid()) continue; var g=f.brings(b.x()[k],b.y()[k],b.z()[k],w); if(g!=null&&g.peak()>0) p.add(new Solid.Press(k,w,g.peak(),g.push())); }
+  long t=System.nanoTime(); int n=0; for(var g:new Doors.TheSolid().ask(b,new boolean[b.size()],new boolean[b.size()],p).goes()) if(g!=Solid.Goes.STANDS)n++; double m=(System.nanoTime()-t)/1e6; int w=Far.wash(h,-d,1,5,c,1).size(); s.append(String.format(" | z%.0f %4d %4d %3.0f/%3.0fms",z,n,w,m,Far.ms)); } System.out.println(s); } } }

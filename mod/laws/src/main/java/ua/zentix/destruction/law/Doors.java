@@ -220,8 +220,22 @@ public final class Doors {
                     int[] x = Arrays.stream(of).map(i -> b.x()[i]).toArray(), y = Arrays.stream(of).map(i -> b.y()[i]).toArray(), z = Arrays.stream(of).map(i -> b.z()[i]).toArray();
                     if (Wash.beside(x, y, z, u.x(), u.y(), u.z())) { front(u); return; }
                     Cells now = left(0);
-                    Blown w = new Blown(now, new Stand(now, x, y, z), new Wash(new int[]{u.x(), u.y(), u.z()}, u.curve(), (i, k) -> u.field().brings(x[i], y[i], z[i], k)), 1, true);
+                    Front.Field field = u.field() != null ? u.field() : ownFront(u, now);
+                    Blown w = new Blown(now, new Stand(now, x, y, z), new Wash(new int[]{u.x(), u.y(), u.z()}, u.curve(), (i, k) -> field.brings(x[i], y[i], z[i], k)), 1, true);
                     went(u, w, of, x, y, z);
+                }
+
+                /** For who gives a burst without its front: it runs over this building alone. */
+                private Front.Field ownFront(Burst u, Cells now) {
+                    int high = Arrays.stream(b.y()).max().orElse(0) + 1;
+                    double far = 0;
+                    for (int i = 0; i < n; i++) { double p = b.x()[i] - u.x(), q = b.y()[i] - u.y(), r = b.z()[i] - u.z(); far = Math.max(far, p * p + q * q + r * r); }
+                    return TheFront.run(new Front.Land() {
+                        @Override public Stuff at(int p, int q, int r) { return now.at(p, q, r); }
+                        @Override public int top(int p, int r) { int q = high; while (q >= 0 && now.at(p, q, r).form() == Stuff.Form.VOID) q--; return q; }
+                        @Override public int low() { return -4; }
+                        @Override public int high() { return high; }
+                    }, u.x(), u.y(), u.z(), u.curve(), (int) Math.ceil(Math.sqrt(far)) + 2);
                 }
 
                 private void went(Burst u, Blown w, int[] of, int[] x, int[] y, int[] z) {

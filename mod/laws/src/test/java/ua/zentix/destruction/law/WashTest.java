@@ -44,7 +44,8 @@ class WashTest {
             @Override public double push(double r) { return peak(r) * seconds / 2; }
         };
     }
-    private static Set<Integer> lost(Town t, int x, int z, Front.Curve c, double joules) {
+    private static Set<Integer> lost(Town t, int x, int z, Front.Curve c, double joules) { Set<Integer> s = new TreeSet<>(); for (Struck.Gone g : gone(t, x, z, c, joules)) s.add(g.block()); return s; }
+    private static List<Struck.Gone> gone(Town t, int x, int z, Front.Curve c, double joules) {
         Building b = of(t);
         Front.Land land = new Front.Land() {
             @Override public Stuff at(int p, int q, int r) { return t.at(p, q, r); }
@@ -55,9 +56,7 @@ class WashTest {
         Front.Field f = Doors.TheFront.run(land, x, 1, z, c, 80);
         Struck.Work w = Doors.with(new PlainFacts()).struck().begin(b, new boolean[b.size()], List.of(new Struck.Burst(0, x, 1, z, joules, 0, joules / 4.6e6, c, f)));
         assertTrue(w.on(100));
-        Set<Integer> s = new TreeSet<>();
-        for (Struck.Gone g : w.gone()) s.add(g.block());
-        return s;
+        return w.gone();
     }
 
     /** The nearest house beyond the reach of a charge's gas and all behind it have one law: who knows only the peak and the push gives the blocks of TNT. */
@@ -73,13 +72,13 @@ class WashTest {
         }
     }
 
-    /** At the length of a great burst's push a longer one takes no less: a few corner posts of a house that is gone may stand or not. */
+    /** A longer push takes no less. What has lost its hold by that is another question: which walls are left decides it, and it may be less. */
     @Test void aLongerPushTakesNoLess() {
         for (Stuff wall : new Stuff[]{BOARDS, BRICK}) for (double peak : new double[]{14e3, 35e3}) {
             int most = 0, all = of(house(wall)).size();
             for (double s : new double[]{.02, .1, .4, 1, 3}) {
-                int n = lost(house(wall), -60, 3, curve(peak, s), 0).size();
-                assertTrue(n >= most - .03 * all, wall.name() + " " + peak + " Pa " + s + " s: " + n + " after " + most + " of " + all);
+                int n = (int) gone(house(wall), -60, 3, curve(peak, s), 0).stream().filter(g -> !g.fell()).count();
+                assertTrue(n >= most - .02 * all, wall.name() + " " + peak + " Pa " + s + " s: " + n + " after " + most + " of " + all);
                 most = Math.max(most, n);
             }
         }
@@ -105,13 +104,13 @@ class WashTest {
         }
     }
 
-    /** Walls with no opening shut it out: a room that cannot fill is pressed for all of the push, one with its door open only until it is full. */
+    /** Walls with no opening shut it out: a room that cannot fill is pressed for all of the push, one with a door only until it is full. */
     @Test void aRoomThatFillsIsSparedWhatAShutOneBears() {
         Town open = new Town().box(0, 0, 0, 8, 3, 8, BRICK).box(1, 0, 1, 7, 2, 7, Stuff.AIR), shut = new Town().box(0, 0, 0, 8, 3, 8, BRICK).box(1, 0, 1, 7, 2, 7, Stuff.AIR);
-        for (int z = 2; z < 7; z++) open.box(0, 0, z, 0, 2, z, Stuff.AIR);
+        open.box(0, 0, 4, 0, 1, 4, Stuff.AIR);
         List<Integer> n = new ArrayList<>();
-        for (Town t : new Town[]{open, shut}) n.add(lost(t, -60, 4, curve(60e3, 2), 0).size());
-        assertTrue(n.get(0) < n.get(1), n.toString());
+        for (Town t : new Town[]{open, shut}) n.add(lost(t, -60, 4, curve(40e3, 2), 0).size());
+        assertTrue(2 * n.get(0) < n.get(1), n.toString());
     }
 
     /** A house turned or mirrored loses the same blocks, when the front says the same. */

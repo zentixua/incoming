@@ -339,6 +339,7 @@ public final class Together {
             }
         }
         private void add(int i, int p, int l) { who[i * LOOKS + many[i]] = p; whose[i * LOOKS + many[i]++] = l; }
+        @Override void over(int many, int[] at, double[] to) { for (int q = 0; q < many; q++) to[q] = at[q] < 0 ? 0 : over(at[q]); }
         @Override public double over(int i) {
             if (i < 0 || many[i] == 0) return 0;
             double s = 0;
