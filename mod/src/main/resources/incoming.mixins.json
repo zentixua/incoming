@@ -3,19 +3,14 @@
   "minVersion": "0.8",
   "package": "ua.zentix.incoming.mixin",
   "compatibilityLevel": "JAVA_21",
-  "plugin": "ua.zentix.incoming.compat.OtherMods",
   "mixins": [
     "level.BlockEntityTickerRemovalMixin",
     "level.AutosavePaceMixin",
     "level.ChunkMapGiveWayMixin",
     "level.ChunkStepMixin",
     "level.ChunkWaitMixin",
-    "net.PlayerChunkSenderMixin",
-    "sable.SubLevelSplitGuardMixin"
+    "net.PlayerChunkSenderMixin"
   ],
-  "injectors": {
-    "defaultRequire": 0
-  },
   "client": [
     "client.BlockChangedMixin",
     "client.ChunkMarksMixin",
@@ -31,15 +26,9 @@
     "client.NeoServerTimeMixin",
     "client.SectionBiomes",
     "client.ServerTimeMixin",
-    "level.ClientBlockChangeMixin",
-    "sodium.ClonedChunkSectionMixin",
-    "sodium.BuiltSectionInfoAccess",
-    "sodium.FlashSectionsMixin",
-    "sodium.FlashUploadMixin",
-    "sodium.RenderSectionManagerMixin",
-    "voxy.AsyncNodeManagerMixin",
-    "voxy.VoxyClientInstanceMixin",
-    "voxy.WorldUpdaterMixin",
-    "xaero.BlockTextureColorLockMixin"
-  ]
+    "level.ClientBlockChangeMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
 }

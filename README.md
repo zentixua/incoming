@@ -1,10 +1,10 @@
 # Incoming: Air Strikes & Nukes
 
-> This branch is the version in development. The guide for the released 3.15.2 is [at its tag](https://github.com/zentixua/incoming/blob/v3.15.2/docs/guide/README.md).
+> This branch is the version in development. The released 3.15.2 is at its tag: [source](https://github.com/zentixua/incoming/tree/v3.15.2), [guide](https://github.com/zentixua/incoming/blob/v3.15.2/docs/guide/README.md).
 
 ![Incoming: a nuclear fireball rising over the horizon at night](docs/media/banner.jpg)
 
-Air strikes and air defense for Minecraft 1.21.1.
+Air strikes and air defense for Minecraft 1.21.1. All weapons, targets and damage exist only in the game world.
 
 [Русский](README.ru.md)
 
@@ -77,11 +77,26 @@ Start with the [player guide](docs/guide/README.md).
 
 **How demanding is it?** Large salvos, nuclear strikes and shaders can be demanding. See [performance help](docs/guide/faq.md#troubleshooting).
 
-**Why do blasts break so little?** Each weapon carries the charge of the real one, and a block is a metre. A Shahed (50 kg of TNT) leaves a crater in soil about 5 m across and breaks brick walls within about 3 m; a cruise missile (about 150 kg) within about 7 m; a Grad rocket (6.4 kg) within about 1 m, so trees next to it can stay standing. What the blast leaves without support then falls: a missile in a ground-floor flat can bring down the storeys above it. Smoke and dust reach much farther than the damage, as in real footage. The default 15 kt nuke brings down brick buildings out to about 700 m and wooden ones out to about 1.3 km. See [what a blast does](docs/guide/weapons.md#what-a-blast-does).
+**Why do blasts break so little?** Damage follows each weapon's published charge, and a block is a metre. A Shahed (50 kg of TNT) leaves a crater in soil about 5 m across and breaks brick walls within about 3 m; a cruise missile (about 150 kg) within about 7 m; a Grad rocket (6.4 kg) within about 1 m, so trees next to it can stay standing. Blocks left without support fall: a hit low in a tall build can bring down the floors above. Smoke and dust reach much farther than the broken blocks. The default 15 kt nuke brings down brick buildings out to about 700 m and wooden ones out to about 1.3 km. See [what a blast does](docs/guide/weapons.md#what-a-blast-does).
 
 **Nuke too big or too small for my world?** Choose the yield on the map, from 1 kt up to the world's limit (100 kt by default). The world owner can raise the limit up to 1 Mt with `nuclear.max_yield`, or shrink every nuclear distance: set `scale.scale_preset` to `CUSTOM` and lower `nuclear.effects_scale` (1.0 is true to life; at 0.1 a 15 kt blast brings down brick out to about 70 m). Open settings with the button in the corner of the map (Shift+RMB with the Strike Designator) or under Mods → Incoming → Config; world settings can be changed there in a single-player world not opened to LAN, otherwise in `incoming-server.toml`. See [world settings](docs/guide/settings.md#world-settings).
 
 **Can I protect builds?** The owner can restrict launches and disable destruction and fires in [world settings](docs/guide/settings.md#world-settings). Destruction is on by default.
+
+**What does it send and write?** No network connections of its own, no statistics; files only in the game's folder and the world's. See [network, files and data](docs/guide/compatibility.md#network-files-and-data).
+
+## Build from source
+
+JDK 21 and git, for 3.15.2 also Python 3; a release is built from its tag (without `--branch`: the version in development):
+
+```sh
+git clone --depth 1 --branch v3.15.2 https://github.com/zentixua/incoming.git
+cd incoming/mod
+./gradlew jar
+```
+
+The jar appears in `mod/build/libs`. Only `mod/src/main` and, from 4.0.0, the libraries `mod/matter` and `mod/effects` go into it; `tools/` and the other source
+folders test and film the mod ([tools/README.md](tools/README.md)). More: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Links
 
@@ -89,5 +104,12 @@ Start with the [player guide](docs/guide/README.md).
 
 ## License and credits
 
-Made by ZentixUA. [GPL-3.0-only](LICENSE). [Sound credits](SOUND-CREDITS.md) · [Asset credits](tools/bake_fx/SOURCES.md). The arm raised at a nuclear flash moves by motion capture from [100STYLE](https://doi.org/10.5281/zenodo.8127870) (Ian Mason, Sebastian Starke, Taku Komura, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), [changed](mod/src/main/resources/assets/incoming/motion/credits.txt).
-Includes Jolt Physics with jolt-jni, sable-companion and FastNoiseLite by Jordan Peck (MIT); fireball and smoke textures use JangaFX CC0 simulations.
+Made by ZentixUA. [GPL-3.0-only](LICENSE). [Sound credits](SOUND-CREDITS.md) · [Asset credits](ASSET-CREDITS.md). The arm raised at a nuclear flash moves by motion capture from [100STYLE](https://doi.org/10.5281/zenodo.8127870) (Ian Mason, Sebastian Starke, Taku Komura, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), [changed](mod/src/main/resources/assets/incoming/motion/credits.txt).
+
+Includes [Jolt Physics](https://github.com/jrouwe/JoltPhysics) by Jorrit Rouwe with [jolt-jni](https://github.com/stephengold/jolt-jni) by Stephen Gold, [sable-companion](https://github.com/ryanhcode/sable-companion) by RyanHCode and Ocelot, and [FastNoiseLite](https://github.com/Auburn/FastNoiseLite) by Jordan Peck (all MIT); fireball and flame textures use JangaFX CC0 simulations.
+
+Jolt moves the falling pieces of broken buildings. It is native code: the jar holds its library for Windows, Linux and macOS unchanged from Maven Central, and when a world starts, the one for your system is copied into the game folder (`zentix_effects/`) and loaded from there. What else is in the jar and what the mod does outside the game's own data: `META-INF/CONTENTS.txt` inside it.
+
+Maps in the pictures: [Project Zearth](https://project-zearth.com/) and [City of Newisle](https://www.planetminecraft.com/project/city-of-newisle-v-07032015-solo-modern-build) by Blip Noir.
+
+Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.

@@ -1,8 +1,9 @@
 What is in this file
 ====================
 
-Incoming, a mod for Minecraft 1.21.1 (NeoForge). Source of every class: https://github.com/zentixua/incoming (GPL-3.0-only).
-The commit it was built from is in META-INF/MANIFEST.MF. The classes keep their names, nothing is obfuscated or encrypted.
+Incoming, a mod for Minecraft 1.21.1 (NeoForge), GPL-3.0-only. Source: https://github.com/zentixua/incoming, every class but those of
+Jolt Physics and sable-companion, whose own sources are named below. The commit it was built from is in META-INF/MANIFEST.MF.
+The classes keep their names, nothing is obfuscated or encrypted. All weapons, targets and damage exist only in the game world.
 
 Jars inside (META-INF/jarjar, NeoForge's Jar-in-Jar)
   zentix_matter    smoke and dust, our library, source in the same repository (mod/matter)
@@ -10,33 +11,86 @@ Jars inside (META-INF/jarjar, NeoForge's Jar-in-Jar)
                    sable-companion (MIT, https://github.com/ryanhcode/sable-companion), the open interface of the mod Sable
 
 Native code
-  Only Jolt Physics, for the falling pieces of buildings: META-INF/jolt inside zentix_effects. Its README.txt tells where it
-  comes from, what is done with it and why; SHA256SUMS.txt compares it with the originals on Maven Central.
+  Only Jolt Physics, for the falling pieces of buildings: META-INF/jolt inside zentix_effects. Unchanged from Maven Central (MIT,
+  https://github.com/jrouwe/JoltPhysics, https://github.com/stephengold/jolt-jni), one library for each system: Windows, Linux and macOS.
+  When a world starts, the one for the player's system is copied to <game folder>/zentix_effects/jolt-jni-8.0.0/ and loaded from there,
+  because a system loads native code only from a file. The copy is compared with the one in the jar byte for byte before each loading
+  and written anew when it differs. Its Java classes are loaded from this jar by a class loader of their own (java.net.URLClassLoader):
+  another mod may carry the same ones, and the game does not start with one package in two mods. Nothing is downloaded.
+  The README.txt there says the same with the places in the source; SHA256SUMS.txt has the checksums of the originals and of every
+  class and native library here.
 
-Binary data
+Binary data, read as numbers and never run
   assets/incoming/textures/fx/nukeball.bin   3D texture of the fireball's surface, made in Blender by tools/bake_fx. Little-endian:
-                   int32 width, int32 frames, a float32 for each frame, then uint16 texels. Read as numbers, never run.
+                   int32 width, int32 frames, a float32 for each frame, then uint16 texels.
+  assets/incoming/motion/flash_arm.bin       motion of an arm raised against a nuclear flash, from the motion capture 100STYLE (credits.txt
+                   beside it), made by tools/bake_flash_arm.py. Big-endian:
+                   a byte of takes, a byte of channels (19), then for each take a byte (which arm), uint16 frames and int16 values / 4096.
   assets/matter/eddies.bin                   motion of a rising cloud's air, solved by tools/bake_fx/eddies.py, inside the matter library.
-                   28 frames of 32 x 32 x 32 places, three signed bytes each. Read as numbers, never run.
+                   28 frames of 32 x 32 x 32 places, three signed bytes each.
+
+Text for another mod
+  data/incoming/almighty/notes/strikes.md    read only by the separate mod Almighty, an AI game master for servers, where a server has it.
+                   Incoming itself has no AI and never reads this file.
 
 What the mod does outside the game's own data
-  Network          opens no connections; its own packets go through the game's connection between server and players
+  Network          opens no connections; its own packets go through the game's connection between server and players. A player's game tells the server it plays on
+                   whether it has Voxy and a Sodium the hooks below fit, and with Voxy how much of its processor the game uses, in percent, so that the
+                   server sends far terrain no faster than it is taken in. On a server the mod counts the bytes each player's connection has sent, to pace
+                   its own chunks; it does not read them.
   Processes        starts none
-  Files            only in the game folder: its settings (config/, serverconfig/ of a world), its data in the world's folder,
-                   the physics library (zentix_effects/), and, when LOD Server Support is installed, a cache of far
-                   terrain (incoming/lss-terrain/)
+  Files written    only in the game folder and the world's: its settings (config/; an airstrike-*.toml of the old Airstrike mod is copied to
+                   incoming-*.toml), its data in the world's folder (the old mod's data/airstrike_*.dat are renamed), the physics library
+                   (zentix_effects/), and, when LOD Server Support is installed, a cache of far terrain, incoming/lss-terrain/<server>/, whose folders
+                   are named after the address of the server or the folder of the world; it never leaves the computer and can be deleted.
+                   Beside these, in a replay of Flashback with far terrain of Voxy, temporary files incoming_far_*.tmp in the temporary folder
+                   Flashback has for that replay. In a world saved by Incoming up to 3.15, data/incoming_world_clock.dat is renamed for the library.
+  Files read       the same, the world's own files, and the Flashback recording the player has opened, wherever it lies. On Linux the
+                   processor lines of /proc/stat, once a second while ruins are prepared: how many cores are idle decides how many threads work.
+  At the exit      a shutdown hook saves that cache of far terrain, only with LOD Server Support: it sends only what has changed, so what
+                   is not saved would be missing from the map
+  The Java machine asks for processor time, memory in use and garbage collections (java.lang.management), to keep its own work
+                   within bounds and for lines in the log. When something else removes a projectile, the log tells which class did it. When the
+                   server stands still for more than two seconds, the log tells where. While somebody records with Java Flight Recorder,
+                   the turning points of strikes go into that recording.
+  Keys             while the mod's map is open and the game is the window in front, asks whether the left mouse button, Enter or the keypad's Enter is down:
+                   holding one of them confirms a nuclear strike
+
+Switches
+  For support and development, read from the Java arguments (-D<name>), none of them needed to play. They turn a part off, set by hand what the mod
+  else chooses itself, show settings that are not finished, name things for a graphics debugger, or write measurements to the log: incoming.ahead.off, incoming.atmosphere.all, incoming.falls.count, incoming.falls.off, incoming.fx.drain, incoming.lodDiag,
+  incoming.nukeDiag, matter.bricks, matter.calls, matter.cells, matter.clean, matter.exact, matter.grains, matter.names, matter.passes,
+  matter.rare, matter.rays, matter.rolls, matter.unmapped, zentix.falls.why, zentix.flames.cost, zentix.lodDepth.voxy, zentix.pack_air,
+  zentix.physics.off, zentix.sweep.ahead, zentix.sweep.faces
+
+Hooks into the game (mixins)
+  Listed in the *.mixins.json files of this jar and of the two libraries, each with its reason in its class: when chunks are saved, sent and built,
+  block lights, block changes, explosions and TNT, falling blocks, the clock, sounds, the sky's and entities' look, the arm in a flash.
+
+Hooks into other mods (mixins), applied only where that mod is installed
+  Sodium           sections of ruins and burnt land built ahead are shown in one frame, with the wave; which section is drawn is read,
+                   and its redrawing waits while pieces come off it
+  Voxy             far meshes wait for the wave; a change of far land is noted for a recording; a replay only reads the player's far terrain
+  Iris             falling pieces cast a shadow
+  Sable            a guard against one crash when a craft splits
+  Xaero's library  a guard against one crash when two threads ask for a block's colour
 
 Reflection
   Other mods       optional ones without an open interface for what is needed, only when they are installed. It reads the state of
                    Voxy, Flashback, Iris, Sound Physics Remastered and LambDynamicLights, hands Voxy the changed
                    chunks for its far terrain, tells Sound Physics to leave the mod's own sounds alone, and tells
                    Create Aeronautics which blocks of a balloon's envelope have fallen. Into a
-                   recording of Flashback it writes what that terrain was; in the replay Voxy is given it back from a
-                   temporary file in the replay's own folder: the player's own database is just read. Private fields of
-                   theirs: two of Voxy, one of Flashback, one of Sound Physics Remastered. Private methods: two of Voxy,
-                   to give it back the far meshes held until a blast wave reaches them.
-  The game         none of its closed fields; those the mod uses are listed openly in META-INF/accesstransformer.cfg here and in
-                   zentix_effects, each with its reason
+                   recording of Flashback it writes what that terrain was and the changed chunks near by; in the replay Voxy is given it back from
+                   the temporary files named above: the player's own database is just read. While a video is exported it asks Voxy to finish
+                   its far terrain before a frame is drawn, and Flashback to draw a few frames more before the first.
+  Private members  Voxy: the fields pipeline (read) and FREX (the mod's name is added to this set and taken out again), the methods
+                   submitGeometryResult and submitChildChange (they give back the far meshes held until a blast wave reaches them).
+                   Flashback: the fields processedSnapshot (read) and extraDummyFrames (written). Sound Physics Remastered: the field
+                   directFilter0 (read).
+  The game         none of its closed members. Those the mod uses are opened in META-INF/accesstransformer.cfg here and in
+                   zentix_effects, each line with its reason, or named in the hooks into the game
   Classes          whether a block, an entity or an explosion of any mod answers explosions or fire by code of its own, or has a
                    shape by code of its own (a look for the method, nothing is changed); whether another mod has written the game's own look along a line anew;
-                   whether the mod's own hook into Sodium's built sections has taken hold; classes of the mod itself loaded ahead of the first strike
+                   whether the mod's own hook into Sodium's built sections has taken hold; the class files of Sodium and Iris are read
+                   to see whether the hooks fit that version; classes of the mod itself, of its libraries and
+                   of fastutil, which comes with the game, loaded ahead of the first strike

@@ -241,7 +241,7 @@ public final class IncomingConfig {
                     .translation("incoming.config.nuke_enabled").define("enabled", true);
             nukeOpsOnly = b.comment("Only operators and the host of a single-player or LAN world launch nuclear strikes (default of the permission node incoming.nuclear). Off: other players need a second key from a player nearby.")
                     .translation("incoming.config.nuke_ops_only").define("ops_only", true);
-            nukeDefaultYield = b.comment("Yield of /incoming nuke without a number, kt (15 is Hiroshima). On the console the yield is entered in whole kt.")
+            nukeDefaultYield = b.comment("Yield of /incoming nuke without a number, kt (15: a small city-sized blast). On the console the yield is entered in whole kt.")
                     .translation("incoming.config.nuke_default_yield").defineInRange("default_yield", 15, 1, Loadout.Nuke.MAX_YIELD);
             nukeMaxYield = b.comment("Largest yield, kt (up to 1000 = 1 Mt). Ruins of large yields need memory and time: at 1 Mt the zone behind the wave is ruined over tens of minutes.")
                     .translation("incoming.config.nuke_max_yield").defineInRange("max_yield", Loadout.Nuke.DEFAULT_MAX_YIELD, 1, Loadout.Nuke.MAX_YIELD);
