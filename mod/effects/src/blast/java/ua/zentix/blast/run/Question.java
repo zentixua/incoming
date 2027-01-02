@@ -106,7 +106,8 @@ final class Question {
 
     /** One event of it. */
     final class Job {
-        private final Ruin.Work work;
+        /** Null once it is over: it holds the air it was worked in. */
+        private volatile Ruin.@Nullable Work work;
         private final double far;
 
         Job(Ruin.Work work, double far) {
@@ -123,16 +124,19 @@ final class Question {
         }
 
         boolean waits() {
-            return work.waits();
+            Ruin.Work w = work;
+            return w != null && w.waits();
         }
 
         /** The moment its own clock shows: the earlier, the more it is behind. */
         long behind() {
-            return moment + (long) (work.now() * 1e9);
+            Ruin.Work w = work;
+            return moment + (w == null ? 0 : (long) (w.now() * 1e9));
         }
 
         /** False: over. */
         boolean works(double seconds) {
+            Ruin.Work work = this.work;
             try {
                 List<Ruin.Gone> gone = work.on(seconds);
                 if (!work.over()) {
@@ -142,11 +146,13 @@ final class Question {
                 Ruin.Answer a = work.rest();
                 List<Ruin.Gone> all = new ArrayList<>(gone);
                 all.addAll(a.gone());
+                this.work = null;
                 says(new Part(all, a.bent(), far, System.nanoTime()), true);
             } catch (Throwable e) {
-                work.fails();
+                this.work = null;
                 BlastMod.LOG.error("The law of bursts has failed at {}: what it has not said yet there stays as it stands", land.charges.getFirst(), e);
                 says(new Part(List.of(), List.of(), far, System.nanoTime()), true);
+                work.fails();
             }
             return false;
         }

@@ -3,6 +3,7 @@ package ua.zentix.destruction.game;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -28,6 +29,7 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
@@ -57,6 +59,7 @@ import ua.zentix.base.api.Craft;
 import ua.zentix.base.api.Running;
 import ua.zentix.base.api.Unopened;
 import ua.zentix.base.api.WorkBudget;
+import ua.zentix.destruction.api.Flown;
 import ua.zentix.destruction.api.Gust;
 import ua.zentix.destruction.DestructionMod;
 import ua.zentix.destruction.law.Cells;
@@ -203,7 +206,13 @@ public final class Wreck {
     /** {@link #again} was asked for. */
     private boolean beside;
 
-    Wreck(Falls falls, int id, ServerLevel level, BlockPos centre, Cause cause) {
+    /** Whose blocks these are: then the world is his to write; null: this fall's own. */
+    final @Nullable Flown owner;
+    /** His names of them, by number. */
+    private final Int2ObjectOpenHashMap<Object> keys = new Int2ObjectOpenHashMap<>();
+
+    Wreck(Falls falls, int id, ServerLevel level, BlockPos centre, Cause cause, @Nullable Flown owner) {
+        this.owner = owner;
         this.falls = falls;
         this.id = id;
         this.level = level;
@@ -215,7 +224,8 @@ public final class Wreck {
         shot = new Seen(level, centre, SEEN, writer, halted);
         if (Physics.ready()) {
             run = new Collapse(shot, centre.getX(), centre.getY(), centre.getZ(), REACH, PIECES, id * 31L + centre.asLong());
-            run.falls = cause.may().falls();
+            run.falls = owner == null && cause.may().falls();
+            run.guests = owner != null;
             if (WHY) run.why = s -> DestructionMod.LOG.info("Fall {} at {}, {} s: {}", id, centre.toShortString(), String.format(Locale.ROOT, "%.2f", run.time), s);
             track = new Track(run, b -> Block.getId(look(b)));
         } else {
@@ -258,8 +268,36 @@ public final class Wreck {
      * whoever began it, unless claims there answer the two causes differently.
      */
     boolean takes(ServerLevel l, BlockPos p, Cause c) {
-        if (broken || settles || l != level || !c.origin().equals(cause.origin()) || !c.may().equals(cause.may()) || !shot.holds(p, REACH / 2)) return false;
+        if (owner != null || broken || settles || l != level || !c.origin().equals(cause.origin()) || !c.may().equals(cause.may()) || !shot.holds(p, REACH / 2)) return false;
         return Objects.equals(c.player(), cause.player()) && c.by() == cause.by() || shot.same(BlockWriter.of(level, c));
+    }
+
+    /** Whether blocks of his from there fly with these. */
+    boolean takes(ServerLevel l, BlockPos p, Flown of) {
+        return owner == of && !broken && !settles && l == level && shot.holds(p, REACH / 2);
+    }
+
+    /** Blocks of the {@link #owner}, which he has taken out of the world. Those that have lost their hold go as one piece if they touch. */
+    void fly(List<Flown.Body> all) {
+        idle = 0;
+        told = ticks;
+        old = stays = true;
+        if (run == null) {
+            // no physics here: each comes down where it stood, by what is under it
+            for (Flown.Body b : all) owner.bits(b.key(), b.from());
+            return;
+        }
+        orders.add(() -> {
+            IntArrayList falls = new IntArrayList();
+            for (Flown.Body b : all) {
+                int n = run.guest(b.from().getX(), b.from().getY(), b.from().getZ(), Materials.of(b.is()));
+                look(n, b.is());
+                keys.put(n, b.key());
+                if (b.speed().lengthSqr() > 0) run.fly(n, (float) b.speed().x, (float) b.speed().y, (float) b.speed().z);
+                else falls.add(n);
+            }
+            if (!falls.isEmpty()) run.falls(falls.toIntArray());
+        });
     }
 
     /** Whether all of the chunk is in its window. */
@@ -453,6 +491,10 @@ public final class Wreck {
      * the last step is not told, so the world's own count ({@link #aloft}) says what is in the air: a piece that settled in that step is no piece any more.
      */
     private void abandon() {
+        if (owner != null) {
+            gives();
+            return;
+        }
         if (run != null && !stuck && !halted.get()) untold();
         while (write()) {}
         Map<Integer, Vec3> at = new HashMap<>();
@@ -478,7 +520,7 @@ public final class Wreck {
 
     /** The looks of the blocks that left since. */
     private void looks() {
-        for (; known < run.count; known++) look(known, shot.state(run.fromX[known], run.fromY[known], run.fromZ[known]));
+        for (; known < run.count; known++) if (owner == null) look(known, shot.state(run.fromX[known], run.fromY[known], run.fromZ[known]));
     }
 
     private void unclosed() {
@@ -679,6 +721,11 @@ public final class Wreck {
         bytes += news.length;
         blows();
         aboard();
+        if (owner != null) {
+            tells();
+            run.taken();
+            return;
+        }
         carried();
         // from the cell it left: at the end of a fall it may lie again by now
         for (int i = 0; i < run.left.size(); i++) {
@@ -692,6 +739,24 @@ public final class Wreck {
         }
         for (Collapse.Crumb c : run.crumbs) bits(c.block(), look(c.block()), new Vec3(run.x0 + c.x(), run.y0 + c.y(), run.z0 + c.z()));
         run.taken();
+    }
+
+    /** Of blocks whose end is not known the owner is told that they are bits, where they stood. */
+    private void gives() {
+        keys.forEach((b, key) -> owner.bits(key, run == null || stuck ? centre : from(b)));
+        keys.clear();
+    }
+
+    /** What has become of the owner's blocks since the last tick. */
+    private void tells() {
+        moved += run.rests.size() + run.crumbs.size();
+        for (Collapse.Strike s : run.strikes) owner.strikes(keys.get(s.block()), new BlockPos(s.x(), s.y(), s.z()), Direction.fromDelta(s.dx(), s.dy(), s.dz()), s.peak(), s.push(), s.speed());
+        for (Collapse.Rest r : run.rests) {
+            BlockState lies = Materials.lies(look(r.block()), r.turn(), r.block());
+            look(r.block(), lies);
+            owner.lies(keys.remove(r.block()), new BlockPos(r.x(), r.y(), r.z()), lies);
+        }
+        for (Collapse.Crumb c : run.crumbs) owner.bits(keys.remove(c.block()), BlockPos.containing(run.x0 + c.x(), run.y0 + c.y(), run.z0 + c.z()));
     }
 
     private void lies(int block, int x, int y, int z, BlockState was, BlockState lies) {
@@ -1129,6 +1194,7 @@ public final class Wreck {
 
     /** It came to rest by itself, or broke off: then the next run looks at what it left. */
     void closes() {
+        if (owner != null && !keys.isEmpty()) gives();
         if (!broken) over();
         free();
     }

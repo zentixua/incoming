@@ -27,6 +27,7 @@ import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 import ua.zentix.base.api.Trace;
+import ua.zentix.blast.run.Bursts;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.entity.flight.ChunkHold;
 import ua.zentix.incoming.entity.flight.ProximityFuse;
@@ -1413,7 +1414,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
 
     /** Says its burst ahead ({@link Warheads#ahead}): at the first thing between it and its aim, else at the aim, as {@link #advance} will have it. */
     private void foresee(ServerLevel level, Vec3 dir) {
-        if (nuclear != null || !armed() || !onFinalLeg() || tracker == null || !(speed > 0)) return;
+        if (!Bursts.on || nuclear != null || !armed() || !onFinalLeg() || tracker == null || !(speed > 0)) return;
         Vec3 pos = position(), aim = tracker.point(), to = aim.subtract(pos);
         double ticks = to.length() / speed;
         int stage = foreseen;
@@ -1422,7 +1423,13 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         foreseen = stage;
         Vec3 contact = blockContact(level, pos, aim);
         // where nothing is met it goes on past an aim that hangs in the air
-        if (contact == null && beyond(level, aim, to.normalize()) != null) return;
+        if (contact == null) {
+            // only asked: what the order's place is, is settled when the round is there
+            Boolean was = orderedAloft;
+            boolean on = beyond(level, aim, to.normalize()) != null;
+            orderedAloft = was;
+            if (on) return;
+        }
         ContactPath.Burst burst = contact == null ? new ContactPath.Burst(aim, List.of()) : ContactPath.burst(level, weapon(), contact, to);
         Warheads.ahead(level, weapon(), burst.at(), this, ownerId(), burst.holed(), Math.max(1, (int) ticks));
     }
