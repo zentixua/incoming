@@ -209,7 +209,7 @@ public final class LineProbe {
     }
 
     /** A house in each chunk but on the streets, every fourth row and column: three to twenty floors with rooms, windows and lamps. */
-    private static LevelChunk chunk(ServerLevel level, ChunkPos pos) {
+    public static LevelChunk chunk(ServerLevel level, ChunkPos pos) {
         LevelChunk chunk = new LevelChunk(level, pos);
         boolean street = Math.floorMod(pos.x, 4) == 0 || Math.floorMod(pos.z, 4) == 0;
         Random r = new Random(pos.toLong() * 7919);
