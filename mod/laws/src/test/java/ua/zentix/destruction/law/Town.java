@@ -1,25 +1,30 @@
 package ua.zentix.destruction.law;
 
-import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import java.util.HashMap;
+import java.util.Map;
 
 /** Blocks for tests: boxes on flat ground at y = 0 (soil below). */
 public final class Town implements Cells {
-    /** Not a HashMap: these keys fall into few of its bins, and a look at a building took most of a test's time. */
-    private final Long2ObjectOpenHashMap<Stuff> put = new Long2ObjectOpenHashMap<>();
+    private final Map<Long, Stuff> put = new HashMap<>();
     public Stuff ground = Stuffs.SOIL;
 
     public static long key(int x, int y, int z) {
         return (x + 4096L) << 40 | (y + 4096L) << 20 | z + 4096L;
     }
 
+    /** The plain keys fall into few bins of a HashMap, and a look at a building took most of a test's time. */
+    private static long stirred(long key) {
+        return (key ^ key >>> 32) * 0x9E3779B97F4A7C15L;
+    }
+
     @Override
     public Stuff at(int x, int y, int z) {
-        Stuff s = put.get(key(x, y, z));
+        Stuff s = put.get(stirred(key(x, y, z)));
         return s != null ? s : y < 0 ? ground : Stuff.AIR;
     }
 
     public Town set(int x, int y, int z, Stuff s) {
-        put.put(key(x, y, z), s);
+        put.put(stirred(key(x, y, z)), s);
         return this;
     }
 

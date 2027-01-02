@@ -1,0 +1,34 @@
+package ua.zentix.laws.seam;
+
+import ua.zentix.destruction.law.Stuff;
+
+import java.util.SortedMap;
+
+/** What blocks and substances are: the data of the language, filled by the outer layer from the game's. A block is a number here, its code; 0 is nothing. A code means the same block for the life of a save, for the log and the record are written in codes: never the game's own numbers, which change with the mods. */
+public interface Facts {
+    /** How it bears, breaks and weighs, with one strength everywhere ({@link Stuff#even}). Never null. */
+    Stuff stuff(int code);
+    /** kg of a whole block by substance. */
+    SortedMap<String, Double> holds(int code);
+    /** The block this one is when that has been done to it: "burnt", "melted", "frozen", "dried"; 0: nothing is left; itself: it does not turn. */
+    int turned(int code, String how);
+    /** What goes off in it, or null. */
+    Store store(int code);
+    /** Null: nobody knows it. */
+    Substance substance(String name);
+
+    String name(int code);
+    /** 0 for a block that is no more. */
+    int code(String name);
+
+    /** @param feels the push that sets it off, N·s; @param lights K */
+    record Store(String substance, double kg, double feels, double lights) {}
+
+    /** NaN: it has no such number. Words as in the language: "density", "burns" J/kg, "air" kg of oxygen a kg, "lights" K, "speed", "soot", "melts", "boils", "soaks", "kept", "bursts" J/kg, "warms" J/(kg K). */
+    interface Substance {
+        String name();
+        double get(String what);
+        /** How its burst goes out, or null: it has none. */
+        Front.Curve curve(double kg);
+    }
+}

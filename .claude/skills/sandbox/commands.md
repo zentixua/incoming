@@ -24,6 +24,8 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
 - `lab <scene> [cam]`: a scene of the libraries' lab (`LabScene.ALL`: `together`, `together-brick`, `blast-house`, `fire`, …) at a
   new place, from the scene's own eye (`cam`: the sandbox camera): the libraries' look loop with hot swap, sound and the card.
   For air that runs away: `charge-<rock|cave|hall|tower>-<2|10|96>` (tonnes in a nook, in a cave with a hole, in one whose walls stay, beside 20 storeys) and `tower-fire` (20 storeys of wood alight): header of `ChargeScene`.
+- `six drone|grad|hall`: a Shahed-136 into flats, twelve Grad rockets on a street, 8 kg in a hall (`SixPart`), for `tools/six_scenes.sh`.
+- `sent`: what the server has told the player since the effect began, by packet, in bytes of a real line; also in every take's `capture.json`.
 - `raid [count] [radius] [seconds-between] [weapon] [water]`: that many packets (default 16 Shaheds over 45 s within
   120 m), a frame inside many strikes' smoke; `water` uses the pond like `blast` (Grad water salvo, scene `grad-day`:
   `raid 12 15 1 rocket water`, `--cam '30 14 0 6'`). The log line `SANDBOX shot` gives fps, layer GPU time

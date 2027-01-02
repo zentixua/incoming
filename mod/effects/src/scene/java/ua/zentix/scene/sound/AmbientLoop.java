@@ -70,6 +70,11 @@ public class AmbientLoop extends AbstractTickableSoundInstance implements SoundF
         this.pitch = pitch;
     }
 
+    /** Openness of the way, for an owner that gives the rest by {@link #set(Vec3, Vec3, float, float, float)}. */
+    void open(float way) {
+        open = way;
+    }
+
     /** Set volume to the target immediately, without slewing (a loop starting amid ongoing sound: volume is already computed). */
     public void prime() {
         volume = target;

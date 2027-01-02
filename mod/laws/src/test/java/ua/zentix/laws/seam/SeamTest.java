@@ -1,0 +1,96 @@
+package ua.zentix.laws.seam;
+
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Doors;
+import ua.zentix.destruction.law.Stuff;
+import ua.zentix.laws.plain.Plain;
+import ua.zentix.laws.plain.PlainFacts;
+
+import java.util.*;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static ua.zentix.laws.plain.PlainFacts.*;
+
+/** What the seams promise, of the stand-ins and of the real ones alike: in {@link #solvers} goes the one that is built. */
+class SeamTest {
+    static List<Solvers> solvers() { return List.of(Plain.with(new PlainFacts()), Doors.with(new PlainFacts())); }
+
+    /** A wall of boards on the ground with a roof on it, in the numbers of its lowest corner. */
+    private static Building hut(Facts f) {
+        List<int[]> l = new ArrayList<>();
+        for (int y = 0; y < 4; y++) for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) if (y == 3 || x == 0 || x == 4 || z == 0 || z == 4) l.add(new int[]{x, y, z});
+        int[][] at = new int[3][l.size()];
+        Set<List<Integer>> is = new HashSet<>();
+        for (int i = 0; i < l.size(); i++) { for (int k = 0; k < 3; k++) at[k][i] = l.get(i)[k]; is.add(List.of(l.get(i)[0], l.get(i)[1], l.get(i)[2])); }
+        Cells land = (x, y, z) -> y < 0 ? f.stuff(SOIL) : is.contains(List.of(x, y, z)) ? f.stuff(BOARDS) : Stuff.AIR;
+        return new Building(land, at[0], at[1], at[2]);
+    }
+    private static Front.Land land(Building b) {
+        return new Front.Land() {
+            @Override public Stuff at(int x, int y, int z) { return b.found().at(x, y, z); }
+            @Override public int top(int x, int z) { return x >= 0 && x < 5 && z >= 0 && z < 5 ? 3 : -1; }
+            @Override public int low() { return -4; }
+            @Override public int high() { return 8; }
+        };
+    }
+
+    @ParameterizedTest @MethodSource("solvers")
+    void whatNobodyTouchesStands(Solvers s) {
+        Building b = hut(s.facts());
+        Solid.Answer a = s.solid().ask(b, new boolean[b.size()], new boolean[b.size()], List.of());
+        assertTrue(Arrays.stream(a.goes()).allMatch(g -> g == Solid.Goes.STANDS));
+    }
+
+    /** The past never changes: what went before a moment is the same whether or not something comes after it. */
+    @ParameterizedTest @MethodSource("solvers")
+    void whatComesLaterChangesNothingThatWas(Solvers s) {
+        Building b = hut(s.facts());
+        Front.Curve c = s.facts().substance("tnt").curve(300);
+        Struck.Burst one = new Struck.Burst(0, -2, 0, 2, 300 * 4.6e6, 0, 300, c, s.front().run(land(b), -2, 0, 2, c)), two = new Struck.Burst(1, 6, 0, 2, 300 * 4.6e6, 0, 300, c, s.front().run(land(b), 6, 0, 2, c));
+        Struck.Work alone = s.struck().begin(b, List.of(one)), both = s.struck().begin(b, List.of(one, two));
+        alone.on(1);
+        both.on(1);
+        assertFalse(alone.gone().isEmpty());
+        assertEquals(alone.gone(), both.gone());
+        // and worked in two goes it is the same as in one
+        both.on(9);
+        Struck.Work again = s.struck().begin(b, List.of(one, two));
+        again.on(9);
+        assertEquals(again.gone(), both.gone());
+    }
+
+    /** Asked in the middle of a step, heat comes to the same as when nobody asks. */
+    @ParameterizedTest @MethodSource("solvers")
+    void twoHalvesOfAStepAreTheWhole(Solvers s) {
+        Heat.Place p = new Heat.Place() {
+            @Override public int code(int x, int y, int z) { return y == 0 ? LOG : AIR; }
+            @Override public Cells cells() { return (x, y, z) -> s.facts().stuff(code(x, y, z)); }
+            @Override public double oxygen(int x, int y, int z) { return .28; }
+            @Override public double warmth(int x, int y, int z) { return 288; }
+            @Override public double wind(int axis) { return 0; }
+        };
+        List<Heat.Warm> lit = List.of(new Heat.Warm(0, 0, 0, LOG, 0, new TreeMap<>(), 0));
+        Heat.Answer whole = s.heat().on(lit, p, s.facts(), 4), half = s.heat().on(s.heat().on(lit, p, s.facts(), 1.5).now(), p, s.facts(), 2.5);
+        assertEquals(whole.now(), half.now());
+        assertFalse(whole.now().isEmpty());
+    }
+
+    @ParameterizedTest @MethodSource("solvers")
+    void whatIsLooseFallsAndLiesDown(Solvers s) {
+        Motion.Land land = new Motion.Land() {
+            @Override public int code(int x, int y, int z) { return y < 0 ? SOIL : AIR; }
+            @Override public Stuff stuff(int code) { return s.facts().stuff(code); }
+            @Override public int high() { return 320; }
+        };
+        Motion.Body b = new Motion.Body(7, new int[1], new int[1], new int[1], new int[]{BRICK}, new long[]{450_000_000}, new double[]{.5, 5, .5}, new double[3], new double[]{0, 0, 0, 1}, new double[3]);
+        int ticks = 0;
+        Motion.Went w;
+        do { w = s.motion().on(List.of(b), land, new double[]{0, -9.81, 0}, .05).getFirst(); b = w.now(); ticks++; } while (b != null && ticks < 200);
+        assertEquals(List.of(new Motion.Lays(0, 0, 0, 0)), w.lays());
+        // five metres by hand: one second
+        assertEquals(20, ticks, 2);
+        assertFalse(w.hits().isEmpty());
+    }
+}

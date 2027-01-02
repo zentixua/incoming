@@ -165,7 +165,7 @@ public final class BlastClient {
      */
     static LandBlast.Place place(Shown.Seen s, Soil soil, boolean few) {
         double hole = .325 * Math.cbrt(s.kg() * s.digs()) * (soil.loose() ? 1 : .7);
-        return new LandBlast.Place(soil, s.high(), hole, Math.PI / 2 * hole * hole * (hole / 2), Double.POSITIVE_INFINITY, few, Scene.grounds());
+        return new LandBlast.Place(soil, s.high(), hole, Math.PI / 2 * hole * hole * (hole / 2), Double.POSITIVE_INFINITY, few, Scene.grounds(), s.stays());
     }
 
     private record Glow(Burning of) implements Matter.Glow {

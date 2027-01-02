@@ -65,6 +65,8 @@ public final class SceneClient {
         NeoForge.EVENT_BUS.addListener(OwnSources::frame);
         NeoForge.EVENT_BUS.addListener(OwnSources::onSource);
         SoundFilters.simple(Senses.HEARING);
+        GasShown gas = new GasShown();
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> gas.tick());
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> { Senses.tick(); MovingLight.tick(); });
         // after every law of hearing has moved
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ClientTickEvent.Post e) -> {

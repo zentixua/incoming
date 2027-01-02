@@ -65,13 +65,14 @@ import java.util.Set;
  *       {@code size <W>x<H>} — the window's size; {@code pause on|off} — the single-player pause; {@code snap <name>} — the frame
  *       now, whatever runs or stands, into {@code fx/out/snap/<name>.png};</li>
  *   <li>{@code again} — the last effect once more (after a hot code swap), {@code clear} — remove all effects,
- *       {@code reload} — reload resources (like F3+T: shaders, textures, sounds, language), {@code wait <ticks>}.</li>
+ *       {@code reload} — reload resources (like F3+T: shaders, textures, sounds, language), {@code wait <ticks>}, {@code sent} — what the server
+ *       has told the player since the effect began, by packet, in bytes of a real line ({@link Sent}).</li>
  * </ul>
  */
 final class Words {
     /** What the game itself plays. */
     static final Set<String> EFFECTS = Set.of("do", "fire", "vanilla");
-    static final Set<String> ALL = Set.of("do", "cam", "stance", "weather", "air", "time", "hud", "overlay", "zoom", "track", "shots", "film", "walk", "bob", "again", "clear", "reload", "wait", "house", "scenery", "turn", "trace", "pane", "mob", "graphics", "target", "vanilla", "server", "size", "pause", "hide", "snap", "later", "fire");
+    static final Set<String> ALL = Set.of("do", "cam", "stance", "weather", "air", "time", "hud", "overlay", "zoom", "track", "shots", "film", "walk", "bob", "again", "clear", "reload", "wait", "house", "scenery", "turn", "trace", "pane", "mob", "graphics", "target", "vanilla", "server", "size", "pause", "hide", "snap", "later", "sent", "fire");
 
     /**
      * {@code scenery house <variant>}: the wall scenes (tools/matter_scenes): {@code open} an open oak double door
@@ -240,7 +241,7 @@ final class Words {
                 if (!c.args().getFirst().matches("off|[a-z0-9_]+")) throw new IllegalArgumentException("mob <entity>|off [distance]");
                 if (c.args().size() > 1 && (c.number(1) < 2 || c.number(1) > 100)) throw new IllegalArgumentException("mob distance 2–100 blocks");
             }
-            case "again", "clear", "reload" -> c.need(0, 0);
+            case "again", "clear", "reload", "sent" -> c.need(0, 0);
             default -> throw new IllegalArgumentException("no command " + c.verb());
         }
     }
