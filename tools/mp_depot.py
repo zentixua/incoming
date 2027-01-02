@@ -53,7 +53,7 @@ def main(near, far):
             bad.append(f"{off} m: not the same kilograms")
         if not played or abs(late - off / SOUND) > .5:
             bad.append(f"{off} m: the sound after {late:.1f} s")
-    sys.exit("\n".join(bad))
+    sys.exit("\n".join(bad) or 0)
 
 
 if __name__ == "__main__":
