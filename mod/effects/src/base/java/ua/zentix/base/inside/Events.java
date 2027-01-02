@@ -7,6 +7,7 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -178,7 +179,8 @@ public final class Events {
 
     private static void tell(ServerLevel level) {
         if (!level.hasData(HELD)) return;
-        List<Event<?>> all = held(level), over = new ArrayList<>();
+        List<Event<?>> all = held(level);
+        Set<Event<?>> over = new LinkedHashSet<>();
         boolean look = level.getServer().getTickCount() % LOOK == 0;
         for (Event<?> e : all) {
             // its last news goes before its end

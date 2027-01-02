@@ -1,6 +1,7 @@
 package ua.zentix.scene;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
+import java.lang.ref.WeakReference;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -33,15 +34,21 @@ final class GasShown {
     private static final int MOST = 24;
     /** Of a kilogram: a charge's soot, and dust of a real mixture, as the charge itself gives them, m². */
     private static final double SOOT = 1e4, FINE = 107;
-    /** What an opening said is kept so long for the ear, ticks: 1000 m of way. */
-    private static final int WAY = 60;
+    /** What an opening said is kept so long after it has reached the ear, ticks. */
+    private static final int KEPT = 20;
 
-    private static final class Opening {
+    static final class Opening {
         final ArrayDeque<Vents.Said> said = new ArrayDeque<>();
         long born, given;
 
         Vents.Said last() {
             return said.getLast();
+        }
+
+        /** Nothing goes through it any more; what it has sounded is still on its way to the ear. */
+        void close(long now) {
+            Vents.Said s = last();
+            if (s.vent().kg() != 0) said.add(new Vents.Said(s.key(), s.vent().times(0), s.fades(), now));
         }
     }
 
@@ -61,6 +68,7 @@ final class GasShown {
 
     private final Int2ObjectLinkedOpenHashMap<Gas> all = new Int2ObjectLinkedOpenHashMap<>();
     private final Roar roar = new Roar();
+    private WeakReference<ClientLevel> in = new WeakReference<>(null);
 
     GasShown() {
         Running.watch(Vents.TYPE, new Running.Watcher<>() {
@@ -73,9 +81,11 @@ final class GasShown {
 
             @Override
             public void ended(Running.Shown<List<Vents.Said>> e) {
-                // its last roar is still on its way to the ear
                 Gas g = all.get(e.id());
-                if (g != null) g.over = true;
+                if (g == null) return;
+                g.over = true;
+                // out of reach, or a recording has jumped: then nobody has said that it blows no more
+                g.open.values().forEach(o -> o.close(now()));
             }
         });
         Running.hear(Vents.NEWS, this::heard);
@@ -104,18 +114,19 @@ final class GasShown {
         o.said.add(s);
     }
 
-    /** Nothing is on its way any more: the smoke was taken away, or the world left. */
-    void clear() {
+    /** The world was left. */
+    private void clear() {
         all.clear();
         roar.clear();
     }
 
     void tick() {
         ClientLevel level = Minecraft.getInstance().level;
-        if (level == null) {
+        if (!in.refersTo(level)) {
             clear();
-            return;
+            in = new WeakReference<>(level);
         }
+        if (level == null) return;
         if (Minecraft.getInstance().isPaused()) return;
         long now = level.getGameTime();
         List<Roar.Source> sounds = new ArrayList<>();
@@ -125,8 +136,9 @@ final class GasShown {
             List<Jet> jets = new ArrayList<>();
             for (Iterator<Opening> k = g.open.values().iterator(); k.hasNext(); ) {
                 Opening o = k.next();
-                while (o.said.size() > 1 && second(o).said() < now - WAY) o.said.removeFirst();
-                if (o.last().vent().kg() == 0 && o.last().said() < now - WAY) {
+                double way = ear.distanceTo(o.last().vent().at()) / Roar.SPEED * 20, old = now - way - KEPT;
+                while (o.said.size() > 1 && second(o).said() < old) o.said.removeFirst();
+                if (o.last().vent().kg() == 0 && o.last().said() < old) {
                     k.remove();
                     continue;
                 }
@@ -137,7 +149,7 @@ final class GasShown {
                     if (v.kg() != 0) jets.add(new Jet(v, Math.max(1, now - o.given) / 20., age < YOUNG, g.id * 31L + o.last().key() * 7919L + now));
                     o.given = now;
                 }
-                Vent then = at(o, now - ear.distanceTo(o.last().vent().at()) / Roar.SPEED * 20);
+                Vent then = at(o, now - way);
                 if (then != null) sounds.add(new Roar.Source(then.at(), then));
             }
             smoke(g, jets);
@@ -153,7 +165,7 @@ final class GasShown {
     }
 
     /** What went through it then; null: nothing yet. */
-    private static @org.jetbrains.annotations.Nullable Vent at(Opening o, double then) {
+    static @org.jetbrains.annotations.Nullable Vent at(Opening o, double then) {
         Vents.Said found = null;
         for (Vents.Said s : o.said) if (s.said() <= then) found = s;
         return found == null || found.vent().kg() == 0 ? null : found.at(then);
@@ -165,6 +177,8 @@ final class GasShown {
         int n = Math.min(MOST, jets.size());
         double[] more = new double[n];
         for (int i = n; i < jets.size(); i++) {
+            // what is drawn in elsewhere takes nothing from what goes out here
+            if (jets.get(i).v.kg() < 0) continue;
             int near = 0;
             for (int k = 1; k < n; k++) if (jets.get(k).v.at().distanceToSqr(jets.get(i).v.at()) < jets.get(near).v.at().distanceToSqr(jets.get(i).v.at())) near = k;
             more[near] += jets.get(i).v.kg() * jets.get(i).seconds;

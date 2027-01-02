@@ -79,10 +79,17 @@ public final class Seen {
     }
 
     private List<Far> far = List.of();
+    private long toldFar;
+    /** While any burn they are told anew every {@link Field#FAR_EVERY} ticks. */
+    private static final int FAR_KEPT = 3 * Field.FAR_EVERY;
 
     /** Client: fires beyond the chunks it has. */
     public static List<Far> far(Level level) {
-        return level.hasData(SEEN) ? level.getData(SEEN).far : List.of();
+        if (!level.hasData(SEEN)) return List.of();
+        Seen seen = level.getData(SEEN);
+        // a recording that jumps past their end never hears of it
+        if (Math.abs(level.getGameTime() - seen.toldFar) > FAR_KEPT) seen.far = List.of();
+        return seen.far;
     }
 
     public static void register(IEventBus bus) {
@@ -95,7 +102,11 @@ public final class Seen {
         });
         Running.hear(FARS, (none, what) -> {
             List<Far> all = new FriendlyByteBuf(Unpooled.wrappedBuffer(what)).readList(from -> new Far(from.readFloat(), from.readFloat(), from.readFloat(), from.readFloat(), from.readFloat()));
-            return level -> level.getData(SEEN).far = all;
+            return level -> {
+                Seen seen = level.getData(SEEN);
+                seen.far = all;
+                seen.toldFar = level.getGameTime();
+            };
         });
         NeoForge.EVENT_BUS.addListener((ChunkEvent.Unload e) -> {
             if (!(e.getLevel() instanceof Level level) || !level.isClientSide() || !level.hasData(SEEN)) return;

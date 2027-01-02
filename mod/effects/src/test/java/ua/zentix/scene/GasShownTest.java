@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 import ua.zentix.base.api.Vent;
+import ua.zentix.base.api.Vents;
 import ua.zentix.matter.source.Amounts;
 import ua.zentix.matter.source.Emitter;
 
@@ -43,5 +44,17 @@ class GasShownTest {
         var s = of(WINDOW, 0).keys().getFirst().shape();
         assertTrue(s.x() > 2 && s.x() < 3, "" + s.x());
         assertTrue(s.ax() > 0);
+    }
+
+    /** Out of reach or after a jump nobody says that it has ended: it is silent and still from then on, and its last sound still comes. */
+    @Test
+    void whatIsClosedBlowsNoMore() {
+        var o = new GasShown.Opening();
+        o.said.add(new Vents.Said(1, WINDOW, Double.POSITIVE_INFINITY, 100));
+        o.close(140);
+        assertEquals(0, o.last().vent().kg());
+        assertEquals(40, GasShown.at(o, 139).kg(), 1e-9);
+        assertNull(GasShown.at(o, 140));
+        assertNull(GasShown.at(o, 9999));
     }
 }

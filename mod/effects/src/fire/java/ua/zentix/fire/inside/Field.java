@@ -1025,7 +1025,8 @@ public final class Field implements Place, Fire.Told {
     }
 
     /** Ticks between two looks for {@link Seen.Far}; how far they are told, m; how many to one player. */
-    private static final int FAR_EVERY = 40, FAR = 1500, FAR_MOST = 48;
+    static final int FAR_EVERY = 40;
+    private static final int FAR = 1500, FAR_MOST = 48;
     private final Set<UUID> toldFar = new HashSet<>();
     private long lastFar;
 
