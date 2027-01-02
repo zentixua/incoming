@@ -117,7 +117,15 @@ diff -ru a/ua/zentix/destruction/law/Air.java b/ua/zentix/destruction/law/Air.ja
 diff -ru a/ua/zentix/destruction/law/Blown.java b/ua/zentix/destruction/law/Blown.java
 --- a/ua/zentix/destruction/law/Blown.java
 +++ b/ua/zentix/destruction/law/Blown.java
-@@ -44,9 +44,22 @@
+@@ -38,15 +38,29 @@
+     private final int[] node, open, went, list;
+     private final boolean[] gives;
+     private final double fine;
+-    private double last, burns, now;
++    double last;
++    private double burns, now;
+     private int looks, step;
+     private Air air;
      private Bare bare;
      private boolean over;
  
@@ -141,7 +149,7 @@ diff -ru a/ua/zentix/destruction/law/Blown.java b/ua/zentix/destruction/law/Blow
          this.fine = fine; this.s = s; this.world = world; c = charge; this.kg = kg;
          int n = s.n;
          broken = new boolean[n];
-@@ -75,9 +88,9 @@
+@@ -75,9 +89,9 @@
          this.t = t;
          OneFront.Land land = new OneFront.Land() {
              public Stuff at(int x, int y, int z) { return t.at(x + c[0], y + c[1], z + c[2]); }
@@ -153,7 +161,7 @@ diff -ru a/ua/zentix/destruction/law/Blown.java b/ua/zentix/destruction/law/Blow
          };
          OneFront front = new OneFront(land, 0, 0, 0, wave, WHOLE ? 60 : Math.max(Math.max(Math.max(c[0] - lo[0], hi[0] - c[0]), Math.max(c[2] - lo[1], hi[2] - c[2])), Math.max(c[1] + 1, hi[1] + 1 - c[1])) + 2);
  // what the front takes on its way says only how much of it goes on; whether a wall is lost is asked once, here, by all the push it has had
-@@ -108,8 +121,8 @@
+@@ -108,8 +122,8 @@
          int[] box = {Math.min(lo[0], c[0] - 1) - edge, -1, Math.min(lo[1], c[2] - 1) - edge, Math.max(hi[0], c[0] + 1) + edge + 1, Math.max(hi[1], c[1] + 1) + edge + 1, Math.max(hi[2], c[2] + 1) + edge + 1};
          this.box = box;
          if (fine == 0) { over = true; return; }
@@ -164,7 +172,7 @@ diff -ru a/ua/zentix/destruction/law/Blown.java b/ua/zentix/destruction/law/Blow
          if (air != null) {
              air.fine = fine;
              if (RIM) air.from(c[0] + .5, c[1] + .5, c[2] + .5);
-@@ -159,6 +172,7 @@
+@@ -159,6 +173,7 @@
                      else if (u >= 1 && u < 12) p = Math.max(LOW, g - owed[o] * Math.E * (u - 1) * Math.exp(-u) / lasts[o]);
                      top = Math.max(top, Math.abs(p));
                      side[o - 6 * i] = p;
@@ -172,7 +180,7 @@ diff -ru a/ua/zentix/destruction/law/Blown.java b/ua/zentix/destruction/law/Blow
                  }
                  for (int w = from; w < q; w++) {
                      int o = list[w], k = o - 6 * i;
-@@ -196,7 +210,8 @@
+@@ -196,7 +211,8 @@
              }
              now += h;
              step++;
@@ -182,7 +190,7 @@ diff -ru a/ua/zentix/destruction/law/Blown.java b/ua/zentix/destruction/law/Blow
          }
          if (over && end == 0) ends();
          return over;
-@@ -228,6 +243,8 @@
+@@ -228,6 +244,8 @@
      }
      /** s in which a thing falls a metre. */
      private static final double FALLS = Math.sqrt(2 / 9.81);
@@ -191,7 +199,7 @@ diff -ru a/ua/zentix/destruction/law/Blown.java b/ua/zentix/destruction/law/Blow
      /** The moment of play it has come to, s. */
      double now() { return now; }
  
-@@ -253,14 +270,17 @@
+@@ -253,14 +271,17 @@
      static double SHARE = Double.parseDouble(System.getProperty("share", ".01")), FIRST = Double.parseDouble(System.getProperty("first", "1e-4")), LAST = Double.parseDouble(System.getProperty("last", "2e-3"));
  
      /** The gas of a charge on bare ground, on the grid and in the steps of the building's: worked once for a weight and a height and kept, an eighth of it, for the rest is the same turned. */
@@ -213,7 +221,7 @@ diff -ru a/ua/zentix/destruction/law/Blown.java b/ua/zentix/destruction/law/Blow
          static Bare of(double kg, int y, double fine) {
              String k = kg + " " + y + " " + fine;
              FutureTask<Bare> mine = new FutureTask<>(() -> new Bare(kg, y, fine, false)), b;
-@@ -275,41 +295,53 @@
+@@ -275,41 +296,53 @@
              wide = (int) Math.ceil(5 * cube) + 1; high = y + wide;
              rest = new float[(wide + 1) * (wide + 2) / 2 * (high + 1)];
              OneFront.Wave w = OneFront.Wave.tnt(kg);
@@ -282,7 +290,7 @@ diff -ru a/ua/zentix/destruction/law/Blown.java b/ua/zentix/destruction/law/Blow
      }
  
      /** What the blocks that go at this moment ask of the air, by its blocks: each block of air is asked once, for all of them together. So no one of them is first. */
-@@ -353,7 +385,7 @@
+@@ -353,7 +386,7 @@
      }
  
      /** What burns on after the burst takes as long as its gas needs to find air: a wave four and a half times across some 8 m (after Oswald 2018; est.). Measured along lines through the charge, one log before the door changed it. */

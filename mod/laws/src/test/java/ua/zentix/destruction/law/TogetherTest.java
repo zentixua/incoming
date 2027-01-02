@@ -75,4 +75,13 @@ class TogetherTest {
         assertTrue(t.on(10));
         assertTrue(t.craft(0).size() > 200 && t.building().size() > 200, t.craft(0).size() + " of the hull, " + t.building().size() + " of the hall");
     }
+
+    /** A fast hull has left the charge's place by the middle of the first tick; its gas stays where it was all the same, and presses the side that flies into it. */
+    @Test
+    void howFastItFliesMattersLittle() {
+        int still = burst(BOARDS, pose(0, 0, 1, 0), 11.5, 2.5, 3.5, 1).craft(0).size(), flies = burst(BOARDS, pose(0, 0, 1, 0).moves(-20, 0, 0), 11.5, 2.5, 3.5, 1).craft(0).size();
+        assertTrue(still > 100 && flies > .7 * still, still + " standing, " + flies + " in flight");
+        double slow = burst(BOARDS, pose(0, 0, 1, 0), -2.5, 3.5, 3.5, 4).push(0).push()[0], fast = burst(BOARDS, pose(0, 0, 1, 0).moves(-30, 0, 0), -2.5, 3.5, 3.5, 4).push(0).push()[0];
+        assertTrue(fast > .8 * slow, slow + " N s standing, " + fast + " into it");
+    }
 }

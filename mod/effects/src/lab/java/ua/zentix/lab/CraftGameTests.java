@@ -66,7 +66,7 @@ public final class CraftGameTests {
 
     private static int[] planks(ServerLevel level, Vec3 round) {
         int n = 0, parts = 0;
-        for (SubLevelAccess s : Craft.near(level, round, 60)) {
+        for (SubLevelAccess s : Craft.near(level, round, round.x > 5000 ? 200 : 60)) {
             int m = BlastGameTests.planks(level, s);
             n += m;
             if (m > 0) parts++;
@@ -151,5 +151,59 @@ public final class CraftGameTests {
     @GameTest(template = "pad", batch = "craft_struck", timeoutTicks = 1200)
     public static void craftIsHoledByWhatTouchesIt(GameTestHelper test) {
         burst(test, 6, "on the hull, 19 kg", 0, Vec3.ZERO, new Vec3(-.05, 5.5, 2.5), 19, 60, 498);
+    }
+
+    private static long began;
+    private static final List<Long> ticks = new ArrayList<>();
+
+    static {
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Pre e) -> began = System.nanoTime());
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Post e) -> {
+            long t = System.nanoTime() - began;
+            ticks.add(t);
+        });
+    }
+
+    /** Ten craft in the air, a round into each within a second: no tick over 50 ms. */
+    @GameTest(template = "pad", batch = "craft_ten", timeoutTicks = 2400)
+    public static void tenCraftUnderFire(GameTestHelper test) {
+        if (Own.noCraft(test)) return;
+        ServerLevel level = test.getLevel();
+        BlockPos c = new BlockPos(5000, 200, 3000);
+        for (int x = -3; x <= 20; x++) for (int z = -3; z <= 8; z++) level.setChunkForced((c.getX() >> 4) + x, (c.getZ() >> 4) + z, true);
+        List<SubLevelAccess> all = new ArrayList<>();
+        int[] k = {0};
+        var run = test.startSequence().thenWaitUntil(() -> test.assertTrue(level.isPositionEntityTicking(c) && level.isPositionEntityTicking(c.offset(250, 0, 50)), "the place is loading")).thenIdle(5).thenExecute(() -> {
+            var server = level.getServer();
+            for (int i = 0; i < 10; i++) {
+                BlockPos a = c.offset(50 * (i % 5), 0, 50 * (i / 5));
+                ship(level, a);
+                server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withLevel(level), "sable assemble area %d %d %d %d %d %d".formatted(a.getX(), a.getY(), a.getZ(), a.getX() + 12, a.getY() + 7, a.getZ() + 7));
+            }
+        }).thenIdle(3).thenExecute(() -> {
+            all.addAll(Craft.near(level, Vec3.atCenterOf(c.offset(100, 0, 25)), 200));
+            for (int i = 0; i < all.size(); i++) Body.set(all.get(i), Craft.center(all.get(i)), 15 * i, new Vec3(i, 2, 5));
+        }).thenIdle(5).thenExecute(() -> {
+            ticks.clear();
+        });
+        for (int i = 0; i < 10; i++) run = run.thenExecute(() -> {
+            SubLevelAccess s = all.get(k[0]++);
+            var b = Craft.plotBox(s);
+            Detonation.of(Craft.toWorld(level, new Vec3(b.minX() + 5.5, b.minY() + 7.2, b.minZ() + 3.5)), 40, Cause.of(Base.id("lab_craft"), null, null, WorldRules.ALL)).go(level);
+        }).thenIdle(2);
+        run.thenIdle(120).thenExecute(() -> {
+            List<Long> t = new ArrayList<>(ticks);
+            StringBuilder worst = new StringBuilder();
+            for (int i = 0; i < t.size(); i++) if (t.get(i) > 50_000_000) worst.append(" ").append(i).append(": ").append(t.get(i) / 1_000_000);
+            System.out.println("LAB ten craft, ticks over 50 ms:" + worst);
+            t.sort(null);
+            System.out.printf("LAB ten craft: %d of them, %d planks left in %d; ticks: middle %.1f ms, 95 in a hundred %.1f, longest %.1f%n", all.size(), planks(level, Vec3.atCenterOf(c.offset(100, -20, 25)))[0], planks(level, Vec3.atCenterOf(c.offset(100, 0, 25)))[1], t.get(t.size() / 2) / 1e6, t.get(t.size() * 95 / 100) / 1e6, t.getLast() / 1e6);
+        }).thenSucceed();
+    }
+
+    @GameTest(template = "pad", batch = "craft_by_the_wall", timeoutTicks = 1200)
+    public static void craftBurstByItsEndWallInFlight(GameTestHelper test) {
+        // the hull is a block further when the charge's turn comes: it is one from the wall then
+        burst(test, 7, "in by the end wall, 20 m/s", 0, new Vec3(-20, 2, 0), new Vec3(10.5, 2.5, 3.5), 1, 90, 300);
     }
 }

@@ -18,6 +18,8 @@ public final class Together {
     /** On what is left of a craft, N s and N m s about the middle of its stance, along the world's axes. */
     public record Push(double[] push, double[] turn) {}
 
+    /** s: where no building is asked too, it is over when for so long nothing has gone and no front is to come: in 16 scenes of 0.5 to 200 kg one block at most was lost later, and the air rang on for up to seven times as long. */
+    private static final double QUIET = .15;
     private static final int FREE = 2;
     private static final double TICK = .05;
     private final One[] crafts;
@@ -32,7 +34,7 @@ public final class Together {
     private final double[] begins = new double[3];
     private final List<int[]> opened = new ArrayList<>();
     /** s since the air was last looked at; till it has to be. */
-    private double since, looked, now;
+    private double since, looked, now, gave;
     private volatile boolean over;
 
     /**
@@ -43,6 +45,7 @@ public final class Together {
 
     private Together(Cells found, Collection<int[]> blocks, List<Craft> with, double[] charge, double kg) {
         this.kg = kg;
+        charge = open(found, charge);
         crafts = new One[with.size()];
         boolean m = false;
         for (int i = 0; i < crafts.length; i++) { crafts[i] = new One(with.get(i), charge); m |= !Airs.still(crafts[i].land.pose); }
@@ -72,14 +75,32 @@ public final class Together {
         for (One o : crafts) o.at = Arrays.asList(s.of).indexOf(o.land);
         world.at = boxes.length - 1;
         for (One o : all) if (o.view != null) o.view.look(false);
-        int n = shared.place(begins[0], begins[1], begins[2]);
-        shared.give(shared.node(shared.ownerLand(), n), shared.ownerLand(), kg * Blown.HEAT, kg);
+        // by its block and not by its place in the world, which a fast hull has left by the middle of the tick
+        shared.give(shared.node(in.at, shared.box[in.at].at(in.c[0], in.c[1], in.c[2])), in.at, kg * Blown.HEAT, kg);
+    }
+
+    /** A charge on a face may by rounding lie in the block behind it, where its gas would be shut in: it is put before the nearest face that is open. One set deep into something stays. */
+    private static double[] open(Cells w, double[] p) {
+        int[] c = {(int) Math.floor(p[0] + 1e-7), (int) Math.floor(p[1] + 1e-7), (int) Math.floor(p[2] + 1e-7)};
+        if (!w.at(c[0], c[1], c[2]).solid()) return p;
+        double near = .1;
+        double[] to = p;
+        for (int k = 0; k < 6; k++) {
+            int a = k / 2;
+            double far = k % 2 == 0 ? c[a] + 1 - p[a] : p[a] - c[a];
+            if (far >= near || w.at(c[0] + Land.D[k][0], c[1] + Land.D[k][1], c[2] + Land.D[k][2]).solid()) continue;
+            near = far;
+            to = p.clone();
+            to[a] = k % 2 == 0 ? c[a] + 1.01 : c[a] - .01;
+        }
+        return to;
     }
 
     /** What of the world's air is worked: round the building and round each craft, with the charge in it. */
     private int[] box(One in) {
         double[] w = new double[3];
-        int edge = 3 + (int) Math.ceil(Blown.EDGE * Math.cbrt(kg));
+        // half of what a building has (Blown.EDGE): a hull in the open lost at most 9 blocks of 130 others for it in 12 scenes of 1 to 200 kg, less than by being turned, in half the time
+        int edge = 2 + (int) Math.ceil(.5 * Math.cbrt(kg));
         int[] b = {world.c[0] - 1 - edge, -1, world.c[2] - 1 - edge, world.c[0] + 2 + edge, world.c[1] + 2 + edge, world.c[2] + 2 + edge}, low = {world.c[1] - 1 - edge};
         if (world.box != null) { for (int k = 0; k < 3; k++) { b[k] = Math.min(b[k], world.box[k]); b[k + 3] = Math.max(b[k + 3], world.box[k + 3]); } low[0] = -1; }
         for (One o : crafts) if (o.box != null) for (int i = 0; i < 8; i++) {
@@ -106,6 +127,7 @@ public final class Together {
             for (One o : all) o.solid.on(Math.nextUp(now));
             if (shared != null) {
                 if (!opened.isEmpty()) {
+                    gave = now;
                     shared.opened(moves ? now - since : 0, opened);
                     since = now;
                     opened.clear();
@@ -116,7 +138,7 @@ public final class Together {
             }
             now += h;
             over = true;
-            for (One o : all) over &= o.solid.calm || now >= 4;
+            for (One o : all) over &= o.solid.calm || now >= 4 || !world.any && now - Math.max(gave, o.solid.last) > QUIET;
         }
         if (over) for (One o : all) o.solid.close();
         return over;
@@ -306,7 +328,7 @@ public final class Together {
                 if (p < 0) { add(i, Airs.SKY, one.at); return; }
                 if (shared.node(one.at, p) != Airs.SHUT) { add(i, p, one.at); return; }
             } else if (c >= 0 && one.land.holds[c]) { add(i, shared.box[one.at].at(x[i], y[i], z[i]), one.at); return; }
-            Stance pose = shared.s.at[one.at];
+            Stance pose = shared.mid(one.at);
             for (int k = 0; k < LOOKS; k++) {
                 pose.world(x[i] + .25 + .5 * (k & 1), y[i] + .25 + .5 * (k >> 1 & 1), z[i] + .25 + .5 * (k >> 2), w);
                 int p = shared.place(w[0], w[1], w[2]);

@@ -481,6 +481,8 @@ final class Airs {
     }
     private static final double Air_EDGE = .075;
     private int ownerLand;
+    /** Where a land is in the middle of what is left of the tick: whoever asks whose a place is asks by that. */
+    Stance mid(int l) { return s.at[l].later(left / 2); }
     /** Place in the box of whoever has that point of the world; -1: past the boxes; -2: a wall. */
     private int owner(double[] w, Stance from) {
         int open = -1, land = -1;

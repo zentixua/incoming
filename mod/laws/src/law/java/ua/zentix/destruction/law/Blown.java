@@ -38,7 +38,8 @@ public final class Blown {
     private final int[] node, open, went, list;
     private final boolean[] gives;
     private final double fine;
-    private double last, burns, now;
+    double last;
+    private double burns, now;
     private int looks, step;
     private Air air;
     private Bare bare;

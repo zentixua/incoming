@@ -103,7 +103,9 @@ final class Crafts {
 
     /** What the laws do to each; any thread, once the charge has been counted over the world. {@code cells}: the world's; {@code way}: the body came by it. */
     void count(Blast world, Cells cells, Vec3 way) {
-        if (Aboard.ON) {
+        // under water nothing reaches them
+        if (Aboard.ON && world.working <= 0) return;
+        if (Aboard.ON && world.out <= Aboard.MOST) {
             // in a hangar under the ground it is the blast in there
             Blast at = world.inside instanceof Blast in && hulls.stream().anyMatch(h -> within(h, in) > within(h, world)) ? in : world;
             aboard = new Aboard(level, hulls.stream().map(h -> {

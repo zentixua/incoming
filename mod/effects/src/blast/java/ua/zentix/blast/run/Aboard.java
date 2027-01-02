@@ -20,6 +20,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.BlockWindow;
 import ua.zentix.base.api.BlockWriter;
+import ua.zentix.base.api.Cores;
 import ua.zentix.base.api.Craft;
 import ua.zentix.base.api.Material;
 import ua.zentix.base.api.WorkBudget;
@@ -37,6 +38,9 @@ import ua.zentix.destruction.law.Together;
 final class Aboard {
     /** The developer's switch between today's way and the new law: -Dzentix.law=new. */
     static final boolean ON = "new".equals(System.getProperty("zentix.law"));
+
+    /** kg: above it today's way answers. At 200 a hull of 500 blocks took 2 to 5 s of a worker, at 2400 77 s and 840 MB (4 cores). */
+    static final double MOST = 500;
 
     /** As it was at the burst. {@code gone}: what has left it before front and gas come: knocked out by the body, cut by touch. */
     record Hull(SubLevelAccess sub, UUID id, BlockWindow window, BoundingBox box, Craft.Pose pose, List<BlockPos> gone) {}
@@ -64,6 +68,8 @@ final class Aboard {
     private static final class One {
         final Hull hull;
         final List<Part> parts = new ArrayList<>();
+        /** Craft near it that are none of its parts: looked at once. */
+        final Set<UUID> others = new HashSet<>();
         List<int[]> blocks;
         double[] mass;
         float[] had;
@@ -95,7 +101,7 @@ final class Aboard {
         }
         double kg = burst.out, x = burst.x - ox, y = burst.y - low, z = burst.z - oz;
         work = WorkBudget.background("craft", () -> {
-            Together t = Together.begin((a, b, c) -> even(even, land.at(a + ox, b + low, c + oz)), List.of(), crafts, x, y, z, kg);
+            Together t = Together.begin((a, b, c) -> even(even, known(land.at(a + ox, b + low, c + oz))), List.of(), crafts, x, y, z, kg);
             for (int k = 0; k < all.size(); k++) {
                 One o = all.get(k);
                 List<int[]> blocks = t.blocks(k);
@@ -103,7 +109,8 @@ final class Aboard {
                 for (int i = 0; i < o.mass.length; i++) o.mass[i] = Matter.of(o.hull.window.at(blocks.get(i)[0], blocks.get(i)[1], blocks.get(i)[2])).mass();
                 o.blocks = blocks;
             }
-            WorkBudget.background("craft", () -> {
+            // on few cores the craft's own physics wants the other one
+            if (Cores.laws() > 2) WorkBudget.background("craft", () -> {
                 t.ahead();
                 return null;
             });
@@ -142,10 +149,17 @@ final class Aboard {
         return s == Stuff.AIR || s == Stuff.UNKNOWN ? s : kept.computeIfAbsent(s, Stuff::even);
     }
 
+    /** Past what was read there is no wall, or a long craft would have one through it. */
+    private static Stuff known(Stuff s) {
+        return s == Stuff.UNKNOWN ? Stuff.AIR : s;
+    }
+
     /** Once a tick, server thread; true: over. */
     boolean step(ServerLevel level, Blasts.Waiting w) {
         boolean done = work.isDone();
         if (done && work.isCompletedExceptionally()) {
+            // what went by touch has gone all the same
+            for (One o : all) go(level, w, o, List.of(), null);
             work.exceptionally(e -> {
                 BlastMod.LOG.error("The law of craft has failed at {}", w.at(), e);
                 return null;
@@ -189,11 +203,14 @@ final class Aboard {
             double reach = .5 * Math.sqrt(Mth.square(b.getXSpan()) + Mth.square(b.getYSpan()) + Mth.square(b.getZSpan())) + 1;
             for (SubLevelAccess s : Craft.near(level, p.pose.world(p.pose.point(), TICK), reach)) {
                 UUID id = Craft.uniqueId(s);
-                if (id == null || ours.contains(id)) continue;
+                if (id == null || ours.contains(id) || o.others.contains(id)) continue;
                 BoundingBox box = Craft.plotBox(s);
                 BlockWindow there = BlockWindow.shot(level, box);
                 BlockPos away = way(level, o, p, s, box, there);
-                if (away == null) continue;
+                if (away == null) {
+                    o.others.add(id);
+                    continue;
+                }
                 ours.add(id);
                 o.parts.add(new Part(s, id, there, away, Craft.pose(level, s, middle(box))));
             }
@@ -209,17 +226,25 @@ final class Aboard {
 
     /** By how much its blocks lie elsewhere than ours did; null: it is none of ours. */
     private static @Nullable BlockPos way(ServerLevel level, One o, Part p, SubLevelAccess s, BoundingBox box, BlockWindow there) {
-        for (double ahead = 0; ahead <= TICK; ahead += TICK) {
-            for (BlockPos b : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
-                if (there.at(b.getX(), b.getY(), b.getZ()).isAir()) continue;
-                // where that block was in our frame a tick ago, which is where the part still was
-                Vec3 in = own(p.pose, Craft.toWorld(level, Vec3.atCenterOf(b)), ahead);
-                BlockPos was = BlockPos.containing(in).subtract(p.away), away = b.subtract(was);
-                if (same(o, box, there, away)) return away.immutable();
-                break;
+        BlockPos first = null;
+        for (BlockPos b : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) if (!there.at(b.getX(), b.getY(), b.getZ()).isAir()) {
+            first = b.immutable();
+            break;
+        }
+        if (first == null) return null;
+        // it split off within the tick and has moved with its first half or all of it: of the ways by which its blocks are ours, the one that lies truest on them
+        BlockPos best = null;
+        double off = Double.MAX_VALUE;
+        for (double ahead : new double[]{TICK, 0}) {
+            Vec3 in = own(p.pose, Craft.toWorld(level, Vec3.atCenterOf(first)), ahead);
+            BlockPos was = BlockPos.containing(in), away = first.subtract(was).offset(p.away);
+            double d = in.distanceToSqr(Vec3.atCenterOf(was));
+            if (d < off && same(o, box, there, away)) {
+                off = d;
+                best = away.immutable();
             }
         }
-        return null;
+        return best;
     }
 
     private static Vec3 own(Craft.Pose p, Vec3 world, double ahead) {
@@ -243,6 +268,7 @@ final class Aboard {
     /** What has pressed since the last tick, on each part by its own blocks. An explosion of the game has pushed them already, by Sable's own hand. */
     private static void push(ServerLevel level, One o, float[] pressed) {
         float[] had = o.had;
+        if (had == pressed) return;
         o.had = pressed;
         for (Part p : o.parts) {
             double mass = 0, fx = 0, fy = 0, fz = 0, all = 0, px = 0, py = 0, pz = 0;
