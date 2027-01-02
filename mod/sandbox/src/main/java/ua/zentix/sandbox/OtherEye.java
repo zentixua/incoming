@@ -25,6 +25,8 @@ import org.joml.Quaternionf;
 final class OtherEye extends Camera {
     /** The first picture of a view has no frames before it. */
     private static final int FRAMES = 3;
+    /** Land that is not built by then is missing, ns. */
+    private static final long LONGEST = 10_000_000_000L;
 
     private OtherEye() {}
 
@@ -39,7 +41,8 @@ final class OtherEye extends Camera {
             camera.setRotation((float) Math.toDegrees(Math.atan2(-way.x, way.z)), (float) -Math.toDegrees(Math.atan2(way.y, Math.hypot(way.x, way.z))), 0);
             var sections = new Sections(mc.levelRenderer);
             try {
-                camera.draw(mc, time, target); sections.found();
+                // what this eye sees may not be built yet, and each part that is shows the next
+                long until = System.nanoTime() + LONGEST; for (int done = 0; done < 3 && System.nanoTime() < until; done = mc.levelRenderer.hasRenderedAllSections() ? done + 1 : 0) { camera.draw(mc, time, target); sections.found(); }
                 for (int i = 0; i < FRAMES; i++) camera.draw(mc, time, target);
             } finally { sections.back(); }
             return Screenshot.takeScreenshot(target);
