@@ -21,7 +21,7 @@ class FarAirTest {
     private boolean rough;
     private double crest = 3000;
     /** How high the eye is over the plain, and the plain over the sea, m; whether the plain is water, which gives back the horizon. */
-    private double eye = 60, stands = 10;
+    private double eye = 60, stands = 10, sea = -63, told = sea;
     private boolean water;
     /** Places whose direction could not be worked out. */
     private int lost;
@@ -36,7 +36,7 @@ class FarAirTest {
     private void frame(FarAir air, double yaw, double up, double seconds) { frame(air, yaw, up, seconds, 1); }
 
     private void frame(FarAir air, double yaw, double up, double seconds, double open) {
-        air.begin(.05, .9987, 0, stands + eye);
+        air.begin(.05, .9987, 0, sea + stands + eye, told);
         for (double v = up - 20 * wide; v < up + 20 * wide; v += .5 * wide) for (double h = yaw - 35 * wide; h < yaw + 35 * wide; h += .7 * wide) {
             double a = Math.toRadians(h), e = Math.toRadians(v), x = Math.cos(e) * Math.cos(a), y = Math.sin(e), z = Math.cos(e) * Math.sin(a); double[] far = horizon(x, z);
             double d = y < -.0005 ? eye / -y : 1e9; if (d > ends) d = 1e9; if (hills > 0 && d > crest && y < (rough ? Math.max(Math.sin(h / 4), -1) : 1) * hills / crest) d = crest;
@@ -97,7 +97,7 @@ class FarAirTest {
 
     @Test
     void nothingKnownIsOurOwnAir() {
-        FarAir air = new FarAir(); for (int i = 0; i < 50; i++) { air.begin(0, 1, 0, 60); air.end(1, .1); air.go(OWN, 1, .1, OURS); }
+        FarAir air = new FarAir(); for (int i = 0; i < 50; i++) { air.begin(0, 1, 0, 60, 0); air.end(1, .1); air.go(OWN, 1, .1, OURS); }
         for (int k = 0; k < 3; k++) assertEquals(OWN[k], at(air, 5)[k], 1e-6);
     }
 
@@ -117,7 +117,7 @@ class FarAirTest {
     void theSunsDiscIsLeftOut() {
         FarAir air = new FarAir();
         for (int i = 0; i < 40; i++) {
-            air.begin(1, 0, 0, 60);
+            air.begin(1, 0, 0, 60, 0);
             for (double v = -1; v < 5; v += .5) for (double h = -11; h < 11; h += .5) { double a = Math.toRadians(h), e = Math.toRadians(v), x = Math.cos(e) * Math.cos(a); float l = h * h + v * v < 49 ? 1 : .2f; air.add(x, Math.sin(e), Math.cos(e) * Math.sin(a), l, l, l); }
             air.end(1, .1); air.go(OWN, 1, .1, OURS);
         }
@@ -126,7 +126,7 @@ class FarAirTest {
 
     /** What is left of a dark thing {@code off} m away and {@code up} m over the eye, by what was read; of one on the plain; and by the air as it is, {@link #thick} 60 m over the plain. */
     private double left(FarAir air, double off, double up) {
-        float[] a = {(float) OURS, 0, 0, 1 / 1200f}; air.thicken(a, stands + eye, 1); return Math.exp(-off * (a[0] * FarAir.along(up * a[3]) + a[2]));
+        float[] a = {(float) OURS, 0, 0, 1 / 1200f}; air.thicken(a, sea + stands + eye, 1); return Math.exp(-off * (a[0] * FarAir.along(up * a[3]) + a[2]));
     }
     private double left(FarAir air, double off) { return left(air, off, -eye); }
     private double left(double off) { return Math.exp(-thick * Math.exp((60 - eye) / low) * off * FarAir.along(-eye / low)); }
@@ -189,6 +189,12 @@ class FarAirTest {
     void anotherEyeSeesTheSameAirFromItsOwnHeight() {
         FarAir air = new FarAir(); low = 45; eye = 22; thick = 8e-4 * Math.exp(-60 / low); shadows = true; look(air, 0, 0, 300);
         for (double at : new double[]{22, 80, 150, 250, 1000, 3000}) { eye = at; assertEquals(left(500), left(air, 500), .1, "from " + at); }
+    }
+
+    /** A client hears where the sea is a moment after it is in the world: what it has read by then stays right. */
+    @Test
+    void theWordOfTheSeaMovesNoLand() {
+        FarAir air = new FarAir(); stands = 128; told = 63; thick = 4.8e-4; low = 45; look(air, 0, 0, 40); told = sea; look(air, 0, 0, 200); assertEquals(left(2000), left(air, 2000), .1);
     }
 
     /** Water seen flat gives back the horizon, more with distance, as land in haze does: an open sea in clear air is no fog, and a coast in haze beyond it still tells. */

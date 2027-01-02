@@ -250,6 +250,6 @@ public final class NukeBall {
         Sight.Air a = air(d, eye, range);
         double scale = d.scale();
         float[] airs = {(float) (a.haze() / scale), (float) (a.clean() / scale), (float) (a.weather() / scale), (float) (1 / Sight.HAZE_HEIGHT / scale)};
-        ua.zentix.scene.light.PackAir.thicken(eye.y - ua.zentix.incoming.client.fx.ClientAir.now().sea(), airs); out.set(airs);
+        ua.zentix.scene.light.PackAir.thicken(eye.y, airs); out.set(airs);
     }
 }

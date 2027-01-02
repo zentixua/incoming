@@ -42,9 +42,9 @@ final class FarAir {
 
     void reset() { Arrays.fill(known, 0); Arrays.fill(read, 0); begun = false; lit = 0; land.reset(); more = high = level = share = 0; Arrays.fill(hue, 1); }
 
-    /** A frame begins; the sun, and the moon opposite it; {@code up}: the eye's height over the sea, m. */
-    void begin(double x, double y, double z, double up) {
-        sunX = x; sunY = y; sunZ = z; Arrays.fill(skies, 0); land.begin(up);
+    /** A frame begins; the sun, and the moon opposite it; {@code up}: how high the eye is, {@code sea}: and the sea, m. */
+    void begin(double x, double y, double z, double up, double sea) {
+        sunX = x; sunY = y; sunZ = z; Arrays.fill(skies, 0); land.begin(up, sea);
     }
 
     /** One place of its sky: the direction (unit) and linear light. */
@@ -128,7 +128,7 @@ final class FarAir {
     double share() { return share; }
 
     /**
-     * Our air and the pack's as one that thins with height, for an eye {@code up} m over the sea: as thick as both at the eye and at the land, and between them by one law. Told by the pack's height alone what is left of ours
+     * Our air and the pack's as one that thins with height, for an eye {@code up} m high in the world: as thick as both at the eye and at the land, and between them by one law. Told by the pack's height alone what is left of ours
      * at a high eye grew below it as the pack's does, by powers of e, and hid all.
      *
      * @param air  of ours: haze, clean, weather, 1/m, and 1/height of haze; what our haze loses to the pack's low air counts as even, by what of it lies before a cloud some 1.3 km up (est.)
@@ -144,7 +144,7 @@ final class FarAir {
         StringBuilder s = new StringBuilder("known");
         for (double k : known) s.append(String.format(java.util.Locale.ROOT, " %.1f", k));
         float[] m = new float[3]; light(1, m);
-        s.append(String.format(java.util.Locale.ROOT, "; light %.3f %.3f %.3f of the open sky, of that by land %.2f %.2f %.2f; %.6f 1/m more than ours on the land, %.6f in all, %.0f m over the sea, a third of it %.0f m higher", m[0], m[1], m[2], hue[0], hue[1], hue[2], more, land.thick(), level, 1 / Math.max(high, 1e-6)));
+        s.append(String.format(java.util.Locale.ROOT, "; light %.3f %.3f %.3f of the open sky, of that by land %.2f %.2f %.2f; %.6f 1/m more than ours on the land, %.6f in all, at %.0f m, a third of it %.0f m higher", m[0], m[1], m[2], hue[0], hue[1], hue[2], more, land.thick(), level, 1 / Math.max(high, 1e-6)));
         return s.toString();
     }
 

@@ -7,7 +7,7 @@ import ua.zentix.base.api.Curves;
  * The air before the land of a finished picture, told by the land itself: with distance it goes over to one colour, and that colour, how fast it does and how low such air lies are found together. So the thickness of a pack's air never comes without
  * its colour. The sky cannot tell that colour: over hills its lowest part is some degrees up, blue on an orange evening, and a pack's fog over the land may have a colour of its own.
  *
- * <p>Land is kept by its distance and its height against the eye, for as long as it may be believed, so that an eye that turns away forgets nothing. Heights that are kept or told are over the sea: an eye that rises leaves the air where it was.
+ * <p>Land is kept by its distance and its height against the eye, for as long as it may be believed, so that an eye that turns away forgets nothing. Heights that are kept or told are the world's: an eye that rises leaves the air where it was.
  * Water is no land: seen flat it gives back the horizon, more with distance, just as land in thick haze does, and over an open sea clear air was fog. Pure.
  */
 final class LandAir {
@@ -34,23 +34,23 @@ final class LandAir {
     // one frame's: sums of light and of the far sky's the same way, distance, height
     private final int[] many = new int[BINS];
     private final double[][] sums = new double[BINS][8];
-    // what is kept: light, sky, distance, height over the sea; and how far it is believed
+    // what is kept: light, sky, distance, height in the world; and how far it is believed
     private final double[][] kept = new double[BINS][8];
     private final double[] sure = new double[BINS];
-    private double eye, was, far;
+    private double eye, was, sea, far;
 
-    /** What is told: 1/m at the lowest land, 1 / the height it thins in, how high that land is over the sea; what the far air's light is of the sky's by colour. */
+    /** What is told: 1/m at the lowest land, 1 / the height it thins in, how high that land is in the world; what the far air's light is of the sky's by colour. */
     private double thick, high, level;
     private final double[] hue = {1, 1, 1};
 
-    void reset() { Arrays.fill(sure, 0); far = thick = high = level = 0; Arrays.fill(hue, 1); begin(was = eye); }
+    void reset() { Arrays.fill(sure, 0); far = thick = high = level = 0; Arrays.fill(hue, 1); begin(was = eye, sea); }
 
-    /** A frame begins; {@code up}: the eye's height over the sea, m. */
-    void begin(double up) { eye = up; Arrays.fill(many, 0); for (double[] s : sums) Arrays.fill(s, 0); }
+    /** A frame begins; {@code up}: how high the eye is, {@code sea}: and the sea, m. */
+    void begin(double up, double sea) { eye = up; this.sea = sea; Arrays.fill(many, 0); for (double[] s : sums) Arrays.fill(s, 0); }
 
     /** One place of the land, {@code off} m away and {@code up} m over the eye: its light and that of the far sky the same way, both shares of the open sky's. */
     void add(double off, double up, double r, double g, double b, double skyR, double skyG, double skyB) {
-        if (!(off >= NEAR) || !(r + g + b < 1e6) || up + eye < Math.min(WATER + SWAY * off, SHORE)) return; int k = (int) (2 * Math.log(off / NEAR) / Math.log(2)); if (k >= STEPS) return;
+        if (!(off >= NEAR) || !(r + g + b < 1e6) || up + eye - sea < Math.min(WATER + SWAY * off, SHORE)) return; int k = (int) (2 * Math.log(off / NEAR) / Math.log(2)); if (k >= STEPS) return;
         int band = 0; while (band < BANDS.length && up > BANDS[band]) band++; k = k * (BANDS.length + 1) + band;
         many[k]++; double[] s = sums[k]; s[0] += r; s[1] += g; s[2] += b; s[3] += skyR; s[4] += skyG; s[5] += skyB; s[6] += off; s[7] += up + eye;
     }
@@ -105,7 +105,9 @@ final class LandAir {
         }
         for (int c = 0; c < 3; c++) hue[c] = Math.clamp(air[c] / v / Math.max(sky[c], 1e-9), .2, 3);
         if (clear()) says = 1;
-        thick = wasThick * Math.pow(thick / wasThick, says); high = wasHigh + (high - wasHigh) * says; level = wasLevel + (level - wasLevel) * says; for (int c = 0; c < 3; c++) hue[c] = wasHue[c] + (hue[c] - wasHue[c]) * says;
+        thick = wasThick * Math.pow(thick / wasThick, says);
+        // heights count by the air that stands in them: where nothing was known there was none
+        double old = Math.max(wasThick - own, 0) * (1 - says), now = says * Math.max(thick, own) + 1e-12, q1 = now / (old + now); high = wasHigh + (high - wasHigh) * q1; level = wasLevel + (level - wasLevel) * q1; for (int c = 0; c < 3; c++) hue[c] = wasHue[c] + (hue[c] - wasHue[c]) * says;
     }
 
     /** Near land and far is known, so that air which takes nothing is told as well as air that does. */
@@ -120,7 +122,7 @@ final class LandAir {
     double thick() { return thick; }
     /** 1 / the height in which it thins to a third, 1/m. */
     double high() { return high; }
-    /** How high the lowest land is over the sea, m. */
+    /** How high the lowest land is, m. */
     double level() { return level; }
     /** What the far air's light is of the sky's over the land, by colour. */
     double hue(int c) { return hue[c]; }

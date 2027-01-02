@@ -47,8 +47,8 @@ public final class PackAir {
     private static WeakReference<Object> pack = new WeakReference<>(null);
     /** Of each frame that is asked for: the open sky's light. */
     private static final double[] LIGHTS = new double[SLOTS];
-    /** And the eye's height over the sea, and the frame's size. */
-    private static final double[] UPS = new double[SLOTS];
+    /** And how high the eye is, and the sea, and the frame's size. */
+    private static final double[] UPS = new double[SLOTS], SEAS = new double[SLOTS];
     private static final int[] WIDE = new int[SLOTS], TALL = new int[SLOTS];
     private static final boolean TELL = Boolean.getBoolean("matter.exact");
 
@@ -64,7 +64,7 @@ public final class PackAir {
     public static void look(ClientLevel level, int scene, Matrix4f camera, int width, int height, float partial, boolean hidden) {
         if (!active()) { if (known) forget(); return; }
         under = hidden; Object with = ShaderPack.which(); if (level != world.get() || with != pack.get()) { forget(); world = new WeakReference<>(level); known = true; pack = new WeakReference<>(with); }
-        READ.arrived((i, b) -> tell(b, RAYS[i], LIGHTS[i], level.getTimeOfDay(partial) * Mth.TWO_PI, UPS[i], WIDE[i], TALL[i]));
+        READ.arrived((i, b) -> tell(b, RAYS[i], LIGHTS[i], level.getTimeOfDay(partial) * Mth.TWO_PI, UPS[i], SEAS[i], WIDE[i], TALL[i]));
         long now = System.nanoTime(); int slot = READ.slot(); if (scene <= 0 || hidden || now - looked < APART || slot < 0) return;
         looked = now;
         int drawn = GL11C.glGetInteger(GL30C.GL_DRAW_FRAMEBUFFER_BINDING), was = GL11C.glGetInteger(GL30C.GL_READ_FRAMEBUFFER_BINDING);
@@ -79,7 +79,7 @@ public final class PackAir {
             GL11C.glReadPixels(0, 0, W, H, GL11C.GL_RED, GL11C.GL_FLOAT, 4L * W * H);
             GL30C.glFramebufferTexture2D(GL30C.GL_READ_FRAMEBUFFER, GL30C.GL_COLOR_ATTACHMENT0, GL11C.GL_TEXTURE_2D, colour, 0); GL11C.glReadPixels(0, 0, W, H, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, 0);
         });
-        new Matrix4f(camera).invert(RAYS[slot]); LIGHTS[slot] = open(level, partial); UPS[slot] = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().y - Sea.of(level); WIDE[slot] = width; TALL[slot] = height;
+        new Matrix4f(camera).invert(RAYS[slot]); LIGHTS[slot] = open(level, partial); UPS[slot] = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().y; SEAS[slot] = Sea.of(level); WIDE[slot] = width; TALL[slot] = height;
         if (cut) GL11C.glEnable(GL11C.GL_SCISSOR_TEST);
         GlStateManager._glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, was); GlStateManager._glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, drawn);
     }
@@ -106,9 +106,9 @@ public final class PackAir {
     /** Where on the screen, -1 to 1, the one pixel lies that stands for place {@code i} of {@code n}: half a pixel is a metre of height 3 km away, and water is told from land by less. */
     private static float taken(int i, int n, int pixels) { return ((int) ((i + .5f) * pixels / n) + .5f) / pixels * 2 - 1; }
 
-    private static void tell(ByteBuffer b, Matrix4f rays, double light, float sun, double up, int width, int height) {
+    private static void tell(ByteBuffer b, Matrix4f rays, double light, float sun, double up, double sea, int width, int height) {
         long now = System.nanoTime(); double seconds = read == 0 ? 0 : (now - read) / 1e9; read = now;
-        Vector3f d = new Vector3f(), ahead = FarAir.way(rays, 0, 0, new Vector3f()); AIR.begin(-Mth.sin(sun), Mth.cos(sun), 0, up);
+        Vector3f d = new Vector3f(), ahead = FarAir.way(rays, 0, 0, new Vector3f()); AIR.begin(-Mth.sin(sun), Mth.cos(sun), 0, up, sea);
         for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
             int at = 4 * (y * W + x); float off = b.getFloat(4 * W * H + at); FarAir.way(rays, taken(x, W, width), taken(y, H, height), d);
             if (!(off > 1e6)) { if (off > 0) AIR.land(d.x, d.y, d.z, off / Math.max(d.dot(ahead), .05), LINEAR[b.get(at) & 255], LINEAR[b.get(at + 1) & 255], LINEAR[b.get(at + 2) & 255], light); continue; }
@@ -122,7 +122,7 @@ public final class PackAir {
     /**
      * The colour a view's matter fades to: under a pack the pack's. {@code haze}, linear, becomes the mean light of the far air.
      *
-     * @param up  the height of this view's eye over the sea, m: a camera far off looks from another than the player's
+     * @param up  the height of this view's eye in the world, m: a camera far off looks from another than the player's
      * @param air of ours: haze, clean, weather, 1/m, and 1/height of haze; takes what the pack's air is thicker by, and how much of it that is
      * @return what that light is more or less by the way, null: even, and nothing was changed
      */
@@ -148,7 +148,7 @@ public final class PackAir {
     /**
      * The same air for what is no matter of the engine ({@link FarAir#thicken}).
      *
-     * @param up  the height of the eye over the sea, in blocks
+     * @param up  the height of the eye in the world, in blocks
      * @param air haze, clean, weather, 1/m, and 1/height of haze; in blocks, as the pack's is
      * @return how much of the air over the land is the pack's, whose light is that of its far air from the eye on ({@code MatterPicture.near})
      */
