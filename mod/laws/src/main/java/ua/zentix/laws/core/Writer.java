@@ -20,6 +20,8 @@ public final class Writer {
         void item(long at, Held value);
         /** It broke to bits there: what a block leaves then, and all that was in it. */
         void bits(long at, Held value);
+        /** That is done now, as it was meant; {@code value}: the block it was done with. Nothing may be written from here. */
+        default void did(Write w, Held value) {}
     }
 
     private Writer() {}
@@ -51,6 +53,7 @@ public final class Writer {
             if (how == Write.How.DONE && block) g.set(w.at(), lays ? value : Held.NOTHING);
             else if (how == Write.How.DONE && w.what() == Write.What.BITS) g.bits(w.at(), value);
             else if (lays && how != Write.How.EMPTY) g.item(w.at(), value);
+            if (how == Write.How.DONE) g.did(w, value);
         }
         return done;
     }

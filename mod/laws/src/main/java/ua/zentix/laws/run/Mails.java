@@ -74,6 +74,17 @@ final class Mails {
         public long[] chunks() { return Mails.chunks(at); }
         public void write(DataOutput o) throws IOException { o.writeByte(10); o.writeLong(deed); Bytes.longs(o, at); }
     }
+    /** So much push, N·s, on all that stands in a ball, shared by the faces that are turned to it; with no radius, on the block its middle is in. */
+    record Shove(long deed, double x, double y, double z, double r, double px, double py, double pz) implements Mail {
+        public long[] chunks() {
+            int a = (int) Math.floor(x - r) >> 4, b = (int) Math.floor(x + r) >> 4, c = (int) Math.floor(z - r) >> 4, d = (int) Math.floor(z + r) >> 4, n = 0;
+            long[] l = new long[(b - a + 1) * (d - c + 1)];
+            for (int i = a; i <= b; i++) for (int k = c; k <= d; k++) l[n++] = At.chunk(i, k);
+            Arrays.sort(l);
+            return l;
+        }
+        public void write(DataOutput o) throws IOException { o.writeByte(11); o.writeLong(deed); for (double v : new double[]{x, y, z, r, px, py, pz}) o.writeDouble(v); }
+    }
     /** What lies there since the tick before: does it still lie on something? */
     record Rest(long deed, long at) implements Mail {
         public long[] chunks() { return Mails.chunks(at, At.of(At.x(at), At.y(at) - 1, At.z(at))); }
@@ -95,6 +106,7 @@ final class Mails {
             case 0 -> new Burst(i.readLong(), i.readLong(), i.readUTF(), i.readDouble(), i.readBoolean());
             case 1 -> Blow.read(i);
             case 7 -> new Goes(i.readLong(), Bytes.longs(i));
+            case 11 -> new Shove(i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble());
             case 10 -> new Bored(i.readLong(), Bytes.longs(i));
             case 8 -> new Landed(Loose.read(i), i.readLong(), How.values()[i.readByte()]);
             case 9 -> new Knock(i.readLong(), i.readLong(), i.readByte(), i.readDouble(), i.readDouble(), i.readDouble());

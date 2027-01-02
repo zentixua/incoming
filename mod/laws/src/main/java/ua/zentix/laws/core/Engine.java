@@ -321,6 +321,7 @@ public final class Engine implements Land {
         }
         // the log is played again, and it was given up before this step
         for (Loose l : s.loosed) if (due.has(l.piece()) == Due.Has.LOST) falls(l.piece());
+        notes.add(s.notes);
         steps++;
         stale = true;
         ahead.changed();
@@ -355,6 +356,7 @@ public final class Engine implements Land {
     private void tidy() {
         long f = floor();
         if (world % 20 == 0) forget(f);
+        if (world % 200 == 0) notes.forget(world);
         found.values().removeIf(x -> x.tick < f);
         if (world % 200 == 0) laid.values().removeIf(l -> { for (int k = 0; k < l.length; k += 2) if ((l[k] >> 1) + LOOSE >= f) return false; return true; });
         // what is not looked through yet still needs them
@@ -395,6 +397,14 @@ public final class Engine implements Land {
     }
 
     // ---- what the world asks ----
+
+    private final Notes notes = new Notes();
+    /** What the laws saw of that block in the last minutes, the latest last; some of it may be still to come. */
+    public synchronized List<Note> why(long at) { return notes.at(at); }
+    /** Blocks that were met with at least what they bear since this was last asked. {@code listens}: whether anybody will ask again. */
+    public synchronized List<Note> met(boolean listens) { notes.listens = listens; return notes.met(); }
+    /** What stands there as far as the engine has worked, or -1: it has no such land. */
+    public int stood(long at) { Page p = pages.get(At.chunk(at)); return p == null ? -1 : p.before(Long.MAX_VALUE).at(At.x(at), At.y(at), At.z(at)); }
 
     /** Chunks a step waits for, and blocks a guard is to be asked about. */
     public synchronized List<Long> wanted() { return List.copyOf(wanted); }
@@ -455,8 +465,6 @@ public final class Engine implements Land {
     public synchronized long behind() { return world - floor() + 1; }
     /** What is flown outside and is out of the game's land by now. Whoever flies them asks every tick, and again after a start: what has not been told to have landed has not. */
     public synchronized List<Loose> aloft() { return aloft.values().stream().filter(l -> due.hand.containsKey(l.piece())).toList(); }
-    /** Nothing is to be worked or written; something may still fly outside. */
-    synchronized boolean still() { return mail.isEmpty() && due.isEmpty(); }
     synchronized boolean flies(Write.Piece p) { return aloft.containsKey(p) && due.hand.containsKey(p); }
     public synchronized boolean idle() { return mail.isEmpty() && due.isEmpty() && aloft.isEmpty(); }
     /** Nothing is on its way; all there may be is what waits to be written, for land that is not in memory as long as it takes. */

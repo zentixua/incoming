@@ -21,6 +21,7 @@ public final class Step implements Sees {
     final List<Kept> dropped = new ArrayList<>(), put = new ArrayList<>();
     final List<Moved> moved = new ArrayList<>();
     final List<Loose> loosed = new ArrayList<>();
+    final List<Note> notes = new ArrayList<>();
 
     /** What was worked out before this step was thrown away for want of something: it hangs on what it was asked with alone, and the tick is the same. */
     Map<Object, Object> once = new HashMap<>();
@@ -125,6 +126,8 @@ public final class Step implements Sees {
     public List<Kept> kept(long chunk) { return of.kept(chunk); }
 
     public void send(long in, Mail m) { if (in < 1) throw new IllegalArgumentException("nothing comes before the next tick"); sent.add(new Sent(tick + in, m)); }
+    /** For whoever asks why: no law hears of it. */
+    public void note(Note n) { notes.add(n); }
     public void put(Kept k) { put.add(k); }
     public void drop(Kept k) { dropped.add(k); }
     public void move(long deed, Holder from, Holder to, int kind, long amount) { if (amount != 0) moved.add(new Moved(deed, from, to, kind, amount)); }

@@ -149,8 +149,13 @@ final class Game implements Writer.Game {
         for (var c : chunks.entrySet()) if (c.getValue().here && (journal.unsaved.concerns(c.getKey()) || journal.unsaved.lies(c.getKey())) && chance.nextDouble() < ways.saves) save(c.getKey());
         if (chance.nextDouble() < ways.records) { audit(); journal.record(); journal.sure(); }
         else if (chance.nextDouble() < ways.records) journal.sure();
+        if (voice != null) voice.tick();
         journal.tick();
     }
+
+    /** Who speaks the language here, if anybody does. */
+    ua.zentix.laws.said.Voice voice;
+    @Override public void did(Write w, Held v) { if (voice != null) voice.did(w, v); }
 
     long writes;
     void write() { long z = System.nanoTime(); try { write0(); } finally { writes += System.nanoTime() - z; } }
@@ -165,7 +170,7 @@ final class Game implements Writer.Game {
             any = true;
             land(c);
         }
-        for (var a : engine.asked()) if (ready.computeIfAbsent(a, k -> now + chance.nextInt(Math.max(1, ways.guards + 1))) <= now) { ready.remove(a); any = true; hear(new Line.Answer(a.deed(), a.at(), loaded(At.chunk(a.at())) && scene.keeps(a.at()))); }
+        for (var a : engine.asked()) if (ready.computeIfAbsent(a, k -> now + chance.nextInt(Math.max(1, ways.guards + 1))) <= now) { ready.remove(a); any = true; hear(new Line.Answer(a.deed(), a.at(), loaded(At.chunk(a.at())) && (scene.keeps(a.at()) || voice != null && voice.keeps(a.deed(), a.at())))); }
         return any;
     }
 

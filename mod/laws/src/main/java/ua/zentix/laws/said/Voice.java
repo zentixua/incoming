@@ -1,0 +1,242 @@
+package ua.zentix.laws.said;
+
+import ua.zentix.destruction.law.Stuff;
+import ua.zentix.laws.core.*;
+import ua.zentix.laws.run.Run;
+import ua.zentix.laws.seam.Facts;
+import ua.zentix.laws.v1.*;
+import ua.zentix.laws.v1.Laws;
+
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.function.Consumer;
+
+/**
+ * Who answers the language in one world. What a mod says becomes lines of the engine's log, and what the engine has done becomes news: no law is here, and nothing is kept that the log or the list of deeds does not keep.
+ * <p>What the engine has no law for yet is refused in the call that asks for it ({@link UnsupportedOperationException}), never taken and forgotten.
+ */
+public final class Voice implements Laws {
+    private static final Set<String> TOLD = Set.of("broken", "laid", "turned", "struck", "done"), SPARED = Set.of("blocks", "creatures", "fire", "falls");
+    /** J of heat given at once that burst like a kilogram of TNT: to the front they are the same. */
+    private static final double TNT = 4.6e6;
+    /** A blow all at once has no pressure that anybody could name ({@link Run}). */
+    private static final double ALL_AT_ONCE = 1e9;
+
+    private final Outside out;
+    private final Engine engine;
+    private final Facts facts;
+    /** Given, and not over. */
+    private final Map<Long, Doing> live = new ConcurrentHashMap<>();
+    private final Map<String, List<Consumer<News>>> ears = new ConcurrentHashMap<>();
+    private record Asked(Guard guard, Set<String> words) {}
+    private final List<Asked> guards = new CopyOnWriteArrayList<>();
+
+    /** @param kept what was written down of deeds that may still be to come ({@link Outside#keep}) */
+    public Voice(Outside out, Engine engine, Facts facts, Collection<byte[]> kept) {
+        this.out = out; this.engine = engine; this.facts = facts;
+        for (byte[] b : kept) { Doing d = Doing.read(this, b); if (d != null && d.due > engine.world()) live.put(d.number, d); }
+    }
+
+    // ---- what is said ----
+
+    @Override public Deed give(Gift gift, double in) {
+        if (!(in >= 0) || in > 1e9) throw new IllegalArgumentException("seconds from now: " + in);
+        Values.G g = checked(gift);
+        long ticks = Math.round(in * 20);
+        UUID id;
+        Doing d;
+        // named by whose it is and what it is, so that whoever is first among threads makes no difference; of two that say the same the second is another
+        int k = 0;
+        do d = new Doing(this, id = UUID.nameUUIDFromBytes(Doing.bytes(new UUID(ticks, k++), 0, g)), g, 0); while (!out.keep(d.number, g.by(), Doing.bytes(id, Long.MAX_VALUE, g)));
+        Doing it = d;
+        live.put(d.number, d);
+        out.soon(() -> { if (!it.over) begin(it, ticks); });
+        return d;
+    }
+
+    private void begin(Doing d, long ticks) {
+        long due = engine.world() + 1 + ticks;
+        out.change(d.number, Doing.bytes(d.id, due, d.gift));
+        d.due = due;
+        if (!says(d)) { d.over = true; live.remove(d.number); }
+    }
+
+    /** The engine hears what is to come. False: its frame is gone. */
+    private boolean says(Doing d) {
+        double[] at = d.gift.at().frame() == null ? new double[]{d.gift.at().x(), d.gift.at().y(), d.gift.at().z()} : out.where(d.gift.at());
+        if (at == null) return false;
+        d.at = block(at);
+        long in = d.due - engine.world() - 1;
+        Values.G g = d.gift;
+        g.put().forEach((s, kg) -> { if (kg != 0) out.hear(new Line.Give(in, Run.burst(d.number, d.at, s, kg))); });
+        if (g.heat() != 0) out.hear(new Line.Give(in, Run.burst(d.number, d.at, "heat", g.heat() / TNT)));
+        double[] p = g.push();
+        if (p[0] != 0 || p[1] != 0 || p[2] != 0) out.hear(new Line.Give(in, Run.shove(d.number, at[0], at[1], at[2], g.radius(), p[0], p[1], p[2])));
+        return true;
+    }
+    private static long block(double[] at) { return At.of((int) Math.floor(at[0]), (int) Math.floor(at[1]), (int) Math.floor(at[2])); }
+
+    void change(Doing d, Gift to) {
+        Values.G g = checked(to);
+        out.soon(() -> {
+            if (d.over) return;
+            out.hear(new Line.Off(d.number));
+            d.gift = g;
+            out.change(d.number, Doing.bytes(d.id, d.due, g));
+            if (!says(d)) { d.over = true; live.remove(d.number); }
+        });
+    }
+
+    void end(Doing d) { out.soon(() -> { if (d.over) return; d.over = true; live.remove(d.number); if (d.due != 0) out.hear(new Line.Off(d.number)); }); }
+
+    private Values.G checked(Gift gift) {
+        if (!(gift instanceof Values.G g)) throw new IllegalArgumentException("a gift comes from Gift.at");
+        here(g.at());
+        known(g.by());
+        boolean push = Arrays.stream(g.push()).anyMatch(v -> v != 0), put = false;
+        for (var e : g.put().entrySet()) {
+            Facts.Substance s = e.getKey().equals("heat") ? null : facts.substance(e.getKey());
+            if (s == null) throw new IllegalArgumentException("nobody knows what " + e.getKey() + " is");
+            if (e.getValue() == 0) continue;
+            put = true;
+            if (!(s.get("bursts") > 0) || e.getValue() < 0) throw not("lays or takes away " + e.getKey());
+        }
+        if (g.over() != 0) throw not("gives anything over a time");
+        if (g.light() != 0) throw not("gives light");
+        if (g.heat() < 0) throw not("cools");
+        if (put && push) throw not("throws what it puts");
+        return g;
+    }
+    private static UnsupportedOperationException not(String what) { return new UnsupportedOperationException("this version of the engine does not do that yet: a gift that " + what); }
+    private void here(Place p) { if (!p.world().equals(out.world())) throw new IllegalArgumentException("a place in " + p.world() + ", and this is " + out.world()); }
+    private static void known(Cause c) {
+        if (!(c instanceof Values.C v)) throw new IllegalArgumentException("a cause comes from Cause.of");
+        for (String s : v.spared()) if (!SPARED.contains(s) && s.indexOf(':') < 1) try { UUID.fromString(s); } catch (IllegalArgumentException e) { throw new IllegalArgumentException("nobody knows how to spare " + s); }
+    }
+
+    @Override public Deed hold(Rule rule) { throw new UnsupportedOperationException("this version of the engine does not do that yet: a rule"); }
+    @Override public void touched(Place from, Place to, Cause by) { throw new UnsupportedOperationException("this version of the engine does not do that yet: judging what others have changed"); }
+
+    @Override public List<Deed> deeds(String mod) { List<Deed> l = new ArrayList<>(); for (Doing d : live.values()) if (d.cause.mod().equals(mod)) l.add(d); l.sort(Comparator.comparing(Deed::id)); return l; }
+
+    // ---- what is told ----
+
+    private static void word(String w) { if (!TOLD.contains(w) && w.indexOf(':') < 1) throw new IllegalArgumentException("nobody tells of " + w); }
+
+    @Override public Handle told(String what, Consumer<News> ear) {
+        word(what);
+        List<Consumer<News>> l = ears.computeIfAbsent(what, w -> new CopyOnWriteArrayList<>());
+        // each time another, or one ear given twice could not be taken away once
+        Consumer<News> e = ear::accept;
+        l.add(e);
+        return () -> l.remove(e);
+    }
+    @Override public Handle guard(Guard guard, String... what) {
+        if (what.length == 0) throw new IllegalArgumentException("a guard is asked about the words it names, and it names none");
+        for (String w : what) word(w);
+        Asked a = new Asked(guard, Set.of(what));
+        guards.add(a);
+        return () -> guards.remove(a);
+    }
+
+    private boolean heard(String what) { List<?> l = ears.get(what); return l != null && !l.isEmpty(); }
+    private void tell(News n) { for (Consumer<News> e : ears.getOrDefault(n.what(), List.of())) try { e.accept(n); } catch (RuntimeException | LinkageError x) { out.failed("who listens to \"" + n.what() + "\"", x); } }
+
+    /** That has been written into the world just now. On its thread. */
+    public void did(Write w, Held value) {
+        String what = switch (w.what()) { case TAKE, CLEAR -> "broken"; case LAY -> "laid"; default -> null; };
+        if (what == null || !heard(what)) return;
+        Note why = what.equals("broken") ? engine.why(w.at()).stream().filter(n -> n.tick() == w.tick() && n.why() != Note.Why.STRUCK).reduce((a, b) -> b).orElse(null) : null;
+        tell(news(what, w.at(), w.tick(), w.deed(), what.equals("laid") ? 0 : value.code(), what.equals("laid") ? value.code() : 0, w.piece(), why));
+    }
+
+    /** Whether some mod's guard keeps what stands there, or keeps that place free, from the deed. Asked once for each. On the world's thread. */
+    public boolean keeps(long deed, long at) {
+        if (!out.cause(deed).may("blocks")) return true;
+        if (guards.isEmpty()) return false;
+        int code = Math.max(0, out.at(at));
+        String what = code == 0 ? "laid" : "broken";
+        News n = null;
+        for (Asked a : guards) if (a.words.contains(what)) {
+            if (n == null) n = news(what, at, engine.world() + 1, deed, code, 0, null, null);
+            try { if (a.guard.keeps(n)) return true; } catch (RuntimeException | LinkageError x) { out.failed("a guard of \"" + what + "\"", x); }
+        }
+        return false;
+    }
+
+    private News news(String what, long at, long tick, long deed, int was, int now, Write.Piece piece, Note why) {
+        Map<String, Double> n = new HashMap<>();
+        Map<String, String> t = new HashMap<>();
+        n.put("late", (double) Math.max(0, engine.world() + 1 - tick));
+        if (was != 0) t.put("was", facts.name(was));
+        if (now != 0) t.put("now", facts.name(now));
+        if (piece != null) t.put("piece", new UUID(piece.tick(), piece.at()).toString());
+        if (why != null) {
+            n.put("push", why.push());
+            n.put("bears", why.bears());
+            if (why.pressure() < ALL_AT_ONCE) n.put("pressure", why.pressure());
+            if (why.pressure() < ALL_AT_ONCE && why.pressure() > 0) n.put("bore", why.pressure());
+            t.put("why", why.why().name().toLowerCase(Locale.ROOT).replace('_', ' '));
+            if (!why.substance().isEmpty()) {
+                t.put("substance", why.substance());
+                n.put(why.substance().equals("heat") ? "heat" : "kg", why.substance().equals("heat") ? why.kg() * TNT : why.kg());
+                n.put("away", Math.sqrt(sq(At.x(why.from()) - At.x(at)) + sq(At.y(why.from()) - At.y(at)) + sq(At.z(why.from()) - At.z(at))));
+            }
+        }
+        return new Told(what, spot(at), tick, out.cause(deed), n, t);
+    }
+    private static double sq(double v) { return v * v; }
+    private Place spot(long at) { return Place.of(out.world(), null, At.x(at) + .5, At.y(at) + .5, At.z(at) + .5); }
+
+    /** The tick is about to be over: what comes in it has come. On the world's thread, before the engine hears that it is over. */
+    public void tick() {
+        long now = engine.world() + 1;
+        for (Doing d : live.values()) {
+            if (d.due == 0) continue;
+            // a body that carries it has moved
+            if (d.gift.at().frame() != null && d.due > now) {
+                double[] at = out.where(d.gift.at());
+                if (at != null && block(at) == d.at) continue;
+                out.hear(new Line.Off(d.number));
+                if (!says(d)) { d.over = true; live.remove(d.number); }
+                continue;
+            }
+            if (d.due > now) continue;
+            d.came = d.over = true;
+            live.remove(d.number);
+            if (heard("done")) tell(new Told("done", d.gift.at(), now, d.cause, Map.of("late", 0.), Map.of("deed", d.id.toString())));
+        }
+        boolean listens = heard("struck");
+        for (Note n : engine.met(listens)) if (listens) tell(news("struck", n.at(), n.tick(), n.deed(), Math.max(0, out.at(n.at())), 0, null, n));
+    }
+
+    // ---- what is asked ----
+
+    @Override public Reading read(Place p) {
+        here(p);
+        if (p.frame() != null) return new Read(true, Map.of(), Map.of(), w -> out.get(p, w), w -> out.way(p, w));
+        long at = block(new double[]{p.x(), p.y(), p.z()});
+        int known = engine.stood(at), c = known >= 0 ? known : out.at(at);
+        if (c < 0) return Read.no("not in memory");
+        Map<String, Double> n = new HashMap<>();
+        Map<String, String> t = new HashMap<>();
+        Stuff s = c == 0 ? Stuff.AIR : facts.stuff(c);
+        n.put("kg", s.mass());
+        n.put("weight", 9.81);
+        if (c != 0) {
+            n.put("bears", s.bend());
+            facts.holds(c).entrySet().stream().max(Map.Entry.comparingByValue()).ifPresent(e -> t.put("matter", e.getKey()));
+        }
+        engine.why(at).stream().filter(v -> v.tick() > engine.world() - 20 && v.tick() <= engine.world() && v.pressure() < ALL_AT_ONCE).mapToDouble(Note::pressure).max().ifPresent(v -> n.put("peak", v));
+        return new Read(true, n, t, w -> out.get(p, w), w -> w.equals("weight") ? new double[]{0, -9.81, 0} : out.way(p, w));
+    }
+
+    @Override public List<News> why(Place p) {
+        here(p);
+        if (p.frame() != null) return List.of();
+        long at = block(new double[]{p.x(), p.y(), p.z()});
+        List<News> l = new ArrayList<>();
+        for (Note n : engine.why(at)) if (n.tick() <= engine.world()) l.add(news(n.why() == Note.Why.STRUCK ? "struck" : "broken", at, n.tick(), n.deed(), 0, 0, null, n));
+        return l;
+    }
+}

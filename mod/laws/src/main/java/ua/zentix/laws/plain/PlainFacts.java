@@ -30,6 +30,8 @@ public final class PlainFacts implements Facts {
     @Override public Substance substance(String name) {
         Map<String, Double> has = switch (name) {
             case "tnt" -> Map.of("bursts", TNT, "burns", 10.4e6, "density", 1650., "lights", 570.);
+            // what bursts when heat is given at once: pressure and nothing that weighs or burns
+            case "heat" -> Map.of("bursts", TNT);
             case "wood" -> Map.of("burns", WOOD, "density", 500., "lights", 570., "air", 1.4);
             default -> null;
         };
