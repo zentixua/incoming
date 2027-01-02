@@ -184,4 +184,27 @@ class CoreTest {
             assertTrue(holds, b);
         }
     }
+
+    /** A player clears a piece away and builds with the same block there: that is a wall again and no rubble. */
+    @Test
+    void whatAPlayerBuildsIsNoRubble() {
+        Scene s = new Scene("mended");
+        s.land(-48, -48, 63, 63);
+        s.house(0, 0, 9, 8, 1, ua.zentix.laws.plain.PlainFacts.BOARDS, ua.zentix.laws.plain.PlainFacts.BOARDS);
+        s.burst(3, 0, 4, 0, -2, 2);
+        s.until = 150;
+        Laws l = Scene.laws();
+        Engine e = new Engine(l);
+        Game g = new Game(s, Game.Ways.PLAIN, l, e, new Drive());
+        while (!g.over()) { g.tick(); do { while (e.work()) { } } while (g.serve()); g.write(); }
+        String[] p = g.history.keySet().stream().filter(k -> k.endsWith("LAY")).findFirst().orElseThrow().split(" ");
+        long at = At.of(Integer.parseInt(p[1]), Integer.parseInt(p[2]), Integer.parseInt(p[3]));
+        int code = g.at(at).code();
+        assertTrue(e.loose(at, code, e.world() + 1));
+        e.hear(new Line.Set(at, code, Held.NOTHING, 0));
+        e.hear(new Line.Tick());
+        e.hear(new Line.Set(at, 0, new Held(code, null), 0));
+        assertFalse(e.loose(at, code, e.world() + 1));
+        assertTrue(e.loose(at, code, e.world() - 2), "as it was before");
+    }
 }

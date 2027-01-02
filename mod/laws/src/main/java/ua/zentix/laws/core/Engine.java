@@ -20,7 +20,7 @@ public final class Engine implements Land {
     /** Land with changes that are still remembered one by one. */
     private final Set<Long> told = new HashSet<>();
     private final Map<Long, List<Kept>> kept = new HashMap<>();
-    /** What our steps laid, by place: tick and code, one pair after the other. By ticks and not with the land, for when that is let go hangs on how quick the machine is. */
+    /** What our steps laid, by place: moment ({@link Page}) and code, one pair after the other; 0 where the game has set something there since. By ticks and not with the land, for when that is let go hangs on how quick the machine is. */
     private final Map<Long, long[]> laid = new java.util.concurrent.ConcurrentHashMap<>();
     /** So many ticks a block we laid counts as lying loose; then it is part of what it touches. Longer than any building stays awake by itself; it costs some 60 bytes a block. */
     static final long LOOSE = 12_000;
@@ -88,6 +88,7 @@ public final class Engine implements Land {
     private void post(long tick, Mail m) { for (long c : m.chunks()) { List<Mail> l = mail.computeIfAbsent(tick, t -> new HashMap<>()).computeIfAbsent(c, k -> new ArrayList<>()); l.add(m); } }
 
     private void change(long tick, long at, int to) {
+        laid.computeIfPresent(at, (k, l) -> then(l, new long[]{Page.game(tick), 0}));
         if (!pages.containsKey(At.chunk(at))) return;
         if (tick > world) { now.computeIfAbsent(At.chunk(at), c -> new HashMap<>()).put(At.in(at), to); return; }
         // the log is played again, and the step that asked for this write comes after it
@@ -185,7 +186,15 @@ public final class Engine implements Land {
     @Override public synchronized List<Kept> kept(long chunk) { return kept.getOrDefault(chunk, List.of()); }
 
     /** Whether that block was laid there by one of our steps before that tick, and not too long ago. */
-    @Override public boolean loose(long at, int code, long tick) { long[] l = laid.get(at); if (l != null) for (int k = 0; k < l.length; k += 2) if (l[k] < tick && tick - l[k] <= LOOSE && l[k + 1] == code) return true; return false; }
+    @Override public boolean loose(long at, int code, long tick) {
+        long[] l = laid.get(at);
+        if (l == null) return false;
+        // they come in the order of the work, not of the ticks
+        int last = -1;
+        for (int k = 0; k < l.length; k += 2) if (l[k] < Page.ours(tick) && (last < 0 || l[k] > l[last])) last = k;
+        return last >= 0 && l[last + 1] == code && tick - (l[last] >> 1) <= LOOSE;
+    }
+    private static long[] then(long[] a, long[] b) { long[] n = Arrays.copyOf(a, a.length + 2); n[a.length] = b[0]; n[a.length + 1] = b[1]; return n; }
 
     @Override public Laws laws() { return laws; }
     @Override public boolean owns(Set<Long> own, Collection<Long> more) { return false; }
@@ -256,7 +265,7 @@ public final class Engine implements Land {
         if (t.isEmpty()) mail.remove(s.tick);
         jobs.done(s);
         byChunk(s).forEach((c, m) -> { told.add(c); pages.compute(c, (k, p) -> p.with(Page.ours(s.tick), m, laws)); });
-        for (Write w : s.writes) if (w.what() == Write.What.LAY) laid.merge(w.at(), new long[]{s.tick, w.code()}, (a, b) -> { long[] n = Arrays.copyOf(a, a.length + 2); n[a.length] = b[0]; n[a.length + 1] = b[1]; return n; });
+        for (Write w : s.writes) if (w.what() == Write.What.LAY) laid.merge(w.at(), new long[]{Page.ours(s.tick), w.code()}, Engine::then);
         for (Kept k : s.dropped) for (long c : k.chunks()) kept.computeIfPresent(c, (x, l) -> { List<Kept> n = new ArrayList<>(l); n.remove(k); return n.isEmpty() ? null : n; });
         for (Kept k : s.put) for (long c : k.chunks()) kept.merge(c, List.of(k), (a, b) -> { List<Kept> n = new ArrayList<>(a); n.addAll(b); return n; });
         for (Step.Sent m : s.sent) post(m.tick(), m.mail());
@@ -297,7 +306,7 @@ public final class Engine implements Land {
     private void tidy() {
         long f = floor();
         if (world % 20 == 0) forget(f);
-        if (world % 200 == 0) laid.values().removeIf(l -> l[l.length - 2] + LOOSE < f);
+        if (world % 200 == 0) laid.values().removeIf(l -> { for (int k = 0; k < l.length; k += 2) if ((l[k] >> 1) + LOOSE >= f) return false; return true; });
         // what is not looked through yet still needs them
         while (fresh.isEmpty() && !recent.isEmpty() && recent.peek().tick < f) recent.poll();
         turned.removeIf(c -> {

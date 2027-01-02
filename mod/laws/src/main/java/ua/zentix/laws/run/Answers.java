@@ -70,6 +70,8 @@ public final class Answers {
     }
 
     private record Known(int[] at, Stuff[] what, Said said) {
+        /** In blocks looked at: what was asked and said takes room as well, some 50 bytes a face and 90 an opening. */
+        int size(Question q) { int n = what.length + q.x.length + 7 * (said.out.size() + said.gone.size()); for (Object c : q.came) n += c instanceof List<?> l ? 3 * l.size() : 4; return n; }
         boolean holds(Cells now) { for (int k = 0; k < what.length; k++) if (!what[k].equals(now.at(at[3 * k], at[3 * k + 1], at[3 * k + 2]))) return false; return true; }
     }
 
@@ -101,8 +103,8 @@ public final class Answers {
             worked++;
             nanos += System.nanoTime() - began;
             of.merge(q, List.of(k), (a, c) -> { List<Known> n = new ArrayList<>(a); n.addAll(c); return n; });
-            held += k.what.length;
-            for (var i = of.entrySet().iterator(); held > MOST && i.hasNext(); ) { for (Known o : i.next().getValue()) held -= o.what.length; i.remove(); }
+            held += k.size(q);
+            for (var i = of.entrySet().iterator(); held > MOST && i.hasNext(); ) { var e = i.next(); for (Known o : e.getValue()) held -= o.size(e.getKey()); i.remove(); }
         }
         return k;
     }

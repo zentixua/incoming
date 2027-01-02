@@ -15,6 +15,8 @@ final class Ahead {
     /** Something has come or gone since the last look at what lies ahead; and when it may be looked at again. */
     private boolean stale = true;
     private long again;
+    /** Found at the last look and not begun yet. */
+    private final ArrayDeque<Group> todo = new ArrayDeque<>();
 
     private static final class Played { final Set<Mail> mail; Map<Long, Page> land; long cost, when; Played(Set<Mail> mail) { this.mail = mail; } }
     private static final class Group { final Set<Mail> mail = Collections.newSetFromMap(new IdentityHashMap<>()); final TreeMap<Long, List<Mail>> by = new TreeMap<>(); Group in; Group root() { Group g = this; while (g.in != null) g = g.in; return g; } }
@@ -29,22 +31,26 @@ final class Ahead {
         Played p;
         synchronized (of) {
             long now = System.nanoTime();
-            if (!stale || now < again) return false;
-            g = next(now);
-            // looking costs a tenth of the time at most
-            again = System.nanoTime() + 10 * (System.nanoTime() - now);
+            if (todo.isEmpty()) {
+                if (!stale || now < again) return false;
+                next(now);
+                // looking costs a tenth of the time at most
+                again = System.nanoTime() + 10 * (System.nanoTime() - now);
+            }
+            do g = todo.poll(); while (g != null && g.by.lastKey() <= of.world());
             if (g == null) return false;
             played.add(p = new Played(g.mail));
         }
         long began = System.nanoTime();
         Sim s = new Sim();
-        try { play(g, s); } catch (Missing m) { of.wants(m.land); } catch (RuntimeException | StackOverflowError | AssertionError e) { /* it fails again at its moment, and is told then */ }
-        synchronized (of) { p.when = System.nanoTime(); p.cost = p.when - began; p.land = s.read; stale = true; }
+        boolean over = true;
+        try { over = play(g, s); } catch (Missing m) { of.wants(m.land); } catch (RuntimeException | StackOverflowError | AssertionError e) { /* it fails again at its moment, and is told then */ }
+        synchronized (of) { p.when = System.nanoTime(); p.cost = p.when - began; p.land = s.read; stale = true; if (!over) played.remove(p); }
         return true;
     }
 
     /** What lies so near each other that one building may have to do with both is one. Under the engine's lock. */
-    private Group next(long now) {
+    private void next(long now) {
         Map<Long, Group> at = new HashMap<>();
         Map<Mail, Group> in = new IdentityHashMap<>();
         for (var t : of.coming().entrySet()) for (List<Mail> l : t.getValue().values()) for (Mail m : l) {
@@ -65,6 +71,8 @@ final class Ahead {
             }
         }
         played.removeIf(p -> p.land != null && Collections.disjoint(p.mail, in.keySet()));
+        Map<Mail, List<Played>> by = new IdentityHashMap<>();
+        for (Played p : played) for (Mail m : p.mail) by.computeIfAbsent(m, k -> new ArrayList<>(1)).add(p);
         boolean later = false;
         Set<Group> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         for (Group i : in.values()) {
@@ -72,24 +80,25 @@ final class Ahead {
             if (!seen.add(g)) continue;
             Played last = null;
             boolean runs = false;
-            for (Played p : played) if (!Collections.disjoint(p.mail, g.mail)) { runs |= p.land == null; if (last == null || p.when > last.when) last = p; }
+            Set<Played> its = Collections.newSetFromMap(new IdentityHashMap<>());
+            for (Mail m : g.mail) its.addAll(by.getOrDefault(m, List.of()));
+            for (Played p : its) { runs |= p.land == null; if (last == null || p.when > last.when) last = p; }
             if (runs) continue;
-            if (last == null) return g;
+            if (last == null) { todo.add(g); continue; }
             // anew if something else has come or the land is another: what stays the same the laws remember. Half the time of those who have nothing else to do
             if (last.mail.containsAll(g.mail) && last.land.entrySet().stream().allMatch(e -> of.now(e.getKey()) == e.getValue())) continue;
             if (now - last.when < last.cost) { later = true; continue; }
-            played.removeIf(p -> !Collections.disjoint(p.mail, g.mail));
-            return g;
+            played.removeAll(its);
+            todo.add(g);
         }
         stale = later;
-        return null;
     }
 
-    private void play(Group g, Sim s) {
+    /** @return whether it came to its end: what is due comes first, and then this is begun anew, with the answers it has found so far */
+    private boolean play(Group g, Sim s) {
         TreeMap<Long, List<Mail>> by = new TreeMap<>(g.by);
         while (!by.isEmpty()) {
-            // what is due comes first
-            if (of.hasWork()) return;
+            if (of.hasWork()) return false;
             var e = by.pollFirstEntry();
             List<Mail> l = e.getValue();
             Engine.sort(l);
@@ -99,6 +108,7 @@ final class Ahead {
             s.take(step);
             for (Step.Sent m : step.sent) if (of.laws.ahead(m.mail()) >= 0) by.computeIfAbsent(m.tick(), k -> new ArrayList<>()).add(m.mail());
         }
+        return true;
     }
 
     /** The account as it will be: what it is now, and over it what these steps have done. */

@@ -4,8 +4,8 @@ import java.util.*;
 
 /** What comes to blocks in one step: bursts by building, blows of what flew by block, and what another law takes. */
 final class Hits {
-    /** Pa and N·s on a face, by a piece that struck it. */
-    record Hit(long deed, byte face, double peak, double push) {}
+    /** Pa and N·s on a face, by a piece that struck it with that speed, blocks a tick: nothing it breaks loose leaves quicker. */
+    record Hit(long deed, byte face, double peak, double push, double speed) {}
     final Map<Long, List<Hit>> on = new HashMap<>();
     /** By each block to whose faces it brings something. */
     final Map<Long, Set<Mails.Blow>> blows = new HashMap<>();

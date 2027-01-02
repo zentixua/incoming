@@ -117,11 +117,12 @@ final class Buildings {
             for (int i : of) if (taken[i]) go.add(at[i]);
             if (!firm.addAll(s.kept(doing.keySet(), go))) break;
         }
+        double most = burst.isEmpty() ? quickest(now, h) : Run.FASTEST;
         for (Struck.Gone g : w) {
             int i = of[g.block()];
             goes[i] = s.tick + Math.max(0, (long) Math.floor(g.when() * 20));
             whose[i] = deed;
-            double v = Math.sqrt(g.vx() * g.vx() + g.vy() * g.vy() + g.vz() * g.vz()) / 20, less = v > Run.FASTEST ? Run.FASTEST / v : 1;
+            double v = Math.sqrt(g.vx() * g.vx() + g.vy() * g.vy() + g.vz() * g.vz()) / 20, less = v > most ? most / v : 1;
             way[3 * i] = (float) (g.vx() / 20 * less);
             way[3 * i + 1] = (float) (g.vy() / 20 * less);
             way[3 * i + 2] = (float) (g.vz() / 20 * less);
@@ -212,12 +213,15 @@ final class Buildings {
         boolean taken = lit != null || e != null && felt >= e.feels();
         Solid.Answer a = by.solvers.solid().ask(new Building((x, y, z) -> by.stands(s, At.of(At.x(at) + x, At.y(at) + y, At.z(at) + z)), new int[1], new int[1], new int[1]), new boolean[1], new boolean[1], press);
         if (!taken && a.goes()[0] == Solid.Goes.STANDS || !s.kept(doing.keySet(), List.of(at)).isEmpty()) return;
-        double v = Math.sqrt(a.vx()[0] * a.vx()[0] + a.vy()[0] * a.vy()[0] + a.vz()[0] * a.vz()[0]) / 20, less = (v > Run.FASTEST ? Run.FASTEST / v : 1) / 20;
+        double v = Math.sqrt(a.vx()[0] * a.vx()[0] + a.vy()[0] * a.vy()[0] + a.vz()[0] * a.vz()[0]) / 20, most = blows.isEmpty() ? quickest(List.of(at), h) : Run.FASTEST, less = (v > most ? most / v : 1) / 20;
         goes(most(doing), at, a.vx()[0] * less, a.vy()[0] * less, a.vz()[0] * less, Set.of(), h);
     }
 
     /** Whose doing it is: who pushed most; of two alike the earlier. */
     private static long most(Map<Long, Double> doing) { return doing.entrySet().stream().max(Map.Entry.<Long, Double>comparingByValue().thenComparing(Map.Entry.comparingByKey(Comparator.reverseOrder()))).orElseThrow().getKey(); }
+
+    /** The speed of the quickest piece that struck there: the waiting counts on it. */
+    private static double quickest(List<Long> at, Hits h) { double v = 0; for (long a : at) for (Hits.Hit p : h.on.getOrDefault(a, List.of())) v = Math.max(v, p.speed()); return Math.min(v, Run.FASTEST); }
 
     /** What lay on this block has to look for its hold again. */
     static void over(Step s, long deed, long at) { long up = At.of(At.x(at), At.y(at) + 1, At.z(at)); if (s.loose(up)) s.send(1, new Rest(deed, up)); }
