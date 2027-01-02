@@ -273,7 +273,7 @@ final class Buildings {
             w = said.gone();
             bent = said.bent();
             // who wants nothing to come down leaves hanging what has lost its hold
-            if (!s.falls(deed)) w = w.stream().filter(g -> !g.fell()).toList();
+            if (!s.falls(deed)) w = w.stream().filter(g -> !g.fell()).toList(); else w = held(w);
             List<Long> go = new ArrayList<>();
             for (Struck.Gone g : w) go.add(at[of[g.block()]]);
             // who has taken it himself asks nobody
@@ -281,11 +281,34 @@ final class Buildings {
             return go;
         }
 
+        /** The same, and nothing of it waits in the air for its own moment ({@link Holds}). */
+        private List<Struck.Gone> held(List<Struck.Gone> w) {
+            long[] when = new long[at.length];
+            for (int i = 0; i < at.length; i++) when[i] = goes[i] == 0 ? Holds.EVER : goes[i];
+            for (Struck.Gone g : w) when[of[g.block()]] = tick(g.when());
+            for (int i : of) if (taken[i]) when[i] = h.absent.containsKey(at[i]) ? s.tick - 1 : s.tick;
+            long[] until = Holds.until(at, index, when, i -> firm.contains(at[i]) || stands(at[i]));
+            Map<Integer, Struck.Gone> by = new TreeMap<>();
+            for (Struck.Gone g : w) by.put(g.block(), g);
+            for (int k = 0; k < of.length; k++) {
+                int i = of[k];
+                if (when[i] < s.tick || taken[i] || until[i] == Holds.NONE || until[i] >= when[i]) continue;
+                by.put(k, new Struck.Gone(k, (Math.max(s.tick, until[i]) - s.tick + .5) / 20, true, 0, 0, 0));
+            }
+            return List.copyOf(by.values());
+        }
+        private long tick(double when) { return s.tick + Math.max(0, (long) Math.floor(when * 20)); }
+        /** On land, or beside or under it: nothing else that is solid touches a building and is no part of it. */
+        private boolean stands(long a) {
+            for (int[] d : D) { long b = At.of(At.x(a) + d[0], At.y(a) + d[1], At.z(a) + d[2]); if (!index.containsKey(b) && by.stands(s, b).solid() && !(At.y(b) >= by.bottom && s.loose(b))) return true; }
+            return false;
+        }
+
         void goes() {
             double most = burst.isEmpty() ? quickest(now, h) : Run.FASTEST;
             for (Struck.Gone g : w) {
                 int i = of[g.block()];
-                goes[i] = s.tick + Math.max(0, (long) Math.floor(g.when() * 20));
+                goes[i] = tick(g.when());
                 whose[i] = deed;
                 double v = Math.sqrt(g.vx() * g.vx() + g.vy() * g.vy() + g.vz() * g.vz()) / 20, less = v > most ? most / v : 1;
                 way[3 * i] = (float) (g.vx() / 20 * less);
