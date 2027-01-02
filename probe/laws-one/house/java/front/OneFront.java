@@ -389,27 +389,35 @@ public final class OneFront {
                 fill[0] = c.solid() ? 1 : 0;
                 return false;
             }
-            // four lines a side, each looked along block by block: a wall one block thick is not missed
-            int n = Math.min(4, s), step = s / n, x0 = of.ox + x * s - s / 2, y0 = of.oy + y * s - s / 2, z0 = of.oz + z * s - s / 2, half = step / 2, shut = 0;
+            // four lines a side, each looked along block by block from the charge outwards: a wall one block thick is not missed. Level ways evenly about the cell's middle, its outermost lines shared with the next cell, or a house mirrored would lie a block
+            // otherwise on the grid
+            int n = Math.min(4, s), step = s / n, half = step / 2, more = half == 0 ? 1 : 0, cx = of.ox + x * s, y0 = of.oy + y * s - s / 2, cz = of.oz + z * s;
+            double shut = 0;
+            long best = Long.MAX_VALUE;
             boolean soft = false;
-            for (int i = 0; i < n; i++) for (int k = 0; k < n; k++) for (int j = 0; j < s; j++) {
-                int px = x0 + (axis == 0 ? j : i * step + half), py = y0 + (axis == 1 ? j : (axis == 0 ? i : k) * step + half), pz = z0 + (axis == 2 ? j : k * step + half);
-                if (axis == 1 && j == 0) {
-                    int t = of.land.top(px, pz);
-                    if (t < y0) break;
-                } else if (axis != 1 && of.land.top(px, pz) < py) continue;
-                Stuff c = of.land.at(px, py, pz);
-                if (!c.solid() || c == Stuff.UNKNOWN && py >= of.land.low()) continue;
-                shut++;
-                if (!c.natural() && !soft) {
-                    soft = true;
-                    sx_ = px;
-                    sy_ = py;
-                    sz_ = pz;
+            for (int i = 0; i < n + (axis == 1 ? more : 0); i++) for (int k = 0; k < n + more; k++) {
+                // along x: height, z; along z: height, x; upright: x, z
+                int a = i * step + half, b = k * step + half;
+                double part = (axis == 1 && (i == 0 || i == n) ? 1 - .5 * more : 1) * (k == 0 || k == n ? 1 - .5 * more : 1);
+                for (int j = 0; j < s; j++) {
+                    int on = (axis == 0 ? x : z) < 0 ? s / 2 - j : j - s / 2;
+                    int px = axis == 0 ? cx + on : axis == 1 ? cx + a - s / 2 : cx + b - s / 2, py = axis == 1 ? y0 + j : y0 + a, pz = axis == 2 ? cz + on : cz + b - s / 2;
+                    if (axis == 1 && j == 0) {
+                        int t = of.land.top(px, pz);
+                        if (t < y0) break;
+                    } else if (axis != 1 && of.land.top(px, pz) < py) continue;
+                    Stuff c = of.land.at(px, py, pz);
+                    if (!c.solid() || c == Stuff.UNKNOWN && py >= of.land.low()) continue;
+                    shut += part;
+                    if (!c.natural()) {
+                        // the one nearest to the charge speaks for the cell, whichever way the house is turned
+                        long dx = px - of.ox, dy = py - of.oy, dz = pz - of.oz, far = (dx * dx + dy * dy + dz * dz << 12) + dy + 2048;
+                        if (far < best) { best = far; soft = true; sx_ = px; sy_ = py; sz_ = pz; }
+                    }
+                    break;
                 }
-                break;
             }
-            fill[0] = shut / (double) (n * n);
+            fill[0] = shut / (n * n);
             return soft;
         }
 
