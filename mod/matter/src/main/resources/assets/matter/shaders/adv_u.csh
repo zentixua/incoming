@@ -47,8 +47,8 @@ void main() {
         ivec3 e = ivec3(0); e[a] = 1; float w = sign(own[a]);
         if (w * (own[a] - texelFetch(U, tex(bi, c - e), 0)[a]) > 0. && w * (own[a] - (only < 0 ? texelFetch(U, tex(bi, c + e), 0)[a] : speed(U, p + vec3(e), a))) > 0. && (beside(c) || beside(c - e))) more = 0.;
         // It knows the error of the way by going there and back, and so only where the two are alike: round an opening, where the air turns or is drawn in by more than a cell in a step, they end elsewhere, and what it gave back was speed of other air.
-        // A steady blow out of a hole at 100 m/s ran at 150 and was torn into single cells at 250. Whole up to a cell apart, none from two on (est.).
-        more *= clamp(2. - length(2. * p - q - on), 0., 1.);
+        // A steady blow out of a hole at 100 m/s ran at 150 and was torn into single cells at 250. Whole up to a cell apart, none from two on (est.). Only where some air is under a roof: in the open nothing drives the air through a hole, and a strike's cloud keeps its shape.
+        if (roofed(bi)) more *= clamp(2. - length(2. * p - q - on), 0., 1.);
         float f = one + more;
         int b = bi; bool own1 = mine(q, a) && q[a] >= 0.;
         if (!own1 && (!locate(b, q) || br[b].org.w != br[bi].org.w)) { r[a] = one; continue; }      // the coarser cells round it are no bounds for finer ones
