@@ -44,11 +44,12 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`. Explosions, falls and fires
   rest stored; cracks are vanilla break packets refreshed (the client forgets them). Visible trace: `noSave` `block_display`s, capped, restored near
   players; look only (collision kept). A custom renderer must keep `DisplayRenderer`'s synced transform.
 
-## Breach for the client's picture (`BreachModel`, `SlabBreach.support`)
-- `S2C.Blast.Support` tells the client whether the charge stands on a slab over a void. FM 5-250 (1992) B-7 K = R³·M·C; inversion and layer sum
-  Σ path/R ≤ 1 are ours (est.). The hole itself is the library's (`Opening`, same source): `BreachGameTests` keeps both answers alike.
-- R from data map `incoming:penetration` field `breach`, unmapped by harvest tool. Don't add map entries for breach: they also change what a bomb
-  passes.
+## What the charge lies on (`StruckFace`)
+- Ours is which face the round struck, from where it came; what is under it and whether the charge goes through is the library's (`Opening.plate`, the way its hole is cut). One answer serves the charge (`.on(face)`) and the client's picture (`S2C.Blast.Support`).
+- `incoming:penetration` says what a body goes through before its fuze fires, nothing of what a charge breaks: that is `zentix_effects:facts`.
+
+## Said ahead (`Foretold`)
+- A round says where and when it will burst as soon as its ground is in memory, again as it comes nearer, and calls it off when it is shot down, recalled or lost, or bursts elsewhere (`Detonation.ahead`, `off`). Saying it changes nothing in the world.
 
 ## Bomb (`Warheads.BunkerBlast`, `BuriedBlast`)
 - Asked as a charge under the face of the ground over it: `.on(DOWN, depth)` from a solid block beside the bomb's own bore; in an open void

@@ -160,6 +160,29 @@ public final class Opening {
     }
 
     /**
+     * What a charge that touches has under it, straight in from the face.
+     *
+     * @param struck the block it lies on
+     * @param blocks how thick that is to the open space behind, blocks; 0: the charge does not get through
+     * @param share  of what the charge cuts of it, so much lies in the way
+     */
+    public record Plate(Stuff struck, int blocks, double share) {}
+
+    /** The plate under {@code kg} on a face, by the same way the hole is cut ({@link #contact}); null: nothing is there, or it never breaks. */
+    public static Plate plate(Cells cells, double px, double py, double pz, double ax, double ay, double az, double kg) {
+        double[] at = {px, py, pz};
+        if (!(kg > 0) || !toFace(cells, at, ax, ay, az, ball(kg) + .1)) return null;
+        int x = floor(at[0] + ax * .02), y = floor(at[1] + ay * .02), z = floor(at[2] + az * .02);
+        Stuff struck = cells.at(x, y, z);
+        if (struck.form() == Form.FIRM) return null;
+        double[] cut = new double[Cut.values().length];
+        for (Cut m : Cut.values()) cut[m.ordinal()] = m.depth(kg, Cut.ON_FACE);
+        int[] end = new int[3];
+        double share = through(cells, at[0], at[1], at[2], ax, ay, az, 1, cut, Math.max(cut[Cut.EARTH.ordinal()] + 1, LONGEST), 0, end);
+        return share > 0 ? new Plate(struck, (int) Math.round((end[0] - x) * ax + (end[1] - y) * ay + (end[2] - z) * az), share) : new Plate(struck, 0, 0);
+    }
+
+    /**
      * Whether the enlarging of a charge on the face counts for a block: it is of the ground alone. What people build goes by the law, or a house beside the charge would lose its
      * wall to the bowl and be spared the wave, which a bowl keeps out; so does rock that stands over the face, and the last block before a free rear face,
      * which no cut goes through. Under paving the ground goes by the law too: no hollow is left beneath it.

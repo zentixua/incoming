@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.smoke.BlastTarget;
 import ua.zentix.incoming.net.S2C;
-import ua.zentix.incoming.warhead.BreachModel;
+import ua.zentix.destruction.law.Cut;
 import ua.zentix.incoming.warhead.GroundMaterial;
 
 import java.util.Optional;
@@ -28,7 +28,7 @@ class BlastTargetSupportTest {
     @Tag("manual")
     @Test
     void slabComesFromTheServerBreach() {
-        double r = BreachModel.Material.POOR.radius(SHAHED, BreachModel.UNTAMPED);
+        double r = Cut.POOR.depth(SHAHED, Cut.ON_FACE);
         BlastTarget t = FarBlasts.target(blast(GroundMaterial.WOOD, Optional.of(new S2C.Blast.Support(false, 1, (float) r))),
                 GroundMaterial.WOOD, SHAHED, 0);
         assertEquals(BlastTarget.Family.SLAB, t.family());
@@ -61,7 +61,7 @@ class BlastTargetSupportTest {
      */
     @Test
     void serverContactOutranksCoarseHeight() {
-        double r = BreachModel.Material.POOR.radius(SHAHED, BreachModel.UNTAMPED);
+        double r = Cut.POOR.depth(SHAHED, Cut.ON_FACE);
         S2C.Blast roof = blast(GroundMaterial.WOOD, Optional.of(new S2C.Blast.Support(false, 1, (float) r, S2C.Blast.DOWN, 0)));
         BlastTarget exact = FarBlasts.target(roof, GroundMaterial.WOOD, SHAHED, 0);
         assertEquals(BlastTarget.Family.SLAB, exact.family());
@@ -76,7 +76,7 @@ class BlastTargetSupportTest {
 
     @Test
     void spallLeavesThroughTheServerHole() {
-        double r = BreachModel.Material.POOR.radius(SHAHED, BreachModel.UNTAMPED);
+        double r = Cut.POOR.depth(SHAHED, Cut.ON_FACE);
         Object[][] cases = {
                 // wall a meter high, side impact in the middle of the block: edge - x = 0, charge on it, normal +x
                 {new Vec3(0.5, 66.5, 0.5), new Vec3(1, -0.5, 0.2), new Vec3(1, 0, 0), 0.5f},
