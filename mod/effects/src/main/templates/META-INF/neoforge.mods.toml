@@ -20,6 +20,11 @@ config = "zentix_effects.mixins.json"
 [[mixins]]
 config = "zentix_effects.base.mixins.json"
 
+# not required: without it the server may stop when Sable splits a craft it has just removed
+[[mixins]]
+config = "zentix_effects.sable.mixins.json"
+requiredMods = ["sable"]
+
 # without them the engine could not promise that a cut of the power loses nothing and doubles nothing
 [[mixins]]
 config = "zentix_effects.world.mixins.json"
@@ -41,6 +46,11 @@ config = "zentix_effects.destruction.mixins.json"
 [[mixins]]
 config = "zentix_effects.sodium.mixins.json"
 requiredMods = ["sodium"]
+
+# applied only with a Create that has what it reads (its plugin looks): without it trains and moving machines take no harm
+[[mixins]]
+config = "zentix_effects.create.mixins.json"
+requiredMods = ["create"]
 
 [[dependencies.zentix_effects]]
 modId = "neoforge"

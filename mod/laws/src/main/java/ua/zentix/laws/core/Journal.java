@@ -22,7 +22,7 @@ public final class Journal implements AutoCloseable {
         void aside(String file, int version) throws IOException;
     }
 
-    static final int VERSION = 9;
+    static final int VERSION = 11;
     private final Disk disk;
     private final Laws laws;
     public final Engine engine;

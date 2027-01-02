@@ -1,4 +1,4 @@
-package ua.zentix.incoming.compat;
+package ua.zentix.base.compat;
 
 import com.mojang.logging.LogUtils;
 import org.slf4j.Logger;

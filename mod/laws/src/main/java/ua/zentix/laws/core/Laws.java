@@ -31,6 +31,11 @@ public interface Laws {
     /** So many blocks round it are asked about, and it is worth working before its time; below nought: it is not. */
     default int ahead(Mail m) { return -1; }
 
+    /** It only looks whether anything has been done to what is awake: for that alone nobody is kept busy, and at rest it waits. */
+    default boolean looks(Mail m) { return false; }
+    /** It is over once nothing has been under way for a while ({@link Line.Sleeps}). */
+    default boolean sleeps(Kept k) { return false; }
+
     /** What of the pieces' amounts is in this mail, and how many milligrams of a block that stands are not there any more: what the books are held against. */
     long has(Mail m, int kind);
     long lacks(Kept k);

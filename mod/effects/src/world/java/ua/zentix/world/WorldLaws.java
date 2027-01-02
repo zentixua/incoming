@@ -1,6 +1,7 @@
 package ua.zentix.world;
 
 import java.io.UncheckedIOException;
+import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
@@ -158,6 +159,20 @@ public final class WorldLaws {
     /** How often a building's law has had to work since the start, and how often it was asked: what was foreseen rightly is asked again and not worked again. */
     public static long[] worked() {
         return new long[]{ANSWERS.worked, ANSWERS.asked};
+    }
+
+    /** These blocks go in this tick without a burst: another law has taken them, or what it does is over by the end of the tick. What they bore is judged then, in that name; a place where the same block stands on is none. */
+    public static void took(ServerLevel level, Collection<BlockPos> at, Cause cause) {
+        LevelLaws l = of(level);
+        if (l != null) l.hold.took(at, cause, false);
+    }
+
+    /** Heat or water has left that block this share of its strength, 0 to 1; at 0 it goes in this tick. It is kept for as long as the block stands. */
+    public static void weakened(ServerLevel level, BlockPos at, float left, Cause cause) {
+        LevelLaws l = of(level);
+        if (l == null) return;
+        if (left > 0) l.hold.weakened(at, left, cause);
+        else l.hold.took(List.of(at), cause, true);
     }
 
     private static volatile boolean asked;

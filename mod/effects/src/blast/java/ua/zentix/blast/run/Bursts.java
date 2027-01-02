@@ -5,6 +5,7 @@ import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -117,7 +118,14 @@ public final class Bursts {
                     ground.goes(BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p), today.seconds[i], today.vx[i], today.vy[i], today.vz[i], today.crushed[i]);
                     over.add(BlockPos.of(top));
                 }
+                // not physical: what goes right at the charge, and the cracks beside that hole, are as the game's own rule has them (Opening); all beyond is the engine's
+                Map<Long, Float> beside = new HashMap<>();
+                for (int i = 0; i < today.contact.size; i++) for (int k = 0; k < 27; k++) {
+                    long p = BlockPos.asLong(today.contact.x[i] + k % 3 - 1, today.contact.y[i] + k / 3 % 3 - 1, today.contact.z[i] + k / 9 - 1);
+                    if (built.test(p) && today.bent.containsKey(p)) beside.put(p, today.bent.get(p));
+                }
                 today.keep(p -> !built.test(p) && !bears.contains(p) && !land.apply(p).name().equals("log"));
+                beside.forEach((p, v) -> today.bent.put((long) p, (float) v));
             }
             was = new BlockState[ground.size];
             for (int i = 0; i < was.length; i++) was[i] = window.at(BlockPos.getX(ground.place[i]), BlockPos.getY(ground.place[i]), BlockPos.getZ(ground.place[i]));
@@ -313,6 +321,7 @@ public final class Bursts {
     private static List<Lies> lies(Vec3 at, Blast today, Houses in, boolean near, List<BlockPos> pierced) {
         List<BlockPos> cut = new ArrayList<>();
         if (near) {
+            // not physical: the game's own rule, Opening
             for (int i = 0; i < today.contact.size; i++) cut.add(new BlockPos(today.contact.x[i], today.contact.y[i], today.contact.z[i]));
             for (BlockPos p : pierced) if (!cut.contains(p)) cut.add(p);
             cut.removeIf(p -> !in.is(p.asLong()));
@@ -417,11 +426,14 @@ public final class Bursts {
         List<Boarded> mine = boarded.stream().filter(b -> b.who.equals(who)).toList();
         boarded.add(new Boarded(who, now() + ticks + KEPT, WorkBudget.background("craft", () -> {
             Blast b = Blasts.count(d, at, d.kg(), Blast.CRATER, left, holes.isEmpty() ? left : BlockWindow.without(left, holes), holes, box, Worn.NONE, true);
-            boolean known = !crafts.ask(b, new Sections(left, box), d.way());
+            Aboard a = crafts.ask(b, new Sections(left, box), d.way());
             b.free();
+            boolean known = a == null || crafts.early.contains(a);
             // what it said before stands if it is still the same, else it is let go
             if (!known) for (Boarded o : mine) o.drop();
-            return known ? null : crafts.aboard();
+            if (known) return null;
+            a.alone();
+            return a;
         }).exceptionally(e -> {
             BlastMod.LOG.error("Craft could not be asked ahead about a burst at {}", at, e);
             return null;

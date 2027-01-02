@@ -211,8 +211,8 @@ like the best real footage, and the world remembers it.
   code and in the guide's deviation list.
 
 ## Mod boundaries and compatibility
-- **A family of mods on shared libraries** (the split and its borders: `docs/design/modules.md`): volume,
-  explosions, destruction, fires and a common base; Incoming is the mod with the weapons and uses them.
+- **Three levels: mods, the engine, the game** (`docs/design/laws/foundation.md`). A mod names a cause, the one engine (laws, scene, base, bridge) works out the consequences, the
+  game keeps the blocks. Incoming is the mod with the weapons; the engine is built as shared libraries (`docs/design/modules.md`).
 - **Each mod changes only what a player installs it for.** Incoming: its own weapons and mechanics (strikes and
   aftermath, blackout, mod wind, nuclear mob panic). The explosions mod: every ordinary explosion of the game, other
   mods' included, with a list of exceptions. The fires mod: all fire. A library changes nothing until it is called and

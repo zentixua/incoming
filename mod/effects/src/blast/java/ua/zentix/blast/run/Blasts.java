@@ -249,6 +249,7 @@ public final class Blasts {
         if (Bursts.on) Aboard.listen(bus);
         Falling falling = new Falling();
         WorldLaws.flies(falling);
+        Destruction.supports(new Holding());
         bus.addListener((ServerStoppedEvent e) -> falling.forget());
         WorldLaws.leaves((level, cause, at, is) -> {
             Going g = going.get(level);
