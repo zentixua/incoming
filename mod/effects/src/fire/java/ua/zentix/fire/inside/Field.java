@@ -110,7 +110,7 @@ public final class Field implements Place, Fire.Told {
     private final Long2ObjectOpenHashMap<int[]> knew = new Long2ObjectOpenHashMap<>();
     private long last;
     private final Seats seats = new Seats();
-    /** By chunk, the cells no chunk's list has, for nothing of them is seen: nobody would take them out of the law when it goes, and each city that burnt left ten thousand. */
+    /** By chunk, the cells no chunk's list has, for nothing of them is seen: nobody else would take them out of the law when it goes, some ten thousand in a city that burnt. */
     private final Long2ObjectOpenHashMap<LongOpenHashSet> faint = new Long2ObjectOpenHashMap<>();
     /** Commands that wait for a step to put all of it out, and those the step under way answers. */
     private final List<PutOut.Tally> outs = new ArrayList<>(), answered = new ArrayList<>();
@@ -538,11 +538,11 @@ public final class Field implements Place, Fire.Told {
         return numbers.size() + writers.size();
     }
 
-    /** For tests: blocks there that are marked too faintly to be seen. */
+    /** For tests: blocks there that are at rest and marked too faintly to be seen. */
     public int unseen(ChunkPos at) {
         mine();
         int n = 0;
-        for (Cell c : fire.cells()) if (c.x >> 4 == at.x && c.z >> 4 == at.z && c.shown() == 0) n++;
+        for (Cell c : fire.cells()) if (c.x >> 4 == at.x && c.z >> 4 == at.z && c.shown() == 0 && c.rests()) n++;
         return n;
     }
 

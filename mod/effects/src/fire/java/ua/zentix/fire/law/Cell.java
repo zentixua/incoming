@@ -137,7 +137,7 @@ public final class Cell {
     }
 
     /** Nothing happens to it by itself any more: only its look is worth keeping until new heat or water comes. */
-    boolean rests() {
+    public boolean rests() {
         return ember <= 0 && wet <= 0 && stage != Stage.BURNS && (stage == Stage.BURNT || heat < .02 && in == 0);
     }
 

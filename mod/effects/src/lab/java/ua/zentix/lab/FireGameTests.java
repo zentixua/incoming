@@ -207,7 +207,12 @@ public final class FireGameTests {
                     t.assertTrue(unseen > 0, "nothing of the far fire is too faint to be seen: the check is of nothing");
                     hold.accept(false);
                 })
-                .thenWaitUntil(() -> t.assertTrue(level.getChunkSource().chunkMap.getVisibleChunkIfPresent(at.toLong()) == null && !level.getChunkSource().chunkMap.pendingUnloads.containsKey(at.toLong()), "it stays loaded"))
+                .thenWaitUntil(() -> {
+                    for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {
+                        long c = net.minecraft.world.level.ChunkPos.asLong(at.x + x, at.z + z);
+                        t.assertTrue(level.getChunkSource().chunkMap.getVisibleChunkIfPresent(c) == null && !level.getChunkSource().chunkMap.pendingUnloads.containsKey(c), "it stays loaded");
+                    }
+                })
                 .thenIdle(20)
                 .thenExecute(() -> {
                     burns.run();
