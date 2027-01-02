@@ -111,7 +111,8 @@ public final class Bursts {
                 for (int i = 0; i < today.size; i++) {
                     long p = today.place[i], top = top(p, land);
                     if (!built.test(p) && land.apply(p).name().equals("log")) trees.goes(BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p), today.seconds[i], today.vx[i], today.vy[i], today.vz[i], today.crushed[i]);
-                    if (built.test(p) || !built.test(top)) continue;
+                    // a charge in a wall lights now, and is no ground under what stands on it
+                    if (built.test(p) || Matter.charge(land.apply(p)) || !built.test(top)) continue;
                     bears.add(p);
                     ground.goes(BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p), today.seconds[i], today.vx[i], today.vy[i], today.vz[i], today.crushed[i]);
                     over.add(BlockPos.of(top));

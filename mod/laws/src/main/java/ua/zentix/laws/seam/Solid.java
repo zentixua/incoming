@@ -10,8 +10,10 @@ public interface Solid {
     /** How a block goes. */
     enum Goes { STANDS, /** by a push */ BREAKS, /** it has lost its hold */ FALLS }
 
-    /** By block; speeds in m/s of what breaks. */
-    record Answer(Goes[] goes, double[] vx, double[] vy, double[] vz) {}
+    /** By block; speeds in m/s of what breaks. {@code bent}: of all it can bear, what a block that stands has to pass on now that others are gone, 0 if that is no more than it was: to be told of, nothing goes by it. */
+    record Answer(Goes[] goes, double[] vx, double[] vy, double[] vz, double[] bent) {
+        public Answer(Goes[] goes, double[] vx, double[] vy, double[] vz) { this(goes, vx, vy, vz, new double[goes.length]); }
+    }
 
     /**
      * @param gone  what has gone since it was found

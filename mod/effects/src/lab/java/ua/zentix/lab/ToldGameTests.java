@@ -87,6 +87,8 @@ public final class ToldGameTests {
             new Scene("brick house, 19 kg before its wall", new Vec3(5.5, 1.5, -2.5), 19, null, p -> house(p, Blocks.BRICKS, Blocks.SMOOTH_STONE, 2)),
             new Scene("brick house, 8 kg on its wall", new Vec3(3.5, 1.5, -.1), 8, Direction.SOUTH, p -> house(p, Blocks.BRICKS, Blocks.SMOOTH_STONE, 2)),
             new Scene("wooden house, 4 kg inside", new Vec3(5.5, .5, 4.5), 4, null, p -> house(p, Blocks.OAK_PLANKS, Blocks.OAK_PLANKS, 1)),
+            new Scene("brick house of one storey, 19 kg inside", new Vec3(5.5, .5, 4.5), 19, null, p -> house(p, Blocks.BRICKS, Blocks.OAK_PLANKS, 1)),
+            new Scene("flats, 19 kg in a room", new Vec3(11.5, 9.5, 3.5), 19, null, ToldGameTests::flats),
             new Scene("flats, 50 kg on the wall of the third storey", new Vec3(10.5, 9.5, -.3), 50, Direction.SOUTH, ToldGameTests::flats),
             new Scene("stone tower, 50 kg at its foot", new Vec3(5.5, .5, -1.5), 50, null, p -> house(p, Blocks.STONE_BRICKS, Blocks.OAK_PLANKS, 6)));
 
@@ -233,7 +235,8 @@ public final class ToldGameTests {
                     // of a few it is chance: one that only lost its hold gives little, one that was thrown much
                     if (!today.broke.containsKey(m) || m.natural() || Math.min(today.of.getOrDefault(m, 0), engine.of.getOrDefault(m, 0)) < 5) continue;
                     double a = today.broke.get(m) / Math.max(1, today.of.getOrDefault(m, 0)), b = engine.broke.get(m) / Math.max(1, engine.of.getOrDefault(m, 0));
-                    if (b < .5 * a) wrong.add(String.format(Locale.ROOT, "%s: %.1f kJ of dust a block of %s for %.1f", name, b / 1000, m.name(), a / 1000));
+                    // the law throws a wall of a room slower than today's does, 5 m/s for 16, and dust goes by that too
+                    if (b < .4 * a) wrong.add(String.format(Locale.ROOT, "%s: %.1f kJ of dust a block of %s for %.1f", name, b / 1000, m.name(), a / 1000));
                 }
                 if (today.cracks > 0 && engine.cracks == 0) wrong.add(name + ": no cracks for " + today.cracks);
             }
@@ -245,7 +248,7 @@ public final class ToldGameTests {
     @GameTest(template = "pad", batch = "told_alone", timeoutTicks = 3000)
     public static void whatIsInBitsAtOnceIsToldToo(GameTestHelper test) {
         ServerLevel level = test.getLevel();
-        BlockPos at = RuinGameTests.land(test, 262), hole = at.offset(3, 1, 0);
+        BlockPos at = RuinGameTests.land(test, 270), hole = at.offset(3, 1, 0);
         house((x, y, z, b) -> level.setBlock(at.offset(x, y, z), b.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE), Blocks.BRICKS, Blocks.SMOOTH_STONE, 2);
         Map<BlockPos, BlockState> stood = new HashMap<>();
         for (BlockPos p : BlockPos.betweenClosed(at, at.offset(10, 8, 8))) if (!level.getBlockState(p).isAir()) stood.put(p.immutable(), level.getBlockState(p));
