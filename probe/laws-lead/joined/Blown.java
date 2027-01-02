@@ -84,6 +84,8 @@ public final class Blown {
             lo[0] = Math.min(lo[0], s.x[i]); lo[1] = Math.min(lo[1], s.z[i]);
             hi[0] = Math.max(hi[0], s.x[i]); hi[1] = Math.max(hi[1], s.y[i]); hi[2] = Math.max(hi[2], s.z[i]);
         }
+        // nothing but land: no building at all, and nothing to ask
+        if (lo[0] == Integer.MAX_VALUE) { lo[0] = hi[0] = c[0]; lo[1] = hi[2] = c[2]; hi[1] = Math.max(0, c[1]); }
         Near t = new Near(world, lo[0] - NEXT, -2, lo[1] - NEXT, hi[0] + NEXT, hi[1] + NEXT, hi[2] + NEXT);
         OneFront.Wave wave = OneFront.Wave.tnt(kg);
         // a charge set into a block has that block first: its gas is shut in there with it and presses until it goes; from then on the charge stands in the room the block has left
@@ -391,7 +393,8 @@ public final class Blown {
             if (w.n == 0 || w.whens[w.n - 1] <= now) { has(-1, now); w = worked; }
             int k = Arrays.binarySearch(w.whens, 0, w.n, now);
             if (k < 0) k = -k - 2;
-            if (k >= w.n - 1) return at(k)[node] * (k == w.n - 1 ? 1 : 0);
+            // it has been worked as far as now or to its end: past the last step it has rested
+            if (k >= w.n - 1) return 0;
             double t = (now - w.whens[k]) / (w.whens[k + 1] - w.whens[k]);
             return w.at[k][node] * (1 - t) + w.at[k + 1][node] * t;
         }
