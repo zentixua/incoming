@@ -1,0 +1,13 @@
+hole       0 of 48 over the line: across a yard over 1.5 times the open front at the mouth
+none       0 of 800 over the line: answers that are no number
+turn       3 of 200 over the line: turned or mirrored another front, by over 1 in 100
+listed     0 of 200 over the line: within 5 blocks another front when the asker looks farther
+one       34 of 200 over the line: the same, a block that touches no way
+        the most one block of twelve did in a scene: under 1.1 times 118, to 1.5 48, to 3 23, more 11
+one       51 of 200 over the line: one block anywhere changes a place 9 off or more by over 1.5 times
+        the most one block of twelve did in a scene: under 1.1 times 96, to 1.5 53, to 3 36, more 15
+-Dways=false:
+one        9 of 200 over the line: the same, a block that touches no way
+        the most one block of twelve did in a scene: under 1.1 times 148, to 1.5 43, to 3 9, more 0
+one        9 of 200 over the line: one block anywhere changes a place 9 off or more by over 1.5 times
+        the most one block of twelve did in a scene: under 1.1 times 148, to 1.5 43, to 3 9, more 0
