@@ -452,7 +452,8 @@ public final class ClientSounds {
     }
 
     /** A launch, like {@link #atEar(SoundEvent, Vec3, float, float)}: near by it is over its file ({@link Loud}), {@code volume} up to {@link Loudness#LIFT}.
-     *  Its recordings are near ones with no air in them, so the whole path takes its highs: {@link Ear#farAir} stops at 12 dB, for recordings already muffled. */
+     *  Its recordings are near ones with no air in them, so the path takes their highs down to the filter's own end (40 dB,
+     *  about 1.2 km): {@link Ear#farAir} stops at 12 dB, for recordings already muffled. */
     static void launch(SoundEvent event, Vec3 source, float volume, float pitch) {
         Shot s = shot(event, source, volume, pitch, SoundFilters::air);
         s.most = Loudness.LIFT;
