@@ -321,7 +321,8 @@ public final class EngineSound extends AbstractTickableSoundInstance implements 
 
     @Override
     public float wide() {
-        return Loud.width(volume);
+        Emission now = heard;
+        return now == null ? Loud.width(volume) : Loud.width(volume, now.distance());
     }
 
     @Override
