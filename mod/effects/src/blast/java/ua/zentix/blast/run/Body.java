@@ -2,12 +2,15 @@ package ua.zentix.blast.run;
 
 import dev.ryanhcode.sable.companion.SubLevelAccess;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -41,7 +44,8 @@ interface Body {
     /** Gives all of it this speed, m/s, both in its frame. */
     void push(Vec3 at, Vec3 speed);
 
-    void explode(ServerLevel level, Blasts.Waiting w, BlockWindow decided, List<BlockPos> blocks);
+    /** They leave it: what is whole and empty flies off, the rest breaks where it is. */
+    void explode(ServerLevel level, Blasts.Waiting w, BlockWindow decided, List<Thrown.Piece> pieces, Thrown flies);
 
     /** What may be parts of it that its mod has made since. */
     List<Body> others(ServerLevel level, Vec3 at, double radius);
@@ -100,12 +104,28 @@ interface Body {
         }
 
         @Override
-        public void explode(ServerLevel level, Blasts.Waiting w, BlockWindow decided, List<BlockPos> blocks) {
+        public void explode(ServerLevel level, Blasts.Waiting w, BlockWindow decided, List<Thrown.Piece> pieces, Thrown flies) {
+            List<BlockPos> blocks = new ArrayList<>();
+            for (Thrown.Piece p : pieces) blocks.add(p.at());
             // chunks closed to the explosion: the craft's own, and those it is over
             blocks.removeIf(b -> level.getChunkSource().getChunkNow(b.getX() >> 4, b.getZ() >> 4) == null || w.shut().contains(ChunkPos.asLong(b)) || w.shut().contains(ChunkPos.asLong(BlockPos.containing(Craft.toWorld(level, Vec3.atCenterOf(b))))));
             if (blocks.isEmpty()) return;
             w.author().spare(level, blocks);
-            BlockWriter.of(level, w.cause()).explodedOn(id, decided, blocks, w.x());
+            BlockWriter writer = BlockWriter.of(level, w.cause());
+            if (w.cause().may().falls()) {
+                Map<BlockPos, BlockState> was = new HashMap<>();
+                Map<BlockPos, Vec3> speed = new HashMap<>();
+                for (Thrown.Piece p : pieces) if (p.speed() != null) speed.put(p.at(), p.speed());
+                for (BlockPos p : blocks) {
+                    BlockState s = decided.at(p.getX(), p.getY(), p.getZ());
+                    // as it is, not as it was: a stair may have turned since
+                    if (speed.containsKey(p) && !s.hasBlockEntity() && s.getFluidState().isEmpty() && !Reaction.own(s) && Matter.of(s).solid()) was.put(p, level.getBlockState(p));
+                }
+                for (BlockPos p : writer.takenFrom(id, decided, List.copyOf(was.keySet()))) flies.leaves(was.get(p), Craft.toWorld(level, Vec3.atCenterOf(p)), speed.get(p));
+                // one the writer refused is asked of nobody again
+                blocks.removeIf(was::containsKey);
+            }
+            if (!blocks.isEmpty()) writer.explodedOn(id, decided, blocks, w.x());
         }
 
         @Override
@@ -160,7 +180,9 @@ interface Body {
         public void push(Vec3 at, Vec3 speed) {}
 
         @Override
-        public void explode(ServerLevel level, Blasts.Waiting w, BlockWindow decided, List<BlockPos> blocks) {
+        public void explode(ServerLevel level, Blasts.Waiting w, BlockWindow decided, List<Thrown.Piece> pieces, Thrown flies) {
+            List<BlockPos> blocks = new ArrayList<>();
+            for (Thrown.Piece p : pieces) blocks.add(p.at());
             blocks.removeIf(b -> w.shut().contains(ChunkPos.asLong(BlockPos.containing(Contraptions.pose(m, Vec3.atCenterOf(b)).at()))));
             Contraptions.explode(level, BlockWriter.of(level, w.cause()), m, blocks, w.x());
         }

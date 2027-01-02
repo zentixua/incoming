@@ -3,7 +3,7 @@ package ua.zentix.blast.run;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -53,8 +53,8 @@ final class Aboard {
         }
     }
 
-    /** A block that goes, s after the burst. */
-    private record Lost(BlockPos at, double when) {}
+    /** A block that goes, s after the burst, and how fast, m/s in the craft's frame. */
+    private record Lost(BlockPos at, double when, Vec3 speed) {}
 
     /** What the law has come to: blocks lost of each craft, by time; what each block has passed on. */
     private record Known(List<List<Lost>> lost, List<float[]> pressed, boolean over) {}
@@ -158,7 +158,7 @@ final class Aboard {
         List<List<Lost>> lost = new ArrayList<>();
         List<float[]> pressed = new ArrayList<>();
         for (int k = 0; k < all.size(); k++) {
-            lost.add(t.craft(k).stream().map(w -> new Lost(new BlockPos(w.x(), w.y(), w.z()), w.when())).toList());
+            lost.add(t.craft(k).stream().map(w -> new Lost(new BlockPos(w.x(), w.y(), w.z()), w.when(), new Vec3(w.v()[0], w.v()[1], w.v()[2]))).toList());
             pressed.add(t.pressed(k));
         }
         known = new Known(lost, pressed, over);
@@ -328,19 +328,31 @@ final class Aboard {
         return k == null ? done : k.over && (!w.breaks() || all.stream().allMatch(o -> o.went == k.lost.get(all.indexOf(o)).size()));
     }
 
+    private @Nullable Thrown thrown;
+
     private void go(ServerLevel level, Blasts.Waiting w, One o, List<Lost> lost, float @Nullable [] pressed) {
+        if (thrown == null) thrown = new Thrown(level, w);
         split(level, o);
         if (pressed != null && w.order() != null) push(level, o, pressed);
         if (!w.breaks()) return;
-        Set<BlockPos> now = new LinkedHashSet<>(o.begun ? List.of() : o.hull.gone);
+        // what was cut by touch or flown through is dust where it was
+        Map<BlockPos, @Nullable Vec3> now = new LinkedHashMap<>();
+        if (!o.begun) for (BlockPos b : o.hull.gone) now.put(b, null);
         o.begun = true;
-        for (double until = (System.nanoTime() - moment) / 1e9 + TICK; o.went < lost.size() && lost.get(o.went).when <= until; o.went++) now.add(lost.get(o.went).at);
+        for (double until = (System.nanoTime() - moment) / 1e9 + TICK; o.went < lost.size() && lost.get(o.went).when <= until; o.went++) now.put(lost.get(o.went).at, lost.get(o.went).speed);
         if (now.isEmpty()) return;
         for (Part p : o.parts) {
-            List<BlockPos> blocks = new ArrayList<>();
-            for (BlockPos b : now) if (o.parts.size() == 1 || p.window.at(b.getX() + p.away.getX(), b.getY() + p.away.getY(), b.getZ() + p.away.getZ()).is(o.hull.window.at(b.getX(), b.getY(), b.getZ()).getBlock())) blocks.add(b.offset(p.away));
-            if (!blocks.isEmpty()) p.body.explode(level, w, p.window, blocks);
+            List<Thrown.Piece> blocks = new ArrayList<>();
+            for (var e : now.entrySet()) {
+                BlockPos b = e.getKey();
+                if (o.parts.size() == 1 || p.window.at(b.getX() + p.away.getX(), b.getY() + p.away.getY(), b.getZ() + p.away.getZ()).is(o.hull.window.at(b.getX(), b.getY(), b.getZ()).getBlock())) {
+                    BlockPos at = b.offset(p.away);
+                    blocks.add(new Thrown.Piece(at, e.getValue() == null ? null : p.pose.speed(Vec3.atCenterOf(at), e.getValue())));
+                }
+            }
+            if (!blocks.isEmpty()) p.body.explode(level, w, p.window, blocks, thrown);
         }
+        thrown.go();
     }
 
     /**

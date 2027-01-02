@@ -1,0 +1,29 @@
+package ua.zentix.world;
+
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import ua.zentix.base.api.Cause;
+import ua.zentix.laws.core.Loose;
+
+/** Who flies what the engine has let loose ({@link WorldLaws#flies}). He knows nothing of the engine: what falls, and where it lies in the end, is the engine's to say. Server thread. */
+public interface Flyer {
+    /** @param speed m/s, as it was pushed off; {@link Vec3#ZERO}: it has lost its hold */
+    record Body(Loose key, BlockPos from, BlockState is, Vec3 speed) {}
+
+    /** What becomes of them: each comes back once, by {@link #lies} or {@link #bits}. */
+    interface Back {
+        void lies(Loose key, BlockPos at);
+
+        void bits(Loose key, BlockPos at);
+
+        /** The piece it is part of has struck what stands: Pa and N s on that face, and its speed, m/s. */
+        void strikes(Loose key, BlockPos at, Direction face, double peak, double push, double speed);
+    }
+
+    /** They have left the world in this tick. */
+    void fly(ServerLevel level, Cause cause, List<Body> bodies, Back back);
+}

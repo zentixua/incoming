@@ -1,5 +1,6 @@
 package ua.zentix.incoming.util;
 
+import ua.zentix.world.Made;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.Mth;
 import net.minecraft.util.SimpleBitStorage;
@@ -58,7 +59,7 @@ class TerrainSurveyTest {
         CompoundTag retrogen = new CompoundTag();
         retrogen.putString("target_status", "minecraft:heightmaps");
         tag.put("below_zero_retrogen", retrogen);
-        assertEquals(DiskStatus.State.FINAL, DiskStatus.of(tag));
+        assertEquals(Made.FINAL, Made.of(tag));
         // 1.18 ChunkHeightAndBiomeFix has already shifted these values to the new world bottom.
         assertArrayEquals(y, TerrainSurvey.decode(tag, Heightmap.Types.MOTION_BLOCKING, MIN_Y, HEIGHT));
     }

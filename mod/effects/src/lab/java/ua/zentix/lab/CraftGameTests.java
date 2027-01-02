@@ -371,4 +371,33 @@ public final class CraftGameTests {
             test.assertTrue(had[0] > 400 && had[0] - left > 90 && left > 100 && gems == 7, "it lost " + (had[0] - left) + " of " + had[0]);
         }).thenSucceed();
     }
+
+    /** What a burst takes of a craft falls: each block lies there in the end, or its item does where it came apart, and none does twice. */
+    @GameTest(template = "pad", batch = "craft_pieces", timeoutTicks = 2400)
+    public static void craftPiecesFallAndNoneIsHadTwice(GameTestHelper test) {
+        if (Own.noCraft(test)) return;
+        ServerLevel level = test.getLevel();
+        BlockPos o = new BlockPos(1000 + 16 * 400, 120, 3000), c = o.offset(-6, 6, -4);
+        for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) level.setChunkForced((o.getX() >> 4) + x, (o.getZ() >> 4) + z, true);
+        int[] had = {0};
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(level.isPositionEntityTicking(o.offset(50, 0, 50)) && level.isPositionEntityTicking(o.offset(-50, 0, -50)), "the place is loading")).thenIdle(5).thenExecute(() -> {
+            fill(level, o.offset(-60, -2, -60), o.offset(60, -1, 60), Blocks.OBSIDIAN);
+            ship(level, c);
+            var server = level.getServer();
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withLevel(level), "sable assemble area %d %d %d %d %d %d".formatted(c.getX(), c.getY(), c.getZ(), c.getX() + 12, c.getY() + 7, c.getZ() + 7));
+        }).thenWaitUntil(() -> test.assertTrue(!Craft.near(level, Vec3.atCenterOf(c), 20).isEmpty(), "no craft yet")).thenIdle(2).thenExecute(() -> {
+            SubLevelAccess s = Craft.near(level, Vec3.atCenterOf(c), 20).getFirst();
+            var box = Craft.plotBox(s);
+            had[0] = BlastGameTests.planks(level, s);
+            charge(Craft.toWorld(level, new Vec3(box.minX() + 5.5, box.minY() + 2.5, box.minZ() + 3.5)), 1).go(level);
+        }).thenIdle(400).thenExecute(() -> {
+            int aboard = planks(level, Vec3.atCenterOf(o))[0], lie = 0;
+            for (BlockPos p : BlockPos.betweenClosed(o.offset(-60, -2, -60), o.offset(60, 20, 60))) if (level.getBlockState(p).is(Blocks.OAK_PLANKS)) lie++;
+            int items = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, net.minecraft.world.phys.AABB.ofSize(Vec3.atCenterOf(o), 240, 80, 240)).stream().filter(i -> i.getItem().is(net.minecraft.world.item.Items.OAK_PLANKS)).mapToInt(i -> i.getItem().getCount()).sum();
+            System.out.println("LAB craft pieces: of " + had[0] + " blocks " + aboard + " are aboard, " + lie + " lie, " + items + " as items");
+            test.assertTrue(aboard + lie + items <= had[0], "more than there were");
+            // most are thrown too fast to stay whole, as out of a house: those go to bits, and the explosion leaves items of some
+            test.assertTrue(!LAW || lie > 0 && ua.zentix.blast.run.Blasts.ALL.aboard(level) == 0, "none lies: " + lie);
+        }).thenSucceed();
+    }
 }

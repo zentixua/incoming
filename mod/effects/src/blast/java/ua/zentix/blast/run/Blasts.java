@@ -44,6 +44,7 @@ import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.registries.datamaps.DataMapsUpdatedEvent;
@@ -71,6 +72,7 @@ import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Opening;
 import ua.zentix.destruction.law.Ruin;
 import ua.zentix.destruction.law.Stuff;
+import ua.zentix.world.WorldLaws;
 
 /**
  * All blasts of the server, whoever asked for them: one queue in the common budget of a tick, so hundreds take more ticks, not longer ones, and one
@@ -237,6 +239,9 @@ public final class Blasts {
         // after the mods, which may ask for their last charges, before destruction
         bus.addListener(EventPriority.LOW, (ServerStoppingEvent e) -> finish());
         if (Bursts.on) Aboard.listen(bus);
+        Falling falling = new Falling();
+        WorldLaws.flies(falling);
+        bus.addListener((ServerStoppedEvent e) -> falling.forget());
         bus.addListener(EventPriority.LOWEST, (EntityJoinLevelEvent e) -> {
             if (Bursts.on && e.getLevel() instanceof ServerLevel level) going(level).bursts.fuses.joins(e.getEntity());
         });
