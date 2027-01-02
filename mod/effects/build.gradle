@@ -6,9 +6,12 @@ plugins {
 }
 apply from: rootProject.file('gradle/library.gradle')
 evaluationDependsOn(':matter')
+evaluationDependsOn(':laws')
 evaluationDependsOn(':sandbox')
 
 def matter = project(':matter').sourceSets
+// the engine of consequences: every part sees it, it sees none
+def laws = project(':laws').sourceSets
 def sandbox = project(':sandbox').sourceSets
 def parts = [
     base: [],                               // facts, cause, writer, budget, clocks, air: Minecraft and NeoForge only
@@ -20,6 +23,8 @@ def parts = [
 parts.each { part, uses ->
     def set = sourceSets.create(part)
     neoForge.addModdingDependenciesTo(set)
+    set.compileClasspath += laws.main.output
+    set.runtimeClasspath += laws.main.output
     uses.each {
         set.compileClasspath += sourceSets[it].output
         set.runtimeClasspath += sourceSets[it].output
@@ -29,7 +34,7 @@ parts.each { part, uses ->
         set.runtimeClasspath += matter.main.output
     }
 }
-def all = files(parts.keySet().collect { sourceSets[it].output })
+def all = files(laws.main.output, parts.keySet().collect { sourceSets[it].output })
 sourceSets {
     // main has no code: the mod's metadata, and every part in the jar
     main { runtimeClasspath += all + matter.main.output }
@@ -116,7 +121,10 @@ neoForge {
     mods {
         zentix_matter { sourceSet(matter.main) }
         zentix_sandbox { sourceSet(sandbox.main) }
-        zentix_effects { (['main', 'lab'] + parts.keySet()).each { sourceSet(sourceSets[it]) } }
+        zentix_effects {
+            sourceSet(laws.main)
+            (['main', 'lab'] + parts.keySet()).each { sourceSet(sourceSets[it]) }
+        }
     }
     // Names of their own: `gradlew runGameTestServer` runs in every project that has it
     runs {

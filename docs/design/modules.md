@@ -11,6 +11,7 @@ planned happens and is right, with no line of code for that case. Every part has
 | Explosions | wave, gases, harm to mobs and players, fireball, flash, blast sound, heat given, dust lifted by the wave | whether a block breaks |
 | Destruction | strength, what breaks, crater, thrown and falling pieces (one model), support, blows below, rubble pile, its dust and sound | why the load came |
 | Fires | what burns, spread, soot, charring, putting out, flames, roar, its smoke | falling of what burnt through |
+| Laws (`mod/laws`, pure Java, being built on `claude/stihiya`) | account of matter, time, and the solvers of what follows, behind a small language | anything of Minecraft's: its outer layer is a part of its own |
 | Base, with a client half (scene) | block facts, air and wind, clocks, work budget, chunk readiness, one block writer (claims, light, far terrain), the cause of an event; client: the one volume engine, light, sound mix | no look or gameplay of its own |
 
 Mods: Incoming (all; only its strikes; nuke, blackout, weapons); Explosions mod (explosions + destruction); Fires mod (fires + destruction). All with volume.
@@ -38,7 +39,7 @@ Mods: Incoming (all; only its strikes; nuke, blackout, weapons); Explosions mod 
 - Neutral new ids, old public ones still read. Libraries add no blocks, items or entities (the falling-piece prototype may challenge this).
 
 ## Imports
-May import: base -> Minecraft, NeoForge; scene -> base, matter; destruction, fire -> base (client halves: scene); blast -> base, destruction (client half: scene);
+May import: laws -> the JDK alone; base -> laws, Minecraft, NeoForge; all others also laws; scene -> base, matter; destruction, fire -> base (client halves: scene); blast -> base, destruction (client half: scene);
 Incoming and world mods -> all. Nothing else; the class path of each subproject holds it. No weapon, nuke or `incoming` word in a library.
 
 ## Shared types (`ua.zentix.base.api`; the client half `ua.zentix.scene.Scene`)
