@@ -52,16 +52,15 @@ final class Hold {
     }
 
     /** One name for all that a cause does here, as long as it goes on: a fire takes blocks for an hour. */
-    private record Named(long deed, int last) {}
+    private record Named(long deed, int made) {}
 
     private final Map<UUID, Named> named = new HashMap<>();
-    /** Ticks: a name nobody has used for so long may be forgotten ({@link Deeds#forget}), so another is made well before. */
+    /** Ticks: the engine may know of none of them for a while and a name is then forgotten after twice as long ({@link Deeds#forget}), used or not: so each serves so long. */
     private static final int KEPT = 6000;
 
     private long deed(Cause cause, long at) {
         Named n = named.get(cause.event());
-        if (n == null || ticks - n.last > KEPT) n = new Named(of.voice.deed(LawsOf.spot(level, pos(at)), LawsOf.cause(level, cause)), ticks);
-        named.put(cause.event(), new Named(n.deed, ticks));
+        if (n == null || ticks - n.made > KEPT) named.put(cause.event(), n = new Named(of.voice.deed(LawsOf.spot(level, pos(at)), LawsOf.cause(level, cause)), ticks));
         return n.deed;
     }
 
@@ -75,11 +74,10 @@ final class Hold {
 
     /** @param slow bit by bit, as by a fire */
     void took(Collection<BlockPos> at, Cause cause, boolean slow) {
-        // who wants nothing to come down has nothing judged
         if (at.isEmpty() || !cause.may().breaks()) return;
         for (BlockPos p : at) {
             long n = at(p);
-            if (cause.may().falls()) (slow ? burnt : taken).computeIfAbsent(cause, c -> new TreeSet<>()).add(n);
+            (slow ? burnt : taken).computeIfAbsent(cause, c -> new TreeSet<>()).add(n);
             Map<Long, Left> here = weak.get(At.chunk(n));
             if (here != null && here.remove(n) != null) news.put(At.chunk(n), cause);
         }
@@ -97,6 +95,14 @@ final class Hold {
         rules();
     }
 
+    private void took(Cause cause, Set<Long> at, boolean slow) {
+        // at rest nobody waits for who wants nothing to come down: what he leaves hanging is as found
+        if (!cause.may().falls() && !of.goes()) return;
+        long d = deed(cause, at.iterator().next());
+        if (!cause.may().falls()) of.hear(new Line.Holds(d));
+        of.hear(new Line.Give(0, Run.took(d, array(at), slow)));
+    }
+
     /** At the end of a tick, before the engine hears that it is over. */
     void tick() {
         if (++ticks % TIDY == 0) tidy();
@@ -105,12 +111,13 @@ final class Hold {
             taken.clear();
             burnt.clear();
             asked.clear();
-            gone.forEach((c, l) -> of.hear(new Line.Give(0, Run.took(deed(c, l.iterator().next()), array(l), false))));
-            slow.forEach((c, l) -> of.hear(new Line.Give(0, Run.took(deed(c, l.iterator().next()), array(l), true))));
+            gone.forEach((c, l) -> took(c, l, false));
+            slow.forEach((c, l) -> took(c, l, true));
             long in = Run.next(of.engine.world() + 1);
             ask.forEach((c, l) -> of.hear(new Line.Give(in, Run.asks(deed(c, l.iterator().next()), array(l)))));
         }
-        if (of.goes()) rules();
+        // the whole of a chunk is said anew: with the questions, and not for each tenth of a block
+        if (of.goes() && Run.next(of.engine.world() + 1) == Run.EVERY) rules();
     }
 
     /** The world is being saved: what is at rest is told too, for the fire tells only what is new. */
@@ -144,7 +151,7 @@ final class Hold {
 
     /** What fell, or was built over, is no longer weak. Of chunks in memory: what is away stands as it was. */
     private void tidy() {
-        named.values().removeIf(n -> ticks - n.last > KEPT);
+        named.values().removeIf(n -> ticks - n.made > KEPT);
         weak.forEach((c, here) -> {
             LevelChunk in = level.getChunkSource().getChunkNow(At.cx(c), At.cz(c));
             if (in != null && here.entrySet().removeIf(e -> names.of(in.getBlockState(pos(e.getKey()))) != e.getValue().code)) news.putIfAbsent(c, Cause.of(Base.id("weak"), null, null, WorldRules.ALL));

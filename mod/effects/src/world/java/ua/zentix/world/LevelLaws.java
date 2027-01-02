@@ -171,7 +171,13 @@ final class LevelLaws implements Keeper {
         goes = !engine.still() || owed.stream().anyMatch(hand::near);
         if (went && !goes) journal.hear(new Line.Rests());
         rubble = goes ? Set.of() : engine.rubble();
+        if (went && !goes) rest = ticks;
     }
+
+    /** The tick since which nothing is under way; after a start the first. */
+    private int rest;
+    /** Longer than a building stays awake ({@code Buildings.SLEEPS}). */
+    private static final int ASLEEP = 200;
 
     /** At once on the world's thread, else before its tick is over. Any thread. */
     void soon(Runnable r) {
@@ -270,6 +276,7 @@ final class LevelLaws implements Keeper {
     private void rested() {
         if (goes || changes.isEmpty()) return;
         tell();
+        journal.hear(new Line.Rests());
         journal.tick();
     }
 
@@ -438,6 +445,7 @@ final class LevelLaws implements Keeper {
             latelyWas.clear();
         }
         if (!goes) {
+            if (ticks - rest == ASLEEP) journal.hear(new Line.Sleeps());
             // what was built beside rubble stood there from this tick on, whoever takes it away later
             if (!changes.isEmpty()) rested();
             // only the clock goes on, for what a mod has said for a time

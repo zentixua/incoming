@@ -203,7 +203,7 @@ final class Buildings {
             // what goes by another law than the push: burnt through, or a store that was struck hard enough
             taken = new boolean[n];
             for (int i = 0; i < n; i++) if (!lost[i]) { Facts.Store e = by.part(s, at[i]) == 0 ? null : by.facts.store(s.at(at[i])); taken[i] = h.takes(at[i]) != null || e != null && felt.getOrDefault(at[i], 0.) >= e.feels(); }
-            what = List.of("building", Arrays.stream(at).boxed().toList(), bits(lost), bits(taken), loads(), burst, now.stream().map(a -> h.on.getOrDefault(a, List.of())).toList());
+            what = List.of("building", Arrays.stream(at).boxed().toList(), bits(lost), bits(taken), loads(), burst, now.stream().anyMatch(h.ruled::containsKey), now.stream().map(a -> h.on.getOrDefault(a, List.of())).toList());
         }
 
         private List<List<Float>> loads() { List<Float> a = new ArrayList<>(), b = new ArrayList<>(); for (float v : lay) a.add(v); for (float v : on) b.add(v); return List.of(a, b); }
@@ -394,6 +394,8 @@ final class Buildings {
             own.add(a);
             Stuff plain = by.stuff(code[of[k]]);
             other |= (is[k] = by.ruled(s, a, code[of[k]], plain)) != plain || on[2 * of[k]] != lay[2 * of[k]];
+            // who is asked whether it still bears is asked of all it has lost, whatever weighs on it
+            other |= h.ruled.containsKey(a);
             is[k] = Loads.under(is[k], on, of[k]);
             x[k] = At.x(a) - ox; y[k] = At.y(a) - oy; z[k] = At.z(a) - oz;
             before[k] = lost[of[k]];

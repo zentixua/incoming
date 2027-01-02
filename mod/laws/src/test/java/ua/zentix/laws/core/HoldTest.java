@@ -101,6 +101,50 @@ class HoldTest {
         assertEquals(21, took(g, 3));
     }
 
+    /** Who wants nothing to come down takes the posts of a shaken house: its floor hangs, and hangs on when something else comes to it later. */
+    @Test
+    void whoSparesFallsHasNothingFallInAShakenHouse() {
+        for (boolean spares : new boolean[]{false, true}) {
+            Scene s = table(BOARDS);
+            s.set(3, 4, 1, GLASS);
+            for (int t = 5; t < 120; t += 4) s.burst(t, 0, 50, 0, 50, .1);
+            Game g = game(s);
+            ticks(g, 3);
+            sets(g, At.of(3, 4, 1), 0);
+            g.journal.hear(new Line.Give(0, Run.took(DEED, new long[]{At.of(3, 4, 1)}, false)));
+            ticks(g, 10);
+            long[] posts = {At.of(0, 1, 0), At.of(0, 1, 2), At.of(6, 1, 0), At.of(6, 1, 2)};
+            for (long a : posts) sets(g, a, 0);
+            if (spares) g.journal.hear(new Line.Holds(78));
+            g.journal.hear(new Line.Give(0, Run.took(78, posts, false)));
+            ticks(g, 10);
+            g.journal.hear(new Line.Give(0, Run.asks(DEED, new long[]{At.of(3, 3, 1)})));
+            over(g);
+            assertEquals(spares ? 0 : 21, took(g, 3));
+        }
+    }
+
+    /** With nothing under way the clock stands. Who digs then, in a house that was shaken an hour ago, is not asked for it, not now and not when something happens to it later. */
+    @Test
+    void whatIsDugAtRestIsAsFound() {
+        Scene s = table(BOARDS);
+        s.set(3, 4, 1, GLASS);
+        Game g = game(s);
+        ticks(g, 3);
+        sets(g, At.of(3, 4, 1), 0);
+        g.journal.hear(new Line.Give(0, Run.took(DEED, new long[]{At.of(3, 4, 1)}, false)));
+        ticks(g, 5);
+        assertTrue(g.engine.still());
+        g.journal.hear(new Line.Sleeps());
+        for (long a : new long[]{At.of(0, 1, 0), At.of(0, 1, 2), At.of(6, 1, 0), At.of(6, 1, 2)}) sets(g, a, 0);
+        g.journal.hear(new Line.Rests());
+        ticks(g, 5);
+        assertTrue(g.engine.still(), "something waits for the next event");
+        g.journal.hear(new Line.Give(0, Run.asks(DEED, new long[]{At.of(3, 3, 1)})));
+        over(g);
+        assertEquals(0, took(g, 3));
+    }
+
     /** What fire has left of the posts: most of it bears, a trace does not; the same number said of another block means nothing; and it is known after a stop. */
     @Test
     void whatHasBurntThinBearsLess() {

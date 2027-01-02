@@ -212,14 +212,17 @@ public final class Run implements Laws {
 
     private void absent(Step s, Touched t, Hits hits) {
         s.own(toSet(t.chunks()));
+        boolean falls = s.falls(t.deed());
+        List<Long> mine = new ArrayList<>();
         for (int y = Math.max(bottom, At.y(t.from())); y <= Math.min(top - 1, At.y(t.to())); y++) for (int x = At.x(t.from()); x <= At.x(t.to()); x++) for (int z = At.z(t.from()); z <= At.z(t.to()); z++) {
             long at = At.of(x, y, z);
             int was = s.was(at);
+            if (!falls) { if (was != 0 && !built(s.at(at))) spares(s, at); continue; }
             if (was != 0 && was != s.at(at) && !built(s.at(at))) { hits.absent.merge(at, t.deed(), Math::min); }
             // what he has put on top of something weighs on it, and is none of it yet; what has anything over it may be a hold he gave it
-            else if (!stuff(was).solid() && built(s.at(at)) && tops(s, at, t)) s.apart(at);
+            else if (!stuff(was).solid() && built(s.at(at)) && tops(s, at, t)) { s.apart(at); mine.add(at); }
         }
-        for (long at : s.apart()) { hits.fresh.add(at); long b = Loads.bears(s, this, at); if (At.y(b) >= bottom && built(s.at(b))) hits.ruled.merge(b, t.deed(), Math::min); }
+        for (long at : mine) { hits.fresh.add(at); long b = Loads.bears(s, this, at); if (At.y(b) >= bottom && built(s.at(b))) hits.ruled.merge(b, t.deed(), Math::min); }
     }
     /** It stands on something built, and nothing stands on it but what came with it. */
     private boolean tops(Step s, long at, Touched t) {
@@ -233,10 +236,12 @@ public final class Run implements Laws {
         s.own(toSet(t.chunks()));
         // blocks beside those of a building that will remember them
         Set<Long> later = new TreeSet<>(Hangs.ORDER);
+        if (t.deed() != 0 && !s.falls(t.deed())) { for (long at : t.at()) spares(s, at); return; }
         for (long at : t.at()) {
             long d = t.deed();
             Awake up = t.slow() ? of(s, at) : null;
-            if (up != null && up.until() > s.tick + EVERY) {
+            if (up != null && up.shaken() && up.until() > s.tick + EVERY) {
+                Buildings.over(s, d, at);
                 for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) { long b = At.of(At.x(at) + dx, At.y(at) + dy, At.z(at) + dz); if (dx * dx + dy * dy + dz * dz <= 2 && At.y(b) >= bottom && At.y(b) < top && built(s.at(b)) && !s.loose(b)) later.add(b); }
                 continue;
             }
@@ -247,6 +252,13 @@ public final class Run implements Laws {
             hits.lost.add(at);
         }
         if (!later.isEmpty()) s.send(next(s.tick), new Asks(t.deed(), later.stream().mapToLong(a -> a).toArray(), new long[0]));
+    }
+    /** Who wants nothing to come down has taken that block: what is left hangs, as found from now on. What is to go by an earlier answer still goes. */
+    private static void spares(Step s, long at) {
+        Awake a = of(s, at);
+        if (a == null || s.was(at) == s.at(at) || a.next(s.tick - 1) != 0) return;
+        s.own(toSet(a.chunks()));
+        s.drop(a);
     }
     /** The building that is awake and had that block till now. */
     static Awake of(Step s, long at) {
@@ -313,6 +325,15 @@ public final class Run implements Laws {
 
     @Override public boolean parts(int was, int now) { return built(was) && !built(now); }
     @Override public Mail gone(long[] at) { return new Took(0, at, false); }
+
+    @Override public boolean names(Mail m, long at) {
+        return switch (m) {
+            case Took t -> { for (long a : t.at()) if (a == at) yield true; yield false; }
+            case Touched t -> At.x(at) >= At.x(t.from()) && At.x(at) <= At.x(t.to()) && At.y(at) >= At.y(t.from()) && At.y(at) <= At.y(t.to()) && At.z(at) >= At.z(t.from()) && At.z(at) <= At.z(t.to());
+            default -> false;
+        };
+    }
+    @Override public boolean sleeps(Kept k) { return k instanceof Awake; }
 
     @Override public long mg(int c) { return c == 0 ? 0 : Math.round(stuff(c).mass() * 1e6); }
     /** Land carries nothing from one end to the other: only what is built does. */

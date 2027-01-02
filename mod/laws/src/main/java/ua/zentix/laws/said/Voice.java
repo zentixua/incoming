@@ -301,10 +301,10 @@ public final class Voice implements Laws {
         known(by);
         if (from.frame() != null || to.frame() != null) throw not("changes blocks of what moves");
         // he takes away what was there, and wants nothing to come of it
-        if (!by.may("falls") || !by.may("blocks")) return;
+        if (!by.may("blocks")) return;
         long a = At.of(floor(Math.min(from.x(), to.x())), floor(Math.min(from.y(), to.y())), floor(Math.min(from.z(), to.z()))), b = At.of(floor(Math.max(from.x(), to.x())), floor(Math.max(from.y(), to.y())), floor(Math.max(from.z(), to.z())));
         long n = named(Gift.at(from, 0, by), 0).number;
-        out.soon(() -> out.hear(new Line.Give(0, Run.touched(n, a, b))));
+        out.soon(() -> { if (!by.may("falls")) out.hear(new Line.Holds(n)); out.hear(new Line.Give(0, Run.touched(n, a, b))); });
     }
     private static int floor(double v) { return (int) Math.floor(v); }
     /** A name for what somebody does there that no word of the language says: blocks another law takes, and the like. */

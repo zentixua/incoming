@@ -29,6 +29,10 @@ public interface Laws {
     default boolean parts(int was, int now) { return false; }
     /** What is said of such blocks the game took out of one chunk in a tick without a word, where a building may be awake; null: nothing. It has to mean nothing where none is. */
     default Mail gone(long[] at) { return null; }
+    /** Whether that mail says already who took that block. */
+    default boolean names(Mail m, long at) { return false; }
+    /** It is over once nothing has been under way for a while ({@link Line.Sleeps}). */
+    default boolean sleeps(Kept k) { return false; }
 
     /** What of the pieces' amounts is in this mail, and how many milligrams of a block that stands are not there any more: what the books are held against. */
     long has(Mail m, int kind);

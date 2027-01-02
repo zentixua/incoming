@@ -31,7 +31,12 @@ public final class Engine implements Land {
     private volatile boolean ruled;
     @Override public List<Mail> rules(long tick) {
         if (!ruled) return List.of();
-        synchronized (this) { return said.computeIfAbsent(tick, t0 -> rules.values().stream().map(t -> t.floorEntry(tick)).filter(Objects::nonNull).flatMap(e -> e.getValue().stream()).toList()); }
+        synchronized (this) { return said.computeIfAbsent(tick, t0 -> same(rules.values().stream().map(t -> t.floorEntry(tick)).filter(Objects::nonNull).flatMap(e -> e.getValue().stream()).toList())); }
+    }
+    /** The one that holds the same as a tick before is the same object, for what the laws make of it is made once. */
+    private List<Mail> same(List<Mail> l) {
+        for (List<Mail> o : said.values()) { boolean is = o.size() == l.size(); for (int k = 0; is && k < l.size(); k++) is = o.get(k) == l.get(k); if (is) return o; }
+        return l;
     }
     /** By tick, the same object for all who ask of it, until a rule changes. */
     private final Map<Long, List<Mail>> said = new LinkedHashMap<>() { @Override protected boolean removeEldestEntry(Map.Entry<Long, List<Mail>> e) { return size() > 16; } };
@@ -105,7 +110,9 @@ public final class Engine implements Land {
             case Line.Tick t -> { parted(now); changed(now); world = now; tidy(); }
             case Line.LetGo g -> letGo();
             case Line.Found(long c, long saved, long opened) -> found(c, now, opened);
-            case Line.Rests r -> {}
+            // what was taken at rest was taken from something that stood still
+            case Line.Rests r -> parted.clear();
+            case Line.Sleeps r -> sleeps();
             case Line.Holds(long d) -> holding.add(d);
             case Line.Rule(long d, Mail m) -> { TreeMap<Long, Optional<Mail>> t = rules.computeIfAbsent(d, k -> new TreeMap<>()); t.put(now, Optional.ofNullable(m)); ruled = true; said.clear(); }
             // the tick that is not over yet counts among what has not come: no step has gone by it
@@ -125,10 +132,19 @@ public final class Engine implements Land {
         for (var e : parted.entrySet()) {
             long c = e.getKey();
             if (wait.settled(c, tick) && kept.getOrDefault(c, List.of()).stream().noneMatch(k -> k.until() >= tick)) continue;
-            Mail m = laws.gone(e.getValue().stream().mapToLong(a -> a).toArray());
+            List<Mail> said = mail.getOrDefault(tick, Map.of()).getOrDefault(c, List.of());
+            long[] at = e.getValue().stream().filter(a -> said.stream().noneMatch(m -> laws.names(m, a))).mapToLong(a -> a).toArray();
+            Mail m = at.length == 0 ? null : laws.gone(at);
             if (m != null) { post(tick, m); wait.told(tick); }
         }
         parted.clear();
+    }
+
+    private void sleeps() {
+        // only when the log is played again is there anything left to do here
+        while (!still()) if (!work()) throw new IllegalStateException("the log does not come to where it once was");
+        kept.replaceAll((c, l) -> l.stream().filter(k -> !laws.sleeps(k)).toList());
+        kept.values().removeIf(List::isEmpty);
     }
 
     private void post(long tick, Mail m) { for (long c : m.chunks()) { List<Mail> l = mail.computeIfAbsent(tick, t -> new HashMap<>()).computeIfAbsent(c, k -> new ArrayList<>()); l.add(m); } }
@@ -653,6 +669,7 @@ public final class Engine implements Land {
         rules.forEach((d2, t) -> law.put(d2, new TreeMap<>(t)));
         long[] holds = holding.stream().mapToLong(v -> v).toArray();
         Bytes.Writes d = due.write(), b = books.write();
+        long[] took = parted.values().stream().flatMap(Set::stream).mapToLong(v -> v).toArray();
         return o -> {
             o.writeLong(w);
             o.writeLong(before);
@@ -681,6 +698,7 @@ public final class Engine implements Land {
             Bytes.longs(o, holds);
             o.writeInt(law.size());
             for (var e : law.entrySet()) { o.writeLong(e.getKey()); o.writeInt(e.getValue().size()); for (var q : e.getValue().entrySet()) { o.writeLong(q.getKey()); o.writeBoolean(q.getValue().isPresent()); if (q.getValue().isPresent()) q.getValue().get().write(o); } }
+            Bytes.longs(o, took);
             d.to(o);
             b.to(o);
         };
@@ -703,6 +721,7 @@ public final class Engine implements Land {
         for (int n = i.readInt(); n > 0; n--) landed.add(Write.Piece.read(i));
         for (long v : Bytes.longs(i)) holding.add(v);
         for (int n = i.readInt(); n > 0; n--) { TreeMap<Long, Optional<Mail>> t = new TreeMap<>(); rules.put(i.readLong(), t); for (int k = i.readInt(); k > 0; k--) t.put(i.readLong(), i.readBoolean() ? Optional.of(laws.mail(i)) : Optional.empty()); ruled = true; }
+        for (long v : Bytes.longs(i)) parted.computeIfAbsent(At.chunk(v), c -> new TreeSet<>()).add(v);
         due.read(i);
         books.read(i);
     }

@@ -153,6 +153,10 @@ final class Pieces {
         if (by.outside) s.let(new Loose(r.deed(), p, c, mg, 0, 0, 0)); else again(r.deed(), p, c, mg, at);
     }
 
+    /** Whether it is still all that hangs together there: somebody may have built on to it since. */
+    private boolean whole(Awake a, long at) { return whole.computeIfAbsent(a, k -> Run.toSet(a.at()).containsAll(by.together(s, List.of(at)))); }
+    private final Map<Awake, Boolean> whole = new IdentityHashMap<>();
+
     /** What has come to lie weighs on what bears it; what came in half a second is one question ({@link Run#EVERY}). */
     private void bears(Rest r, int c, Set<Long> gone) {
         if (c == 0 || !r.fresh() || !s.falls(r.deed()) || gone.contains(r.at()) || !s.loose(r.at())) return;
@@ -161,7 +165,7 @@ final class Pieces {
         Asks a = new Asks(r.deed(), new long[]{b}, new long[]{r.at()});
         // a building with a plan is not asked about the rest of the land
         Awake of = Run.of(s, b);
-        if (by.outside && of != null) s.foot(a, Run.toSet(of.chunks()));
+        if (by.outside && of != null && whole(of, b)) s.foot(a, Run.toSet(of.chunks()));
         s.send(Run.next(s.tick), a);
     }
 
