@@ -1103,13 +1103,15 @@ public final class MatterEngine {
     }
 
     /**
-     * The same by the fastest air of all, in great bursts aside ({@link #shared}): such air needs short steps for as long as it blows, whatever its age and whoever drives it. In a part longer than the air takes through an opening the pressure
-     * drives the same air through it twice: a steady blow of 100 m/s ran at 350 to 460; so did the air some five seconds after a great charge under a roof, when its steps became twice as long.
+     * Whether air under a roof would need more parts of a step of {@code dt} than it may have, as it went last: such air needs short steps for as long as it blows, whatever its age and whoever drives it. In a part longer than the air takes through an
+     * opening the pressure drives the same air through it twice: a steady blow of 100 m/s ran at 350 to 460; so did the air some five seconds after a great charge under a roof, when its steps became twice as long.
      */
-    boolean rushes(double dt) { return !shared && parts * dt > most(); }
+    boolean rushes(double dt) { return !shared && blows * dt / CROSSES > most(); }
+    /** {@link #crossed} by the bricks with air under a roof alone ({@link Brick#under}). */
+    private double blows;
 
     /** Whether a step of {@code dt} would need more parts than it may have, as the last one went: a jet still blows, and in a long step its air would cross cells unseen. */
-    boolean violent(double dt) { return rushes(dt) || shared && shared(crossing, crossers, dt) > most(); }
+    boolean violent(double dt) { return parts * dt > most() || shared && shared(crossing, crossers, dt) > most(); }
 
     /**
      * Parts of a step of {@code dt} in a great burst's air. Its wind crosses the few smallest cells round an eye or in a room several times faster than any others, and cut for them the step cost all the rest of the bricks as much again. So it is cut into no more
@@ -1786,7 +1788,7 @@ public final class MatterEngine {
 
     /** Neighbours where matter comes near a side, fewer where a brick has nothing to show. */
     private void act(IntBuffer d, Brick[] of, boolean looks) {
-        java.util.Arrays.fill(totals, 0); worstDivergence = 0; topSpeed = 0; crossed = 0; java.util.Arrays.fill(crossing, 0); java.util.Arrays.fill(crossers, 0); swiftest = leakiest = unnumbered = null; race = 0; free = 0; broken = 0; boolean held = false; height = 0; top = -1e9f;
+        java.util.Arrays.fill(totals, 0); worstDivergence = 0; topSpeed = 0; crossed = blows = 0; java.util.Arrays.fill(crossing, 0); java.util.Arrays.fill(crossers, 0); swiftest = leakiest = unnumbered = null; race = 0; free = 0; broken = 0; boolean held = false; height = 0; top = -1e9f;
         List<Brick> now = new ArrayList<>();
         // the sums are of all the bricks there were when it was asked: some have given their slot to others since, and what they held went on into their parents
         for (Brick b : of) if (b != null) {
@@ -1805,7 +1807,7 @@ public final class MatterEngine {
                 double leak = (d.get(i + 4) & 0xffffffffL) / 1e4, speed = (d.get(i + 5) & 0x7fffffff) / 100.;
                 if (leak > worstDivergence) { worstDivergence = leak; leakiest = b; }
                 if (speed > topSpeed) { topSpeed = speed; swiftest = b; }
-                double fast = (d.get(i + 18) & 0xffffffffL) / 100. / Math.max(Math.min(MatterGrid.ACROSS[b.level], MatterGrid.UP[b.level]), FINEST); crossed = Math.max(crossed, fast); crossing[b.level] = Math.max(crossing[b.level], fast); crossers[b.level]++;
+                double fast = (d.get(i + 18) & 0xffffffffL) / 100. / Math.max(Math.min(MatterGrid.ACROSS[b.level], MatterGrid.UP[b.level]), FINEST); crossed = Math.max(crossed, fast); if (b.under) blows = Math.max(blows, fast); crossing[b.level] = Math.max(crossing[b.level], fast); crossers[b.level]++;
                 race = Math.max(race, (d.get(i + 17) & 0xffffffffL) / 100.);
                 if (!b.body) free = Math.max(free, speed); held |= d.get(i + 5) < 0;
                 if (tau > .02) top = Math.max(top, (b.y + 1) * MatterGrid.UP[b.level] * 16);
