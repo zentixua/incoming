@@ -11,16 +11,19 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -28,6 +31,7 @@ import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import ua.zentix.base.Base;
 import ua.zentix.base.inside.EventsCheck;
 import ua.zentix.blast.run.Shown;
+import ua.zentix.fire.Fires;
 
 /** Who is told of ordinary explosions, and in how many packets: near, far off, and who comes while the smoke stands. */
 @GameTestHolder(Base.ID)
@@ -40,6 +44,8 @@ public final class FarBlastGameTests {
     private static final class Ear {
         final ServerPlayer player;
         final List<EventsCheck.Told> told = new ArrayList<>();
+        /** Told of fires whose blocks he does not see. */
+        boolean fires;
 
         Ear(GameTestHelper t, String name, Vec3 of, Vec3 at) {
             ServerLevel level = t.getLevel();
@@ -52,6 +58,7 @@ public final class FarBlastGameTests {
                     var news = EventsCheck.told(level, packet, Shown.TYPE);
                     // another test's smoke still stands within everyone's hearing
                     if (news != null && news.at().distanceTo(of) < 390) told.add(news);
+                    fires |= packet instanceof ClientboundCustomPayloadPacket p && p.payload().type().id().equals(Base.id("far_fires"));
                     ReferenceCountUtil.release(packet);
                     done.setSuccess();
                 }
@@ -137,6 +144,20 @@ public final class FarBlastGameTests {
         t.runAfterDelay(135, () -> {
             t.assertTrue(back[0].told.size() == edge.told.size(), "who was there and comes back: " + back[0]);
             t.succeed();
+        });
+    }
+
+    /** What a depot leaves burning is told of as far as its smoke is seen, and not where haze has closed. */
+    @GameTest(template = "pad", batch = "far_fire", timeoutTicks = 400)
+    public static void aFireIsToldAsFarAsItsSmokeIsSeen(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        Vec3 o = place(t, 4);
+        Ear far = new Ear(t, "far", o, o.add(5000, 0, 0)), away = new Ear(t, "away", o, o.add(0, 0, 25_000));
+        BlockPos.betweenClosedStream(BlockPos.containing(o), BlockPos.containing(o).offset(2, 2, 2)).map(BlockPos::immutable).toList().forEach(p -> level.setBlock(p, Blocks.OAK_PLANKS.defaultBlockState(), 2));
+        Fires.light(level, BlockPos.containing(o), FireGameTests.cause(true));
+        t.succeedWhen(() -> {
+            t.assertTrue(far.fires, "at 5000 m nobody knows of it");
+            t.assertTrue(!away.fires, "told through the haze");
         });
     }
 

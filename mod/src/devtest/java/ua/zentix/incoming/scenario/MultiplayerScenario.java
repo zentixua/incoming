@@ -123,6 +123,8 @@ final class MultiplayerScenario {
     }
 
     private void depotStep(Minecraft mc, int t) {
+        // sound goes by the client's ticks, and one without a card loses many
+        ua.zentix.base.api.Trace.write("mp.tick", null, t, 0, "");
         boolean both = mc.getConnection().getPlayerInfo(attacker ? "Bravo" : "Alpha") != null;
         if (!attacker) {
             if (both) alphaSeen = t;

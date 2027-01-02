@@ -13,9 +13,9 @@ def told(path):
     out = []
     for e in json.load(open(path))["recording"]["events"]:
         v = e["values"]
-        if v["what"] in ("blast.shown", "blast.wave"):
+        if v["what"] in ("blast.shown", "blast.wave", "mp.tick"):
             at = datetime.fromisoformat(re.sub(r"(\.\d{6})\d*", r"\1", v["startTime"]))
-            out.append((at.timestamp(), v["what"][6:], v["a"], v["b"], v["text"]))
+            out.append((at.timestamp(), v["what"].split(".")[1], v["a"], v["b"], v["text"]))
     return sorted(out)
 
 
@@ -41,7 +41,8 @@ def main(near, far):
     for off, n, f in zip(OFF, near[1:], far[1:]):
         seen, heard = [e for e in f if e[1] == "shown"], [e for e in f if e[1] == "wave"]
         played = [e for e in heard if "too faint" not in e[4]]
-        late = heard[0][0] - seen[0][0] if heard else float("nan")
+        # by the client's ticks, as the sound goes: one without a card loses many, and its seconds say nothing
+        late = sum(seen[0][0] < e[0] <= heard[0][0] for e in f if e[1] == "tick") / 20 if heard else float("nan")
         by = [e for e in n if e[1] == "shown"]
         print(f"{off} m: told {len(seen)} times of {sum(e[2] for e in seen):.0f} kg (beside it {len(by)} times of {sum(e[2] for e in by):.0f} kg); "
               f"heard {len(played)} of {len(heard)} beats, the first after {late:.1f} s, loudest at {max((e[3] for e in heard), default=0):.3f}")
@@ -50,8 +51,7 @@ def main(near, far):
             bad.append(f"{off} m: told {len(seen)} times")
         if abs(sum(e[2] for e in seen) - sum(e[2] for e in by)) > 1:
             bad.append(f"{off} m: not the same kilograms")
-        # never early; a client on a processor loses ticks, by which the sound comes, and is late by them
-        if not played or not off / SOUND - .5 < late < 1.3 * off / SOUND + 3:
+        if not played or abs(late - off / SOUND) > .5:
             bad.append(f"{off} m: the sound after {late:.1f} s")
     sys.exit("\n".join(bad))
 

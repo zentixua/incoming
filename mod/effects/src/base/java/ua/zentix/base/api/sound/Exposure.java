@@ -108,11 +108,15 @@ public final class Exposure {
      * @param kg of TNT in free air, more over ground ({@link Shock#GROUND}): what of the charge works in the open
      */
     public static double reach(double kg) {
-        return Math.min(FURTHEST, audible(kg));
+        // almost every charge is heard there: where its range ends need not be looked for
+        return kg > 0 && ofCharge(kg, FURTHEST) > NIGHT ? FURTHEST : Math.min(FURTHEST, audible(kg));
     }
 
+    /** As much as a quiet night gives the ear in the time it sums over, dB·s. */
+    private static final double NIGHT = QUIET_NIGHT_A + 10 * Math.log10(INTEGRATION_S);
+
     private static double solve(double kg) {
-        double threshold = QUIET_NIGHT_A + 10 * Math.log10(INTEGRATION_S), lo = 1, hi = 1e7;
+        double threshold = NIGHT, lo = 1, hi = 1e7;
         if (ofCharge(kg, hi) >= threshold) return hi;
         for (int i = 0; i < 60; i++) {
             double mid = Math.sqrt(lo * hi);

@@ -101,10 +101,17 @@ public final class BlastClient {
     /** Clouds given in this world, by the tick of the blast: who walks off and comes back is told again. */
     private static final Int2LongOpenHashMap GIVEN = new Int2LongOpenHashMap();
 
+    private static long swept;
+
     private boolean again(Running.Shown<Shown.Seen> e) {
         ClientLevel level = Minecraft.getInstance().level;
         of(level);
-        GIVEN.values().removeIf(born -> born < level.getGameTime() - Shown.LASTS);
+        long now = level.getGameTime();
+        // not at each of a raid's hundreds
+        if (Math.abs(now - swept) >= 20) {
+            swept = now;
+            GIVEN.values().removeIf(born -> born < now - Shown.LASTS);
+        }
         boolean again = GIVEN.containsKey(e.id()) && GIVEN.get(e.id()) == e.born();
         GIVEN.put(e.id(), e.born());
         return again;

@@ -2,6 +2,7 @@ package ua.zentix.blast.run;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -115,7 +116,7 @@ public final class Shown {
 
     private record News(Cause cause, Vec3 at, Seen seen, boolean under) {}
     /** Told of now: the blasts of a place in one. {@code near}: who was told of each instead, and is still in this world. */
-    private record Cloud(Running.Event<Seen> event, Set<UUID> near, long until) {}
+    private record Cloud(Running.Event<Seen> event, Set<UUID> near, long born, long until) {}
 
     /** What goes off at a place a moment after another was told of there. */
     private static final class Gathered {
@@ -250,12 +251,14 @@ public final class Shown {
 
     private void cloud(ServerLevel level, News n, Set<UUID> near, long now) {
         Running.Hearers within = Running.Hearers.within(n.at, n.seen.reach());
-        clouds.add(new Cloud(Running.start(level, TYPE, n.cause, n.at, (p, told) -> !near.contains(p.getUUID()) && within.tells(p, told), n.seen), near, now + n.seen.lasts()));
+        clouds.add(new Cloud(Running.start(level, TYPE, n.cause, n.at, (p, told) -> !near.contains(p.getUUID()) && within.tells(p, told), n.seen), near, now, now + n.seen.lasts()));
         if (clouds.size() <= KEPT) return;
-        // a place that never rests gives up its own, not the smoke of others
-        Cloud old = clouds.stream().filter(c -> c != clouds.peekLast() && c.event.at().distanceTo(n.at) < Fireball.cloud(n.seen.kg)).findFirst().orElse(clouds.peek());
-        clouds.remove(old);
-        old.event.end();
+        // a place that never rests gives up its own, not the smoke of others; what thins first goes first, but nothing nobody has been told of yet
+        clouds.stream().filter(c -> c.born < now)
+                .min(Comparator.comparing((Cloud c) -> c.event.at().distanceTo(n.at) >= Fireball.cloud(n.seen.kg)).thenComparingLong(Cloud::until)).ifPresent(old -> {
+                    clouds.remove(old);
+                    old.event.end();
+                });
     }
 
     private static void write(RegistryFriendlyByteBuf to, Seen s) {
