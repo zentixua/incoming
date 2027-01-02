@@ -68,8 +68,8 @@ public final class BlockWriter {
     private static final List<Log> LOGS = new CopyOnWriteArrayList<>();
 
     /**
-     * For a mod that keeps a block log: is told each block of the world that {@link #set} and {@link #logged} change, for no event of the game tells of these. What goes the
-     * game's own way ({@link #exploded}, {@link #wake}) it hears from the game. In the tick, block by block: only take it down. At setup; the server's thread.
+     * For a mod that keeps a block log: is told each block of the world that {@link #set} and {@link #logged} change, and each that goes along with one: the rest
+     * of a machine, a ladder whose wall is gone ({@link #wake}). No event of the game tells of these. What {@link #exploded} takes it hears from the game. In the tick, block by block: only take it down. At setup; the server's thread.
      */
     public static void log(Log log) {
         LOGS.add(log);
@@ -109,6 +109,34 @@ public final class BlockWriter {
             // another mod's block that cannot save itself: the game leaves it out of the chunk too, and a log must not stop a fall
             return null;
         }
+    }
+
+    /** What goes along with a block that is lifted or taken, or loses its hold, by the game's rule or its mod's: no log hears of it from the game. Set for the length of one call. */
+    private static @Nullable Map<BlockPos, BlockState> along;
+
+    /** Once, at setup: {@link Became} tells of every block that changes. */
+    public static void register() {
+        Became.listen((level, at, was, is) -> {
+            if (along != null) along.putIfAbsent(at.immutable(), was);
+        });
+    }
+
+    /** Does the work, and tells the logs of each block that changed by it. What it kept is not known any more: it has fallen out. */
+    private void along(Runnable work) {
+        if (LOGS.isEmpty() || along != null) {
+            work.run();
+            return;
+        }
+        Map<BlockPos, BlockState> changed = along = new LinkedHashMap<>();
+        try {
+            work.run();
+        } finally {
+            along = null;
+        }
+        changed.forEach((p, was) -> {
+            BlockState now = level.getBlockState(p);
+            if (now != was) for (Log l : LOGS) l.changed(level, p, was, now, null, cause);
+        });
     }
 
     private static List<BlockPos> tell(ServerLevel level, List<BlockPos> changed) {
@@ -286,10 +314,10 @@ public final class BlockWriter {
         boolean parts = was.hasBlockEntity() && beside(at, was);
         CompoundTag kept = parts ? whole(level, at) : null;
         if (!put(at, Blocks.AIR.defaultBlockState(), null)) return false;
-        Grains.during(level, () -> {
+        along(() -> Grains.during(level, () -> {
             if (parts) gone(at, was, kept);
             rest(at, was);
-        });
+        }));
         return true;
     }
 
@@ -301,7 +329,7 @@ public final class BlockWriter {
      */
     public List<BlockPos> leaves(BlockPos at, BlockState was, BlockState to, @Nullable CompoundTag held) {
         List<BlockPos> done = set(new Portion().add(at, was, to, held));
-        if (!done.isEmpty()) Grains.during(level, () -> rest(at, was));
+        if (!done.isEmpty()) along(() -> Grains.during(level, () -> rest(at, was)));
         return done;
     }
 
@@ -516,7 +544,7 @@ public final class BlockWriter {
     /** Lets the neighbours of changed places react as the game does: sand over them falls, water flows, a torch drops, wire goes dark. Sand that hung in the air before hangs on. What drops is put together as of an explosion. */
     public void wake(List<BlockPos> changed) {
         List<BlockPos> touched = new ArrayList<>();
-        Spills.together(level, () -> Grains.during(level, () -> react(changed, touched)));
+        along(() -> Spills.together(level, () -> Grains.during(level, () -> react(changed, touched))));
         tell(level, touched);
     }
 

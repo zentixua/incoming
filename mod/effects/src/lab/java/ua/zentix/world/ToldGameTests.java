@@ -87,8 +87,7 @@ public final class ToldGameTests {
             Base.LOG.info("TOLD {} places changed, {} not told {}, {} not seen to, {} gaps, the chest {}", changed, untold, bad.subList(0, Math.min(5, bad.size())), unseen, broken, chest);
             t.assertTrue(changed > 20, "nothing broke");
             t.assertTrue(unseen == 0 && broken == 0, unseen + " places nobody was told to look at, " + broken + " gaps");
-            // a door's other half goes the game's own way, which a log hears from the game
-            t.assertTrue(bad.stream().allMatch(b -> b.contains("door")), "not told: " + bad);
+            t.assertTrue(bad.isEmpty(), "not told: " + bad);
             t.assertTrue(chest, "the chest went without what was in it");
             log = null;
             seen = null;

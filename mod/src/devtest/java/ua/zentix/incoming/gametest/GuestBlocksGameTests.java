@@ -65,6 +65,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.UUID;
 
 /**
  * The blocks of well-known mods before our laws and under the engine's hand ({@link BlockWriter#put}, {@link BlockWriter#breaks}): what each is made of, that what it holds is there once and only once, and that one of
@@ -563,7 +564,12 @@ public final class GuestBlocksGameTests {
         private static int coming;
 
         void off(ServerLevel level, BlockPos at, double kg) {
-            var cause = StrikeWiring.cause(StrikeRules.ALL, null, ModEntities.CRUISE_MISSILE.get());
+            off(level, at, kg, null);
+        }
+
+        /** @param whose the player who answers for it; null: nobody */
+        void off(ServerLevel level, BlockPos at, double kg, @Nullable UUID whose) {
+            var cause = StrikeWiring.cause(StrikeRules.ALL, whose, ModEntities.CRUISE_MISSILE.get());
             if (this == CORE) WorldLaws.burst(level, at, "tnt", kg, cause, 1);
             else {
                 coming++;
