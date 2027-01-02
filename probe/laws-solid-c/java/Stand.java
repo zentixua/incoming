@@ -268,6 +268,12 @@ final class Stand {
     /** This block and the one on it are one piece of a wall, and not a wall on its ground. */
     private boolean grown(int c) { return c >= 0 && plate(grid[c]) && plate(grid[c + dy]) && !rests[grid[c + dy]]; }
 
+    /**
+     * What stands on land is held by it with what a footing weighs, or what its own joint bears if that is less: 6 kN a metre, a strip of concrete 0.4 by 0.6 m under each wall (est.; anything from 4 to 9 gives the same ruins of a cottage). In cm of stuff times kPa.
+     * For a house of boards it is as much as its weight, for one of stone nothing beside it. The same whether the land was listed or not.
+     */
+    private static final long FOOTING = 600;
+
     /** What stands at a place of the grid and was not listed. */
     boolean outside(int c, int gx, int gy, int gz) { return cells.at(gx + x0, gy + y0, gz + z0).solid(); }
 
@@ -877,8 +883,8 @@ final class Stand {
                 azz[r] += t * pz * pz;
                 axz[r] += t * px * pz;
                 own[r] += t * t * t;
-                // what only stands on the ground is not pulled back by it
-                if (!rests[i]) af[r] += t * pull[i];
+                // the ground pulls back as much as it bears pulled itself, which is little
+                if (!rests[i]) af[r] += t * pull[i]; else af[r] += Math.min(t * pull[i], FOOTING);
                 ac[r] += t * crush[i];
                 lx[r] = Math.min(lx[r], (int) px); hx[r] = Math.max(hx[r], (int) px);
                 lz[r] = Math.min(lz[r], (int) pz); hz[r] = Math.max(hz[r], (int) pz);
@@ -1366,6 +1372,8 @@ final class Stand {
         }
     }
 
+    private long sill(int i) { return Math.min(Math.min(50L * cm[i] * crush[i], 1000L * cm[i] * pull[i]), 1000 * FOOTING); }
+
     /**
      * {@link #stuck} the other way up: what lifts a block more than it weighs finds its way to weight, pressing on what lies on it, pulling at what it stands on, shearing its sides; a tie bears a twentieth of what its stuff bears pressed and no
      * more than that bears pulled: 4 kN a metre for boards, a roof held better than by two toe nails a rafter (1.52 kN each, tests on old houses, ASCE 41016(314)132) and worse than by straps (est.). Where there is not enough there is one smallest part that is held least against its lift, and that part flies.
@@ -1381,13 +1389,13 @@ final class Stand {
         }
         if (!any) return null;
         for (int i = 0; i < n; i++) if (here[i]) {
-            if (ground[i] || held[i] || floating != null && floating[i] || based[i] && !rests[i]) out[i] = Long.MAX_VALUE / 4;
+            if (ground[i] || held[i] || floating != null && floating[i] || based[i] && !rests[i]) out[i] = Long.MAX_VALUE / 4; else if (based[i]) out[i] += sill(i);
             for (int o = 0; o < 18; o++) {
                 int j = there(cell[i] + over(o));
                 if (j < 0 || o > 5 && (edges[i] >> o - 6 & 1) == 0 && (edges[j] >> BACK[o] - 6 & 1) == 0) continue;
                 to[18 * i + o] = j;
                 long face = Math.min((long) cm[i] * crush[i], (long) cm[j] * crush[j]), tie = Math.min(50 * face, 1000 * Math.min((long) cm[i] * pull[i], (long) cm[j] * pull[j]));
-                cap[18 * i + o] = o == 4 ? 1000 * face : o == 5 ? rests[i] ? 0 : tie : 100 * face;
+                cap[18 * i + o] = o == 4 ? 1000 * face : o == 5 ? rests[i] ? sill(i) : tie : 100 * face;
             }
         }
         long[] ties = cap.clone();
