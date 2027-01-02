@@ -3,6 +3,13 @@ street of 6 houses, [132, 540, 295, 132, 540, 160] blocks, 8.0 kg among them; al
   said  0 s ahead: the same end in 8 of 8; left to do at the burst 4.6 s in the middle, 4.6 at most, of 4.5; 0.0 houses worked ahead a run, 0.0 for nothing; CONTROL, no name asked: 8 of 8 the same
   said  1 s ahead: the same end in 8 of 8; left to do at the burst 4.3 s in the middle, 4.3 at most, of 4.5; 1.0 houses worked ahead a run, 0.0 for nothing; CONTROL, no name asked: 8 of 8 the same
   said  4 s ahead: the same end in 8 of 8; left to do at the burst 1.9 s in the middle, 2.9 at most, of 4.5; 4.0 houses worked ahead a run, 0.3 for nothing; CONTROL, no name asked: 8 of 8 the same
-  said 10 s ahead: the same end in 8 of 8; left to do at the burst 0.1 s in the middle, 2.9 at most, of 4.5; 6.5 houses worked ahead a run, 1.0 for nothing; CONTROL, no name asked: 7 of 8 the same
-  said 30 s ahead: the same end in 8 of 8; left to do at the burst 0.1 s in the middle, 2.9 at most, of 4.5; 7.8 houses worked ahead a run, 2.3 for nothing; CONTROL, no name asked: 7 of 8 the same
-  said 60 s ahead: the same end in 8 of 8; left to do at the burst 0.1 s in the middle, 2.9 at most, of 4.5; 8.3 houses worked ahead a run, 2.8 for nothing; CONTROL, no name asked: 7 of 8 the same
+  said 10 s ahead: the same end in 8 of 8; left to do at the burst 0.1 s in the middle, 2.9 at most, of 4.5; 7.3 houses worked ahead a run, 1.8 for nothing; CONTROL, no name asked: 8 of 8 the same
+  said 30 s ahead: the same end in 8 of 8; left to do at the burst 0.1 s in the middle, 2.9 at most, of 4.5; 9.3 houses worked ahead a run, 3.8 for nothing; CONTROL, no name asked: 8 of 8 the same
+  said 60 s ahead: the same end in 8 of 8; left to do at the burst 0.1 s in the middle, 2.9 at most, of 4.5; 10.5 houses worked ahead a run, 5.0 for nothing; CONTROL, no name asked: 8 of 8 the same
+12 blocks changed in the last minute, two of three of them in the houses, half of them in the last 11 s
+  said  0 s ahead: the same end in 8 of 8; left to do at the burst 4.6 s in the middle, 4.6 at most, of 4.5; 0.0 houses worked ahead a run, 0.0 for nothing; CONTROL, no name asked: 8 of 8 the same
+  said  1 s ahead: the same end in 8 of 8; left to do at the burst 4.3 s in the middle, 4.3 at most, of 4.5; 1.0 houses worked ahead a run, 0.0 for nothing; CONTROL, no name asked: 8 of 8 the same
+  said  4 s ahead: the same end in 8 of 8; left to do at the burst 2.9 s in the middle, 4.3 at most, of 4.5; 3.9 houses worked ahead a run, 1.4 for nothing; CONTROL, no name asked: 8 of 8 the same
+  said 10 s ahead: the same end in 8 of 8; left to do at the burst 1.9 s in the middle, 4.3 at most, of 4.5; 10.4 houses worked ahead a run, 6.6 for nothing; CONTROL, no name asked: 7 of 8 the same
+  said 30 s ahead: the same end in 8 of 8; left to do at the burst 1.9 s in the middle, 4.3 at most, of 4.5; 21.6 houses worked ahead a run, 17.9 for nothing; CONTROL, no name asked: 7 of 8 the same
+  said 60 s ahead: the same end in 8 of 8; left to do at the burst 1.9 s in the middle, 4.3 at most, of 4.5; 27.8 houses worked ahead a run, 24.0 for nothing; CONTROL, no name asked: 7 of 8 the same
