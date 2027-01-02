@@ -119,6 +119,11 @@ final class Mails {
         }
         public void write(DataOutput o) throws IOException { o.writeByte(12); o.writeLong(deed); o.writeLong(from); o.writeLong(to); }
     }
+    /** These blocks have bent so far already by what came earlier, and hold the less for it ({@link ua.zentix.destruction.law.Cells#strain}). Of one chunk. */
+    record Worn(long deed, long[] at, float[] share) implements Mail {
+        public long[] chunks() { return in(at[0]); }
+        public void write(DataOutput o) throws IOException { o.writeByte(16); o.writeLong(deed); Bytes.longs(o, at); for (float v : share) o.writeFloat(v); }
+    }
     /** What lies there since the tick before: does it still lie on something? */
     record Rest(long deed, long at) implements Mail {
         public long[] chunks() { return Mails.chunks(at, At.of(At.x(at), At.y(at) - 1, At.z(at))); }
@@ -143,6 +148,7 @@ final class Mails {
             case 13 -> Ruled.read(i);
             case 14 -> new Judge(i.readLong(), i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble());
             case 15 -> new Sweep(i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readUTF(), i.readLong());
+            case 16 -> { long d = i.readLong(); long[] at = Bytes.longs(i); yield new Worn(d, at, floats(i, at.length)); }
             case 12 -> new Touched(i.readLong(), i.readLong(), i.readLong());
             case 11 -> new Shove(i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble());
             case 10 -> new Bored(i.readLong(), Bytes.longs(i));
@@ -166,6 +172,7 @@ final class Mails {
      */
     record Awake(long deed, long[] at, int[] code, long[] goes, long[] by, float[] way, long until, long[] chunks) implements Kept {
         Awake(long deed, long[] at, int[] code, long[] goes, long[] by, float[] way, long until) { this(deed, at, code, goes, by, way, until, Mails.chunks(at)); }
+        @Override public void goes(Goes to) { for (int k = 0; k < at.length; k++) if (goes[k] != 0) to.goes(by[k], at[k], goes[k]); }
         boolean goes(long tick) { for (long g : goes) if (g == tick) return true; return false; }
         /** The next tick after that one in which something goes; 0: none. */
         long next(long tick) { long n = 0; for (long g : goes) if (g > tick && (n == 0 || g < n)) n = g; return n; }
@@ -178,8 +185,17 @@ final class Mails {
         public void write(DataOutput o) throws IOException { o.writeByte(1); o.writeLong(deed); o.writeLong(at); o.writeLong(since); o.writeInt(age); o.writeLong(burnt); o.writeLong(bell); }
     }
 
+    /** What is known of {@link Worn} blocks of a chunk, for as long as the blow they are told for may be on its way. */
+    record Weak(long deed, long[] at, float[] share, long until) implements Kept {
+        public long[] chunks() { return in(at[0]); }
+        public void write(DataOutput o) throws IOException { o.writeByte(2); o.writeLong(deed); Bytes.longs(o, at); for (float v : share) o.writeFloat(v); o.writeLong(until); }
+    }
+    private static float[] floats(DataInput i, int n) throws IOException { float[] v = new float[n]; for (int k = 0; k < n; k++) v[k] = i.readFloat(); return v; }
+
     static Kept kept(DataInput i) throws IOException {
-        if (i.readByte() == 1) return new Fire(i.readLong(), i.readLong(), i.readLong(), i.readInt(), i.readLong(), i.readLong());
+        int what = i.readByte();
+        if (what == 2) { long d = i.readLong(); long[] at = Bytes.longs(i); return new Weak(d, at, floats(i, at.length), i.readLong()); }
+        if (what == 1) return new Fire(i.readLong(), i.readLong(), i.readLong(), i.readInt(), i.readLong(), i.readLong());
         long d = i.readLong(), u = i.readLong();
         int n = i.readInt();
         long[] at = new long[n], g = new long[n], by = new long[n]; int[] c = new int[n]; float[] w = new float[3 * n];

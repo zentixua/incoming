@@ -184,6 +184,21 @@ public final class Voice implements Laws {
         });
     }
 
+    /** Not of the language: what blocks there have bent so far already, 0 to 1, by what came before; the next blow finds them the weaker. In the name of that deed. */
+    public void worn(Deed deed, Map<Long, Float> share) {
+        if (!(deed instanceof Doing d)) throw new IllegalArgumentException("a deed comes from give");
+        Map<Long, List<Long>> by = new TreeMap<>();
+        for (long a : new TreeSet<>(share.keySet())) by.computeIfAbsent(At.chunk(a), c -> new ArrayList<>()).add(a);
+        out.soon(() -> by.values().forEach(l -> {
+            float[] f = new float[l.size()];
+            for (int k = 0; k < f.length; k++) f[k] = share.get(l.get(k));
+            out.hear(new Line.Give(0, Run.worn(d.number, l.stream().mapToLong(a -> a).toArray(), f)));
+        }));
+    }
+
+    /** By which the engine knows it. */
+    public static long number(Deed deed) { return ((Doing) deed).number; }
+
     void end(Doing d) {
         out.soon(() -> {
             if (d.over) return;

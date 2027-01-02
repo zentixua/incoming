@@ -43,6 +43,22 @@ public final class Destruction {
         return Cracks.with(level, box, cells);
     }
 
+    /** What earlier events have cracked in the box, and how far it has bent, 0 to 1. Server thread. */
+    public static Map<BlockPos, Float> cracks(ServerLevel level, BoundingBox box) {
+        Map<BlockPos, Float> all = new HashMap<>();
+        Cracks.in(level, box).long2FloatEntrySet().forEach(e -> all.put(BlockPos.of(e.getLongKey()), e.getFloatValue()));
+        return all;
+    }
+
+    /**
+     * A block that somebody has taken out of the world himself has gone to bits there: it leaves what one of ours does.
+     *
+     * @param share of such blocks that leave an item, 0 to 1; below 0: as ever
+     */
+    public static void drop(ServerLevel level, Cause cause, BlockState is, BlockPos at, double share) {
+        DestructionMod.falls().drop(level, cause, is, Vec3.atCenterOf(at), share < 0 ? Wreck.DROPS : share);
+    }
+
     /** An open event. Until it is closed nothing loses its support; one left open is closed after a second. */
     public interface Event {
         /**

@@ -6,7 +6,7 @@ paths:
 
 # The engine in a world of the game (`mod/effects/src/world`)
 
-The one place that names both Minecraft and the engine (`laws.md`). Off without `-Dzentix.laws=true` (`WorldLaws.ON`): then nothing is registered. Design: `foundation.md`, sections 4.2, 5 and 9, on `claude/laws-lead`.
+The one place that names both Minecraft and the engine (`laws.md`). Off without `-Dzentix.law=new` (`WorldLaws.ON`; `-Dzentix.laws=true`: there, and nothing gives it anything but tests): then nothing is registered. Design: `foundation.md`, sections 4.2, 5 and 9, on `claude/laws-lead`.
 
 - `WorldLaws` is the events, the lane and `goes`; the way in is `LawsOf`; `LevelLaws` the runtime of one world; `Hand` the engine's writer over `BlockWriter`; `Away` and `Made` land read from its save; `Things` what lies about; `Names`, `Deeds` numbers that outlive a start.
 - A mod comes in by `LawsOf.level(level)` and the language alone; `LawsOf` holds what a version of the game adds (places, our causes both ways, `pierced`). What a burst does that the engine has no law for hangs on `WorldLaws.onBurst`, whoever gave it. `/why` is there when a mod asks for it (`WorldLaws.command`).
@@ -20,6 +20,7 @@ The one place that names both Minecraft and the engine (`laws.md`). Off without 
 - **What a save has to know stays until that save is sure, and no longer:** a chunk that left memory keeps its mark until the next saving (`LevelLaws.last`), one where nothing lies keeps it on, for the game does not read it again. What grows with every place ever seen is a leak: `LevelLaws.holds()` counts them.
 - A record of an older version goes aside (`record.of-<version>`) and the world begins anew; raise `Journal.VERSION` with the format.
 - With only debts left for land that is not in memory the engine rests (`LevelLaws.owed`) and pays when that land is there with all eight round it.
+- A charge in a block (TNT) is no `store` here: it lights by the game's own rule when a blast reaches it, so its burst comes with flash, sound and harm, given as any other.
 - Claims are asked about a tick's writes at once (`Hand.next`): each question wakes every claim mod.
 - `BlockWriter.put` lifts a block with all it keeps and says so to the loader (`restoringBlockSnapshots`), or a machine that has lost its hold drops itself as well. Create's vaults and tanks share out their store by themselves when a part goes.
 - **Things of several blocks** go out of the world by `BlockWriter.lift`: what is one with the block goes at once by the game's and its author's rule. Mods clear the rest of a machine in `onRemove`, by what the block's entity knows, so the block goes

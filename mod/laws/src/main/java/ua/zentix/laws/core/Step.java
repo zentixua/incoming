@@ -76,6 +76,26 @@ public final class Step implements Sees {
         };
     }
 
+    /** The land as it stood before the game's own changes of an earlier tick, or of this one: what a burst has dug since it went off is no part of what its front ran through. {@link Engine#BACK} ticks at most. */
+    public Sees then(long then) {
+        if (then > tick || then < tick - Engine.BACK) throw new IllegalArgumentException(then + " asked in " + tick);
+        return new Sees() {
+            private View near;
+            private int nearX, nearZ;
+            @Override public int at(int x, int y, int z) {
+                if (near == null || x >> 4 != nearX || z >> 4 != nearZ) { near = land(At.chunk(x >> 4, z >> 4), then); nearX = x >> 4; nearZ = z >> 4; }
+                return near.at(x, y, z);
+            }
+            @Override public boolean loose(long at) { int c = at(at); return c != 0 && of.loose(at, c, then); }
+            @Override public List<Mail> rules() { return Step.this.rules(); }
+        };
+    }
+    public View land(long chunk, long then) {
+        Page p = of.page(chunk, tick);
+        if (p == null) throw Missing.land(List.of(chunk));
+        return p.before(Page.game(then));
+    }
+
     record Sent(long tick, Mail mail) {}
     record Moved(long deed, Holder from, Holder to, int kind, long amount) {}
 
@@ -174,6 +194,8 @@ public final class Step implements Sees {
     public void bent(long deed, long at, long tick, double share) { bent.add(new Bent(deed, at, tick, share)); }
     public void put(Kept k) { put.add(k); }
     public void drop(Kept k) { dropped.add(k); }
+    /** The same once: false if this step has dropped it already. */
+    public boolean drops(Kept k) { for (Kept o : dropped) if (o == k) return false; dropped.add(k); return true; }
     public void move(long deed, Holder from, Holder to, int kind, long amount) { if (amount != 0) moved.add(new Moved(deed, from, to, kind, amount)); }
 
     /** A law that answers twice for one block fails here, before anything of it is in the account. */
