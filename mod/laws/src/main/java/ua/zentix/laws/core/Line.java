@@ -10,7 +10,10 @@ public sealed interface Line {
     /** The game or a player changed a block, in a chunk last saved at that time. */
     record Set(long at, int was, Held now, long saved) implements Line {}
     /** A chunk came into memory or left it. */
-    record Present(long chunk, boolean is) implements Line {}
+    /** @param saved the time of its save that is on the disk as it comes, so that a save made without us is known for one; 0: there is none, or nobody says */
+    record Present(long chunk, boolean is, long saved) implements Line {
+        public Present(long chunk, boolean is) { this(chunk, is, 0); }
+    }
     /**
      * A chunk as it stands at this moment; {@code blocks} null: the game never made it.
      *
@@ -26,6 +29,13 @@ public sealed interface Line {
     record Tick() implements Line {}
     /** Nothing was under way or unwritten, and the land was let go: it is the game's alone again, and comes anew when it is needed. */
     record LetGo() implements Line {}
+    /**
+     * The game has another state of that chunk than it ever had with us: it counts as it is found. What was taken out of it and is not laid down yet may stand there again, so it is nowhere else; what was still to be done to
+     * it is not done. What is another block there than we know is told beside this ({@link Set}).
+     *
+     * @param saved the time of the save it was found in
+     */
+    record Found(long chunk, long saved) implements Line {}
     /** A write of ours was done, or could not be. {@code value}: what was taken or laid, with its contents. */
     record Wrote(Write.Key key, Write.How how, Held value) implements Line {}
     /**
@@ -39,11 +49,12 @@ public sealed interface Line {
         switch (this) {
             case Give(long in, Laws.Mail m) -> { o.writeByte(0); o.writeLong(in); m.write(o); }
             case Set(long at, int was, Held now, long saved) -> { o.writeByte(1); o.writeLong(at); o.writeInt(was); now.write(o); o.writeLong(saved); }
-            case Present(long c, boolean is) -> { o.writeByte(2); o.writeLong(c); o.writeBoolean(is); }
+            case Present(long c, boolean is, long t) -> { o.writeByte(2); o.writeLong(c); o.writeBoolean(is); o.writeLong(t); }
             case Land(long c, long saved, Whole of, Ground b) -> { byte[] w = of == null ? null : of.bytes(); o.writeByte(3); o.writeLong(c); o.writeLong(saved); o.writeInt(w == null ? -1 : w.length); if (w != null) o.write(w); o.writeBoolean(b != null); if (b != null) Ground.write(o, b); }
             case Answer(long d, long at, boolean k) -> { o.writeByte(4); o.writeLong(d); o.writeLong(at); o.writeBoolean(k); }
             case Tick() -> o.writeByte(5);
             case LetGo() -> o.writeByte(8);
+            case Found(long c, long t) -> { o.writeByte(9); o.writeLong(c); o.writeLong(t); }
             case Wrote(Write.Key k, Write.How how, Held v) -> { o.writeByte(6); k.write(o); o.writeByte(how.ordinal()); v.write(o); }
             case Saving(long c, long t, boolean l) -> { o.writeByte(7); o.writeLong(c); o.writeLong(t); o.writeBoolean(l); }
         }
@@ -53,13 +64,14 @@ public sealed interface Line {
         return switch (i.readByte()) {
             case 0 -> new Give(i.readLong(), laws.mail(i));
             case 1 -> new Set(i.readLong(), i.readInt(), Held.read(i), i.readLong());
-            case 2 -> new Present(i.readLong(), i.readBoolean());
+            case 2 -> new Present(i.readLong(), i.readBoolean(), i.readLong());
             case 3 -> { long c = i.readLong(), t = i.readLong(); int n = i.readInt(); byte[] w = n < 0 ? null : new byte[n]; if (n > 0) i.readFully(w); yield new Land(c, t, w == null ? null : () -> w, i.readBoolean() ? Ground.read(i) : null); }
             case 4 -> new Answer(i.readLong(), i.readLong(), i.readBoolean());
             case 5 -> new Tick();
             case 6 -> new Wrote(Write.Key.read(i), Write.How.values()[i.readByte()], Held.read(i));
             case 7 -> new Saving(i.readLong(), i.readLong(), i.readBoolean());
             case 8 -> new LetGo();
+            case 9 -> new Found(i.readLong(), i.readLong());
             default -> throw new IOException("a line of a later version");
         };
     }

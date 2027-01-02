@@ -113,7 +113,7 @@ final class LevelLaws implements Keeper {
         hand = new Hand(level, names, deeds, things, n -> onDisk.getOrDefault(n, 0L));
         away = new Away(level, names, WORKERS, this::read);
         rests();
-        if (goes || !owed.isEmpty()) Base.LOG.info("The laws go on in {}: {} chunks were being worked on when the world closed", level.dimension().location(), journal.unsaved.chunks().size());
+        if (goes || !owed.isEmpty()) Base.LOG.info("The laws go on in {} at tick {}: {} chunks were being worked on when the world closed", level.dimension().location(), engine.world(), journal.unsaved.chunks().size());
     }
 
     /** Whether there is anything to do in this world as it is now. */
@@ -137,9 +137,16 @@ final class LevelLaws implements Keeper {
         Set<Long> now = new HashSet<>();
         for (long n : loaded) now.add(At.chunk(ChunkPos.getX(n), ChunkPos.getZ(n)));
         for (long n : present) if (!now.contains(n)) journal.hear(new Line.Present(n, false));
-        for (long n : now) if (!present.contains(n)) journal.hear(new Line.Present(n, true));
+        for (long n : now) present(n);
         present.clear();
         present.addAll(now);
+    }
+
+    /** It is there, and these saves of it are the game's with us: the one on the disk, and the one on its way there. */
+    private void present(long n) {
+        journal.hear(new Line.Present(n, true, onDisk.getOrDefault(n, 0L)));
+        Long next = onWay.get(n);
+        if (next != null) journal.hear(new Line.Present(n, true, next));
     }
 
     // ---- what the world tells ----
@@ -181,7 +188,7 @@ final class LevelLaws implements Keeper {
         if (journal.unsaved.concerns(n)) c.setUnsaved(true);
         loaded.add(c.getPos().toLong());
         if (!goes && pays(c.getPos())) begins();
-        if (goes && present.add(n)) journal.hear(new Line.Present(n, true));
+        if (goes && present.add(n)) present(n);
         if (strange.remove(n)) meets(c, n);
     }
 
@@ -204,10 +211,12 @@ final class LevelLaws implements Keeper {
 
     /**
      * The world was played without the engine, or a copy from elsewhere was put in the place of this land: it counts as it is found. Each block that is not what should stand there has been changed by the game, and what
-     * was still to be done to it is not done.
+     * was still to be done to it is not done. What had been taken out of it and is not laid down yet is given up: it may stand there again, or somebody has it.
      */
     private void meets(LevelChunk c, long n) {
         View should = engine.stands(n);
+        // as the land is now, in one moment with what is told of it
+        journal.hear(new Line.Found(n, onDisk.getOrDefault(n, 0L)));
         int others = 0;
         if (should != null) {
             Land is = Land.of(names, c);
@@ -223,7 +232,7 @@ final class LevelLaws implements Keeper {
                 }
             }
         }
-        Base.LOG.warn("Chunk {} {} was changed while the engine was away: it stays as it is, {} blocks are not what was left there", c.getPos().x, c.getPos().z, others);
+        if (others > 0) Base.LOG.warn("Chunk {} {} was changed while the engine was away: it stays as it is, {} blocks are not what was left there", c.getPos().x, c.getPos().z, others);
     }
 
     /** A chunk was read to come into memory. Any thread. */
@@ -264,12 +273,9 @@ final class LevelLaws implements Keeper {
     @Override
     public CompoundTag read(CompoundTag saved) {
         long n = At.chunk(saved.getInt("xPos"), saved.getInt("zPos"));
-        if (!journal.unsaved.concerns(n)) return saved;
+        if (journal.unsaved.strange(n, Stamp.of(saved))) strange.add(n);
         Unsaved.Forward f = journal.unsaved.forward(n, Stamp.of(saved));
-        if (f == null) {
-            strange.add(n);
-            return saved;
-        }
+        if (f == null) return saved;
         List<Put> puts = new ArrayList<>();
         for (Unsaved.Op o : f.ops()) puts.add(new Put(At.x(o.at()), At.y(o.at()), At.z(o.at()), o.value().code(), Hand.tag(o.value().holds())));
         return Forward.of(saved, names, f.whole() == null ? null : Whole.read(f.whole().bytes()), puts);
@@ -335,7 +341,9 @@ final class LevelLaws implements Keeper {
             long n = chunk(r.at());
             reading.remove(n);
             // it has come into memory meanwhile, and may have changed there
-            if (level.getChunkSource().getChunkNow(r.at().x, r.at().z) == null) journal.hear(new Line.Land(n, r.stamp(), null, r.land()));
+            if (level.getChunkSource().getChunkNow(r.at().x, r.at().z) != null) continue;
+            if (strange.remove(n)) journal.hear(new Line.Found(n, r.stamp()));
+            journal.hear(new Line.Land(n, r.stamp(), null, r.land()));
         }
         List<Long> wanted = engine.wanted();
         if (!wanted.isEmpty()) tell();

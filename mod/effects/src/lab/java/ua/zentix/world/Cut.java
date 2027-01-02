@@ -112,6 +112,11 @@ public final class Cut {
         if (life == 0) return;
         int ms = chance.nextInt(2600);
         Base.LOG.info("CUT life {} ends in {} ms", life, ms);
+        ends(ms);
+    }
+
+    /** The power goes in so many milliseconds. */
+    static void ends(int ms) {
         Thread t = new Thread(() -> {
             try {
                 Thread.sleep(ms);
@@ -126,14 +131,16 @@ public final class Cut {
 
     private void build(ServerLevel level) {
         level.getGameRules().getRule(GameRules.RULE_RANDOMTICKING).set(0, level.getServer());
-        for (int h = 0; h < HOUSES; h++) {
-            BlockPos o = corner(life, h);
-            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) level.setChunkForced((o.getX() >> 4) + x, (o.getZ() >> 4) + z, true);
-            for (int x = 0; x <= 6; x++) for (int z = 0; z <= 6; z++) for (int y = 0; y <= 3; y++)
-                if (x == 0 || x == 6 || z == 0 || z == 6 || y == 3) level.setBlockAndUpdate(o.offset(x, y, z), Blocks.OAK_PLANKS.defaultBlockState());
-            level.setBlockAndUpdate(o.offset(1, 0, 1), Blocks.CHEST.defaultBlockState());
-            ((Container) level.getBlockEntity(o.offset(1, 0, 1))).setItem(0, new ItemStack(Items.DIAMOND, 7));
-        }
+        for (int h = 0; h < HOUSES; h++) house(level, corner(life, h));
+    }
+
+    /** Boards all round and a chest with seven diamonds, on land that stays in memory. */
+    static void house(ServerLevel level, BlockPos o) {
+        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) level.setChunkForced((o.getX() >> 4) + x, (o.getZ() >> 4) + z, true);
+        for (int x = 0; x <= 6; x++) for (int z = 0; z <= 6; z++) for (int y = 0; y <= 3; y++)
+            if (x == 0 || x == 6 || z == 0 || z == 6 || y == 3) level.setBlockAndUpdate(o.offset(x, y, z), Blocks.OAK_PLANKS.defaultBlockState());
+        level.setBlockAndUpdate(o.offset(1, 0, 1), Blocks.CHEST.defaultBlockState());
+        ((Container) level.getBlockEntity(o.offset(1, 0, 1))).setItem(0, new ItemStack(Items.DIAMOND, 7));
     }
 
     /** All blocks round the house and all that lies there, by its corner. */

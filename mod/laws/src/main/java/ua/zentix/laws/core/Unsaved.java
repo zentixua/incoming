@@ -19,6 +19,8 @@ public final class Unsaved {
 
         /** What an older copy needs stays until a newer one is known to be on the disk: the game may still be writing it. */
         void land(long chunk, long saved, Line.Whole whole) { List<Span> l = of.computeIfAbsent(chunk, x -> new ArrayList<>()); if (whole != null || l.isEmpty() || l.getLast().time != saved) l.add(new Span(saved, whole, new ArrayList<>())); }
+        /** What we knew of it is of no use: it begins with that save. */
+        void found(long chunk, long saved) { of.put(chunk, new ArrayList<>(List.of(new Span(saved, null, new ArrayList<>())))); }
         void next(long chunk, long time) { List<Span> l = of.computeIfAbsent(chunk, x -> new ArrayList<>()); if (l.isEmpty() || l.getLast().time != time) l.add(new Span(time, null, new ArrayList<>())); }
         void op(long saved, Op o) { of.computeIfAbsent(At.chunk(o.at), c -> new ArrayList<>(List.of(new Span(saved, null, new ArrayList<>())))).getLast().ops.add(o); }
         void saved(long chunk, long time) { List<Span> l = of.get(chunk); if (l != null && l.stream().anyMatch(s -> s.time == time)) while (l.getFirst().time != time) l.removeFirst(); }
@@ -75,6 +77,8 @@ public final class Unsaved {
         }
     }
     private final Spans blocks = new Spans(), things = new Spans();
+    /** Of land that was there while something was under way, and that we may never have touched: which saves of it are the game's with us. */
+    private final Map<Long, Set<Long>> with = new HashMap<>();
 
     synchronized void hear(Line line) {
         switch (line) {
@@ -85,6 +89,8 @@ public final class Unsaved {
                 if (how == Write.How.DONE && k.what() != Write.What.DROP) blocks.op(0, new Op(k.at(), lays ? v : Held.NOTHING));
                 else if (how != Write.How.EMPTY && lays) things.op(0, new Op(k.at(), v));
             }
+            case Line.Found(long c, long saved) -> { blocks.found(c, saved); with.remove(c); }
+            case Line.Present(long c, boolean is, long saved) -> { if (is) with.computeIfAbsent(c, x -> new HashSet<>()).add(saved); }
             case Line.Saving(long c, long time, boolean t) -> (t ? things : blocks).next(c, time);
             default -> {}
         }
@@ -94,9 +100,15 @@ public final class Unsaved {
     public synchronized void saved(long chunk, long time, boolean things) { (things ? this.things : blocks).saved(chunk, time); }
 
     /** With nothing under way: lets go of what is saved and has not been touched since. */
-    synchronized void tidy() { blocks.tidy(); things.tidy(); }
+    synchronized void tidy() { blocks.tidy(); things.tidy(); with.clear(); }
 
     public synchronized boolean concerns(long chunk) { return blocks.of.containsKey(chunk); }
+    /** Whether that save was made without us: of land we have something to say about, or that was there when something began. */
+    public synchronized boolean strange(long chunk, long time) {
+        if (concerns(chunk)) return blocks.forward(chunk, time) == null;
+        Set<Long> s = with.get(chunk);
+        return s != null && !s.contains(time);
+    }
     /** Whether anything of ours may lie about there that the save does not know of. */
     public synchronized boolean lies(long chunk) { return things.of.containsKey(chunk); }
 
@@ -107,6 +119,20 @@ public final class Unsaved {
 
     public synchronized Set<Long> chunks() { Set<Long> s = new HashSet<>(blocks.of.keySet()); s.addAll(things.of.keySet()); return s; }
 
-    synchronized Bytes.Writes write() { Bytes.Writes b = blocks.write(), t = things.write(); return o -> { b.to(o); t.to(o); }; }
-    synchronized void read(DataInput i) throws IOException { blocks.read(i); things.read(i); }
+    synchronized Bytes.Writes write() { 
+        Bytes.Writes b = blocks.write(), t = things.write();
+        Map<Long, Set<Long>> w = new HashMap<>();
+        with.forEach((c, s) -> w.put(c, Set.copyOf(s)));
+        return o -> {
+            b.to(o);
+            t.to(o);
+            o.writeInt(w.size());
+            for (var e : w.entrySet()) { o.writeLong(e.getKey()); o.writeInt(e.getValue().size()); for (long s : e.getValue()) o.writeLong(s); }
+        };
+    }
+    synchronized void read(DataInput i) throws IOException {
+        blocks.read(i);
+        things.read(i);
+        for (int n = i.readInt(); n > 0; n--) { Set<Long> s = new HashSet<>(); with.put(i.readLong(), s); for (int k = i.readInt(); k > 0; k--) s.add(i.readLong()); }
+    }
 }

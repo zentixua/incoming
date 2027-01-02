@@ -61,12 +61,13 @@ public final class Engine {
         switch (line) {
             case Line.Give(long in, Mail m) -> { post(now + in, m); wait.told(now + in); }
             case Line.Set(long at, int was, Held to, long saved) -> { recent.add(new Change(now, at, was, to.code())); change(now, at, to.code()); wait.told(now); }
-            case Line.Present(long c, boolean is) -> { present.computeIfAbsent(c, k -> new TreeMap<>()).put(now, is); turned.add(c); }
+            case Line.Present(long c, boolean is, long t) -> { present.computeIfAbsent(c, k -> new TreeMap<>()).put(now, is); turned.add(c); }
             case Line.Land l -> land(l);
             // the first answer stands: a step may have gone by it
             case Line.Answer(long d, long at, boolean k) -> { answers.computeIfAbsent(d, x -> new HashMap<>()).putIfAbsent(at, k); asked.remove(new Ask(d, at)); }
             case Line.Tick t -> { changed(now); world = now; tidy(); }
             case Line.LetGo g -> letGo();
+            case Line.Found(long c, long saved) -> found(c, now);
             case Line.Wrote l -> { Write w = due.wrote(l, now); if (w != null) wrote(w, l.how(), now); }
             case Line.Saving s -> {}
         }
@@ -158,6 +159,21 @@ public final class Engine {
         }
     }
 
+    /** Land that was found changed: when, and whether it had never been handed over, so that no step can have asked for it. Until nothing older than that is left to do. */
+    private record Found(long tick, boolean strange) {}
+    private final Map<Long, Found> found = new HashMap<>();
+
+    private void found(long c, long now) {
+        found.put(c, new Found(now, !pages.containsKey(c) && !fresh.containsKey(c)));
+        due.lose(c, now);
+        for (Write w : due.spared(c, now)) spared(w, now);
+    }
+
+    /** It is not taken, whenever its step comes to say so: the same as if a guard had kept it at the moment the land was found. */
+    private void spared(Write w, long then) { wrote(w, gameChanged(w) ? Write.How.GONE : Write.How.KEPT, then); }
+    /** Whether the land has been found since that was to be done. */
+    synchronized boolean foundSince(Write w) { Found f = found.get(At.chunk(w.at())); return f != null && w.tick() <= f.tick; }
+
     // ---- what a step asks, by any thread ----
 
     /** Null: not handed over, or something may still come to it before that tick. */
@@ -200,7 +216,13 @@ public final class Engine {
         for (long c : j.own) in.addAll(mail(c, j.tick));
         List<Mail> l = new ArrayList<>(in);
         if (l.size() > 1) { Map<Mail, byte[]> says = new IdentityHashMap<>(); for (Mail m : l) says.put(m, Bytes.of(m::write)); l.sort((a, b) -> Arrays.compareUnsigned(says.get(a), says.get(b))); }
-        return new Step(this, j.tick, Set.copyOf(j.own), l);
+        // what was on its way to land nobody here ever saw as it was then is over
+        List<Mail> over = new ArrayList<>();
+        if (!found.isEmpty()) for (Mail m : l) for (long c : m.chunks()) { Found f = found.get(c); if (f != null && f.strange && j.tick <= f.tick) { over.add(m); break; } }
+        if (!over.isEmpty()) { Set<Mail> no = Collections.newSetFromMap(new IdentityHashMap<>()); no.addAll(over); l.removeIf(no::contains); }
+        Step s = new Step(this, j.tick, Set.copyOf(j.own), l);
+        s.over(over);
+        return s;
     }
 
     private synchronized void lacks(Step s, Missing m) {
@@ -225,7 +247,11 @@ public final class Engine {
         for (Kept k : s.put) for (long c : k.chunks()) kept.merge(c, List.of(k), (a, b) -> { List<Kept> n = new ArrayList<>(a); n.addAll(b); return n; });
         for (Step.Sent m : s.sent) post(m.tick(), m.mail());
         for (Step.Moved m : s.moved) books.move(m.deed(), m.from(), m.to(), m.kind(), m.amount());
-        for (Write w : s.writes) { Due.Early e = due.add(w); if (e != null) wrote(w, e.how(), e.tick()); }
+        for (Write w : s.writes) {
+            Due.Early e = due.add(w);
+            if (e != null) wrote(w, e.how(), e.tick());
+            else if (Due.spares(w, Long.MAX_VALUE) && foundSince(w)) { long then = found.get(At.chunk(w.at())).tick; due.spare(w, then); spared(w, then); }
+        }
         steps++;
         stale = true;
         notifyAll();
@@ -259,6 +285,7 @@ public final class Engine {
     private void tidy() {
         long f = floor();
         if (world % 20 == 0) forget(f);
+        found.values().removeIf(x -> x.tick < f);
         // what is not looked through yet still needs them
         while (fresh.isEmpty() && !recent.isEmpty() && recent.peek().tick < f) recent.poll();
         turned.removeIf(c -> {
@@ -310,7 +337,13 @@ public final class Engine {
      * What should stand in the game's chunk now, if nobody but us and who told us has touched it: what we know of it, without what is still to be written. Null: we know nothing of it. For a chunk that comes back from a save nobody
      * here knows: what is another block there is told as a change of the game's ({@link Line.Set}), and all the rest follows from that.
      */
-    public synchronized View stands(long chunk) {
+    public View stands(long chunk) {
+        // it may have come and not be looked through yet
+        while (folded(chunk)) if (!unfolds()) Thread.onSpinWait();
+        return known(chunk);
+    }
+    private synchronized boolean folded(long chunk) { return fresh.containsKey(chunk); }
+    private synchronized View known(long chunk) {
         Page p = pages.get(chunk);
         if (p == null) return null;
         // of several things due at one place the first says what stands there; what the game has done in this tick is later than all of them
@@ -364,6 +397,7 @@ public final class Engine {
         present.forEach((c, m) -> here.put(c, new TreeMap<>(m)));
         List<Change> r = new ArrayList<>(recent);
         Map<Long, Ground> f = new LinkedHashMap<>(fresh);
+        Map<Long, Found> changed = new HashMap<>(found);
         Bytes.Writes d = due.write(), b = books.write();
         return o -> {
             o.writeLong(w);
@@ -382,6 +416,8 @@ public final class Engine {
             for (Change c : r) { o.writeLong(c.tick); o.writeLong(c.at); o.writeInt(c.was); o.writeInt(c.now); }
             o.writeInt(f.size());
             for (var e : f.entrySet()) { o.writeLong(e.getKey()); Ground.write(o, e.getValue()); }
+            o.writeInt(changed.size());
+            for (var e : changed.entrySet()) { o.writeLong(e.getKey()); o.writeLong(e.getValue().tick); o.writeBoolean(e.getValue().strange); }
             d.to(o);
             b.to(o);
         };
@@ -397,6 +433,7 @@ public final class Engine {
         for (int n = i.readInt(); n > 0; n--) { TreeMap<Long, Boolean> m = new TreeMap<>(); long c = i.readLong(); present.put(c, m); turned.add(c); for (int k = i.readInt(); k > 0; k--) m.put(i.readLong(), i.readBoolean()); }
         for (int n = i.readInt(); n > 0; n--) recent.add(new Change(i.readLong(), i.readLong(), i.readInt(), i.readInt()));
         for (int n = i.readInt(); n > 0; n--) fresh.put(i.readLong(), Ground.read(i));
+        for (int n = i.readInt(); n > 0; n--) found.put(i.readLong(), new Found(i.readLong(), i.readBoolean()));
         due.read(i);
         books.read(i);
     }

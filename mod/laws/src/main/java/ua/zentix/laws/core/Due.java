@@ -43,6 +43,12 @@ final class Due {
     boolean lost(Write.Piece p, long tick) { return lost.getOrDefault(p, Long.MAX_VALUE) <= tick; }
     Set<Long> chunks() { return Set.copyOf(by.keySet()); }
     boolean isEmpty() { return keys.isEmpty(); }
+    /** What is in the hand out of that chunk is not to be had any more. */
+    void lose(long chunk, long now) { hand.keySet().removeIf(p -> { if (At.chunk(p.at()) != chunk) return false; lost.put(p, now); return true; }); }
+    /** What was to be taken out of that chunk up to that tick, and is no more. */
+    List<Write> spared(long chunk, long to) { List<Write> l = by.getOrDefault(chunk, new TreeSet<>()).stream().filter(w -> spares(w, to)).toList(); for (Write w : l) spare(w, to); return l; }
+    static boolean spares(Write w, long to) { return w.tick() <= to && (w.what() == Write.What.TAKE || w.what() == Write.What.CLEAR); }
+    void spare(Write w, long now) { keys.remove(w.key()); lost.put(w.piece(), now); by.computeIfPresent(At.chunk(w.at()), (c, t) -> { t.remove(w); return t.isEmpty() ? null : t; }); }
     /** What was never to be had and nobody waits for any more. */
     void forget() { Set<Write.Piece> of = new TreeSet<>(); for (Write w : keys.values()) of.add(w.piece()); lost.keySet().retainAll(of); }
     /** Whether something is to be written to each of them. */

@@ -29,9 +29,14 @@ public final class Step {
     /** The same step with nothing done, when its law has failed: what flew there is over. */
     Step ended() {
         Step s = new Step(of, tick, own, mail);
-        for (Mail m : mail) for (int k = 0; k < Holder.KINDS; k++) s.move(m.deed(), Holder.PIECES, Holder.GAME, k, of.laws.has(m, k));
+        s.over(over);
+        s.ends(mail);
         return s;
     }
+    /** Came too, and no law is asked about it: it is over. */
+    void over(List<Mail> mail) { over = mail; ends(mail); }
+    private List<Mail> over = List.of();
+    private void ends(List<Mail> mail) { for (Mail m : mail) for (int k = 0; k < Holder.KINDS; k++) move(m.deed(), Holder.PIECES, Holder.GAME, k, of.laws.has(m, k)); }
 
     public int at(int x, int y, int z) {
         // whoever asks goes from block to block, mostly within one chunk
