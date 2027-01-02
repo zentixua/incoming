@@ -40,11 +40,12 @@ final class Rooms {
     private final BitSet dirty = new BitSet();
     long steps;
 
-    Rooms(Air a, double[] middle, double before) {
+    /** {@code house}: its lowest and past its highest corner, in the numbers of the box; the large cells begin at its walls. */
+    Rooms(Air a, double[] middle, double before, int[] house) {
         air = a; by = new int[]{a.nz, a.n, 1}; size = new int[]{a.nx, a.ny, a.nz};
         this.middle = middle; this.before = before;
-        for (int k = 0; k < 3; k++) cuts(k, size[k] - 2);
-        of = new int[a.all]; root = new int[a.all]; area = new int[a.all]; at = new int[3][a.all]; answer = new float[3][a.all];
+        for (int k = 0; k < 3; k++) cuts(k, size[k] - 2, Math.clamp(house[k], 1, size[k] - 1), Math.clamp(house[k + 3], 1, size[k] - 1));
+        of = new int[a.all]; root = new int[a.all]; area = new int[a.all]; seen = new boolean[a.all]; hole = new byte[a.all]; at = new int[3][a.all]; answer = new float[3][a.all];
         for (int[] l : at) Arrays.fill(l, -1);
         air.answers(answer);
         room(256); link(1024);
@@ -67,15 +68,21 @@ final class Rooms {
         of1 = Arrays.copyOf(of1, m); of2 = Arrays.copyOf(of2, m); g1 = new double[m]; g2 = new double[m]; g3 = new double[m]; g4 = new double[m]; g5 = new double[m]; g6 = new double[m];
         for (int k = 0; k < 3; k++) where[k] = Arrays.copyOf(where[k], m);
     }
-    /** The same from both ends, for a house turned about. */
-    private void cuts(int k, int n) {
-        int m = Math.max(1, (int) Math.rint(n / (double) WIDE));
-        if (n % 2 == 1 && m % 2 == 0) m--;
-        int[] w = new int[m];
-        Arrays.fill(w, n / m);
-        int rest = n % m;
-        if (rest % 2 == 1) { w[m / 2]++; rest--; }
-        for (int i = 0; rest > 0; i++, rest -= 2) { w[i]++; w[m - 1 - i]++; }
+    /** The house, and what is before it and behind it, each by itself and each the same from both its ends, for a house turned about. */
+    private void cuts(int k, int n, int a, int b) {
+        int[] w = new int[n];
+        int m = 0;
+        for (int[] q : new int[][]{{1, a}, {a, b}, {b, n + 1}}) {
+            int long1 = q[1] - q[0];
+            if (long1 <= 0) continue;
+            int c = Math.max(1, (int) Math.rint(long1 / (double) WIDE));
+            if (long1 % 2 == 1 && c % 2 == 0) c--;
+            Arrays.fill(w, m, m + c, long1 / c);
+            int rest = long1 % c;
+            if (rest % 2 == 1) { w[m + c / 2]++; rest--; }
+            for (int i = 0; rest > 0; i++, rest -= 2) { w[m + i]++; w[m + c - 1 - i]++; }
+            m += c;
+        }
         many[k] = m; in[k] = new int[n + 2]; from[k] = new int[m + 1];
         for (int i = 0, c = 1; i < m; i++) { from[k][i] = c; for (int j = 0; j < w[i]; j++) in[k][c++] = i; from[k][i + 1] = c; }
     }
@@ -198,38 +205,49 @@ final class Rooms {
         e[a] -= of1[l] * m; e[b] -= of2[l] * m;
     }
 
-    /** What hangs together in one large cell. */
-    private final int[] stack = new int[512], patch = new int[512];
-    private boolean[] seen;
+    /**
+     * What hangs together in one large cell. Across each way the air of a layer has a width, the blocks that hang together in it; a passage to the next layer that is narrower than half of the wider of the two is an opening, all else one room. A block in
+     * a hole of a wall has little beside it and much before or behind it: through such a one no width is counted, or a window would make the room and the open one thing.
+     */
+    private int[] stack = new int[512], patch = new int[512];
+    private final boolean[] seen;
+    private final byte[] hole;
     private void parts(int x0, int y0, int z0, int x1, int y1, int z1, float[] is, float[][] open) {
         int[] lo = {x0, y0, z0}, hi = {x1, y1, z1}, c = new int[3];
-        if (seen == null) seen = new boolean[air.all];
+        int most = Math.max((x1 - x0) * (y1 - y0), Math.max((x1 - x0) * (z1 - z0), (y1 - y0) * (z1 - z0)));
+        if (most > stack.length) { stack = new int[most]; patch = new int[most]; }
+        for (c[0] = x0; c[0] < x1; c[0]++) for (c[1] = y0; c[1] < y1; c[1]++) for (c[2] = z0; c[2] < z1; c[2]++) hole[i(c[0], c[1], c[2])] = 0;
         for (int k = 0; k < 3; k++) {
-            int p = (k + 1) % 3, q = (k + 2) % 3;
-            for (int step = 0; step < 2; step++) {
-                // first how large the air across this way is at each block, then each passage from one layer to the next held against it
-                int end = hi[k] - step;
-                for (c[k] = lo[k]; c[k] < end; c[k]++) for (c[p] = lo[p]; c[p] < hi[p]; c[p]++) for (c[q] = lo[q]; c[q] < hi[q]; c[q]++) {
-                    int i = i(c[0], c[1], c[2]);
-                    if (seen[i] || !(step == 0 ? is[i] > 0 : open[k][i] > 0 && is[i] > 0 && is[i + by[k]] > 0)) continue;
-                    int n = 0, t = 0, wide = 0;
-                    stack[t] = (c[p] - lo[p]) << 8 | c[q] - lo[q]; patch[t++] = i; seen[i] = true;
-                    while (n < t) {
-                        int s = stack[n], a = s >> 8, b = s & 255, j = patch[n++];
-                        for (int o = 0; o < 4; o++) {
-                            int a1 = a + (o == 0 ? 1 : o == 1 ? -1 : 0), b1 = b + (o == 2 ? 1 : o == 3 ? -1 : 0);
-                            if (a1 < 0 || b1 < 0 || a1 >= hi[p] - lo[p] || b1 >= hi[q] - lo[q]) continue;
-                            int m = j + (a1 - a) * by[p] + (b1 - b) * by[q];
-                            if (seen[m] || !(step == 0 ? is[m] > 0 : open[k][m] > 0 && is[m] > 0 && is[m + by[k]] > 0)) continue;
-                            seen[m] = true; stack[t] = a1 << 8 | b1; patch[t++] = m;
-                        }
-                    }
-                    if (step == 0) for (int j = 0; j < t; j++) area[patch[j]] = t;
-                    else if (2 * t >= Math.max(area[i], area[i + by[k]])) for (int j = 0; j < t; j++) join(patch[j], patch[j] + by[k]);
-                }
-                for (c[k] = lo[k]; c[k] < hi[k]; c[k]++) for (c[p] = lo[p]; c[p] < hi[p]; c[p]++) for (c[q] = lo[q]; c[q] < hi[q]; c[q]++) seen[i(c[0], c[1], c[2])] = false;
+            widths(k, lo, hi, c, is, open, 0);
+            for (c[0] = x0; c[0] < x1; c[0]++) for (c[1] = y0; c[1] < y1; c[1]++) for (c[2] = z0; c[2] < z1; c[2]++) {
+                int i = i(c[0], c[1], c[2]);
+                if (is[i] > 0 && 2 * area[i] < Math.max(c[k] > lo[k] && is[i - by[k]] > 0 ? area[i - by[k]] : 0, c[k] < hi[k] - 1 && is[i + by[k]] > 0 ? area[i + by[k]] : 0)) hole[i] |= 1 << k;
             }
         }
+        for (int k = 0; k < 3; k++) { widths(k, lo, hi, c, is, open, 0); widths(k, lo, hi, c, is, open, 1); }
+    }
+    /** {@code step} 0: how wide the air across this way is at each block; 1: each passage from one layer to the next held against it. */
+    private void widths(int k, int[] lo, int[] hi, int[] c, float[] is, float[][] open, int step) {
+        int p = (k + 1) % 3, q = (k + 2) % 3, end = hi[k] - step, bk = by[k], bp = by[p], bq = by[q];
+        for (c[k] = lo[k]; c[k] < end; c[k]++) for (c[p] = lo[p]; c[p] < hi[p]; c[p]++) for (c[q] = lo[q]; c[q] < hi[q]; c[q]++) {
+            int i = i(c[0], c[1], c[2]);
+            if (seen[i] || !(step == 0 ? is[i] > 0 : open[k][i] > 0 && is[i] > 0 && is[i + bk] > 0)) continue;
+            int n = 0, t = 0;
+            stack[t] = (c[p] - lo[p]) << 8 | c[q] - lo[q]; patch[t++] = i; seen[i] = true;
+            while (n < t) {
+                int s = stack[n], a = s >> 8, b = s & 255, j = patch[n++];
+                for (int o = 0; o < 4; o++) {
+                    int a1 = a + (o == 0 ? 1 : o == 1 ? -1 : 0), b1 = b + (o == 2 ? 1 : o == 3 ? -1 : 0);
+                    if (a1 < 0 || b1 < 0 || a1 >= hi[p] - lo[p] || b1 >= hi[q] - lo[q]) continue;
+                    int m = j + (a1 - a) * bp + (b1 - b) * bq, wall = 1 << (o < 2 ? p : q);
+                    if (seen[m] || ((hole[m] ^ hole[j]) & wall) != 0 || !(step == 0 ? is[m] > 0 : open[k][m] > 0 && is[m] > 0 && is[m + bk] > 0)) continue;
+                    seen[m] = true; stack[t] = a1 << 8 | b1; patch[t++] = m;
+                }
+            }
+            if (step == 0) for (int j = 0; j < t; j++) area[patch[j]] = t;
+            else if (2 * t >= Math.max(area[i], area[i + bk])) for (int j = 0; j < t; j++) join(patch[j], patch[j] + bk);
+        }
+        for (c[k] = lo[k]; c[k] < hi[k]; c[k]++) for (c[p] = lo[p]; c[p] < hi[p]; c[p]++) for (c[q] = lo[q]; c[q] < hi[q]; c[q]++) seen[i(c[0], c[1], c[2])] = false;
     }
 
     // ---- a step

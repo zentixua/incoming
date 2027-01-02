@@ -75,7 +75,7 @@ public final class Air {
         for (float[] l1 : mass) Arrays.fill(l1, RHO0);
         for (float[] l1 : massn) Arrays.fill(l1, RHO0);
         first = last = 2;
-        for (int y = 0; y < ny + 2; y++) sound(0, n, e[y], mass[y], snd[y]);
+        for (int y = 0; y < ny + 2; y++) sound(0, flat, e[y], mass[y], snd[y]);
         lowY = lowX = lowZ = Integer.MAX_VALUE;
         for (int k = 0; k < 3; k++) { wide[k] = f(); open[k] = f(); part[k] = f(); opens[k] = layers(); wides[k] = layers(); shares[k] = layers(); u[k] = layers(); un[k] = layers(); }
         anew(l);
@@ -84,7 +84,7 @@ public final class Air {
         ra = new float[most]; rb = new float[most];
     }
     private float[] f() { return new float[all]; }
-    private float[][] layers() { return new float[ny + 2][n]; }
+    private float[][] layers() { return new float[ny + 2][flat + nz]; }
     private void wakes(int i) { int y = i >> bits, x = (i & n - 1) / nz, z = (i & n - 1) % nz; wakes(y - 1, y + 2, x - 1, x + 2, z - 1, z + 2); }
     private void wakes(int y0, int y1, int x0, int x1, int z0, int z1) {
         y0 = Math.max(Math.min(lowY, y0), 0); y1 = Math.min(Math.max(highY, y1), ny + 2); x0 = mirrored ? 0 : Math.max(Math.min(lowX, x0), 0); x1 = Math.min(Math.max(highX, x1), nx); z0 = Math.max(Math.min(lowZ, z0), 0); z1 = Math.min(Math.max(highZ, z1), nz);
@@ -209,7 +209,7 @@ public final class Air {
     // ---- once the waves have crossed
     private Rooms rooms;
     /** Goes on by large cells from here. */
-    void settles() { if (rooms == null && from != null) rooms = new Rooms(this, from, before); }
+    void settles(int[] lo, int[] hi) { if (rooms == null && from != null) rooms = new Rooms(this, from, before, new int[]{lo[0] - x0, lo[1] - y0, lo[2] - z0, hi[0] - x0, hi[1] - y0, hi[2] - z0}); }
     String rooms() { return rooms == null ? "none" : rooms.says(); }
     float[] air() { return air; }
     /** One array by number in place of the layers: what the large cells begin from. */
