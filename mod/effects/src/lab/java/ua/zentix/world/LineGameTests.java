@@ -148,7 +148,7 @@ public final class LineGameTests {
     @GameTest(template = "pad", batch = "line_loose", timeoutTicks = 1200)
     public static void sandWaterAndDynamite(GameTestHelper t) {
         // what an earlier one has left round it is not this one's
-        for (BlockPos p : BlockPos.betweenClosed(t.absolutePos(new BlockPos(-40, 1, -40)), t.absolutePos(new BlockPos(50, 14, 50))))
+        for (BlockPos p : BlockPos.betweenClosed(t.absolutePos(new BlockPos(-60, -4, -60)), t.absolutePos(new BlockPos(70, 14, 70))))
             if (t.getLevel().hasChunk(p.getX() >> 4, p.getZ() >> 4) && (t.getLevel().getBlockState(p).is(Blocks.SAND) || !t.getLevel().getFluidState(p).isEmpty())) t.getLevel().setBlockAndUpdate(p, Blocks.AIR.defaultBlockState());
         int stood = house(t), sand = 0;
         for (int x = 3; x <= 7; x++) for (int z = 3; z <= 7; z++, sand++) t.setBlock(new BlockPos(x, 6, z), Blocks.SAND);
@@ -165,17 +165,15 @@ public final class LineGameTests {
             t.assertTrue(t.getLevel().getEntitiesOfClass(FallingBlockEntity.class, near).isEmpty() && ++still[0] > 20, "sand is still falling");
             int lies = 0, springs = 0;
             for (ItemEntity e : t.getLevel().getEntitiesOfClass(ItemEntity.class, near)) if (e.getItem().is(Items.SAND)) lies += e.getItem().getCount();
-            for (BlockPos p : BlockPos.betweenClosed(new BlockPos(-60, 1, -60), new BlockPos(70, 14, 70))) {
+            // the burst leaves a hole in the floor, and some of it lies there
+            for (BlockPos p : BlockPos.betweenClosed(new BlockPos(-60, -4, -60), new BlockPos(70, 14, 70))) {
                 if (!t.getLevel().hasChunk(t.absolutePos(p).getX() >> 4, t.absolutePos(p).getZ() >> 4)) continue;
                 if (t.getBlockState(p).is(Blocks.SAND)) lies++;
                 if (t.getBlockState(p).getFluidState().isSource()) springs++;
             }
-            // what comes down on a stair or a slab lies there as a thing, by the game's own rule
-            int things = 0;
-            for (ItemEntity e : t.getLevel().getEntitiesOfClass(ItemEntity.class, near)) if (e.getItem().is(Items.SAND)) things += e.getItem().getCount();
-            Base.LOG.info("LINE sand {} and {} as things of {}, springs {}, {} of {} boards, tnt {}", lies, things, all, springs, boards(t), stood, t.getBlockState(tnt));
+            Base.LOG.info("LINE sand {} of {}, springs {}, {} of {} boards, tnt {}", lies, all, springs, boards(t), stood, t.getBlockState(tnt));
             t.assertFalse(t.getBlockState(wet).is(Blocks.OAK_STAIRS), "the stairs stand: nothing is tried here");
-            t.assertTrue(lies + things == all, "sand " + lies + " and " + things + " as things, of " + all);
+            t.assertTrue(lies == all, "sand " + lies + " of " + all);
             t.assertTrue(springs == 1 && t.getBlockState(wet).getFluidState().isSource(), springs + " springs");
             t.assertFalse(t.getBlockState(tnt).is(Blocks.TNT), "TNT stands");
             for (long off : laws.engine.audit()) t.assertTrue(off == 0, "the sum does not close");
