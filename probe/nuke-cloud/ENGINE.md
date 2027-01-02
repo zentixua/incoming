@@ -279,3 +279,71 @@ Minecraft itself, a moving camera, AMD, Intel, a weak card, shader packs, two cl
 4. Then into the mod, blocks read in the background first.
 
 Files: `engine/wt2` (trial copy; `LabOwnStep.java`, `own_need.csh`, `own_fill.csh`), `engine/light/wt2.patch`, `own2/tape.py`, `engine/film/` (scripts, `f6.mp4`, `mt4.mp4`, timers `m15.csv`, `m1000.csv`). Nothing committed. The cards are down; three were rented one after another, about .25 $ in all.
+
+## 12. The fire
+**Verdict: the first ten seconds now look like our own pictures.** In the engine the ball is clipped white with a halo on a dimmed day, goes to gold, to red in folds under lobes of soot, and the smoke stays dark to about 14 s. The air burst runs in the engine for the first time and holds as well. What is still behind: folds are softer than ours, the cap at 22 s is paler and flatter, its underside lacks our blue shade. At 15 kt on the ground the frame is dearer than in section 11, **7.2 ms on the mean against 4.7, worst 15.5 against 10.4**, on another box with the same kind of card. Lab only, still camera, nothing in Minecraft.
+
+Films, 1080p, 60 a second: `engine-own-fire.mp4` (15 kt ground, 6 km; 1 to 30 s real time, wider to 150 s six times faster), `engine-own-fire-air.mp4` (15 kt at 592 m, 1 to 60 s real time), `engine-own-fire-1mt.mp4` (1 Mt ground, 25 km; 5 to 45 s real time, then six times faster; only looked at by eye and for jumps, no sheet beside ours). Sheet `engine-own-fire.jpg`: ours over the engine's at 2, 4, 6, 8, 10, 14, 22, 60 s, ground above, air below. The film of section 11 is untouched.
+
+### What was brought in
+- **The step:** `own3`, the whole of `ways/form/fire-end/j.py` (last `best/` and `end_part.py`, not the darkening alone). GLSL beside Warp at the eight moments, both bursts: the glow field's sum within 1 %, largest difference in one cell .008 of 1.
+- **Light from within:** the glow field (one number for 4x4x4 cells) goes into the engine's light, so soot by the fire is lit red. The ball lights the ground dust and the smoke round it. Price .14 ms a solution.
+- **White ball:** the march lacked our white term; that was the dull orange. Another fault beside it: the engine took soot for the brown dust of the wave and tinted it.
+- **Folds:** the engine's light stands on points two cells apart. The march now asks one cell toward the sun and sky besides. That is one more read for each sample and part of the dearer march.
+- **Colour:** `grey` and `deeper` on; grey now comes with drying, so it does not undo the dark smoke. The brown below the crown at 14 s is gone.
+
+**The sun is moved** (`light=js` for `morning`): same colours, but where our own pictures have it. So the change against section 11's film is partly the sun.
+
+### Eye and halo
+In the lab the halo is laid on by the processor when the film is written, by our picture's law. **It is not in the timers.** The dimming is on the lab's daylight; its course comes from the tape. The mod has both already, for its own ball:
+- `client/nuclear/NukeLight.java`: the eye's dimming of the day and its return (`daylightGain`).
+- `client/nuclear/NukeExposure.java`: how the ball is exposed, when it blinds, the glow round it (`blinds`, `halo`).
+- `client/fx/layer/FxBloom.java`: bloom of the effects layer only. Nothing of the volumes' fire goes into it, so this cloud's fire would have none until it is given one.
+
+### Timers
+RTX 4060 Ti, 1080p, all passes of the cloud, a run of its own, the card waited for. Five frames of start left out.
+
+| | 15 kt ground: mean | worst | march, mean |
+|---|---|---|---|
+| 1-10 s | 3.7 | 11.1 | 1.1 |
+| 10-20 s | 6.5 | 10.1 | 3.7 |
+| 20-30 s | 9.1 | 14.1 | 5.8 |
+| 30-60 s | 5.1 | 10.5 | 3.3 |
+| 60-100 s | 7.1 | 15.3 | 5.6 |
+| 100-150 s | 8.8 | 15.5 | 7.2 |
+| **all** | **7.2** | **15.5** (99 of 100 under 14.2) | 5.3 |
+
+**15 kt air: mean 2.4, 99 of 100 under 5.1, worst 8.6 after 1.5 s.** Before 1.5 s nine frames take 10 to 32 ms: the processor had just held the lab 5 s for the first bricks.
+
+**1 Mt ground: mean 5.2, 99 of 100 under 13.6; after 45 s worst 11.1** (section 11: 17.7). Before 24 s 53 frames take 18 to 100 ms, next to moments when the processor held the lab for 1 to 3 s, as in section 11.
+
+One solution, ground, median / worst: step A 1.34 / 3.04, step B 1.36 / 3.04, filling 2.51 / 5.51, within .14 / .26, light 3.16 / 7.56, rim 1.24 / 2.62.
+
+How much of the dearer frame is the new reads and how much the box was not separated.
+
+### Why room for bricks costs the march: not the room
+Section 11 said empty room costs. It does not. Same 2165 bricks, 24 to 25.5 s:
+
+| | march, median ms | highest place in use |
+|---|---|---|
+| room 2300 | 4.9 | 2303 |
+| room 3000 | 8.2 | 2861 |
+| room 4000 | 11.5 | 3440 |
+| room 6000 | 11.7 | 3440 |
+| room 2300 and 5 GB of unused memory taken | 4.9 | 2303 |
+
+- The march does the same work: 6.81 million reads a frame at 2300 and at 4000, equal to .002 %. Each read is dearer.
+- 6000 costs what 4000 does, with the same places in use. So it is how far apart the used bricks lie, not how many places are empty. That the card's caches are what suffers is my reading, not measured.
+- Other proportions of the volumes (4x4, 16x16, 32x16 across) change it by under 15 %.
+- **Half a cure:** giving out the lowest free place first brings filling and light back to the small pool's price (3.1 to 2.5 ms, 5.0 to 3.9), the march only by 12 % (11.5 to 10.1). Trial switch `matter.low`, off in the films. Next: pack the bricks for real, or keep the room near what is used.
+
+### Faults found on the way
+- The day came back in stairs (five frames brighter, ten held): the tape read the eye at every third step. Every step now; smooth in the films.
+- Left in the air film: one lobe of the cap changes its shade at once at 25.05 s. In both films no beat at 12 a second; the other peaks of change fall on the video's key frames.
+
+### Not checked
+As in section 11: Minecraft, a moving camera, AMD, Intel, a weak card, shader packs, real terrain. Night.
+
+Files: `own3/`, `engine/wt2` (trial, nothing committed), `engine/light/wt2-film.patch` (as filmed), `engine/film/` (`last3.sh`, `t2.sh`, `t5.sh`, `final.py`, timers `Ts.csv`, `Ta.csv`).
+
+Nothing is committed. Both cards are down, about .22 $ for the two.

@@ -210,7 +210,7 @@ index 44c96bd5..34e9275e 100644
      /** Answers on their way together, at most. */
      private static final int ASKED = 5;
 diff --git a/mod/matter/src/main/java/ua/zentix/matter/MatterGl.java b/mod/matter/src/main/java/ua/zentix/matter/MatterGl.java
-index 6d2b5f8f..85267d33 100644
+index 6d2b5f8f..6a4b28e0 100644
 --- a/mod/matter/src/main/java/ua/zentix/matter/MatterGl.java
 +++ b/mod/matter/src/main/java/ua/zentix/matter/MatterGl.java
 @@ -194,7 +194,10 @@ final class MatterGl {
@@ -219,14 +219,14 @@ index 6d2b5f8f..85267d33 100644
      /** The program of a file, given to the driver once a session. It is waited for where it is used before the driver has done. */
 -    static Program program(String name, String... defines) {
 +    /** Trial: smoke of a step of its own, its heat in the cells (look.csh, march.csh); what it shines by (tone, power). */
-+    static final boolean OWN = Boolean.getBoolean("matter.own"); static final float[] OWNT = {.5f, .5f}, DEEPER = {1, 0};
++    static final boolean OWN = Boolean.getBoolean("matter.own"); static final float[] OWNT = {.5f, .5f, 0, 0}, DEEPER = {1, 0}, WITHIN = new float[16]; static int seeps, leans; static float relief = 1;
 +    static Program program(String name, String... given) {
 +        String[] defines = OWN ? java.util.stream.Stream.concat(java.util.Arrays.stream(given), java.util.stream.Stream.of("OWN")).toArray(String[]::new) : given;
          return KEPT.computeIfAbsent(key(name, defines), k -> new Program(name, defines));
      }
  
 diff --git a/mod/matter/src/main/java/ua/zentix/matter/MatterPicture.java b/mod/matter/src/main/java/ua/zentix/matter/MatterPicture.java
-index e497c473..73fc6219 100644
+index e497c473..b077d78e 100644
 --- a/mod/matter/src/main/java/ua/zentix/matter/MatterPicture.java
 +++ b/mod/matter/src/main/java/ua/zentix/matter/MatterPicture.java
 @@ -70,13 +70,13 @@ public final class MatterPicture {
@@ -340,7 +340,7 @@ index e497c473..73fc6219 100644
 +    private void prepareNodes() {
          e.air(light, 0); pages(light); GL20C.glUniform3fv(light.at("SUN"), sun);
 -        light.i("HIGH", late); light.i("DARK", e.great() ? 1 : 0); light.i("WAS", Double.isNaN(from) ? late : late ^ 1);
-+        if (MatterGl.OWN) light.f2("DEEPER", MatterGl.DEEPER[0], MatterGl.DEEPER[1]); light.i("HIGH", late); light.i("DARK", e.great() ? 1 : 0); light.i("WAS", Double.isNaN(from) && Double.isNaN(to) ? late : Double.isNaN(from) && !MatterGl.OWN ? late : early_);
++        if (MatterGl.OWN) { light.f2("DEEPER", MatterGl.DEEPER[0], MatterGl.DEEPER[1]); GL20C.glUniform4fv(light.at("WITHIN_"), MatterGl.WITHIN); if (MatterGl.seeps > 0) { MatterGl.read(12, MatterGl.seeps); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 8, MatterGl.leans); } } light.i("HIGH", late); light.i("DARK", e.great() ? 1 : 0); light.i("WAS", Double.isNaN(from) && Double.isNaN(to) ? late : Double.isNaN(from) && !MatterGl.OWN ? late : early_);
          MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(2, looks);
          MatterGl.write(0, lit, MatterGl.RGBA16F); MatterGl.write(1, glow, MatterGl.RGBA16F); MatterGl.write(2, flow, MatterGl.RGBA16F);
          MatterGl.read(8, lit); MatterGl.read(9, glow); MatterGl.read(10, flow); MatterGl.read(11, e.m); MatterGl.read(5, carried[2]); GL20C.glUniform4fv(light.at("DRAWN"), drawn); hot(light); e.lobes(light); grownCaps(light, skins[1]);
@@ -398,15 +398,17 @@ index e497c473..73fc6219 100644
          tiles.i("JOIN", 0); over(e.grid.slots); tiles.i("JOIN", 1); over((s.tiled[0] + 7) / 8); MatterGl.mark("tiles");
      }
  
-@@ -777,9 +811,9 @@ public final class MatterPicture {
+@@ -776,10 +810,10 @@ public final class MatterPicture {
+             if (v.before != null) GL20C.glUniformMatrix4fv(q.at("PREV"), false, v.before);
              q.f4("PIX", w, h, f ? v.pixel * 2 : pixel(v, s), v.frame); int n = v.frame / sparse % 16 + 1;
              boolean still = f || keep <= 1; q.f4("JIT", still ? 0 : halton(n, 2), still ? 0 : halton(n, 3), v.seconds, 0);
-             between(q, from, share); q.i("LIGHTS", this.lights[0] + this.lights[1]); q.f("FIRE", fire(fires, v.eyeX, v.eyeY, v.eyeZ)); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);
+-            between(q, from, share); q.i("LIGHTS", this.lights[0] + this.lights[1]); q.f("FIRE", fire(fires, v.eyeX, v.eyeY, v.eyeZ)); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);
 -            GL20C.glUniform4fv(q.at("AIR"), v.air); GL20C.glUniform4fv(q.at("NEARC"), near(v)); q.f3("NODES", 1.8f / (e.ax * MatterEngine.PAD), 1.8f / (e.ay * MatterEngine.PAD), .9f / (e.az * MatterEngine.PAD)); GL20C.glUniform3fv(q.at("AIRS"), round(v.round)); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], v.outside); q.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
++            between(q, from, share); q.i("LIGHTS", MatterGl.OWN ? 1 : this.lights[0] + this.lights[1]); q.f("FIRE", fire(fires, v.eyeX, v.eyeY, v.eyeZ)); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);
 +            GL20C.glUniform4fv(q.at("AIR"), v.air); GL20C.glUniform4fv(q.at("NEARC"), near(v)); q.f3("NODES", 1.8f / (e.ax * MatterEngine.PAD), 1.8f / (e.ay * MatterEngine.PAD), 1.8f / HALVES / (e.az * MatterEngine.PAD)); GL20C.glUniform3fv(q.at("AIRS"), round(v.round)); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], v.outside); q.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
              tex(0, distance); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(3, lit); MatterGl.read(5, spots[0]); MatterGl.read(6, spots[1]); MatterGl.read(7, noise); MatterGl.read(8, glow); MatterGl.read(9, flow); MatterGl.read(10, spots[2]);
 -            bodies(q, share, v); q.f("HARD", s.hard);
-+            bodies(q, share, v); if (MatterGl.OWN) q.f2("OWNT", MatterGl.OWNT[0], MatterGl.OWNT[1]); q.f("HARD", s.hard);
++            bodies(q, share, v); if (MatterGl.OWN) q.f("LOBES_", MatterGl.relief); if (MatterGl.OWN) q.f4("OWNT", MatterGl.OWNT[0], MatterGl.OWNT[1], MatterGl.OWNT[2], MatterGl.OWNT[3]); q.f("HARD", s.hard);
              grownCaps(q, at(skins[1], skins[0], 1 - share, MatterEngine.SKIN));
              q.f("SLOPE", KNOB * (night > 0 ? 1 : s.hard));
              if (!f) { float[] land = e.landAt(shown); q.f4("LANDS", land[0], land[1], land[2], land[3]); q.f("BARE", land[4]); float over = e.over(); s.veils = eased(s.veils, over, s.fresh || v.before == null, v.seconds); q.f("VEILS", s.veils); MatterGl.reads(14, e.landOf()); grains.tell(q); float tops = ROLLS ? e.tops(shown) : 0; float[] ceiling = tops <= 0 ? NO_CEILING : MatterEngine.ceiling(tops); q.f2("CEILING", ceiling[0], ceiling[1]); float[] sprays = roll == null ? NO_SPRAY : e.sprays(roll[2]); q.f("SPRAY", sprays[sprays.length - 1]); if (sprays[sprays.length - 1] > 0) GL20C.glUniform4fv(q.at("SPRAYS"), java.util.Arrays.copyOf(sprays, sprays.length - 1)); if (roll == null) q.f2("CREST", 0, 0); else { q.f4("ROLL", roll[0], roll[1], roll[2], roll[3]); q.f2("CREST", roll[4], roll[5]); q.f2("FIELD", roll[7], roll[8]); q.f("TROD", roll[6]); q.f("DRAWS", roll[9]); q.f("FARTHER", Waves.FARTHER * over); float[] c = Waves.scales(roll, v.eyeX, v.eyeZ); q.f2("SCALE", c[0], c[1]); q.f4("GREATER_", c[2], c[3], c[4], c[5]); q.f4("FROM_", c[6], c[7], c[8], c[9]); } }
@@ -556,22 +558,33 @@ index a4282169..eed611bf 100644
          imageStore(O, tex(bi, c) + ivec3(0, 0, k * int(SZ.z)), a);
          // a brick as high as its parent stands beside both the lower and the upper eighth of it
 diff --git a/mod/matter/src/main/resources/assets/matter/shaders/light.csh b/mod/matter/src/main/resources/assets/matter/shaders/light.csh
-index 7514b7ba..3abcb54d 100644
+index 7514b7ba..4082bd0e 100644
 --- a/mod/matter/src/main/resources/assets/matter/shaders/light.csh
 +++ b/mod/matter/src/main/resources/assets/matter/shaders/light.csh
-@@ -7,6 +7,11 @@
+@@ -7,6 +7,22 @@
  // one level's to the next's. FLOW: velocity,
  // and the densest matter around.
  #include rim
 +#ifdef OWN
-+const int OWN_ = 1; uniform vec2 DEEPER;     // trial: the sky's light in folds goes by this power of how open they are
++const int OWN_ = 1; uniform vec2 DEEPER; uniform vec4 WITHIN_[4];      // burst, m, and cell; m in a measure, cells across and up, age in turns; the ball's light on all round it, and how much of light the eye takes; middle, half height, half width, 1: on
++layout(binding = 12) uniform sampler3D SEEPS_; layout(std430, binding = 8) readonly buffer Lean { vec4 lean_[]; };
++// trial: light out of the cloud's own depth (j.py, glowfield: every fourth cell), and the ball's on the dust round it. open_: how much of the sky is seen from there
++const float PALE_ = 1.;      // how pale what glows deep in the smoke, j.py, PALE
++vec3 within(vec3 p, float open_) {
++    vec3 x = vec3(WITHIN_[0].x - p.x, p.z - WITHIN_[0].z, p.y - WITHIN_[0].y); float h = WITHIN_[0].w, zi = clamp(x.z / h - .5, 0., WITHIN_[1].z - 1.001); int z0 = int(zi); x.x -= mix(lean_[z0].x, lean_[z0 + 1].x, zi - float(z0)) * WITHIN_[1].x;
++    vec3 c = vec3(x.xy / h + (WITHIN_[1].y - 1.) * .5, max(x.z / h - .5, 0.)), n = vec3(textureSize(SEEPS_, 0)), u = ((c - 1.5) / 4. + .5) / n; float f = all(greaterThan(u, vec3(0))) && all(lessThan(u, vec3(1))) ? textureLod(SEEPS_, u, 0.).x : 0., q = WITHIN_[1].w;
++    float k = -log(clamp(open_, 1e-3, 1.)) / (.42 * DEEPER.x), off = length(vec3(x.xy / WITHIN_[3].z, (x.z - WITHIN_[3].x) / WITHIN_[3].y));
++    vec3 l = vec3(1., .10 + .42 * f, .02 + .14 * f * f) * (24. * f * f * smoothstep(0., .1, f) * mix(1., PALE_ * smoothstep(1., 6., k), smoothstep(1.7, 2.5, q)));
++    vec3 to_ = vec3(x.xy, x.z - WITHIN_[3].x); float a = WITHIN_[3].z; l += WITHIN_[2].rgb * (a * a / max(dot(to_, to_), a * a) * (.3 + .7 * min(1., open_)) * smoothstep(.95, 1.25, off));
++    return pow(max(l, 0.), vec3(1.76)) * 1.2 * WITHIN_[2].w;
++} //    // trial: the sky's light in folds goes by this power of how open they are
 +#else
 +const int OWN_ = 0;
 +#endif
  #include drawn
  layout(binding = 5) uniform sampler3D C2;                          // w: how broken the matter is (coords.csh)
  layout(rgba16f, binding = 0) uniform writeonly image3D LIGHT;
-@@ -173,12 +178,12 @@ void main() {
+@@ -173,12 +189,12 @@ void main() {
          l.z = texelFetch(LIT, to, 0).z; imageStore(LIGHT, to, l); imageStore(GLOW, to, g); return;
      }
      // the cells that touch the node and those a cell farther: a layer one cell thick is matter too
@@ -586,7 +599,7 @@ index 7514b7ba..3abcb54d 100644
      // share of soot and of drops: what is carried as no dust and gives back nearly all light, for thrown soil is told by its colour alone. None in an empty place
      float smoke = 0.; if (DARK == 1 && near_.w > 1e-6) { float rest = max(near_.w - carried_.x, 0.), drops = max(rest - carried_.y, 0.) * smoothstep(.6, .85, (near_.g - .16 * carried_.x) / max(rest, 1e-9)); smoke = min((carried_.x + drops) / near_.w, 1.); }
      // a node inside blocks answers for the air beside it
-@@ -205,6 +210,10 @@ void main() {
+@@ -205,6 +221,10 @@ void main() {
          for (int b = 0; b < 4 && HOT[b].w > 0.; b++) keep = keep && fract(inHot(afar(b, pos(bi, c)))) <= 0.;     // at the rim of a hot body w is part its heat already, and would be mixed again
          if (keep) { vec4 was = texelFetch(LIT, was_, 0); sky = was.y; low = was.w; } else {
          // by diffusion light fades with sqrt((1 - a)(1 - .6 a)), a the matter's albedo: .42 for a dust of .7. Spray and snow pass more on and are white in the shade too
@@ -597,7 +610,7 @@ index 7514b7ba..3abcb54d 100644
          vec3 al = min(look.rgb / max(look.w, 1e-9), vec3(1.)), fade = sqrt((1.001 - al) * (1. - .6 * al)); pale = (fade.r + fade.g + fade.b) / 1.26; if (DARK == 0 || pale < 1. || look.w <= 0.) pale = min(pale, 1.); else pale = mix(pale, 1., smoothstep(10., 30., size));      // (a node with no matter by it is not black)
          sky = exp(-.42 * depth(p, vec3(0, 1, 0), L + 1, 2, 4, 1e9)) * .28;
          const vec2 D[4] = vec2[4](vec2(.8, .1), vec2(-.8, -.1), vec2(-.1, .8), vec2(.1, -.8));
-@@ -218,6 +227,9 @@ void main() {
+@@ -218,6 +238,9 @@ void main() {
          }
          float under = depth(p - vec3(0, max(t - .1, 0.), 0), SUN, L + 1, 3, 3, 1e9);
          low = exp(-.42 * down) * exp(-.42 * under); pale = 1.;
@@ -607,7 +620,17 @@ index 7514b7ba..3abcb54d 100644
          }
          if (own_ > 0.) sun = min(sun, -log(max(own_ * ROUNDABOUT * max(SUN.y * SUN.y * SUN.y, 0.) * pow(sky / WALL, FOLDED) * max(1. + TILTED * normalize(thin).y, 0.), 1e-8)));
          vec3 beyond = vec3(0), heart = vec3(0); float shut_ = 0.;
-@@ -259,6 +271,9 @@ void main() {
+@@ -252,6 +275,9 @@ void main() {
+             for (int i = 0; i < 6; i++) { ivec3 o = ivec3(0); o[i >> 1] = 1 - 2 * (i & 1); if (texelFetch(LIT, was_ + o, 0).x < NONE) near += vec4(texelFetch(GLOWN, was_ + o, 0).rgb, 1.); } READ(12);
+             if (near.w > 0.) glow = mix(glow, near.rgb / near.w, share);
+         }
++#ifdef OWN
++        if (WITHIN_[3].w > 0.) glow += within(p, sky);
++#endif
+     }
+     float out_ = 1., of = 0., warm = 0.;
+     for (int b = 0; b < 4 && HOT[b].w > 0.; b++) {
+@@ -259,6 +285,9 @@ void main() {
          warm += in_ * (290. + (CORE[b].x - 290.) * pow(clamp(hot / max(look.w, 1e-9) / (CORE[b].y * (1. + look.w / LOADED)), 0., 1.), mix(YOUNG, 1., CORE[b].z))); of += in_; out_ *= 1. - in_;
      }
      if (of > 0.) low = mix(warm * fiery(pos(bi, c)) / of / HOTTEST, low, out_);
@@ -635,31 +658,68 @@ index 8f384665..927a4c51 100644
  // The skin of a grown cloud goes up in steps of a cell, 64 m at 15 kt, and by the light of its own lobes (light.csh, `eased`) the side of one stood as a panel laid on the cap, with straight upright edges (14 to 20 s). So SPREADS of what such
  // a cell shows is its parent's, evenly between those: by .35 the cap swelled and its edge was rags. Here and not in the march, which it took from 128 registers to 144; the matter itself is not touched.
 diff --git a/mod/matter/src/main/resources/assets/matter/shaders/march.csh b/mod/matter/src/main/resources/assets/matter/shaders/march.csh
-index f2bb1fd0..19ddbb9b 100644
+index f2bb1fd0..b701f0ea 100644
 --- a/mod/matter/src/main/resources/assets/matter/shaders/march.csh
 +++ b/mod/matter/src/main/resources/assets/matter/shaders/march.csh
-@@ -191,6 +191,10 @@ uniform vec2 FINER;                              // shares of the knobs and of t
+@@ -191,6 +191,15 @@ uniform vec2 FINER;                              // shares of the knobs and of t
  const float FILM = 1900., SOFT = .5, TORN = .18, BLINDS = 3., HOTTER = .8;
  // presentation: the hue of what is over white is the drawn ball's on film: in neutral white, the smoke that comes out of it early stood beside it as cotton
  const vec3 HOTTEST_HUE = vec3(1., .92, .55);
 +#ifdef OWN
-+uniform vec2 OWNT;      // the picture code's own tone: how much of a black body's light the eye takes, and by what power of it
++uniform float LOBES_; uniform vec4 OWNT;      // then how far what is brightest goes to white, and how far the ball blinds
++//     // the picture code's own tone: how much of a black body's light the eye takes, and by what power of it
 +vec3 shone(float k) { if (k < 650.) return vec3(0); vec3 g = 46000. * (exp(vec3(23587., 26160., 30942.) / 5800.) - 1.) / (exp(vec3(23587., 26160., 30942.) / k) - 1.); return OWNT.x * pow(max(g.r, 1e-5), OWNT.y - 1.) * g; }
++#endif
++#ifdef OWN
++// the picture code shows a light v as v^.8; the game's display (shown.glsl) squeezes all over .6 and sends a power: the light that it shows as that
++vec3 undone(vec3 v) { v = pow(v, vec3(.8)); float k = max(v.r, max(v.g, v.b)); if (k > .6) v *= (.6 - .4 * log(max(1. - (k - .6) / .4, .02))) / k; return pow(v, vec3(2.2)); }
 +#endif
  vec3 burns(float kelvin) { return vec3(1., .15, .02) * exp(vec3(23587., 26160., 30942.) * SOFT * (1. / FILM - 1. / clamp(kelvin, 300., 5000.))); }
  // EASE: of the youngest cloud and of the next, how far the fire of its cap is out, 0 to 1; the height at which the great lobes begin (RELIEF in detail.glsl), under the cap, for the stem keeps its knobs; one over the
  // height in which they do (MatterPicture.ease). They go in `great`, over 1, and the slope's strength SLOPE comes ready: a value more in the loop, or a product worked out here, took 96 registers to 112.
-@@ -640,6 +644,9 @@ void main() {
+@@ -448,6 +457,9 @@ void main() {
+             }
+ #endif
+             vec4 li = textureLod(LIGHT, lc, 0.); READ(1);
++#if defined(OWN) && defined(VAST) && !defined(FRONT)
++            if (!as_ && LOBES_ > 0.) { bool no_; vec3 to_ = normalize(SUN + vec3(0, .6, 0)); float over_ = cellAt(h, clamp(cellsOf(h, held - fl.xyz * age + to_ * 2.5 * cell), vec3(-.5), vec3(16.5)), high, no_).w; over_ = (over_ - a.w) * 2.5 * cell * LOBES_; li.x = over_ > 0. ? li.x + over_ : li.x * exp(over_ / (li.x + .7)); li.y = clamp(li.y * exp(-.4 * over_), 0., 1.); READ(1); }      // light stands on nodes two cells apart: what lies next to this place toward sun and sky, by the cells themselves
++#endif
+ #if !defined FRONT && !defined VAST
+             li.x += 1e-5 * size_;                               // nothing to the eye: used here, size_ lets the compiler do with 96 registers and not 112 (registers.py)
+ #endif
+@@ -640,6 +652,9 @@ void main() {
              }
  #endif
              vec3 al = a.rgb / a.w, fire = vec3(0);
 +#if defined(OWN) && defined(VAST) && !defined(FRONT)
-+            fire = shone(5000. * al.g) * vec3(1., pow(T, .4), pow(T, 1.2)); al.g = .5 * (al.r + al.b); e *= 1. + BLINDS * (1. - exp(-fire.r)) * 0.;
++            fire = shone(5000. * al.g) * vec3(1., pow(T, .4), pow(T, 1.2)); fire = mix(fire, fire.r * mix(vec3(1., .96, .85), vec3(1., .99, .96), OWNT.w), OWNT.z * smoothstep(.6, .97, 1. - exp(-fire.r))); al.g = .5 * (al.r + al.b); e *= 1. + BLINDS * (1. - exp(-fire.r)) * 0.;
 +#endif
  #if defined(VAST) && !defined(FRONT)
              float out_ = 1., cold = 1., torn = 0.; for (int b = two ? 4 : 0, n_ = b + 4; b < n_ && HOT[b].w > 0.; b++) { float r = afar(b, EYE + d * s), in_ = shines(r); out_ *= 1. - inHot(r); cold *= 1. - in_; torn = mix(torn, CORE[b].z, in_); }
              if (out_ < 1.) { fire = (1. - cold) * burns(HOTTEST * clamp(li.w, 0., 1.) * (1. + TORN * torn * heat)); li.w *= out_; e *= 1. + BLINDS * (1. - exp(-fire.r)); }
-@@ -717,7 +724,13 @@ void main() {
+@@ -654,6 +669,9 @@ void main() {
+ #else
+             laid = (1. - vast_) * brown(a);
+ #endif
++#endif
++#ifdef OWN
++            laid = 0.;      // the wave's dust is known by its brown: this cloud's soot and dust keep their own colour
+ #endif
+             vec3 sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
+             if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb 
+@@ -692,7 +710,10 @@ void main() {
+                 plain = mix(ms, vec3(dot(ms, vec3(.2126, .7152, .0722))), night); if (LIGHTS > 0) open = beside(open, gl, night); }
+ #endif
+ #ifdef VAST
+-            sc *= shut * (1. - ROUND * slope); open *= mix(1., OPEN, vast_) * (1. - TURNED * slope); open *= 1. - SHADED * hard() * min(slope, 0.) * min(li.x, 1.); gl *= mix(1., WITHIN, vast_);
++            sc *= shut * (1. - ROUND * slope); open *= mix(1., OPEN, vast_) * (1. - TURNED * slope); open *= 1. - SHADED * hard() * min(slope, 0.) * min(li.x, 1.); 
++#ifndef OWN
++            gl *= mix(1., WITHIN, vast_);
++#endif
+ #endif
+             sc = sc * 1.7 * SUNC + plain * open + ms * gl;     // SUNC: the beam by 1.6
+ #ifdef VAST
+@@ -717,7 +738,13 @@ void main() {
              if (FOG.y > 0.) air *= 1. - smoothstep(FOG.x, FOG.y, s * (FOG.z > .5 ? max(length(d.xz), abs(d.y)) : 1.)); sc = mix(veil, sc, air);
  #if defined(VAST) && !defined(FRONT)
              // on film what is many times brighter than white is white through haze too, and the haze is not seen before it: with the haze's blue added, fire far off was pink. Nor does the thin mist round a young ball dim it
@@ -667,7 +727,7 @@ index f2bb1fd0..19ddbb9b 100644
 +            float clears = smoothstep(8., 20., fire.r) * smoothstep(.2, .5, T) * (1. - smoothstep(.4, .8, C.r / max(1. - T, 1e-3))); T += (1. - T) * clears; C *= 1. - clears; md *= 1. - clears; fire *= air; float bright = 1. - exp(-fire.r); 
 +#ifdef OWN
 +            // the picture code shows a light v as v^(1 / 1.25), the game as v^(1 / 2.2): the same on the screen
-+            sc = sc * (1. - bright) + pow(1. - exp(-fire), vec3(1.76)) * (OWNT.y * pow(T, OWNT.y - 1.));      // the eye takes a power of all the light that comes through: what shines behind soot is dimmed by that power of it
++            sc = sc * (1. - bright) + undone(1. - exp(-fire)) * (OWNT.y * pow(T, OWNT.y - 1.));      // the eye takes a power of all the light that comes through: what shines behind soot is dimmed by that power of it
 +#else
 +            sc = sc * (1. - bright) + 1. - exp(-fire) + HOTTER * HOTTEST_HUE * (1. - exp(-fire.b));
 +#endif
@@ -689,7 +749,7 @@ index 42b27326..5db89358 100644
 +#endif
 diff --git a/mod/matter/src/main/resources/assets/matter/shaders/own_fill.csh b/mod/matter/src/main/resources/assets/matter/shaders/own_fill.csh
 new file mode 100644
-index 00000000..c36c5b94
+index 00000000..90b2fab9
 --- /dev/null
 +++ b/mod/matter/src/main/resources/assets/matter/shaders/own_fill.csh
 @@ -0,0 +1,52 @@
@@ -708,7 +768,7 @@ index 00000000..c36c5b94
 +layout(binding = 6) uniform sampler3D S;
 +uniform int HIGH, MODE; uniform ivec4 GRID; uniform vec3 AT; uniform vec4 EX; uniform vec3 H;
 +uniform vec4 SPEED;                      // a cell a step, m/s; growth a step, cells of its own; m/s of a measure's; of the ground's dust a cell a step, m/s
-+uniform vec4 HEAT, AGE, CAP; uniform vec3 CLEAN; uniform float BLEND;      // T0, soot's, roll, dirty; dry, pale, up to which colours are its own in the cap (GREY), -; middle, half height
++uniform vec4 HEAT, AGE, CAP; uniform vec2 LCS; uniform vec3 CLEAN; uniform float BLEND;      // T0, soot's, roll, dirty; dry, pale, up to which colours are its own in the cap (GREY), -; middle, half height
 +ivec3 lies(uint s, ivec3 c) { int n = int(s) - 1; return ivec3(n & 31, n >> 5 & 31, n >> 10) * 8 + (c & 7); }
 +float sm(float a, float b, float x) { return smoothstep(a, b, x); }
 +// extinction, the same by red and blue given back, extinction by heat over the air's; x: metres from the burst, in its own axes
@@ -718,19 +778,19 @@ index 00000000..c36c5b94
 +    if (all(greaterThanEqual(a, ivec3(0))) && all(lessThan(a + 1, GRID.xxy))) for (int k = 0; k < 8; k++) { ivec3 o = oct(k), b = a + o, q = b >> 3; uint s = tab[(q.x * GRID.z + q.y) * GRID.w + q.z]; if (s == 0u) continue; vec3 w3 = mix(1. - f, f, vec3(o)); float w = w3.x * w3.y * w3.z; ivec3 t = lies(s, b); m += w * texelFetch(M, t, 0); v += w * vec4(texelFetch(V, t, 0).xyz, 1); }
 +    vec3 u = vec3(0); if (v.w > 0.) { v.xyz /= v.w; vec3 p = vec3(c.xy - float(GRID.x - 1) * .5, c.z + .5); u = (v.xyz + p * SPEED.y) * SPEED.x; u.x += (d.z * SPEED.z + u.z * d.y); }
 +    float dust = 0.; vec3 n = vec3(textureSize(G, 0)), g = vec3(x.xy / H.z + (n.xy - 1.) * .5, max(x.z / H.z - .5, 0.)); vec3 ug = vec3(0); if (all(greaterThanEqual(g, vec3(0))) && all(lessThanEqual(g, n - 1.))) { dust = EX.z * textureLod(G, (g + .5) / n, 0.).x; if (dust > 0.) ug = textureLod(GV, (g + .5) / n, 0.).xyz * SPEED.w; }
-+    float q = min(1., m.y / max(m.x, .02)), T = HEAT.x - 288., og = EX.x * m.x * mix(mix(HEAT.y, 1., HEAT.z), .7, sm(1300., 2000., 288. + T * q)), od = EX.y * m.w * (1. - .7 * m.x * (1. - .8 * HEAT.w)), wt = clamp(m.z / max(m.x, .02), 0., 1.), soil = min(1., m.x), up = (x.z - CAP.x) / CAP.y;
++    float q = min(1., m.y / max(m.x, .02)), T = HEAT.x - 288., og = EX.x * m.x * mix(mix(HEAT.y, 1., HEAT.z), .7, sm(1300., 2000., 288. + T * q)), od = EX.y * m.w * (1. - .7 * m.x * (1. - .8 * HEAT.w)), wt = clamp(m.z / max(m.x, .02), 0., 1.), soil = min(1., m.x), up = (x.z - CAP.x) / CAP.y, off = length(vec3((x.x - d.x * H.y) / CAP.z, x.y / CAP.z, up));
 +    q *= mix(1., sm(0., .6, m.x), HEAT.z);
 +#ifdef PLAIN
 +    vec3 body = mix(vec3(.060, .045, .038), vec3(.20, .165, .135), AGE.x);
 +#else
-+    vec3 body = mix(vec3(.060, .045, .038), mix(vec3(.20, .172, .147), vec3(.50, .48, .455), AGE.z * sm(-.7, .1, up)), AGE.x);      // presentation: what is dry in the cap is a pale grey: brown it stood as a patch on a white crown
++    vec3 body = mix(vec3(.060, .045, .038), mix(vec3(.20, .172, .147), vec3(.50, .48, .455), AGE.z * AGE.x * sm(AGE.w, AGE.w + .8, up)), AGE.x);      // presentation: what is dry in the cap is a pale grey: brown it stood as a patch on a white crown
 +#endif
-+    body = mix(body, vec3(.88, .88, .87), wt);
++    body = mix(body, pow(mix(mix(CLEAN, vec3(dot(CLEAN, vec3(.333))), .75), vec3(.95, .93, .90), AGE.y * sm(-.6, .9, up)), vec3(1.76)), max(wt, AGE.x * sm(1., 4., (x.z - LCS.x) / LCS.y) * (1. - soil) * (1. - sm(.95, 1.2, off)) * sm(-.9, -.5, up)));
 +    vec3 dirt = mix(vec3(.34, .285, .24), vec3(.75, .625, .50), max(AGE.x, wt)); dirt = pow(mix(vec3(.74, .66, .57), dirt, HEAT.w * soil), vec3(1.76)) * vec3(.62, .58, .54);
 +#ifndef PLAIN
-+    dirt = mix(dirt, vec3(dot(dirt, vec3(.33))), .3); dirt = mix(dirt, vec3(.47, .45, .425), .8 * AGE.z * AGE.x * sm(-.7, .1, up));      // and so is the dust it carried up there
++    dirt = mix(dirt, vec3(dot(dirt, vec3(.33))), .55); dirt = mix(dirt, vec3(.47, .45, .425), .8 * AGE.z * AGE.x * AGE.x * sm(AGE.w, AGE.w + .8, up)); dirt = mix(body, dirt, 1. - (1. - soil) * (1. - sm(.95, 1.2, off)) * sm(-.9, -.5, up));      // and so is the dust it carried up there
 +#endif
-+    vec2 ground = vec2(.74, .57); ground = pow(ground, vec2(1.76)) * .6; float e = og + od;
++    vec2 ground = vec2(.74, .57); ground = pow(ground, vec2(1.76)) * .8 * vec2(1., 1.1); float e = og + od;
 +    sum += vec4(e + dust, og * body.r + od * dirt.r + dust * ground.x, og * body.b + od * dirt.b + dust * ground.y, e * T * q); float we = e + dust + 1e-7; go += vec4((u * (e + 1e-7) + ug * dust), we);
 +}
 +void main() {
@@ -837,7 +897,7 @@ index e5323e80..d55f0ee5 100644
          double rf = r.law(1).capR(), near = nearGround(r), kg = STEM * near * near * SOIL * r.kt * r.scale * r.scale, until = FEEDS * MushroomModel.rollUpSeconds(r.kt, r.surface) / r.pace;
          double lift = near * HOT * 4 / 3. * Math.PI * rf * rf * rf * Math.pow(r.scale, 4) * r.pace * r.pace; DoubleFunction<Shape> cap = r.cap(); double from = r.hob * r.scale;
 diff --git a/mod/src/strikeLab/java/ua/zentix/matter/LabMushroom.java b/mod/src/strikeLab/java/ua/zentix/matter/LabMushroom.java
-index 5a3b3034..1c494109 100644
+index 5a3b3034..d79892eb 100644
 --- a/mod/src/strikeLab/java/ua/zentix/matter/LabMushroom.java
 +++ b/mod/src/strikeLab/java/ua/zentix/matter/LabMushroom.java
 @@ -31,7 +31,7 @@ final class LabMushroom {
@@ -845,7 +905,7 @@ index 5a3b3034..1c494109 100644
  
      /** What the scene understands. Another word is an error: one that is silently without effect was taken for a result. */
 -    private static final java.util.Set<String> WORDS = java.util.Set.of("kt", "hob", "surface", "size", "x", "z", "base", "wind", "windz", "winddir", "windspeed", "seed", "wave", "visibility", "fires", "earth", "sea", "eyes", "ball",       // the burst
-+    private static final java.util.Set<String> WORDS = java.util.Set.of("tape", "waited", "until", "begin", "check", "ffmpeg", "deeper", "grey", "most", "every", "into", "own", "detail", "lamp", "kt", "hob", "surface", "size", "x", "z", "base", "wind", "windz", "winddir", "windspeed", "seed", "wave", "visibility", "fires", "earth", "sea", "eyes", "ball",       // the burst
++    private static final java.util.Set<String> WORDS = java.util.Set.of("tape", "lit", "low", "ownrelief", "halo", "dims", "waited", "until", "begin", "check", "ffmpeg", "deeper", "grey", "most", "every", "into", "own", "detail", "lamp", "kt", "hob", "surface", "size", "x", "z", "base", "wind", "windz", "winddir", "windspeed", "seed", "wave", "visibility", "fires", "earth", "sea", "eyes", "ball",       // the burst
              "relief", "town", "lake", "paved", "strange", "hills", "ridges", "map", "origin", "pit", "read", "view", "storm", "ends", "blind",                                                                                                                // the land, its fires
              "slots", "angle", "rolls", "stable", "hold", "rate", "shape", "like",                                                                                                                                      // settings; trials of a law
              "strikes", "ages", "slice", "second", "burst", "end", "film", "fps", "truth", "state", "states", "where", "since", "cost",
@@ -934,10 +994,10 @@ index 00000000..6200a1df
 +}
 diff --git a/mod/src/strikeLab/java/ua/zentix/matter/LabOwnStep.java b/mod/src/strikeLab/java/ua/zentix/matter/LabOwnStep.java
 new file mode 100644
-index 00000000..4a6595ff
+index 00000000..37b2a04c
 --- /dev/null
 +++ b/mod/src/strikeLab/java/ua/zentix/matter/LabOwnStep.java
-@@ -0,0 +1,156 @@
+@@ -0,0 +1,179 @@
 +package ua.zentix.matter;
 +
 +import org.lwjgl.BufferUtils;
@@ -956,12 +1016,12 @@ index 00000000..4a6595ff
 +    static final int PARTS = 5;
 +    private final MatterEngine e; private final MatterPicture p; private final DataInputStream in; private final float X, base, Z; private final float[] sun;
 +    private final int NX, NZ, NB, NBZ, NP, FX, FZ, CAP; private final Map<String, Integer> programs = new HashMap<>();
-+    private final int noise, tile, ue, v, f, k, pq, cl, gv, need, read, call, list, dd, ub, ua, bp, marks; private int old, now; private final int[] m = new int[2], x10 = new int[2], x6 = new int[2], g = new int[4]; private final Map<Integer, Integer> kinds = new HashMap<>();
++    private final int noise, tile, ue, v, f, k, pq, cl, gv, need, read, call, list, dd, ub, ua, bp, marks; private int old, now; private final int[] m = new int[2], x10 = new int[2], x6 = new int[2], xf = new int[2], gf = new int[3], g = new int[4]; private final Map<Integer, Integer> kinds = new HashMap<>();
 +    private final MatterGl.Program needs, fills;
 +    /** What the picture needs to know of a step (tape.py, look). */
 +    float[] look; private ByteBuffer u, a, d;
 +    private int fine = -1, going = -1; private float blend; private double eased; private final long[] clock = new long[5]; private int after; private final int[][] idle; private final int[] low = new int[6]; private final boolean[] full; private int part = 0;
-+    private final float[] tones = new float[2]; float[] toneNow = {.5f, .5f}; double from, to, next; final List<Double> cpu = new ArrayList<>(); int bricks, filled; String said = ""; static float deeper = 1.5f, grey = .7f; static int most = 2100; static boolean plain, all;
++    private final float[][] tones = new float[2][5]; final float[] eye = new float[5]; float[] toneNow = {.5f, .5f}; double from, to, next; final List<Double> cpu = new ArrayList<>(); int bricks, filled; String said = ""; static float deeper = 1.5f, grey = .7f; static int most = 2100; static boolean plain, all;
 +
 +    private ByteBuffer blob() throws IOException { byte[] b = new byte[Integer.reverseBytes(in.readInt())]; in.readFully(b); ByteBuffer r = BufferUtils.createByteBuffer(b.length); r.put(b).flip(); return r; }
 +
@@ -970,7 +1030,7 @@ index 00000000..4a6595ff
 +        NX = n[0]; NZ = n[1]; NB = n[2]; NBZ = n[3]; NP = n[4]; FX = n[5]; FZ = n[6]; CAP = n[7]; GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 1);
 +        noise = tex(GL30C.GL_R16F, n[8], n[8], n[8], true, true); up(noise, n[8], GL11C.GL_RED, blob()); tile = tex(GL30C.GL_RGBA16F, n[9], n[9], n[9], true, true); up(tile, n[9], GL11C.GL_RGBA, blob());
 +        bp = buf(blob()); marks = buf(blob()); ub = buf(blob()); int many = Integer.reverseBytes(in.readInt()); for (int i = 0; i < many; i++) { String name = StandardCharsets.UTF_8.decode(blob()).toString(); programs.put(name, program(name, StandardCharsets.UTF_8.decode(blob()).toString())); }
-+        int z = 8 * ((CAP + 1023) / 1024); for (int i = 0; i < 2; i++) { m[i] = tex(GL11C.GL_RGBA16, 256, 256, z, false, false); x10[i] = tex(GL30C.GL_RGBA32F, NB, NB, NBZ * 10, true, false); x6[i] = tex(GL30C.GL_RGBA32F, NB, NB, NBZ * 6, true, false); }
++        int z = 8 * ((CAP + 1023) / 1024); for (int i = 0; i < 2; i++) { m[i] = tex(GL11C.GL_RGBA16, 256, 256, z, false, false); x10[i] = tex(GL30C.GL_RGBA32F, NB, NB, NBZ * 10, true, false); x6[i] = tex(GL30C.GL_RGBA32F, NB, NB, NBZ * 6, true, false); xf[i] = tex(GL30C.GL_RGBA32F, NB, NB, NBZ, true, false); } for (int i = 0; i < 3; i++) gf[i] = tex(GL30C.GL_RG16F, NX / 4, NX / 4, NZ / 4, true, false);
 +        v = tex(GL30C.GL_RGBA16F, 256, 256, z, false, false); f = tex(GL11C.GL_RGBA16, 256, 256, z, false, false); k = tex(GL11C.GL_RGBA16, 256, 256, z, false, false); pq = tex(GL30C.GL_RG16, 256, 256, z, false, false); cl = tex(GL11C.GL_RGBA16, 256, 256, z, false, false); ue = tex(GL30C.GL_RGBA16F, 128, 128, z / 2, false, false);
 +        for (int i = 0; i < 4; i++) g[i] = tex(GL30C.GL_R16, FX, FX, FZ, true, false); gv = tex(GL30C.GL_RGBA16F, FX, FX, FZ, true, false); int b = NB * NB * NBZ * 4; old = room(b); now = room(b); list = room(4 * CAP); call = room(16); dd = room(NZ * 16); ua = room(512); need = room(65536); read = room(65536);
 +        needs = MatterGl.program("own_need"); fills = MatterGl.program("own_fill", plain ? new String[]{"PLAIN"} : new String[0]); e.pictured(fills); idle = new int[e.grid.slots][1]; full = new boolean[e.grid.slots];
@@ -993,7 +1053,7 @@ index 00000000..4a6595ff
 +    private void calls() { send(call, BufferUtils.createByteBuffer(16).putInt(0, 0).putInt(4, 1).putInt(8, 1).putInt(12, 0)); }
 +    private void bind() {
 +        GL30C.glBindBufferBase(GL31C.GL_UNIFORM_BUFFER, 0, ub); GL30C.glBindBufferBase(GL31C.GL_UNIFORM_BUFFER, 1, ua); int[] b = {dd, old, now, list, call, marks, bp}; for (int i = 0; i < b.length; i++) GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, i, b[i]);
-+        MatterGl.read(8, noise); MatterGl.read(9, tile); MatterGl.read(10, x10[0]); MatterGl.read(11, x6[0]);
++        MatterGl.read(8, noise); MatterGl.read(9, tile); MatterGl.read(10, x10[0]); MatterGl.read(11, x6[0]); MatterGl.read(12, xf[0]);
 +    }
 +    private void image(int unit, int t) { GL42C.glBindImageTexture(unit, t, 0, true, 0, GL15C.GL_WRITE_ONLY, kinds.get(t)); }
 +    private void run(String n, int x, int y, int z) { GL20C.glUseProgram(programs.get(n)); GL43C.glDispatchCompute(x, y, z); GL42C.glMemoryBarrier(GL42C.GL_ALL_BARRIER_BITS); }
@@ -1008,9 +1068,9 @@ index 00000000..4a6595ff
 +    private void step() throws IOException { begin(); stepA(); stepB(); }
 +
 +    private void stepA() {
-+        look = ahead; send(ub, u); send(ua, a); send(dd, d); calls(); bind(); boolean young = look[7] < 1; int y;
++        look = ahead; send(ub, u); send(ua, a); send(dd, d); calls(); bind(); boolean young = look[7] < 1; int y = (NB + 3) / 4; if (look[34] > 0) { image(0, xf[1]); run("driftf", y, y, (NBZ + 3) / 4); int t = xf[0]; xf[0] = xf[1]; xf[1] = t; MatterGl.read(12, xf[0]); }
 +        y = (NB + 3) / 4; image(0, x10[1]); run("drift", y, y, (NBZ * 10 + 3) / 4); { int t = x10[0]; x10[0] = x10[1]; x10[1] = t; } MatterGl.read(10, x10[0]);
-+        if (young) { image(0, x6[1]); run("drift6", y, y, (NBZ * 6 + 3) / 4); int t = x6[0]; x6[0] = x6[1]; x6[1] = t; MatterGl.read(11, x6[0]); }
++        if (look[33] > 0) { image(0, x6[1]); run("drift6", y, y, (NBZ * 6 + 3) / 4); int t = x6[0]; x6[0] = x6[1]; x6[1] = t; MatterGl.read(11, x6[0]); }
 +        run("find", NB * NB * NBZ / 64 + 1, 1, 1); run("cap", 1, 1, 1); run("keep", (NP + 63) / 64, 1, 1); run("parcels", (NP + 63) / 64, 1, 1); if (young) { image(0, ue); indirect("eddies"); }
 +        image(0, v); image(1, cl); MatterGl.read(0, m[0]); MatterGl.read(1, ue); indirect("speed");
 +        image(0, f); MatterGl.read(0, m[0]); MatterGl.read(1, v); indirect("there"); MatterGl.mark("step A");
@@ -1029,6 +1089,28 @@ index 00000000..4a6595ff
 +        for (int i = 0; i < 2; i++) { int l0 = level(i); float s = 16 * MatterGrid.ACROSS[l0], t0 = 16 * MatterGrid.UP[l0]; low[3 * i] = (int) Math.floor(X / s) - 32; low[3 * i + 1] = (int) Math.floor(base / t0) - 1; low[3 * i + 2] = (int) Math.floor(Z / s) - 32; needs.f3("SIZE", s, t0, s); needs.i3("LOW", low[3 * i], low[3 * i + 1], low[3 * i + 2]); needs.i("ON", i); if (i == 0) indirect(); else { GL43C.glDispatchCompute(n, n, (FZ + 7) / 8); GL42C.glMemoryBarrier(GL42C.GL_ALL_BARRIER_BITS); } }
 +        GL15C.glBindBuffer(GL31C.GL_COPY_READ_BUFFER, need); GL15C.glBindBuffer(GL31C.GL_COPY_WRITE_BUFFER, read); GL31C.glCopyBufferSubData(GL31C.GL_COPY_READ_BUFFER, GL31C.GL_COPY_WRITE_BUFFER, 0, 0, 65536); MatterGl.mark("which");
 +    }
++    /** Light from within: how bright the gas of each block of four cells is, and from block to block eight times. */
++    private void shines() {
++        int x = (NX + 31) / 32, z = (NZ + 31) / 32; bind(); GL20C.glUseProgram(programs.get("lamps")); GL20C.glUniform2f(GL20C.glGetUniformLocation(programs.get("lamps"), "FIRE"), look[13], look[14]); image(0, gf[0]); MatterGl.read(0, m[0]); run("lamps", x, x, z);
++        MatterGl.read(0, gf[0]); MatterGl.read(1, gf[0]); int a = 1, b = 2; image(0, gf[a]); run("seep", x, x, z); for (int i = 0; i < 7; i++) { image(0, gf[b]); MatterGl.read(1, gf[a]); run("seep", x, x, z); int t = a; a = b; b = t; }
++        image(0, gf[b]); MatterGl.read(1, gf[a]); run("spread", x, x, z); float[] s = look, w = MatterGl.WITHIN; MatterGl.seeps = gf[b]; MatterGl.leans = dd; float light = (float) Math.pow(1 - s[35], 1.76);
++        System.arraycopy(new float[]{X, base, Z, s[2], s[5], NX, NZ, s[32], s[37], s[38], s[39], light, s[21], s[22], s[23], lit ? 1 : 0}, 0, w, 0, 16); MatterGl.mark("within");
++    }
++    static boolean lit = true; static float pales = -1.1f, halo = 1, eyes = 1;
++    /** The lens: what shines scattered over the picture, as the picture code does it, in the mod the work of FxBloom. */
++    private static void halo(int[] p, int w, int h, float a, float px, float seen, float blind) {
++        int f = 4, x = w / f, y = h / f; float[][] e = new float[3][x * y], sum = new float[3][x * y];
++        for (int j = 0; j < y * f; j++) for (int i = 0; i < x * f; i++) { int c = p[i + w * j]; float r = (c >> 16 & 255) / 255f, g = (c >> 8 & 255) / 255f, b = (c & 255) / 255f, m = Math.min(1, blind * step(.75f, .95f, b) + step(.2f, .55f, r - b)); if (m <= 0) continue; int k = i / f + x * (j / f); m /= f * f; e[0][k] += m * (float) Math.pow(r, 1.25); e[1][k] += m * (float) Math.pow(g, 1.25); e[2][k] += m * (float) Math.pow(b, 1.25); }
++        float[] wide = {.06f, .22f, .7f}, much = {.14f, .14f * BLOOM * (.2f + .8f * seen), .16f * BLOOM * (.2f + .8f * seen)};
++        for (int q = 0; q < 3; q++) for (int c = 0; c < 3; c++) { float[] v = e[c].clone(); int R = Math.max(1, Math.round(a * wide[q] / px / f)); for (int n = 0; n < 3; n++) { v = box(v, x, y, R, true); v = box(v, x, y, R, false); } for (int i = 0; i < v.length; i++) sum[c][i] += v[i] * much[q] * (1 + 2 * blind) * halo; }
++        for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) { float u = Math.clamp((i + .5f) / f - .5f, 0, x - 1.001f), v = Math.clamp((j + .5f) / f - .5f, 0, y - 1.001f); int k = (int) u + x * (int) v, o = 0; u -= (int) u; v -= (int) v; for (int c = 0; c < 3; c++) { float[] s = sum[c]; float b = (s[k] * (1 - u) + s[k + 1] * u) * (1 - v) + (s[k + x] * (1 - u) + s[k + x + 1] * u) * v, z = (p[i + w * j] >> 16 - 8 * c & 255) / 255f; z = 1 - (1 - (float) Math.pow(z, 1.25)) * (1 - Math.min(b, 1)); o = o << 8 | Math.round(255 * (float) Math.pow(z, .8)); } p[i + w * j] = o; }
++    }
++    private static final float BLOOM = 1.f; private static float step(float a, float b, float x) { x = Math.clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
++    /** Three of these one after another are a bell about as wide as R. */
++    private static float[] box(float[] v, int w, int h, int R, boolean across) {
++        float[] o = new float[v.length]; int n = across ? w : h, m = across ? h : w, d = across ? 1 : w, l = across ? w : 1;
++        for (int j = 0; j < m; j++) { float s = 0; for (int i = -R; i <= R; i++) s += v[j * l + d * Math.clamp(i, 0, n - 1)]; for (int i = 0; i < n; i++) { o[j * l + d * i] = s / (2 * R + 1); s += v[j * l + d * Math.min(i + R + 1, n - 1)] - v[j * l + d * Math.max(i - R, 0)]; } } return o;
++    }
 +    private int level(int i) { int l = going >= 0 ? going : fine; return i == 0 ? l : Math.max(5, l); }
 +
 +    private final int[] bits = new int[16384];
@@ -1044,20 +1126,20 @@ index 00000000..4a6595ff
 +        clock[1] = System.nanoTime(); int fresh = grid.fresh.size(), gones = grid.gone.size(); e.settle(); clock[2] = System.nanoTime(); int[] on = new int[8 * grid.slots]; bricks = 0; for (Brick q : grid.at) if (q != null) { bricks++; q.idle = 0; q.shades = full[q.slot]; boolean near = all; for (Brick o : q.near) near |= o != null && full[o.slot]; if (near) { int s = 8 * q.slot; on[s] = on[s + 1] = on[s + 4] = on[s + 5] = on[s + 6] = on[s + 7] = -1; on[s + 2] = on[s + 3] = 1; } } MatterStream.after(); e.send(e.live, on, on.length); cpu.add((System.nanoTime() - t0) / 1e6); if (cpu.getLast() > 15) System.out.printf(Locale.ROOT, "SLOW %.2f s: read %.1f make %.1f drop %.1f settle %.1f rest %.1f ms; %d new, %d gone%n", next, (t0 - t00) / 1e6, (clock[0] - t0) / 1e6, (clock[1] - clock[0]) / 1e6, (clock[2] - clock[1]) / 1e6, (System.nanoTime() - clock[2]) / 1e6, fresh, gones); MatterGl.mark("bricks");
 +        GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 0, e.bricks); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, e.lists); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 2, dd); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, old); float[] s = look; float dt = s[1], per = s[3] / dt;
 +        fills.use(); MatterGl.read(0, e.u); MatterGl.read(2, m[0]); MatterGl.read(3, v); MatterGl.read(4, g[0]); MatterGl.read(5, gv); MatterGl.read(6, p.looks()); MatterGl.write(0, p.looks(), MatterGl.RGBA16F); MatterGl.write(1, e.u, MatterGl.RGBA16F); fills.i("HIGH", p.third()); fills.i("MODE", 0); GL20C.glUniform4i(fills.at("GRID"), NX, NZ, NB, NBZ);
-+        fills.f3("AT", X, base, Z); fills.f4("EX", s[8], s[9], s[10], 0); fills.f3("H", s[2], s[5], s[11]); fills.f4("SPEED", per, s[4] * dt, s[5] / s[6], s[11] / dt); fills.f4("HEAT", s[13], s[20], s[16], s[19]); fills.f4("AGE", s[17], s[18], grey, 0); fills.f4("CAP", s[21], s[22], 0, 0); int low = going >= 0 ? going : fine;
++        fills.f3("AT", X, base, Z); fills.f4("EX", s[8], s[9], s[10], 0); fills.f3("H", s[2], s[5], s[11]); fills.f4("SPEED", per, s[4] * dt, s[5] / s[6], s[11] / dt); fills.f4("HEAT", s[13], s[20], s[16], s[19]); fills.f4("AGE", s[17], s[18], grey, pales); fills.f2("LCS", s[42], s[43]); fills.f3("CLEAN", s[25], s[26], s[27]); fills.f4("CAP", s[21], s[22], s[23], s[40]); int low = going >= 0 ? going : fine;
 +        for (int l = 0; l < grid.deep; l++) if (e.count[l] > 0) { fills.i("OFS", e.offset[l]); MatterGl.run(27 * e.count[l], 1, 1); GL42C.glMemoryBarrier(GL42C.GL_ALL_BARRIER_BITS); }
 +        if (going >= 0) { blend = Math.min(1, blend + 1 / 10f); fills.i("MODE", 1); fills.f("BLEND", blend * blend * (3 - 2 * blend)); fills.i("OFS", e.offset[going]); MatterGl.run(27 * e.count[going], 1, 1); GL42C.glMemoryBarrier(GL42C.GL_ALL_BARRIER_BITS); } MatterGl.mark("fill");
 +    }
 +
 +    private void part(int i) throws IOException {
-+        switch (i) { case 0 -> stepA(); case 1 -> stepB(); case 2 -> fill(); case 3 -> { MatterGl.DEEPER[1] = (float) Math.min(.92, eased > .02 ? eased : 0); eased *= .8; p.ready(sun[0], sun[1], sun[2]); } default -> p.rings(); }
++        switch (i) { case 0 -> stepA(); case 1 -> stepB(); case 2 -> fill(); case 3 -> { shines(); MatterGl.DEEPER[1] = (float) Math.min(.92, eased > .02 ? eased : 0); eased *= .8; p.ready(sun[0], sun[1], sun[2]); } default -> p.rings(); }
 +    }
 +
 +    /** Brings the picture to the moment {@code time}: what is left of the solutions it has passed, then so many parts of the next as the way to it asks for. */
 +    boolean to(double time) throws IOException {
-+        boolean took = false; while (time > to && !ended) { for (; part < PARTS; part++) part(part); from = to; to = next; tones[0] = tones[1]; tones[1] = look[14]; e.time = (float) to; p.take(); took = true; part = 0; ended = !begin(); if (from == 0) from = to; }
++        boolean took = false; while (time > to && !ended) { for (; part < PARTS; part++) part(part); from = to; to = next; tones[0] = tones[1]; tones[1] = new float[]{look[14], look[28], look[30], look[35], look[36]}; e.time = (float) to; p.take(); took = true; part = 0; ended = !begin(); if (from == 0) from = to; }
 +        double way = to > from ? (time - from) / (to - from) : 1; if (!ended) for (int want = Math.min(PARTS, (int) Math.round(way * PARTS)); part < want; part++) part(part);
-+        p.since((float) (time - to)); float w = (float) Math.clamp(way, 0, 1); toneNow[0] = tones[0] + (tones[1] - tones[0]) * w; MatterGl.OWNT[0] = toneNow[0]; MatterGl.OWNT[1] = ahead[15]; return !ended || time <= to;
++        p.since((float) (time - to)); float w = (float) Math.clamp(way, 0, 1); for (int i = 0; i < 5; i++) eye[i] = tones[0][i] + (tones[1][i] - tones[0][i]) * w; MatterGl.OWNT[0] = toneNow[0] = eye[0]; MatterGl.OWNT[2] = eye[1]; MatterGl.OWNT[3] = eye[2]; MatterGl.OWNT[1] = ahead[15]; return !ended || time <= to;
 +    }
 +
 +    /** What a half of the picture's volume holds, brick by brick: level, place, 18^3 cells of four numbers. */
@@ -1076,15 +1158,16 @@ index 00000000..4a6595ff
 +     * tape=file; cams=second/aim/fov,...: the view from that second on; film=second:fast,...: from then on each so many frames are kept (0: none); until=; fps of the picture 60. Writes the film, and each frame's times by pass to a table.
 +     */
 +    static void film(MatterLab lab, Map<String, String> set, float[] eye, float X, float base, float Z, File out) throws Exception {
-+        MatterEngine e = lab.engine; e.picture.detail = LabScenes.f(set, "detail", 0); deeper = LabScenes.f(set, "deeper", deeper); grey = LabScenes.f(set, "grey", grey); plain = LabScenes.f(set, "plain", 0) > 0; most = (int) LabScenes.f(set, "most", most); all = LabScenes.f(set, "every", 0) > 0; MatterGl.DEEPER[0] = deeper;
++        MatterEngine e = lab.engine; e.picture.detail = LabScenes.f(set, "detail", 0); deeper = LabScenes.f(set, "deeper", deeper); grey = LabScenes.f(set, "grey", grey); plain = LabScenes.f(set, "plain", 0) > 0; most = (int) LabScenes.f(set, "most", most); all = LabScenes.f(set, "every", 0) > 0; MatterGl.DEEPER[0] = deeper; lit = LabScenes.f(set, "lit", 1) > 0; MatterGl.relief = LabScenes.f(set, "ownrelief", 1); pales = LabScenes.f(set, "low", pales); halo = LabScenes.f(set, "halo", 1); eyes = LabScenes.f(set, "dims", 1); float[][] day = {lab.light.sun(), lab.light.sky(), lab.light.horizon()}, noon = {day[0].clone(), day[1].clone(), day[2].clone()};
 +        LabOwnStep own = new LabOwnStep(e, new File(set.get("tape")), X, base, Z, lab.light.to()); double until = LabScenes.f(set, "until", 1e9f), begin = LabScenes.f(set, "begin", 0), check = LabScenes.f(set, "check", 0), fps = LabScenes.f(set, "fps", 60); boolean pace = LabScenes.f(set, "waited", 0) > 0; String[] cams = set.get("cams").split(","), fast = set.getOrDefault("film", "0:1").split(","); int w = lab.width, h = lab.height;
 +        out.mkdirs(); Process ff = set.containsKey("ffmpeg") ? new ProcessBuilder(set.get("ffmpeg"), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr0", "-s", w + "x" + h, "-r", "60", "-i", "-", "-c:v", "libx264", "-preset", "fast", "-crf", "14", "-pix_fmt", "yuv420p", new File(out, "film.mp4").getPath()).redirectError(new File(out, "ffmpeg.log")).start() : null;
 +        MatterGl.Watch watch = new MatterGl.Watch(); List<String> rows = new ArrayList<>(), table = new ArrayList<>(); float[] was = null; lab.frames = 1; own.to(Math.max(begin, own.next + 1e-4)); double start = own.to + .002; byte[] raw = new byte[w * h * 4]; int kept = 0;
 +        for (int n = 0; ; n++) {
 +            double t = start + n / fps; if (t > until) break; float[] c = null; int each = 1; for (String s : cams) { String[] q = s.split("/"); if (c == null || t >= Double.parseDouble(q[0])) c = new float[]{eye[0], eye[1], eye[2], X, base + Float.parseFloat(q[1]), Z, Float.parseFloat(q[2])}; } for (String s : fast) { String[] q = s.split(":"); if (t >= Double.parseDouble(q[0])) each = Integer.parseInt(q[1]); }
 +            MatterGl.watch = watch; MatterGl.mark(null); long a = System.nanoTime(); int cpus = own.cpu.size(); double had = own.to; if (!own.to(t)) break; double ms = (System.nanoTime() - a) / 1e6; MatterGl.mark("own rest"); boolean cut = was == null || !Arrays.equals(was, c); if (cut) lab.screen().forget();
-+            boolean read = each > 0 && n % each == 0; java.awt.image.BufferedImage i = lab.frame(c, cut ? c : was, n, (float) (1 / fps), read); MatterGl.mark("scene"); watch.frame(); MatterGl.watch = null; if (pace) GL11C.glFinish(); was = c;
++            float dims = (float) Math.pow(1 - eyes * own.eye[3], 1.76); for (int i = 0; i < 3; i++) for (int k = 0; k < 3; k++) day[i][k] = noon[i][k] * dims; boolean read = each > 0 && n % each == 0; java.awt.image.BufferedImage i = lab.frame(c, cut ? c : was, n, (float) (1 / fps), read); MatterGl.mark("scene"); watch.frame(); MatterGl.watch = null; if (pace) GL11C.glFinish(); was = c; if (set.containsKey("count")) { int[] q = e.picture.counted(); if (n % 30 == 5) System.out.println("COUNT " + n + " " + java.util.Arrays.toString(q)); }
 +            rows.add(String.format(Locale.ROOT, "%d,%.4f,%.4f,%d,%d,%d,%.2f,%.2f,%d", n, t, own.to, own.to != had ? 1 : 0, own.bricks, own.fine, own.blend, ms, read ? 1 : 0));
++            if (i != null && halo > 0 && own.eye[4] > .01) halo(((java.awt.image.DataBufferInt) i.getRaster().getDataBuffer()).getData(), w, h, own.look[23], (float) (Math.hypot(Math.hypot(c[0] - X, c[1] - base), c[2] - Z) * 2 * Math.tan(Math.toRadians(c[6] / 2)) / h), own.eye[4], own.eye[2]);
 +            if (i != null && ff != null) { int[] p = ((java.awt.image.DataBufferInt) i.getRaster().getDataBuffer()).getData(); ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN).asIntBuffer().put(p); ff.getOutputStream().write(raw); kept++; } else if (i != null) { kept++; javax.imageio.ImageIO.write(i, "png", new File(out, String.format(Locale.ROOT, "f%05d.png", n))); }
 +            if (check > 0 && own.to >= check - 1e-3) { dump(e, e.picture.late(), new File(out, "fill.raw")); check = 0; }
 +            if (rows.size() >= 240) tell(watch, rows, table);

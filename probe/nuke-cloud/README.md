@@ -11,7 +11,7 @@ Stand-alone trials outside the game. Goal: `docs/design/nuke-cloud-goal.md`; how
 - Pictures: `pictures/best-eight.jpg` (eight bursts, one scale), `pictures/best.jpg` (15 kt, 1 to 150 s). Blind judgings: `judges.md`.
 
 ## Into the game
-`ENGINE.md`: our own step as compute shaders, lit and drawn by the engine. Mean 4.7 ms a frame at 15 kt, worst 10.4, RTX 4060 Ti, 1080p, still camera, in the lab only.
+`ENGINE.md`: our own step as compute shaders, lit and drawn by the engine. 15 kt on the ground 7.2 ms a frame on the mean, worst 15.5; in the air 2.4; RTX 4060 Ti, 1080p, still camera, in the lab only. Pictures `pictures/engine-own-fire.jpg`, step `own3/`.
 Not tried: Minecraft itself, a moving camera, AMD, Intel, weak cards, shader packs, hills and walls at the foot. 1 Mt still has long frames.
 It has to replace the old cloud in the solver, not stand beside it; a design document and its review come before code.
 Inside the engine's own solver the cloud is worse at 22 s and dearer (22 to 29 ms a step): rejected.
