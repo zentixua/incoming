@@ -14,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
+import java.util.function.IntPredicate;
 import java.util.function.LongUnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -175,6 +176,11 @@ final class Hand implements Writer.Game {
 
     /** So far from a craft Sable may keep a copy of the world's blocks, which hears only of those that change one by one: its sections near by, a chunk, and twenty ticks of flight. */
     private static final double CRAFT = 72;
+
+    /** The same for who knows no world: what is given to the engine may outlive one. */
+    static IntPredicate plain(Names names) {
+        return c -> Plain.is(names.state(c));
+    }
 
     @Override
     public boolean plain(int code) {

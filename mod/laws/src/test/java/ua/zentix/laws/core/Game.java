@@ -47,6 +47,7 @@ final class Game implements Writer.Game {
 
     private void begin(Engine e) {
         engine = e;
+        e.ahead(many(), c -> true);
         journal = new Journal(drive, laws, e);
         journal.bare = forgets;
         chance = new Random(ways.seed + 7919 * e.world());

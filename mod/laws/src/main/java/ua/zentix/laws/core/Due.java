@@ -16,6 +16,9 @@ final class Due {
         private int from, to;
         /** Its place among all. */
         private int slot;
+        /** Is another one whenever anything came or went, and for what it was then it was looked through ahead. */
+        private int state;
+        private Writer.Open ahead;
 
         int size() { return to - from; }
         Write get(int i) { return of[from + i]; }
@@ -66,6 +69,8 @@ final class Due {
     }
     /** After anything was put into it or taken away. */
     private void changed(long c, Pile p) {
+        p.state++;
+        p.ahead = null;
         if (p.size() > 0) { since[p.slot] = p.get(0).tick(); return; }
         by.remove(c);
         int last = --piles;
@@ -171,12 +176,23 @@ final class Due {
     Set<Long> chunks() { return Set.copyOf(by.keySet()); }
     /** Chunks with something due: since when, and how much. */
     void owed(Writer.Order to) { to.take(chunk, since, piles); }
+    /** Below nought: there is nothing. */
+    int state(long chunk) { Pile p = by.get(chunk); return p == null ? -1 : p.state; }
+    int size(long chunk) { Pile p = by.get(chunk); return p == null ? 0 : p.size(); }
+    Writer.Open ahead(long chunk) { Pile p = by.get(chunk); return p == null ? null : p.ahead; }
+    /** The game has changed something there. */
+    void stale(long chunk) { Pile p = by.get(chunk); if (p != null) { p.state++; p.ahead = null; } }
+    void ahead(long chunk, int state, Writer.Open o) { Pile p = by.get(chunk); if (p != null && p.state == state) p.ahead = o; }
     /** In order. */
     List<Write> of(long chunk) { return Arrays.asList(all(chunk)); }
     Write[] all(long chunk) { Pile p = by.get(chunk); return p == null ? new Write[0] : p.list(); }
     boolean isEmpty() { return by.isEmpty(); }
     /** What is in the hand out of that chunk is not to be had any more. */
-    List<Write.Piece> lose(long chunk, long now) { Map<Write.Piece, Held> h = hands.remove(chunk); if (h == null) return List.of(); List<Write.Piece> l = h.keySet().stream().sorted().toList(); for (Write.Piece p : l) lost.put(p, now); return l; }
+    List<Write.Piece> lose(long chunk, long now) {
+        // somewhere one of them is thought to be at hand
+        for (int i = 0; i < piles; i++) { pile[i].state++; pile[i].ahead = null; }
+        Map<Write.Piece, Held> h = hands.remove(chunk); if (h == null) return List.of(); List<Write.Piece> l = h.keySet().stream().sorted().toList(); for (Write.Piece p : l) lost.put(p, now); return l;
+    }
     /** What was to be taken out of that chunk up to that tick, and is no more. */
     List<Write> spared(long chunk, long to) { List<Write> l = of(chunk).stream().filter(w -> spares(w, to)).toList(); for (Write w : l) spare(w, to); return l; }
     static boolean spares(Write w, long to) { return w.tick() <= to && (w.what() == Write.What.TAKE || w.what() == Write.What.CLEAR); }

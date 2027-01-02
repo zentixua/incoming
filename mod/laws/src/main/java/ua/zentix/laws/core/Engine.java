@@ -108,7 +108,7 @@ public final class Engine implements Land {
             case Line.Off(long d) -> { var l = mail.tailMap(now, true); l.values().forEach(t -> { t.values().forEach(v -> v.removeIf(m -> m.deed() == d && laws.said(m))); t.values().removeIf(List::isEmpty); }); l.values().removeIf(Map::isEmpty); }
             case Line.Wrote l -> { Write w = due.wrote(l, now); if (w != null) wrote(w, l.how(), now); }
             // no step waits for it
-            case Line.Wrotes l -> { due.wrote(l, now); heldWorld += System.nanoTime() - z; return; }
+            case Line.Wrotes l -> { due.wrote(l, now); readied(l.chunk()); heldWorld += System.nanoTime() - z; return; }
             case Line.Saving s -> {}
         }
         // that a tick is over lets work begin, but what can still come where hangs on what is undone alone
@@ -134,7 +134,7 @@ public final class Engine implements Land {
     private final Map<Long, Map<Integer, Integer>> now = new HashMap<>();
     private void changed(long tick) {
         if (!now.isEmpty()) ahead.changed();
-        now.forEach((c, m) -> { told.add(c); pages.computeIfPresent(c, (k, p) -> p.with(Page.game(tick), m, laws)); });
+        now.forEach((c, m) -> { due.stale(c); readied(c); told.add(c); pages.computeIfPresent(c, (k, p) -> p.with(Page.game(tick), m, laws)); });
         now.clear();
     }
 
@@ -413,6 +413,7 @@ public final class Engine implements Land {
         for (Write w : s.writes) due.computeIfAbsent(At.chunk(w.at()), c -> new ArrayList<>()).add(w);
         due.values().forEach(Collections::sort);
         done(s, by, was, is, due.values());
+        for (long c : due.keySet()) synchronized (this) { readied(c); }
     }
 
     private synchronized void done(Step s, Map<Long, Map<Integer, Integer>> by, Map<Long, Page> was, Map<Long, Page> is, Collection<List<Write>> writes) {
@@ -560,7 +561,42 @@ public final class Engine implements Land {
     void owing(Writer.Order to) { door(() -> { due.owed(to); return null; }); }
     /** What is due there, each in order; asked for many at once, and the workers let it go before them. */
     List<Writer.Open> open(List<Long> chunks) { return door(() -> chunks.stream().map(this::open).toList()); }
+    Held hand(Write.Piece p) { return door(() -> due.hand(p)); }
+    boolean never(Write.Piece p) { return door(() -> due.never(p)); }
     private Writer.Open open(long chunk) {
+        Writer.Open a = due.ahead(chunk);
+        // the game has changed nothing there since, or it is looked through anew
+        return a != null && !now.containsKey(chunk) && !found.containsKey(chunk) ? a : opened(chunk);
+    }
+
+    private int many = Integer.MAX_VALUE;
+    private java.util.function.IntPredicate plain;
+    /** From so many writes in a chunk on they are looked through as soon as they are due, by a worker. {@code plain}: as {@link Writer.Game#plain(int)}, by any thread; it must hold no world, for an engine may be remembered longer than one. */
+    public void ahead(int many, java.util.function.IntPredicate plain) { this.many = many; this.plain = plain; }
+
+    private void readied(long chunk) { if (due.size(chunk) >= many) chores.add(() -> readies(chunk)); }
+
+    /** What goes at once of what is due there, if all stands as the laws know it: the writer has only to see that it does. */
+    private void readies(long chunk) {
+        Writer.Open o;
+        Page p;
+        int state;
+        lets();
+        synchronized (this) {
+            p = pages.get(chunk);
+            if (p == null || due.size(chunk) < many || now.containsKey(chunk) || found.containsKey(chunk)) return;
+            state = due.state(chunk);
+            o = opened(chunk);
+        }
+        long first = Page.ours(o.due()[0].tick());
+        View v = p.before(first);
+        // what the game has set there since goes one by one
+        Writer.Together t = new Writer.Together(o, at -> { if (o.changed() != null && o.changed().at(At.in(at)) > first) return -1; int c = v.at(At.x(at), At.y(at), At.z(at)); return plain.test(c) ? c : -1; }, plain, null);
+        lets();
+        synchronized (this) { due.ahead(chunk, state, new Writer.Open(o.chunk(), o.due(), o.hand(), o.lost(), o.changed(), o.found(), t)); }
+    }
+
+    private Writer.Open opened(long chunk) {
         Write[] l = due.all(chunk);
         Held[] h = new Held[l.length];
         boolean[] no = new boolean[h.length];
@@ -575,7 +611,7 @@ public final class Engine implements Land {
         Writer.Moments m = p == null ? null : p.changed();
         if (now.containsKey(chunk)) { m = m == null ? new Writer.Moments() : m; for (int in : now.get(chunk).keySet()) m.put(in, Long.MAX_VALUE); }
         Found f = found.get(chunk);
-        return new Writer.Open(chunk, l, h, no, m, f == null ? Long.MIN_VALUE : f.tick);
+        return new Writer.Open(chunk, l, h, no, m, f == null ? Long.MIN_VALUE : f.tick, null);
     }
     /** Whether the game changed that block after the tick at which we took it or laid something there. */
     synchronized boolean gameChanged(Write w) { return gameChanged(w, Long.MAX_VALUE); }

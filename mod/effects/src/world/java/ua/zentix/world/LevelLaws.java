@@ -149,6 +149,7 @@ final class LevelLaws implements Keeper {
         opened = engine.world();
         voice = new Voice(new Spoken(this, deeds), engine, of.facts, deeds.said());
         hand = new Hand(level, names, deeds, things, n -> onDisk.getOrDefault(n, 0L), this);
+        engine.ahead(hand.many(), Hand.plain(names));
         away = new Away(level, names, WORKERS, this::read);
         rests();
         if (goes || !owed.isEmpty()) Base.LOG.info("The laws go on in {} at tick {}: {} chunks were being worked on when the world closed", level.dimension().location(), engine.world(), journal.unsaved.chunks().size());

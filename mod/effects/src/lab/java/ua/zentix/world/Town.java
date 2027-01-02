@@ -419,7 +419,7 @@ public final class Town {
             if (w.watch.isEmpty()) w.late = (int) (now - w.due);
         }
         ticks.add(new double[]{(System.nanoTime() - began) / 1e6, WorkBudget.spent(level.getServer(), Base.id("laws")).nanos() / 1e6, now});
-        if (now % 100 == 0) Base.LOG.info("TOWN tick {}: {} houses open, {} steps, behind {}, chunks owed {}", now - start, open, laws.engine.steps, laws.engine.behind(), laws.engine.owed().size());
+        if (now % 25 == 0) Base.LOG.info("TOWN tick {}: {} houses open, {} steps, behind {}, chunks owed {}", now - start, open, laws.engine.steps, laws.engine.behind(), laws.engine.owed().size());
         if (laws.engine.faults > 0) {
             Base.LOG.error("TOWN a law failed", laws.engine.fault);
             level.getServer().halt(false);
