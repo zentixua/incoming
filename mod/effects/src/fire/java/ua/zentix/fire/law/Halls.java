@@ -17,14 +17,14 @@ import ua.zentix.base.api.Roofs;
  * and at the edge of one, is the yard: it has no state. When blocks round a hall change it is read anew, and its air goes over place by place.
  */
 public final class Halls {
-    /** Air further off than this many blocks of it is the yard's: named, and its price known. */
-    static final int MOST = 26_000;
+    /** Air past this many blocks of one hall is the yard's. Measured: a hall of 225 000 takes 22 ms of each half second of the fire's own thread, of 100 000 8. */
+    static final int MOST = 400_000;
     /** A piece of fewer blocks goes to one beside it: the quickest stream through the smallest piece says how long a step is. */
     private static final int SMALL = 16;
     /** A passage one wide is an opening and no room where it is no longer than this. */
     private static final int THROAT = 2;
     /** So few blocks of air under a roof and open to the yard are the yard: what is left standing of a house is full of them. */
-    private static final int NOOK = Integer.getInteger("NOOK", 24);
+    private static final int NOOK = 24;
     /** Of a wall's face, its seams: a shut house loses a share of its air each minute and presses nothing (est.). */
     private static final double SEAM = 3e-4;
     /** Sides of a face: what lies over the air, under it, beside it. */
@@ -206,7 +206,6 @@ public final class Halls {
         Stuff s = place.at(x, y, z);
         blind = false;
         high = Integer.MIN_VALUE;
-        if (Boolean.getBoolean("fire.why") && s != null && !walls(s)) System.out.printf("SEEK %d %d %d %s up %d inside %b top %d blind %b%n", x, y, z, s, roofs.over(x, y, z), inside(x, y, z), place.top(x, z), blind);
         if (s == null || walls(s) || s == Stuff.WATER || !inside(x, y, z)) return null;
         Hall h = new Hall();
         h.read = changes.step();

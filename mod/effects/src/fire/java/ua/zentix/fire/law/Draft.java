@@ -16,15 +16,14 @@ public final class Draft {
     /** Of an opening's face that a stream fills (Steckler: .68 in, .73 out). */
     private static final double FILLS = .7;
     /** Below so small a difference, Pa, a stream goes by it and not by its root: the solution has no corner at rest. */
-    private static final double CALM = Double.parseDouble(System.getProperty("CALM", "2e-3"));
+    private static final double CALM = 2e-3;
     /** The same where no wall is between two pieces: nothing holds the air there, so how little it takes is no number of the world. */
-    private static final double OPEN = Double.parseDouble(System.getProperty("OPEN", ".1"));
+    private static final double OPEN = .1;
     /** How many times its own air a piece may pass on in one part of a step. */
-    private static final double TURNS = Double.parseDouble(System.getProperty("TURNS", "1"));
-    private static final int ROUNDS = Integer.getInteger("ROUNDS", 40);
-    private static final double PART = Double.parseDouble(System.getProperty("PART", "1")), MOST = Double.parseDouble(System.getProperty("PMOST", "1"));
+    private static final double TURNS = 1;
+    private static final int ROUNDS = 40;
     /** What a step may leave owing, of the greatest heat given to a piece: it stands as pressure and is settled in the next step, for nothing is lost by it. */
-    private static final double CLOSE = Double.parseDouble(System.getProperty("CLOSE", "1e-2"));
+    private static final double CLOSE = 1e-2;
 
     /** What the wind's gusts change of air by an opening to the yard, m³ a second and m² each way: a fortieth of its speed (one side open, Warren 1977). Cold smoke goes by nothing else. */
     public double gusts = .025;
@@ -57,8 +56,6 @@ public final class Draft {
     public double given, outJ, outKg;
     public final double[] put = new double[KINDS], out = new double[KINDS];
     public long steps, rounds, inner;
-    static long STEPS, ROUND;
-    static final boolean WHY = Boolean.getBoolean("WHY");
 
     public int piece(double volume, double low, double high) {
         if (n == mass.length) {
@@ -171,7 +168,7 @@ public final class Draft {
             System.arraycopy(p, 0, press, 0, n);
             go(h);
             left -= h;
-            steps++; STEPS++; if (WHY) System.err.printf("n %d h %.3f most %.2f%n", n, h, most);
+            steps++;
             h = Math.min(left, most > 0 ? h * Math.min(3, .7 * TURNS / most) : h * 3);
         }
         Arrays.fill(heat, 0, n, 0);
@@ -192,9 +189,9 @@ public final class Draft {
         for (int i = 0; i < n; i++) price += (double) (i - first[i]) * (i - first[i]);
         boolean wide = price > DIRECT * (n + links);
         for (int i = 0; i < n && !wide; i++) if (row[i] == null || row[i].length < i - first[i] + 1) row[i] = new double[i - first[i] + 4];
-        double was = Double.MAX_VALUE, part = PART;
+        double was = Double.MAX_VALUE, part = 1;
         for (int k = 0; k < ROUNDS; k++) {
-            rounds++; ROUND++;
+            rounds++;
             double big = 0, scale = 1;
             for (int i = 0; i < n; i++) { double c = volume[i] / ((GAMMA - 1) * h); diag[i] = c; rhs[i] = heat[i] / h - c * (p[i] - e0[i]); scale = Math.max(scale, Math.abs(heat[i] / h)); if (!wide) Arrays.fill(row[i], 0, i - first[i] + 1, 0); }
             for (int d = 0; d < drives; d++) { double w = much[d] * CP * warmth(of[d]); rhs[of[d]] -= w; if (into[d] >= 0) rhs[into[d]] += w; }
@@ -206,10 +203,9 @@ public final class Draft {
                 if (b >= 0) { rhs[b] += w; diag[b] += s; if (!wide) { int i = Math.max(a, b), j = Math.min(a, b); row[i][j - first[i]] -= s; } }
             }
             for (int i = 0; i < n; i++) big = Math.max(big, Math.abs(rhs[i]));
-            if (WHY) System.err.printf("  r%d big %.0f scale %.0f part %.2f%n", k, big, scale, part);
             if (big < CLOSE * scale + 5) break;
             // Newton's step may leap over the root of a root: half of it where the last one made it worse
-            if (big > was) part = Math.max(.25, part * .5); else part = Math.min(MOST, part * 1.5);
+            if (big > was) part = Math.max(.25, part * .5); else part = Math.min(1, part * 1.5);
             was = big;
             if (wide) together(); else factor();
             for (int i = 0; i < n; i++) p[i] += part * dp[i];
@@ -244,7 +240,7 @@ public final class Draft {
         there[l] = up * Math.sqrt(2 * ra); back[l] = down * Math.sqrt(2 * rb);
         slope[l] = CP * (warmth(a) * sa * Math.sqrt(2 * ra) + warmth(b) * sb * Math.sqrt(2 * rb));
     }
-    private static final double[] AT = Integer.getInteger("GAUSS", 2) == 4 ? new double[]{.0694318442, .3300094782, .6699905218, .9305681558} : new double[]{.2113248654, .7886751346}, WEIGHT = Integer.getInteger("GAUSS", 2) == 4 ? new double[]{.1739274226, .3260725774, .3260725774, .1739274226} : new double[]{.5, .5};
+    private static final double[] AT = {.2113248654, .7886751346}, WEIGHT = {.5, .5};
     private static double root(double d, double calm) { return d > calm ? Math.sqrt(d) : d / Math.sqrt(calm); }
     private static double steep(double d, double calm) { return d > calm ? .5 / Math.sqrt(d) : 1 / Math.sqrt(calm); }
 

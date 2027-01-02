@@ -160,8 +160,9 @@ public final class Cell {
     /** All that is seen of it, in few steps so that it is told seldom: charred 0..4, soot 0..3, ember 0..2, flames 0..3, soaked ({@link Looks}). 0: nothing. */
     public int looks() {
         double glow = ember * charred;
-        int flames = stage != Stage.BURNS ? 0 : flames() < .45 ? 1 : flames() < .8 ? 2 : 3;
-        return Looks.of((int) Math.round(charred * 4), (int) Math.round(soot * 3), glow > .75 ? 2 : glow > .3 ? 1 : 0, flames, stage == Stage.WHOLE && ember > .2 && wet > .5);
+        double high = stage != Stage.BURNS ? 0 : flames();
+        int flames = stage != Stage.BURNS ? 0 : high < .45 ? 1 : high < .8 ? 2 : 3;
+        return Looks.of((int) (charred * 4 + .5), (int) (soot * 3 + .5), glow > .75 ? 2 : glow > .3 ? 1 : 0, flames, stage == Stage.WHOLE && ember > .2 && wet > .5);
     }
 
     /** Nothing happens to it by itself any more: only its look is worth keeping until new heat or water comes. */

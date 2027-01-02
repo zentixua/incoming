@@ -840,7 +840,6 @@ public final class Field implements Place, Fire.Told {
     }
 
     private void begin(double dt) {
-        if (Boolean.getBoolean("fire.why")) { double h = 0, v = 0, d = 0, e = 0; int n = 0; for (Cell c : fire.cells()) { Cell.Saved q = c.saved(); h += q.heat(); v += q.cover() + q.outer(); d += q.deep(); n++; } for (Halls.Air a : fire.airs()) e += a.holds()[5]; System.out.printf("WHY %d cells %d active %d heat %.6f cover %.6f deep %.4f air %.1f by %s%n", steps, n, fire.active().size(), h, v, d, e, fire.alight().isEmpty() ? "-" : "" + fire.alight().get(0).by()); }
         marks.clear();
         for (long key : gone.keySet()) marks.add(key);
         Wind wind = Wind.at(level).low();

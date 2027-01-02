@@ -69,7 +69,7 @@ public final class Burning extends AnyFire {
     }
 
     /** W/m² a metre off one burning face out of doors: a third of its 150 kW goes by sight, all round. What burns in a room shines on its walls. */
-    private static final double GLOW = num("GLOW", 150e3 * .35 / (4 * Math.PI));
+    private static final double GLOW = 150e3 * .35 / (4 * Math.PI);
     private static final double FAR = 12;
     /**
      * What a kind of matter is to a fire. Real numbers, but for what is marked.
@@ -82,7 +82,6 @@ public final class Burning extends AnyFire {
      * @param creeps share of a face its flame comes over in a second by itself
      * @param skin   J/(m² K) of the layer that has to be as warm: some 2.5 mm of wood (fits the cone's times, {@code docs/design/laws/fire.md})
      */
-    private static double num(String n, double d) { return Double.parseDouble(System.getProperty(n, "" + d)); }
     private record Fuel(double kg, double joules, double peak, double chars, double lights, double skin, double creeps) {}
 
     private static final Fuel[] FUELS = new Fuel[Stuff.values().length];
@@ -90,19 +89,19 @@ public final class Burning extends AnyFire {
 
     static {
         Arrays.fill(FUELS, new Fuel(0, 0, 0, NEVER, 1e9, 1e5, 0));
-        FUELS[Stuff.BOARDS.ordinal()] = new Fuel(27, 15e6, 1, 58e6, 620, num("SKIN", 2000), num("CREEPS", .004));
-        FUELS[Stuff.THIN.ordinal()] = new Fuel(16, 15e6, 1, 58e6, 620, num("SKIN", 2000), num("CREEPS", .004));
-        FUELS[Stuff.LOG.ordinal()] = new Fuel(135, 15e6, 1, 58e6, 620, 2200, num("CREEPS", .004));
+        FUELS[Stuff.BOARDS.ordinal()] = new Fuel(27, 15e6, 1, 58e6, 620, 2000, .008);
+        FUELS[Stuff.THIN.ordinal()] = new Fuel(16, 15e6, 1, 58e6, 620, 2000, .008);
+        FUELS[Stuff.LOG.ordinal()] = new Fuel(135, 15e6, 1, 58e6, 620, 2200, .008);
         FUELS[Stuff.CLOTH.ordinal()] = new Fuel(12, 18e6, 1.5, NEVER, 600, 1300, .03);
         FUELS[Stuff.LEAVES.ordinal()] = new Fuel(2, 15e6, 4, NEVER, 570, 700, .15);
         FUELS[Stuff.GRASS.ordinal()] = new Fuel(.4, 15e6, 3, NEVER, 570, 400, .3);
-        FUELS[Stuff.GLASS.ordinal()] = new Fuel(0, 0, 0, NEVER, 420, 8400, num("CREEPS", .004));
+        FUELS[Stuff.GLASS.ordinal()] = new Fuel(0, 0, 0, NEVER, 420, 8400, .008);
     }
 
     /** W/m² a fresh face of wood gives for each W/m² on it, and what its own flame gives back to it: 211 kW under 50 in the cone. */
     private static final double GIVES = 3, OWN = 20e3;
     /** Flame that touches, W/m², where it has all of a {@link #SHARE}. */
-    private static final double TOUCHES = num("TOUCHES", 100e3);
+    private static final double TOUCHES = 100e3;
     /** J a kg of oxygen gives, whatever burns with it (Huggett 1980). */
     private static final double PER_OXYGEN = 13.1e6;
     /** Of a flame's heat what goes by sight; kg of soot a kg of wood; J a kg of water takes to go as steam. */
@@ -110,22 +109,22 @@ public final class Burning extends AnyFire {
     /** kg of water on a m² of face that is soaked through. */
     private static final double SOAKED = 1.5;
     /** What lies behind the skin of matter that chars: W/(m² K) into it, J/(m² K) it holds, a centimetre of wood. Burnt wood stays hot by it, and lights again when air comes. */
-    private static final double INTO = num("INTO", 50), SKIN = num("SKIN", 2000), HOLDS = num("HOLDS", 10e3);
+    private static final double INTO = 50, SKIN = 2000, HOLDS = 10e3;
     /** And out of that through the rest of the wall, W/(m² K): a board of 4 cm of .12 W/(m K). */
-    private static final double PASSES = num("PASSES", 3);
+    private static final double PASSES = 3;
     /** A flame that has just caught has a tenth of a face, and creeps on: shares a second by itself, and by the square of the heat on it over 25 kW/m² (est., by lined rooms). */
-    private static final double CAUGHT = num("CAUGHT", .05), DRIVEN = num("DRIVEN", .005);
+    private static final double CAUGHT = .05, DRIVEN = .005;
     /** kg of a block from which on fire does not go through it, and W/m² below which its char gives no flame any more (the cone: 3 to 4 g of gas a m² and second; est. for what stands free). */
-    private static final double THICK = 50, LAST = num("LAST", 30e3);
-    private static final double LEAST_FROM = num("LF", 300);
+    private static final double THICK = 50, LAST = 30e3;
+    private static final double LEAST_FROM = 300;
     /** W/m² of glowing char with air enough (some 3 mm of it an hour; est.). */
-    private static final double CHAR = num("CHAR", 5e3);
+    private static final double CHAR = 5e3;
     /** Seconds in which smoke of a room has laid a good half of itself on its walls (est.: some minutes to an hour). */
     private static final double LAYS = 900;
     /** Of a whole flame what the smallest gives to what it touches. */
-    private static final double EDGE = num("EDGE", .6);
+    private static final double EDGE = .6;
     /** A hall whose walls burn away loses a block in each step: it is read anew no oftener than so many seconds. */
-    private static final double REREAD = num("REREAD", 3);
+    private static final double REREAD = 3;
     /** Seconds a flame holds on with no air. */
     private static final double SMOTHERS = 10;
     private static final double SIGMA = 5.67e-8, CALM_AIR = 10, ROOM_AIR = 20;
@@ -135,9 +134,9 @@ public final class Burning extends AnyFire {
      * A fire is in its show, and the day stays out of it, while it grows: while of what burns round a place the first share or more has caught in the last so many seconds; at the second the day has all of its pace
      * ({@code time.md}, rule 5: for heat given bare the show lasts as long as what it lit still catches new matter).
      */
-    private static final double GROWS = num("GROWS", .12), GROWN = num("GROWN", .03), LATELY = num("LATELY", 30);
+    private static final double GROWS = .12, GROWN = .03, LATELY = 30;
     /** So much of the way to its flame a second, and a block is on that way: others stand warm beside a fire for good. */
-    private static final double RISES = num("RISES", 1 / 600.);
+    private static final double RISES = 1 / 600.;
     /** What falls burning off a block that burnt through: up to so much of the heat that lights a block, by its chance. Game number: a fire on a roof comes down into the house. */
     private static final double BRAND = 1.6;
     /** Seconds between two looks at rooms, at the glow and at what stands round a flame: all change slowly. */
@@ -455,7 +454,7 @@ public final class Burning extends AnyFire {
         burns.clear();
         lets.clear();
         // nothing burns: what caught here before is no part of the next fire
-        if (alight.isEmpty()) caught.clear();
+        if (active.isEmpty()) caught.clear();
         double less = Math.exp(-dt / LATELY);
         for (var e = caught.long2DoubleEntrySet().fastIterator(); e.hasNext(); ) {
             var at = e.next();
@@ -638,6 +637,12 @@ public final class Burning extends AnyFire {
         return false;
     }
 
+    /** A second: the house is the same as by half of one, for two thirds of the price. */
+    @Override
+    public int every() {
+        return 20;
+    }
+
     /** Null: nothing that takes heat or soot, or not known now. */
     private @Nullable Cell cell(int x, int y, int z) {
         return cell(place, x, y, z);
@@ -656,6 +661,7 @@ public final class Burning extends AnyFire {
             alive = grows;
         }
         c = new Cell(x, y, z, s, alive);
+        c.cover = 0;
         if (alive) c.damp = place.damp(x, y, z, damp);
         cells.put(key, c);
         wake(c);
@@ -735,8 +741,6 @@ public final class Burning extends AnyFire {
             b.way[n++] = way;
         }
         b.catches = n;
-        // a room it stands in may not have been readable when it caught, or has been built since
-        if (b.outer > 0) b.seek = true;
         b.beside = beside;
     }
 
@@ -944,7 +948,8 @@ public final class Burning extends AnyFire {
 
     /** How much quicker the day takes its fuel than its flame does. */
     double pace(Cell c) {
-        if (day <= 1) return 1;
+        // what stands beside it is not in memory: it waits for that as the rest does
+        if (day <= 1 || c.lost) return 1;
         long own = Place.key(c.x >> 2, c.y >> 2, c.z >> 2);
         double let = lets.get(own);
         if (let < 0) {
@@ -1141,7 +1146,7 @@ public final class Burning extends AnyFire {
     /** W that rise over each column of a hall, and the height they rise from; for one hall at a time. */
     private final Long2DoubleOpenHashMap rises = new Long2DoubleOpenHashMap(), feet = new Long2DoubleOpenHashMap();
     /** W/(m² K) where a stream strikes a face. */
-    private static final double STRIKES = num("STRIKES", 30);
+    private static final double STRIKES = 30;
 
     /** What flames give a ceiling they strike: as warm as a flame of that strength is at that height (Alpert 1972), {@code .9} of it where no more is than the flame itself. */
     private double strikes(int x, int y, int z) {
