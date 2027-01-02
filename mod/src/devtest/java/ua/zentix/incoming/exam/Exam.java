@@ -22,6 +22,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import ua.zentix.blast.run.Blasts;
 import ua.zentix.destruction.api.Destruction;
 import ua.zentix.fire.Fires;
 import ua.zentix.incoming.Incoming;
@@ -74,6 +75,7 @@ public final class Exam {
     private final BitSet byHand = new BitSet();
     private int bursts;
     private long stayed;
+    private boolean crowded;
     private long from, spent, work0;
     private double rest, restWork;
     private double[] ms = new double[1 << 14];
@@ -230,6 +232,12 @@ public final class Exam {
         return Math.max(scene.half() + 40, 112);
     }
 
+    /** Whether a burst of any scene is still being worked. */
+    private static boolean at(MinecraftServer server) {
+        for (ServerLevel l : server.getAllLevels()) if (Blasts.ALL.waiting(l) > 0 || Blasts.ALL.bursts(l).busy()) return true;
+        return false;
+    }
+
     private void force(boolean on) {
         int r = reach();
         for (int x = stage.o.getX() - r >> 4; x <= stage.o.getX() + r >> 4; x++) for (int z = stage.o.getZ() - r >> 4; z <= stage.o.getZ() + r >> 4; z++) {
@@ -266,6 +274,9 @@ public final class Exam {
                     if (tick > 2400) throw new IllegalStateException("the ground is not there");
                     return;
                 }
+                // what the scene before could not end is no burden of this one; for five minutes, then it has to live with it and says so
+                if (!RESUME && at(server) && tick < 6000) return;
+                crowded = tick >= 6000;
                 int r = scene.half();
                 before = new Land(stage.o.offset(-r, -scene.down(), -r), 2 * r + 1, scene.up() + scene.down(), 2 * r + 1);
                 if (RESUME) {
@@ -367,7 +378,7 @@ public final class Exam {
             lit = burning;
             most = Math.max(most, burning);
         }
-        boolean busy = !StrikeWorld.get(l).idle() || Destruction.falls(l, stage.o, scene.half() + 32)
+        boolean busy = Blasts.ALL.waiting(l) > 0 || Blasts.ALL.bursts(l).busy() || !StrikeWorld.get(l).idle() || Destruction.falls(l, stage.o, scene.half() + 32)
                 || !l.getEntitiesOfClass(Entity.class, box().inflate(16), x -> x instanceof PrimedTnt || x instanceof FallingBlockEntity || x instanceof net.minecraft.world.entity.monster.Creeper c && c.isIgnited()).isEmpty();
         // a fire that nothing falls from yet is no end
         if (busy || lit > 0 && scene.parts().startsWith("fire")) quiet = 0;
@@ -450,6 +461,7 @@ public final class Exam {
         o.addProperty("quick", scene.quick());
         o.addProperty("run", pass);
         if (failed == null && !acted) failed = "nothing was done to it";
+        if (failed == null && crowded) failed = "the scene before was still being worked";
         if (failed != null) o.addProperty("failed", failed);
         if (!acted || before == null) return o;
         last.read(stage.l);
