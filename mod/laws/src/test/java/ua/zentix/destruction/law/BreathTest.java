@@ -86,6 +86,18 @@ class BreathTest {
         assertTrue(open.sum(0, 1) > 2 * shut.sum(0, 1));
     }
 
+    /** By hand: burst and burning raise the pressure of 140 m³ of air, and what is over goes out as it cools by spreading. The window is sharp-edged, and in so short a time the walls take little. */
+    @Test
+    void asMuchGoesAsByHand() {
+        Gas.Land hut = (x, y, z) -> y < 0 || x >= 0 && x <= 8 && z >= 0 && z <= 6 && y <= 4 && (x == 0 || x == 8 || z == 0 || z == 6 || y == 4) && !(x == 4 && y == 1 && z == 0);
+        Breathed b = breathed("hut of 140 m3, .2 kg", hut, new Stream.Charge(4, 1, 3, .2, 0), List.of());
+        double rise = .2 * (4.6e6 + 10.4e6) * .4 / 140 / 101325, leaves = 140 * 1.225 * (1 - Math.pow(1 + rise, -1 / 1.4)), most = 0, sum = 0;
+        for (double[] t : b.ticks) most = Math.max(most, sum += t[0] * .05);
+        System.out.printf(Locale.ROOT, "BREATH by hand %.1f kg, by the law %.1f%n", leaves, most);
+        assertEquals(leaves, most, .2 * leaves);
+        assertTrue(b.soot > 0 && b.soot < .2 * .00556);
+    }
+
     @Test
     void whatIsShutOrOpenGivesNothing() {
         assertTrue(breathed("shut", (x, y, z) -> y < 0 || y > 3 || Math.abs(x) > 5 || Math.abs(z) > 5, new Stream.Charge(0, 0, 0, 5, 0), List.of()).ticks.isEmpty());

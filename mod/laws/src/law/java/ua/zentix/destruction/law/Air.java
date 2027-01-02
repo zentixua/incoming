@@ -337,5 +337,4 @@ public class Air {
         double kg = mass[from] * v * ((face & 1) == 0 ? 1 : -1), kelvin = (P0 + G1 * e[from]) / (287 * mass[from]);
         return new double[]{kg, kg * 1005 * (kelvin - 288.15)};
     }
-    double kg(int i) { return mass[i]; }
 }

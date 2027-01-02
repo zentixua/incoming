@@ -55,10 +55,11 @@ public final class BreathGameTests {
     @GameTest(template = "pad", batch = "breath_cave", timeoutTicks = 4000)
     public static void aCaveBlowsByItsMouth(GameTestHelper t) {
         burst(t, 0, true, heard -> {
-            long n = heard.stream().filter(s -> s.contains("gas:")).count(), began = heard.stream().filter(s -> s.startsWith("+") && s.contains("gas")).count(), ended = heard.stream().filter(s -> s.startsWith("-")).count();
-            System.out.println("LAB breath of a cave: " + n + " messages");
-            t.assertTrue(n > 5 && n < 120, n + " messages");
-            t.assertTrue(began == 1 && ended >= 1, began + " began, " + ended + " ended");
+            List<String> gas = heard.stream().filter(s -> s.contains("gas:")).toList();
+            String id = gas.getFirst().replaceFirst("(?s).*?gas:(\\d+)=.*", "$1");
+            System.out.println("LAB breath of a cave: " + gas.size() + " messages");
+            t.assertTrue(gas.size() > 5 && gas.size() < 120, gas.size() + " messages");
+            t.assertTrue(heard.contains("+" + id) && heard.contains("-" + id), "its event has no beginning or no end: " + id);
         });
     }
 

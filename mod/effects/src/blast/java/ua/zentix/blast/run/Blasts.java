@@ -503,7 +503,7 @@ public final class Blasts {
             // in the ground, however deep; what a wall loses is no crater
             Direction into = w.order == null ? null : w.order.what.into();
             seen = seen.of(blast.out, w.breaks && blast.contact.size > 0 ? into == null ? Blast.dug(blast.out, seen.high()) : into == Direction.DOWN ? 1 : 0 : 0, seen.water() > 0 ? 1 : blast.wave.away());
-            if (w.order == null || w.order.what.shown()) { if (System.getenv("DBG_STAYS") != null) { BlastMod.LOG.info("BR stays {} share {} p {} v {}", blast.room.stays(), blast.room.share, blast.room.pressure, blast.room.volume); seen = seen.stays(blast.room.stays()); } g.shown.add(w.cause, at, w.order == null || seen.stays() < 1 ? seen : seen.stays(w.order.what.stays()), false); }//DBG
+            if (w.order == null || w.order.what.shown()) g.shown.add(w.cause, at, seen, false);
             heat(level, at, seen, w.cause);
         }
         // nobody else knows of it, so it is shown whoever shows the charge itself

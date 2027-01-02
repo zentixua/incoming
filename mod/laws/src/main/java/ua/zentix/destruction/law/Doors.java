@@ -159,7 +159,6 @@ public final class Doors {
             boolean[] gone = before.clone();
             return new Work() {
                 private final List<Gone> went = new ArrayList<>();
-                private final List<Out> outs = new ArrayList<>();
                 private double last, until;
                 private int next;
                 /** What it has become is asked for before anything else comes. */
@@ -273,12 +272,7 @@ public final class Doors {
                     int up = lift(List.of(u), y);
                     Cells now = left(up);
                     Blown w = new Blown(now, new Stand(now, x, y, z), new int[]{u.x(), u.y() + up, u.z()}, u.joules() / Blown.HEAT, 1, false);
-                    Outs o = new Outs(now, x, y, z, w, new Burst(u.when(), u.x(), u.y() + up, u.z(), u.joules(), u.burns(), u.kg(), u.curve(), u.field()));
-                    for (double t = Outs.LOOKS; !w.on(t); t += Outs.LOOKS) o.look(t);
-                    List<Out> told = new ArrayList<>();
-                    o.all(told);
-                    for (Out q : told) outs.add(new Out(q.x(), q.y() - up, q.z(), q.face(), q.from(), q.to(), q.joules(), q.kg(), q.soot()));
-                    for (Out q : outs) last = Math.max(last, q.to());
+                    w.on(1e9);
                     List<Blown.Gone> l = w.answer();
                     java.util.Map<Long, Integer> index = new java.util.HashMap<>();
                     for (int k = 0; k < of.length; k++) index.put(key(x[k], y[k], z[k]), k);
@@ -292,7 +286,6 @@ public final class Doors {
                 }
 
                 @Override public List<Gone> gone() { return went.stream().filter(g -> g.when() < until).sorted(Comparator.comparingDouble(Gone::when).thenComparingInt(Gone::block)).toList(); }
-                @Override public List<Out> out() { return outs.stream().filter(o -> o.to() <= until).sorted(Comparator.comparingDouble(Out::from)).toList(); }
                 @Override public double rests() { return last; }
             };
         }

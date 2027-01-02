@@ -15,7 +15,7 @@ class RoarTest {
 
     private static Roar.Source at(double x, double z, double area, double wide, double speed, double kelvin) {
         Vec3 p = new Vec3(x, 0, z);
-        return new Roar.Source(p, new Vent(p, new Vec3(-1, 0, 0), area, wide, 1, speed, kelvin, 0, 0));
+        return new Roar.Source(p, new Vent(p, new Vec3(-1, 0, 0), area, wide, 1, speed, kelvin));
     }
 
     private static double lufs(Roar.Source... s) {

@@ -69,10 +69,12 @@ final class Gases {
         /** What has gone of the walls by all who have answered; how many still have to. */
         final List<Stream.Opens> opens = new ArrayList<>(), ofHulls = new ArrayList<>();
         int open;
+        /** Game time. */
+        final long born;
         /** s after the first it is asked about with. */
         double when;
 
-        Shut(Blasts.Waiting w, Vec3 at, double kg, List<Bodies.Struck> who, BlockWindow.Shot land, LongSet gone, Hulls hulls) {
+        Shut(Blasts.Waiting w, Vec3 at, double kg, List<Bodies.Struck> who, BlockWindow.Shot land, LongSet gone, Hulls hulls, long born) {
             this.w = w;
             this.at = at;
             this.kg = kg;
@@ -80,6 +82,7 @@ final class Gases {
             this.land = land;
             this.gone = gone;
             this.hulls = hulls;
+            this.born = born;
         }
     }
 
@@ -124,7 +127,7 @@ final class Gases {
         // for a stick on the floor alone nobody works for a second
         if (who.stream().allMatch(s -> s.body instanceof ItemEntity)) who = List.of();
         if (who.isEmpty() && !Breathing.shows(level, at)) return;
-        Shut s = new Shut(w, at, kg, who, BlockWindow.shot(level, new BoundingBox(BlockPos.containing(at)).inflatedBy(Wave.FURTHEST + 2)), gone.get(), hulls);
+        Shut s = new Shut(w, at, kg, who, BlockWindow.shot(level, new BoundingBox(BlockPos.containing(at)).inflatedBy(Wave.FURTHEST + 2)), gone.get(), hulls, level.getGameTime());
         if (walls != null) s.opens.addAll(walls);
         s.open = (walls == null ? 1 : 0) + (hulls.none() ? 0 : 1);
         if (s.open == 0) fresh.add(s);
@@ -208,7 +211,7 @@ final class Gases {
             asked++;
             long began = System.nanoTime();
             Shut first = p.getFirst();
-            Breathing shown = p.stream().anyMatch(s -> Breathing.shows(level, s.at)) ? new Breathing(first.w.cause(), first.at) : null;
+            Breathing shown = p.stream().anyMatch(s -> Breathing.shows(level, s.at)) ? new Breathing(first.w.cause(), first.at, p.stream().mapToLong(s -> s.born).min().orElseThrow()) : null;
             if (shown != null) breathing.add(shown);
             running.add(WorkBudget.background("gas", () -> {
                 try {
