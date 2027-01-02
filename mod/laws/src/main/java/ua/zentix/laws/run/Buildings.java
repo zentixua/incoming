@@ -292,6 +292,7 @@ final class Buildings {
             }
             for (int i : of) if (taken[i]) { goes[i] = h.absent.containsKey(at[i]) ? s.tick - 1 : s.tick; Long by = h.takes(at[i]); whose[i] = by != null ? by : deed; }
             for (Struck.Bent b : bent) { int i = of[b.block()]; if (goes[i] == 0) s.bent(deed, at[i], s.tick + Math.max(0, (long) Math.floor(b.when() * 20)), b.share()); }
+            boolean weaker = h.fresh.isEmpty() && now.stream().anyMatch(a -> h.ruled.containsKey(a) && Buildings.this.by.ruled(s, a, s.at(a), Buildings.this.by.stuff(s.at(a))) != Buildings.this.by.stuff(s.at(a)));
             Came came = new Came(now, burst, h);
             Map<Long, Struck.Gone> by = new HashMap<>();
             for (Struck.Gone g : w) by.put(at[of[g.block()]], g);
@@ -299,11 +300,14 @@ final class Buildings {
                 Struck.Gone g = by.get(a);
                 int i = index.get(a);
                 if (taken[i] && !firm.contains(a)) came.note(a, whose[i], s.tick, came.taken(a));
-                else if (g != null) came.note(a, deed, goes[i], !g.fell() ? Note.Why.PUSHED : !h.ruled.isEmpty() && h.fresh.isEmpty() && burst.isEmpty() && came.on.isEmpty() ? Note.Why.WEAKENED : Note.Why.FELL);
+                else if (g != null) came.note(a, deed, goes[i], !g.fell() ? Note.Why.PUSHED : weaker && burst.isEmpty() && came.on.isEmpty() ? Note.Why.WEAKENED : Note.Why.FELL);
                 came.met(a, deed);
             }
             long last = s.tick;
             for (long g : goes) last = Math.max(last, g);
+            // who works on a house that stands it does not keep it awake: it sleeps when it would have
+            boolean hand = w.isEmpty() && burst.isEmpty() && !awake.isEmpty() && now.stream().noneMatch(a -> h.on.containsKey(a) || h.takes(a) != null || h.ruled.containsKey(a) && !h.hand.contains(a)) && Arrays.stream(at).noneMatch(h.absent::containsKey);
+            long until = hand ? awake.stream().mapToLong(Awake::until).max().orElse(0) : last + SLEEPS;
             for (Awake o : awake) s.drop(o);
             // houses that were asked together for a charge between them are two again: whatever comes next comes to one of them
             for (int[] part : parts()) {
@@ -312,9 +316,10 @@ final class Buildings {
                 int[] pc = new int[k];
                 float[] pv = new float[3 * k], po = new float[2 * k];
                 for (int i = 0; i < k; i++) { int j = part[i]; pa[i] = at[j]; pc[i] = code[j]; pg[i] = goes[j]; pw[i] = whose[j]; System.arraycopy(way, 3 * j, pv, 3 * i, 3); System.arraycopy(lay, 2 * j, po, 2 * i, 2); }
-                Awake a = new Awake(deed, pa, pc, pg, pw, pv, po, shaken, last + SLEEPS);
+                Awake a = new Awake(deed, pa, pc, pg, pw, pv, po, shaken, until);
                 s.put(a);
                 leave(a, h, true);
+                Run.look(s, a, Buildings.this.by.outside);
             }
         }
     }

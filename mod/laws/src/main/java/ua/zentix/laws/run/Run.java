@@ -102,6 +102,7 @@ public final class Run implements Laws {
         }
         Hits hits = new Hits();
         for (Mail m : s.mail) if (m instanceof Touched t) absent(s, t, hits); else if (m instanceof Took t) took(s, t, hits);
+        for (Mail m : s.mail) if (m instanceof Look l) looks(s, l, hits);
         for (Mail m : s.mail) if (m instanceof Asks a) { s.own(toSet(a.chunks())); for (long at : a.fresh()) hits.fresh.add(at); for (long at : a.at()) if (At.y(at) >= bottom && built(s.at(at)) && !s.loose(at)) hits.ruled.merge(at, a.deed(), Math::min); }
         for (Mail m : s.mail) if (m instanceof Judge j) judged(s, j, hits);
         touched.addAll(hits.ruled.keySet());
@@ -121,6 +122,7 @@ public final class Run implements Laws {
             case Goes g -> { }
             case Touched t -> { }
             case Took t -> { }
+            case Look l -> { }
             case Asks a -> { }
             case Judge j -> { }
             case Sweep w -> sweeps.add(w);
@@ -236,23 +238,53 @@ public final class Run implements Laws {
         s.own(toSet(t.chunks()));
         // blocks beside those of a building that will remember them
         Set<Long> later = new TreeSet<>(Hangs.ORDER);
-        if (t.deed() != 0 && !s.falls(t.deed())) { for (long at : t.at()) spares(s, at); return; }
+        if (!s.falls(t.deed())) { for (long at : t.at()) spares(s, at); return; }
         for (long at : t.at()) {
-            long d = t.deed();
-            Awake up = t.slow() ? of(s, at) : null;
-            if (up != null && up.shaken() && up.until() > s.tick + EVERY) {
-                Buildings.over(s, d, at);
-                for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) { long b = At.of(At.x(at) + dx, At.y(at) + dy, At.z(at) + dz); if (dx * dx + dy * dy + dz * dz <= 2 && At.y(b) >= bottom && At.y(b) < top && built(s.at(b)) && !s.loose(b)) later.add(b); }
-                continue;
-            }
-            if (d == 0) { Awake a = of(s, at); if (a == null || !a.shaken()) continue; d = a.deed(); }
             int was = s.was(at);
             if (was == 0 || was == s.at(at) || built(s.at(at))) continue;
+            Awake up = t.slow() ? of(s, at) : null;
+            long d = t.deed();
+            if (up != null && up.shaken() && up.until() > s.tick + EVERY) {
+                Buildings.over(s, d, at);
+                beside(s, at, later::add);
+                continue;
+            }
             hits.absent.merge(at, d, Math::min);
             hits.lost.add(at);
         }
         if (!later.isEmpty()) s.send(next(s.tick), new Asks(t.deed(), later.stream().mapToLong(a -> a).toArray(), new long[0]));
     }
+    /** What is built beside that place. */
+    private void beside(Step s, long at, java.util.function.LongConsumer to) {
+        for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
+            long b = At.of(At.x(at) + dx, At.y(at) + dy, At.z(at) + dz);
+            if (dx * dx + dy * dy + dz * dz <= 2 && At.y(b) >= bottom && At.y(b) < top && built(s.at(b)) && !s.loose(b)) to.accept(b);
+        }
+    }
+
+    /** A building that is shaken looks whether somebody has taken a hold of it: who mines a post out of a falling bridge has it fall. Each half second, for as long as it is awake, so it hangs on ticks alone. */
+    private void looks(Step s, Look l, Hits hits) {
+        s.own(toSet(l.chunks()));
+        Awake a = null;
+        for (Kept k : s.kept(At.chunk(l.at()))) if (k instanceof Awake b && b.at()[0] == l.at() && b.until() == l.until()) a = b;
+        // it has been asked since, and looks by what was said then
+        if (a == null || !hits.looked.add(l.at())) return;
+        int asked = hits.ruled.size();
+        long deed = a.deed();
+        for (int k = 0; k < a.at().length; k++) if (a.stands(k, s.tick) && a.code()[k] != 0 && !built(s.at(a.at()[k])) && !hits.absent.containsKey(a.at()[k])) {
+            Buildings.over(s, deed, a.at()[k]);
+            beside(s, a.at()[k], b -> { if (hits.ruled.putIfAbsent(b, deed) == null) hits.hand.add(b); });
+        }
+        if (hits.ruled.size() == asked) look(s, a, s.footed(l));
+    }
+    static void look(Step s, Awake a, boolean closed) {
+        long in = next(s.tick);
+        if (!a.shaken() || s.tick + in > a.until()) return;
+        Look l = new Look(a.at()[0], a.until(), a.chunks());
+        if (closed) s.foot(l, toSet(a.chunks()));
+        s.send(in, l);
+    }
+
     /** Who wants nothing to come down has taken that block: what is left hangs, as found from now on. What is to go by an earlier answer still goes. */
     private static void spares(Step s, long at) {
         Awake a = of(s, at);
@@ -323,16 +355,6 @@ public final class Run implements Laws {
     /** A gift's front comes by its own curve. What the laws set off themselves comes no quicker than anything else of theirs. */
     long ticks(Burst b, double r) { return Math.max(b.given() ? 1 : (long) Math.ceil(r / 20), Math.max(1, (long) Math.ceil(solvers.front().arrives(curve(b), r) * 20))); }
 
-    @Override public boolean parts(int was, int now) { return built(was) && !built(now); }
-    @Override public Mail gone(long[] at) { return new Took(0, at, false); }
-
-    @Override public boolean names(Mail m, long at) {
-        return switch (m) {
-            case Took t -> { for (long a : t.at()) if (a == at) yield true; yield false; }
-            case Touched t -> At.x(at) >= At.x(t.from()) && At.x(at) <= At.x(t.to()) && At.y(at) >= At.y(t.from()) && At.y(at) <= At.y(t.to()) && At.z(at) >= At.z(t.from()) && At.z(at) <= At.z(t.to());
-            default -> false;
-        };
-    }
     @Override public boolean sleeps(Kept k) { return k instanceof Awake; }
 
     @Override public long mg(int c) { return c == 0 ? 0 : Math.round(stuff(c).mass() * 1e6); }
@@ -349,6 +371,7 @@ public final class Run implements Laws {
             case Shove p -> thrown(FASTEST);
             case Touched t -> thrown(FASTEST);
             case Took t -> thrown(FASTEST);
+            case Look l -> thrown(FASTEST);
             case Asks a -> thrown(FASTEST);
             case Judge j -> thrown(FASTEST);
             case Sweep w -> 1;

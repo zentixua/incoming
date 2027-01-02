@@ -119,15 +119,20 @@ final class Mails {
         }
         public void write(DataOutput o) throws IOException { o.writeByte(12); o.writeLong(deed); o.writeLong(from); o.writeLong(to); }
     }
-    /** These blocks went without a burst: another law or somebody's hands took them. What hung on them is judged in that name; with no deed, in the name of whoever keeps the building they were of awake, and if nobody does, it is as found. {@code slow}: they go one after another for minutes, as by a fire: a building that is awake knows what it has lost, and is asked for all of half a second together. */
-    record Took(long deed, long[] at, boolean slow) implements Mail {
-        public long[] chunks() { return Mails.chunks(at); }
+    /** These blocks went without a burst: another law or somebody's hands took them. What hung on them is judged in that name. {@code slow}: they go one after another for minutes, as by a fire: a building that is awake knows what it has lost, and is asked for all of half a second together. */
+    record Took(long deed, long[] at, boolean slow, long[] chunks) implements Mail {
+        Took(long deed, long[] at, boolean slow) { this(deed, at, slow, Mails.chunks(at)); }
         public void write(DataOutput o) throws IOException { o.writeByte(16); o.writeLong(deed); Bytes.longs(o, at); o.writeBoolean(slow); }
     }
     /** These blocks have more to bear than before, or bear less: do they still? {@code fresh}: what has come to lie on them since anybody looked. */
-    record Asks(long deed, long[] at, long[] fresh) implements Mail {
-        public long[] chunks() { return Mails.chunks(at); }
+    record Asks(long deed, long[] at, long[] fresh, long[] chunks) implements Mail {
+        Asks(long deed, long[] at, long[] fresh) { this(deed, at, fresh, Mails.chunks(at)); }
         public void write(DataOutput o) throws IOException { o.writeByte(17); o.writeLong(deed); Bytes.longs(o, at); Bytes.longs(o, fresh); }
+    }
+    /** The building whose first block that is, awake until then, looks whether all of it that should stand does. Nobody's deed: nothing goes on for it. */
+    record Look(long at, long until, long[] chunks) implements Mail {
+        public long deed() { return 0; }
+        public void write(DataOutput o) throws IOException { o.writeByte(19); o.writeLong(at); o.writeLong(until); Bytes.longs(o, chunks); }
     }
     /** So much of its strength each of these blocks has left, as long as it is that block. A rule ({@link ua.zentix.laws.core.Line.Rule}): one for all of a chunk. */
     record Weak(long deed, long[] at, int[] code, float[] left) implements Mail {
@@ -162,6 +167,7 @@ final class Mails {
             case 16 -> new Took(i.readLong(), Bytes.longs(i), i.readBoolean());
             case 17 -> new Asks(i.readLong(), Bytes.longs(i), Bytes.longs(i));
             case 18 -> Weak.read(i);
+            case 19 -> new Look(i.readLong(), i.readLong(), Bytes.longs(i));
             case 12 -> new Touched(i.readLong(), i.readLong(), i.readLong());
             case 11 -> new Shove(i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble());
             case 10 -> new Bored(i.readLong(), Bytes.longs(i));

@@ -102,16 +102,15 @@ public final class Engine implements Land {
         long now = world + 1;
         switch (line) {
             case Line.Give(long in, Mail m) -> { Write.Piece p = laws.lands(m); if (p != null && aloft.remove(p) == null) landed.add(p); post(now + in, m); wait.told(now + in); }
-            case Line.Set(long at, int was, Held to, long saved) -> { recent.add(new Change(now, at, was, to.code())); change(now, at, to.code()); if (laws.parts(was, to.code())) parted.computeIfAbsent(At.chunk(at), c -> new TreeSet<>()).add(at); wait.told(now); }
+            case Line.Set(long at, int was, Held to, long saved) -> { recent.add(new Change(now, at, was, to.code())); change(now, at, to.code()); wait.told(now); }
             case Line.Present(long c, boolean is, long t) -> { present.computeIfAbsent(c, k -> new TreeMap<>()).put(now, is); turned.add(c); }
             case Line.Land l -> land(l);
             // the first answer stands: a step may have gone by it
             case Line.Answer(long d, long at, boolean l, boolean k) -> { (l ? lays : answers).computeIfAbsent(d, x -> new HashMap<>()).putIfAbsent(at, k); asked.remove(new Ask(d, at, l)); }
-            case Line.Tick t -> { parted(now); changed(now); world = now; tidy(); }
+            case Line.Tick t -> { changed(now); world = now; tidy(); }
             case Line.LetGo g -> letGo();
             case Line.Found(long c, long saved, long opened) -> found(c, now, opened);
-            // what was taken at rest was taken from something that stood still
-            case Line.Rests r -> parted.clear();
+            case Line.Rests r -> {}
             case Line.Sleeps r -> sleeps();
             case Line.Holds(long d) -> holding.add(d);
             case Line.Rule(long d, Mail m) -> { TreeMap<Long, Optional<Mail>> t = rules.computeIfAbsent(d, k -> new TreeMap<>()); t.put(now, Optional.ofNullable(m)); ruled = true; said.clear(); }
@@ -124,20 +123,6 @@ public final class Engine implements Land {
         if (!(line instanceof Line.Tick)) { stale = true; ahead.changed(); }
         jobs.again();
         notifyAll();
-    }
-
-    private final TreeMap<Long, TreeSet<Long>> parted = new TreeMap<>();
-    /** Whoever takes something out of a building that is awake is asked for it. Whether one is there is known where all has been worked up to now; elsewhere it is asked in its turn, and where there is none nothing comes of it. So it hangs on no clock. */
-    private void parted(long tick) {
-        for (var e : parted.entrySet()) {
-            long c = e.getKey();
-            if (wait.settled(c, tick) && kept.getOrDefault(c, List.of()).stream().noneMatch(k -> k.until() >= tick)) continue;
-            List<Mail> said = mail.getOrDefault(tick, Map.of()).getOrDefault(c, List.of());
-            long[] at = e.getValue().stream().filter(a -> said.stream().noneMatch(m -> laws.names(m, a))).mapToLong(a -> a).toArray();
-            Mail m = at.length == 0 ? null : laws.gone(at);
-            if (m != null) { post(tick, m); wait.told(tick); }
-        }
-        parted.clear();
     }
 
     private void sleeps() {
@@ -669,7 +654,6 @@ public final class Engine implements Land {
         rules.forEach((d2, t) -> law.put(d2, new TreeMap<>(t)));
         long[] holds = holding.stream().mapToLong(v -> v).toArray();
         Bytes.Writes d = due.write(), b = books.write();
-        long[] took = parted.values().stream().flatMap(Set::stream).mapToLong(v -> v).toArray();
         return o -> {
             o.writeLong(w);
             o.writeLong(before);
@@ -698,7 +682,6 @@ public final class Engine implements Land {
             Bytes.longs(o, holds);
             o.writeInt(law.size());
             for (var e : law.entrySet()) { o.writeLong(e.getKey()); o.writeInt(e.getValue().size()); for (var q : e.getValue().entrySet()) { o.writeLong(q.getKey()); o.writeBoolean(q.getValue().isPresent()); if (q.getValue().isPresent()) q.getValue().get().write(o); } }
-            Bytes.longs(o, took);
             d.to(o);
             b.to(o);
         };
@@ -721,7 +704,6 @@ public final class Engine implements Land {
         for (int n = i.readInt(); n > 0; n--) landed.add(Write.Piece.read(i));
         for (long v : Bytes.longs(i)) holding.add(v);
         for (int n = i.readInt(); n > 0; n--) { TreeMap<Long, Optional<Mail>> t = new TreeMap<>(); rules.put(i.readLong(), t); for (int k = i.readInt(); k > 0; k--) t.put(i.readLong(), i.readBoolean() ? Optional.of(laws.mail(i)) : Optional.empty()); ruled = true; }
-        for (long v : Bytes.longs(i)) parted.computeIfAbsent(At.chunk(v), c -> new TreeSet<>()).add(v);
         due.read(i);
         books.read(i);
     }

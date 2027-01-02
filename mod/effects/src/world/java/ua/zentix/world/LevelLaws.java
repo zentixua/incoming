@@ -276,7 +276,6 @@ final class LevelLaws implements Keeper {
     private void rested() {
         if (goes || changes.isEmpty()) return;
         tell();
-        journal.hear(new Line.Rests());
         journal.tick();
     }
 

@@ -24,6 +24,11 @@ final class Hits {
     /** Of {@link #absent} what another law took or the game took from a building that is shaken: no honest digging. */
     final Set<Long> lost = new HashSet<>();
 
+    /** Of {@link #ruled}, what is asked only because somebody took a block beside it with his hands. */
+    final Set<Long> hand = new HashSet<>();
+    /** Buildings that have looked at themselves in this step. */
+    final Set<Long> looked = new HashSet<>();
+
     /** What has come to lie on others since they were looked at: they have more to bear. */
     final Set<Long> fresh = new HashSet<>();
 

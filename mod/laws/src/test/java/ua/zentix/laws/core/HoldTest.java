@@ -133,14 +133,31 @@ class HoldTest {
         ticks(g, 3);
         sets(g, At.of(3, 4, 1), 0);
         g.journal.hear(new Line.Give(0, Run.took(DEED, new long[]{At.of(3, 4, 1)}, false)));
-        ticks(g, 5);
-        assertTrue(g.engine.still());
+        ticks(g, 250);
+        assertTrue(g.engine.still(), "it looks at itself for ever");
         g.journal.hear(new Line.Sleeps());
         for (long a : new long[]{At.of(0, 1, 0), At.of(0, 1, 2), At.of(6, 1, 0), At.of(6, 1, 2)}) sets(g, a, 0);
-        g.journal.hear(new Line.Rests());
         ticks(g, 5);
         assertTrue(g.engine.still(), "something waits for the next event");
         g.journal.hear(new Line.Give(0, Run.asks(DEED, new long[]{At.of(3, 3, 1)})));
+        over(g);
+        assertEquals(0, took(g, 3));
+    }
+
+    /** Somebody mends a shaken house and takes a board every second: ten seconds after the shaking it is his own again, however long he works. */
+    @Test
+    void workDoesNotKeepAHouseAwake() {
+        Scene s = table(BOARDS);
+        s.set(3, 4, 1, GLASS);
+        for (int x = 0; x <= 6; x++) s.set(x, 4, 0, GLASS);
+        for (int t = 5; t < 420; t += 4) s.burst(t, 0, 50, 0, 50, .1);
+        s.until = 450;
+        Game g = game(s);
+        ticks(g, 3);
+        sets(g, At.of(3, 4, 1), 0);
+        g.journal.hear(new Line.Give(0, Run.took(DEED, new long[]{At.of(3, 4, 1)}, false)));
+        for (int k = 0; k < 15; k++) { ticks(g, 20); long a = At.of(k % 7, 4, 0); sets(g, a, g.at(a).code() == 0 ? GLASS : 0); }
+        for (long a : new long[]{At.of(0, 1, 0), At.of(0, 1, 2), At.of(6, 1, 0), At.of(6, 1, 2)}) sets(g, a, 0);
         over(g);
         assertEquals(0, took(g, 3));
     }
