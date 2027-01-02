@@ -180,7 +180,6 @@ public final class Air {
     /** What its gas burns with the room's air, J, where the gas is; what has left the box burns outside it. */
     double burn(double joules) {
         if (gave <= 0) return 0;
-        if (rooms != null) { rooms.burns(joules / gave); return joules * (1 - (outSmoke + rooms.left) / gave); }
         for (int y = bottom(); y < top(); y++) burns(lowX * nz, highX * nz, (float) (joules / gave), smoke[y], e[y]);
         return joules * (1 - outSmoke / gave);
     }
@@ -217,7 +216,6 @@ public final class Air {
     float[] heat() { return one(e); }
     float[] kilos() { return one(mass); }
     float[] went() { return one(sum); }
-    float[] smoke() { return one(smoke); }
     float[] motion() { return one(motion); }
     float[][] open() { return open; }
     float[][] wide() { return wide; }

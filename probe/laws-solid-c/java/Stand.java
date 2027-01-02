@@ -74,7 +74,7 @@ final class Stand {
     Stand(Stand o) {
         cells = o.cells; n = o.n; x = o.x; y = o.y; z = o.z; stuff = o.stuff; x0 = o.x0; y0 = o.y0; z0 = o.z0; w = o.w; h = o.h; d = o.d; dz = o.dz; dy = o.dy; grid = o.grid; cell = o.cell;
         based = o.based; held = o.held; slight = o.slight; loose = o.loose; crown = o.crown; rests = o.rests; earth = o.earth; ground = o.ground; kg = o.kg; cm = o.cm; pull = o.pull; crush = o.crush; cost = o.cost; load = o.load;
-        edges = o.edges; hung = o.hung; anchor = o.anchor; floats = o.floats; first = o.first; order = o.order; spanned = o.spanned; leant = o.leant; pressed = o.pressed; spare = o.spare; bore = o.bore; judged = o.judged;
+        edges = o.edges; paths = o.paths; joints = o.joints; hung = o.hung; anchor = o.anchor; floats = o.floats; first = o.first; order = o.order; spanned = o.spanned; leant = o.leant; pressed = o.pressed; spare = o.spare; bore = o.bore; judged = o.judged;
         System.arraycopy(o.stood, 0, stood, 0, stood.length);
         here = new boolean[n]; Arrays.fill(here, true);
         fell = new boolean[n];
@@ -95,6 +95,7 @@ final class Stand {
             az = Math.min(az, z[i]); bz = Math.max(bz, z[i]);
         }
         x0 = ax - 1; y0 = ay - 1; z0 = az - 1;
+        paths = new Paths[5];
         w = bx - ax + 3; h = by - ay + 3; d = bz - az + 3;
         dz = w;
         dy = w * d;
@@ -295,7 +296,9 @@ final class Stand {
         // no way goes through the land: all of it is where a way begins
         boolean[] land = ground == null ? null : land();
         for (int i = 0; i < n; i++) if (here[i] && (based[i] || held[i] || floating[i] || land != null && land[i])) put(way, all ? i : n + i, 0);
-        int no = all ? 0 : SX[from], nz = all ? 0 : SZ[from];
+        Paths p = paths[from] == null ? paths[from] = new Paths(from) : paths[from];
+        int[] begin = p.begin, to = p.to, costs = p.cost, by = p.by, or = p.or;
+        byte[] how = p.how;
         int empty = 0;
         for (int at = 0; empty < ROUND; at++) {
             int b = at & ROUND - 1;
@@ -305,37 +308,16 @@ final class Stand {
             }
             empty = 0;
             while (head[b] >= 0) {
-                int e = head[b], label = who[e], i = label >= n ? label - n : label, across = label - i;
+                int e = head[b], label = who[e], i = label >= n ? label - n : label, across = label - i, l = len[e];
                 head[b] = link[e];
-                if (len[e] != way[label]) continue;
-                int c = cell[i];
-                // a pane or a crown passes on, dearly, what nothing else holds
-                int toll = slight[i] && !crown[i] ? WHOLE : 0, same = loose[i] ? 0 : toll;
-                for (int s = -1; s <= 1; s += 2) {
-                    int j = there(c + s * dy);
-                    if (j >= 0) step(way, i, j, across, len[e] + (loose[j] ? same + 300 : toll));
-                }
-                for (int k = 0; k < 4; k++) {
-                    int on = SX[k] * no + SZ[k] * nz;
-                    if (!all && (on < 0 || on == 0 && across > 0)) continue;
-                    int j = there(c + side(k));
-                    if (j >= 0 && !(land != null && land[i] && land[j])) step(way, i, j, all || on > 0 && !(earth != null && earth[i] && earth[j]) ? 0 : n, len[e] + (loose[j] ? same : toll) + cost[18 * i + k]);
-                }
-                if (slight[i]) continue;
-                for (int k = 0; k < 4; k++) {
-                    int ex = EX[k], ez = EZ[k];
-                    if (!all && ex * no + ez * nz < 0) continue;
-                    int j = there(c + ex + ez * dz);
-                    if (j < 0 || slight[j]) continue;
-                    int p = there(c + ex), q = there(c + ez * dz);
-                    if (p >= 0 && !slight[p] || q >= 0 && !slight[q] || (edges[i] >> k & 1) != 0) step(way, i, j, across, len[e] + (int) Math.round(cost[18 * i + 6 + k] * 1.4142));
-                }
-                for (int k = 4; k < 12 && edges[i] != 0; k++) {
-                    if ((edges[i] >> k & 1) == 0) continue;
-                    int on = EX[k] * no + EZ[k] * nz;
-                    if (!all && (on < 0 || on == 0 && across > 0)) continue;
-                    int j = there(c + edge(k));
-                    if (j >= 0) step(way, i, j, all || on > 0 ? 0 : n, len[e] + cost[18 * i + 6 + k]);
+                if (l != way[label]) continue;
+                boolean inland = land != null && land[i];
+                for (int k = begin[i], end = begin[i + 1]; k < end; k++) {
+                    int h = how[k], j = to[k];
+                    if (!here[j] || across > 0 && (h & STRAIGHT) != 0) continue;
+                    if (h > STRAIGHT && ((h & BESIDE) != 0 && !(by[k] >= 0 && here[by[k]] || or[k] >= 0 && here[or[k]]) || (h & SOIL) != 0 && inland && land[j])) continue;
+                    int q = (h & 3) == 0 ? j : (h & 3) == 1 ? j + n : j + across, m = l + costs[k];
+                    if (m < way[q]) put(way, q, m);
                 }
             }
         }
@@ -346,11 +328,56 @@ final class Stand {
         return way;
     }
 
-    private void step(int[] way, int i, int j, int across, int l) {
-        // leaves hold no wall, but a lamp; a fence holds another, and dearly what nothing else does
-        if (crown[i] && !crown[j] && !loose[j]) return;
-        if (l < way[j + across]) put(way, j + across, l);
+    /** Of a step: where it leads, to who may still step across (0), to who has (1), or as it was (2); only for who may still; only beside a block that is there; not from land to land. */
+    private static final int STRAIGHT = 4, BESIDE = 8, SOIL = 16;
+    /**
+     * All the steps from each block as the building was found, for one of the five ways of {@link #ways}: written down once, for only who is still there changes, and shared by all copies.
+     */
+    private final class Paths {
+        final int[] begin = new int[n + 1];
+        int[] to = new int[12 * n + 16], cost = new int[12 * n + 16], by = new int[12 * n + 16], or = new int[12 * n + 16];
+        byte[] how = new byte[12 * n + 16];
+        private int many;
+        Paths(int from) {
+            boolean all = from == 4;
+            int no = all ? 0 : SX[from], nz = all ? 0 : SZ[from];
+            for (int i = 0; i < n; i++) {
+                begin[i] = many;
+                int c = cell[i];
+                // a pane or a crown passes on, dearly, what nothing else holds
+                int toll = slight[i] && !crown[i] ? WHOLE : 0, same = loose[i] ? 0 : toll;
+                for (int s = -1; s <= 1; s += 2) { int j = grid[c + s * dy]; if (j >= 0) step(i, j, loose[j] ? same + 300 : toll, 2, -1, -1); }
+                for (int k = 0; k < 4; k++) {
+                    int on = SX[k] * no + SZ[k] * nz, j = grid[c + side(k)];
+                    if (!all && on < 0 || j < 0) continue;
+                    step(i, j, (loose[j] ? same : toll) + Stand.this.cost[18 * i + k], (all || on > 0 && !(earth != null && earth[i] && earth[j]) ? 0 : 1) | (!all && on == 0 ? STRAIGHT : 0) | SOIL, -1, -1);
+                }
+                if (slight[i]) continue;
+                for (int k = 0; k < 4; k++) {
+                    int ex = EX[k], ez = EZ[k], j = grid[c + ex + ez * dz];
+                    if (!all && ex * no + ez * nz < 0 || j < 0 || slight[j]) continue;
+                    int p = grid[c + ex], q = grid[c + ez * dz], l = (int) Math.round(Stand.this.cost[18 * i + 6 + k] * 1.4142);
+                    if (p >= 0 && slight[p]) p = -1;
+                    if (q >= 0 && slight[q]) q = -1;
+                    if ((edges[i] >> k & 1) != 0) step(i, j, l, 2, -1, -1); else if (p >= 0 || q >= 0) step(i, j, l, 2 | BESIDE, p, q);
+                }
+                for (int k = 4; k < 12 && edges[i] != 0; k++) {
+                    if ((edges[i] >> k & 1) == 0) continue;
+                    int on = EX[k] * no + EZ[k] * nz, j = grid[c + edge(k)];
+                    if (!all && on < 0 || j < 0) continue;
+                    step(i, j, Stand.this.cost[18 * i + 6 + k], (all || on > 0 ? 0 : 1) | (!all && on == 0 ? STRAIGHT : 0), -1, -1);
+                }
+            }
+            begin[n] = many;
+        }
+        private void step(int i, int j, int l, int kind, int p, int q) {
+            // leaves hold no wall, but a lamp; a fence holds another, and dearly what nothing else does
+            if (crown[i] && !crown[j] && !loose[j]) return;
+            if (many == to.length) { int m = 2 * many; to = Arrays.copyOf(to, m); cost = Arrays.copyOf(cost, m); by = Arrays.copyOf(by, m); or = Arrays.copyOf(or, m); how = Arrays.copyOf(how, m); }
+            to[many] = j; cost[many] = l; by[many] = p; or[many] = q; how[many++] = (byte) kind;
+        }
     }
+    private final Paths[] paths;
 
     private void put(int[] way, int i, int l) {
         way[i] = l;
@@ -489,85 +516,123 @@ final class Stand {
      * @return the blocks whose weight does not get down, and those that share their fate; null: none
      */
     private boolean[] stuck(double times) {
-        long[] cap = new long[18 * n], out = new long[n], more = new long[n];
-        int[] to = new int[18 * n];
-        Arrays.fill(to, -1);
-        for (int i = 0; i < n; i++) if (here[i]) {
-            more[i] = Math.round(kg[i] * 981L * times);
-            long own = (long) cm[i] * crush[i];
-            out[i] = floating != null && floating[i] ? Long.MAX_VALUE / 4 : Math.round(((based[i] ? 1000 * own : 0) + (held[i] ? 100 * own : 0)) * spare[i]);
-            for (int o = 0; o < 18; o++) {
-                int j = there(cell[i] + over(o));
-                if (j < 0 || o > 5 && (edges[i] >> o - 6 & 1) == 0 && (edges[j] >> BACK[o] - 6 & 1) == 0) continue;
-                // on a torch or a pane nothing stands that is not one itself: it is a joint like others, by what it bears
-                long face = Math.min(own, (long) cm[j] * crush[j]), pulls = Math.min((long) cm[i] * pull[i], (long) cm[j] * pull[j]);
-                to[18 * i + o] = j;
-                if (o == 5 && rests[i]) face = own;
-                if (o == 4 && rests[j]) pulls = 0;
-                cap[18 * i + o] = Math.round((o == 5 ? 1000 * face : o == 4 ? 1000 * pulls : 100 * face) * Math.min(spare[i], spare[j]));
-            }
-        }
-        // straight down first: that is where nearly all of it goes
-        for (int q = n - 1; q >= 0; q--) {
-            int i = order[q];
-            if (!here[i]) continue;
-            long g = Math.min(more[i], out[i]);
-            out[i] -= g;
-            more[i] -= g;
-            int j = to[18 * i + 5];
-            if (j < 0) continue;
-            g = Math.min(more[i], cap[18 * i + 5]);
-            cap[18 * i + 5] -= g;
-            cap[18 * j + 4] += g;
-            more[i] -= g;
-            more[j] += g;
-        }
-        // the rest by the shortest ways there are left (Dinic 1970)
-        int[] far = new int[n], q = new int[n], at = new int[n], path = new int[n + 1];
-        while (true) {
-            Arrays.fill(far, -1);
-            int t = 0;
-            for (int i = 0; i < n; i++) if (here[i] && out[i] > 0) { far[i] = 0; q[t++] = i; }
-            boolean any = false;
-            for (int k = 0; k < t; k++) {
-                int i = q[k];
-                any |= more[i] > 0;
-                for (int o = 0; o < 18; o++) { int j = to[18 * i + o]; if (j >= 0 && far[j] < 0 && cap[18 * j + BACK[o]] > 0) { far[j] = far[i] + 1; q[t++] = j; } }
-            }
-            if (!any) break;
-            Arrays.fill(at, 0);
-            for (int s = 0; s < n; s++) while (here[s] && more[s] > 0 && far[s] >= 0) {
-                int deep = 0, i = s;
-                while (far[i] > 0 || out[i] == 0) {
-                    boolean on = false;
-                    for (; at[i] < 18 && !on; ) { int o = at[i], j = to[18 * i + o]; if (j >= 0 && far[j] == far[i] - 1 && far[i] > 0 && cap[18 * i + o] > 0) { path[deep++] = 18 * i + o; i = j; on = true; } else at[i]++; }
-                    if (on) continue;
-                    far[i] = -1;
-                    if (deep == 0) break;
-                    i = path[--deep] / 18;
-                    at[i]++;
+        if (joints == null) joints = new Joints();
+        return new Flow(times).stuck();
+    }
+
+    /** What each joint may bear and each foot, as the building was found and with the {@link #spare} it was proven to have: written down once, and shared by all copies. */
+    private final class Joints {
+        final int[] to = new int[18 * n];
+        final long[] cap = new long[18 * n], out = new long[n];
+        Joints() {
+            Arrays.fill(to, -1);
+            for (int i = 0; i < n; i++) {
+                out[i] = foot(i);
+                for (int o = 0; o < 18; o++) {
+                    int j = grid[cell[i] + over(o)];
+                    if (j < 0 || o > 5 && (edges[i] >> o - 6 & 1) == 0 && (edges[j] >> BACK[o] - 6 & 1) == 0) continue;
+                    to[18 * i + o] = j;
+                    cap[18 * i + o] = bears(i, o, j);
                 }
-                if (far[s] < 0) break;
-                long g = Math.min(more[s], out[i]);
-                for (int k = 0; k < deep; k++) g = Math.min(g, cap[path[k]]);
-                more[s] -= g;
-                out[i] -= g;
-                for (int k = 0; k < deep; k++) { int e = path[k]; cap[e] -= g; cap[18 * to[e] + BACK[e % 18]] += g; }
             }
         }
-        boolean[] in = new boolean[n];
-        int t = 0;
-        for (int i = 0; i < n; i++) if (here[i] && more[i] > 0) { in[i] = true; q[t++] = i; }
-        if (t == 0) return null;
-        for (int k = 0; k < t; k++) for (int o = 0; o < 18; o++) { int j = to[18 * q[k] + o]; if (j >= 0 && !in[j] && cap[18 * q[k] + o] > 0) { in[j] = true; q[t++] = j; } }
-        return in;
+        private long foot(int i) { long own = (long) cm[i] * crush[i]; return Math.round(((based[i] ? 1000 * own : 0) + (held[i] ? 100 * own : 0)) * spare[i]); }
+        private long bears(int i, int o, int j) {
+            // on a torch or a pane nothing stands that is not one itself: it is a joint like others, by what it bears
+            long own = (long) cm[i] * crush[i], face = Math.min(own, (long) cm[j] * crush[j]), pulls = Math.min((long) cm[i] * pull[i], (long) cm[j] * pull[j]);
+            if (o == 5 && rests[i]) face = own;
+            if (o == 4 && rests[j]) pulls = 0;
+            return Math.round((o == 5 ? 1000 * face : o == 4 ? 1000 * pulls : 100 * face) * Math.min(spare[i], spare[j]));
+        }
+    }
+    private Joints joints;
+
+    /** One such flow, as far as it has come: where joints are then found to bear more it goes on from there, and its smallest part is the same as if it had been begun anew. */
+    private final class Flow {
+        private final int[] to = joints.to;
+        private final long[] cap = joints.cap.clone(), out = new long[n], more = new long[n];
+        private final int[] far = new int[n], q = new int[n], at = new int[n], path = new int[n + 1];
+        private final boolean floats1;
+
+        Flow(double times) {
+            floats1 = floating != null;
+            for (int i = 0; i < n; i++) if (here[i]) { more[i] = Math.round(kg[i] * 981L * times); out[i] = floats1 && floating[i] ? Long.MAX_VALUE / 4 : joints.out[i]; }
+            // straight down first: that is where nearly all of it goes
+            for (int q = n - 1; q >= 0; q--) {
+                int i = order[q];
+                if (!here[i]) continue;
+                long g = Math.min(more[i], out[i]);
+                out[i] -= g;
+                more[i] -= g;
+                int j = to[18 * i + 5];
+                if (j < 0 || !here[j]) continue;
+                g = Math.min(more[i], cap[18 * i + 5]);
+                cap[18 * i + 5] -= g;
+                cap[18 * j + 4] += g;
+                more[i] -= g;
+                more[j] += g;
+            }
+        }
+
+        /** The joints are written down anew with what they have been found to bear, and what they bear more is there for the flow. */
+        void raise() {
+            for (int i = 0; i < n; i++) {
+                long o1 = joints.foot(i);
+                if (!(floats1 && floating[i])) out[i] += o1 - joints.out[i];
+                joints.out[i] = o1;
+                for (int o = 0; o < 18; o++) { int k = 18 * i + o, j = to[k]; if (j < 0) continue; long c = joints.bears(i, o, j); cap[k] += c - joints.cap[k]; joints.cap[k] = c; }
+            }
+        }
+
+        boolean[] stuck() {
+            // the rest by the shortest ways there are left (Dinic 1970)
+            while (true) {
+                int t = 0, wait = 0;
+                for (int i = 0; i < n; i++) { far[i] = -1; if (!here[i]) continue; if (more[i] > 0) wait++; if (out[i] > 0) { far[i] = 0; q[t++] = i; } }
+                if (wait == 0) return null;
+                int all = wait;
+                // no farther than to the last that waits
+                for (int k = 0; k < t && wait > 0; k++) {
+                    int i = q[k];
+                    if (more[i] > 0) wait--;
+                    for (int o = 0; o < 18; o++) { int j = to[18 * i + o]; if (j >= 0 && far[j] < 0 && here[j] && cap[18 * j + BACK[o]] > 0) { far[j] = far[i] + 1; q[t++] = j; } }
+                }
+                if (wait == all) break;
+                Arrays.fill(at, 0);
+                for (int s = 0; s < n; s++) while (here[s] && more[s] > 0 && far[s] >= 0) {
+                    int deep = 0, i = s;
+                    while (far[i] > 0 || out[i] == 0) {
+                        boolean on = false;
+                        for (; at[i] < 18 && !on; ) { int o = at[i], j = to[18 * i + o]; if (j >= 0 && far[j] == far[i] - 1 && far[i] > 0 && cap[18 * i + o] > 0) { path[deep++] = 18 * i + o; i = j; on = true; } else at[i]++; }
+                        if (on) continue;
+                        far[i] = -1;
+                        if (deep == 0) break;
+                        i = path[--deep] / 18;
+                        at[i]++;
+                    }
+                    if (far[s] < 0) break;
+                    long g = Math.min(more[s], out[i]);
+                    for (int k = 0; k < deep; k++) g = Math.min(g, cap[path[k]]);
+                    more[s] -= g;
+                    out[i] -= g;
+                    for (int k = 0; k < deep; k++) { int e = path[k]; cap[e] -= g; cap[18 * to[e] + BACK[e % 18]] += g; }
+                }
+            }
+            boolean[] in = new boolean[n];
+            int t = 0;
+            for (int i = 0; i < n; i++) if (here[i] && more[i] > 0) { in[i] = true; q[t++] = i; }
+            for (int k = 0; k < t; k++) for (int o = 0; o < 18; o++) { int j = to[18 * q[k] + o]; if (j >= 0 && !in[j] && here[j] && cap[18 * q[k] + o] > 0) { in[j] = true; q[t++] = j; } }
+            return in;
+        }
     }
 
     /** What stands is seen to stand: where its weight, {@link #MARGIN} times over, finds no way, the faces out of that part bear what it takes. */
     private void prove() {
         if (floats > 0) floating = afloat();
+        joints = new Joints();
+        Flow flow = new Flow(MARGIN);
         for (int round = 0; ; round++) {
-            boolean[] in = stuck(MARGIN);
+            boolean[] in = flow.stuck();
             if (in == null) return;
             // by part, for two that are stuck apart have nothing to do with each other
             boolean[] seen = new boolean[n];
@@ -603,6 +668,7 @@ final class Stand {
                 }
             }
             System.arraycopy(now, 0, spare, 0, n);
+            flow.raise();
         }
     }
 
@@ -651,15 +717,15 @@ final class Stand {
         for (int q = 0; q < n; q++) { int i = order[q]; if (!here[i]) continue; int j = there(cell[i] - dy); low[i] = j >= 0 && way[j] == way[i] && !land[j] ? low[j] : i; }
         long[] sum = new long[n];
         for (int i = 0; i < n; i++) if (here[i] && !land[i]) sum[low[i]] += kg[i];
-        Integer[] by = new Integer[n];
+        long[] by = new long[n];
         int many = 0;
-        for (int i = 0; i < n; i++) if (here[i] && !land[i] && low[i] == i && way[i] < FAR) by[many++] = i;
+        for (int i = 0; i < n; i++) if (here[i] && !land[i] && low[i] == i && way[i] < FAR) by[many++] = (long) (FAR - way[i]) << 32 | i;
         // the farthest first: what it gives is there before the nearer one gives on
-        Arrays.sort(by, 0, many, (a, b) -> way[a] != way[b] ? Integer.compare(way[b], way[a]) : Integer.compare(a, b));
+        Arrays.sort(by, 0, many);
         int[] from = new int[18 * 64];
         long[] come = new long[n];
         for (int k = 0; k < many; k++) {
-            int i = by[k], c = 0;
+            int i = (int) by[k], c = 0;
             if (way[i] > 0) for (int u = i; u >= 0 && low[u] == i; u = there(cell[u] + dy)) {
                 for (int o = 0; o < 18 && c < from.length; o++) {
                     if (o == 4 || o == 5) continue;
@@ -1107,6 +1173,7 @@ final class Stand {
         Arrays.fill(leant, 0);
         Arrays.fill(pressed, 0);
         Arrays.fill(spare, 1);
+        joints = null;
         Arrays.fill(bore, 0);
     }
     private boolean judged;

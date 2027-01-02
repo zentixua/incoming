@@ -441,10 +441,10 @@ public final class Blown {
     /** What burns on after the burst takes as long as its gas needs to find air: a wave four and a half times across some 8 m (after Oswald 2018; est.). Measured along lines through the charge, one log before the door changed it. */
     private static final double BURNS = .08;
     /**
-     * From this moment the air is worked by large cells ({@link Rooms}), s. A wave is about as long as the way it has come, and a cell has to be a tenth of it; so how large the house is, how long a hall, or how it is divided has no say. At .08 the ruin is
-     * half as far from the metre grid's as half its step is, at .12 a third, at .05 twice as far. It goes finer with the step.
+     * From this moment the air is worked by large cells ({@link Rooms}), s. A wave is about as long as the way it has come, and a cell has to be a seventh of it; so how large the house is, how long a hall, or how it is divided has no say. By T2's measure the ruin is
+     * then .2 % of the charge from the metre grid's, .1 at a tenth, 2 at a fifth; half the step moves it 1.5. It goes finer with the step. The charge has burnt out by then.
      */
-    static double HAND = Double.parseDouble(System.getProperty("hand", "" + 10. * Rooms.WIDE / Air.SOUND));
+    static double HAND = Double.parseDouble(System.getProperty("hand", "" + 7. * Rooms.WIDE / Air.SOUND));
     /** In units of a charge's own size, m / kg^(1/3): past this from all that is asked the gas is not worked. At 4 a fence post that came nearer than the house turned it on for the house too. */
     static final boolean RIM = !Boolean.getBoolean("still");
     static double EDGE = Double.parseDouble(System.getProperty("edge", "0"));
@@ -533,14 +533,21 @@ public final class Blown {
         int left = 0;
         for (int i = 0; i < s.n; i++) if (!s.here[i] && !broken[i]) { when[i] = Double.NaN; left++; }
         double[] at = left == 0 ? new double[0] : java.util.stream.IntStream.range(0, s.n).filter(i -> broken[i]).mapToDouble(i -> this.when[i]).sorted().distinct().toArray();
-        // the first of the moments at which it does not hold is its own, so the later ones are not asked once all have theirs
-        for (int k = 0, m = Math.min(16, at.length); k < m && left > 0; k++) {
+        int m = Math.min(16, at.length);
+        // between a moment at which it holds and a later one at which it does not, the one in the middle is asked, and only as long as something fell between the two
+        int[] holds = new int[s.n], gone = new int[s.n];
+        Arrays.fill(holds, -1); Arrays.fill(gone, m);
+        for (int step = Integer.highestOneBit(Math.max(1, m)); step > 0 && left > 0; step >>= 1) for (int k = step - 1; k < m; k += 2 * step) {
+            boolean asked = false;
+            for (int i = 0; i < s.n && !asked; i++) asked = Double.isNaN(when[i]) && holds[i] < k && k < gone[i];
+            if (!asked) continue;
             double now = at[(int) ((long) k * (at.length - 1) / Math.max(1, m - 1))];
             Stand then = new Stand(s);
             for (int i = 0; i < s.n; i++) if (broken[i] && this.when[i] <= now) then.lose(s.x[i], s.y[i], s.z[i]);
             then.settle();
-            for (int i = 0; i < s.n; i++) if (Double.isNaN(when[i]) && !then.here[i]) { when[i] = now; left--; }
+            for (int i = 0; i < s.n; i++) if (Double.isNaN(when[i])) { if (then.here[i]) holds[i] = Math.max(holds[i], k); else gone[i] = Math.min(gone[i], k); }
         }
+        for (int i = 0; i < s.n; i++) if (Double.isNaN(when[i]) && gone[i] < m) when[i] = at[(int) ((long) gone[i] * (at.length - 1) / Math.max(1, m - 1))];
         for (int i = 0; i < s.n; i++) if (Double.isNaN(when[i])) when[i] = lastWent;
         return when;
     }
