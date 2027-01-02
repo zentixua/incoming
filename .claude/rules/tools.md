@@ -70,7 +70,7 @@ steps: skill `release`. Client runs: skill `client-runs`; rigs, laptop jobs, GPU
 - `guide_images.sh [frames]`: guide pictures from `client_scenario.sh guide` frames: GUI screens as GIF (the designator
   screen cropped to the window), the world as animated WebP (three to four times lighter than GIF); first frame and
   length are numbers in the script.
-- Sounds: `build_sounds.py [sections]` builds all sounds from CC0/CC BY Freesound recordings, public-domain/CC BY
+- Sounds: `build_sounds.py [sections]` builds all sounds from CC0/CC BY Freesound recordings, public-domain
   archive media (`EXTERNAL`, cache `tools/.sound-cache`) and `synth_mod_sounds.py`; writes `sounds.json` and
   `SOUND-CREDITS.md` (`client-sound-assets.md`). `freesound.py login|fetch`: OAuth2 login kept outside the repository
   (`~/.config/incoming`); downloaded originals need no login. `audition_sounds.py`: offline near/far, small-speaker and
