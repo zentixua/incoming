@@ -8,7 +8,7 @@ import java.util.concurrent.*;
 
 /**
  * Front, air and solid together, as the foundation has them: the front (#1668) brings every face its first blow, the air (#1672) has all the heat and presses from then on, the front being an advance that its suction takes back; each
- * wall is asked by {@link Break} with the push it has had so far, goes when it has had too much, lets the air through and takes its motion from it; and what is then left is asked by {@link Stand}. Air is worked only where a roof or
+ * wall is asked by {@link Plates} with the push it has had so far, goes when it has had too much, lets the air through and takes its motion from it; and what is then left is asked by {@link Stand}. Air is worked only where a roof or
  * walls shut the charge in.
  */
 public final class Blown {
@@ -90,7 +90,7 @@ public final class Blown {
         OneFront.Wave wave = OneFront.Wave.tnt(kg);
         // a charge set into a block has that block first: its gas is shut in there with it and presses until it goes; from then on the charge stands in the room the block has left
         int in = s.at(c[0], c[1], c[2]);
-        if (in >= 0 && !s.ground[in] && s.stuff[in].solid() && java.util.stream.IntStream.range(0, 6).anyMatch(k -> Break.breaks(Break.press(t, c[0], c[1], c[2], kg * HEAT * Air.G1, kg * HEAT * Air.G1 * BURNS, k)))) { broken[in] = true; t.empty(c[0], c[1], c[2]); }
+        if (in >= 0 && !s.ground[in] && s.stuff[in].solid() && java.util.stream.IntStream.range(0, 6).anyMatch(k -> Plates.breaks(Plates.press(t, c[0], c[1], c[2], kg * HEAT * Air.G1, kg * HEAT * Air.G1 * BURNS, k)))) { broken[in] = true; t.empty(c[0], c[1], c[2]); }
         // a charge set into soil or rock at its face throws that open, as it lies there or listed; deep under, its gas stays shut in
         if (c[1] >= 0 && (in < 0 || s.ground[in]) && t.at(c[0], c[1], c[2]).natural() && java.util.Arrays.stream(D).anyMatch(d -> !t.at(c[0] + d[0], c[1] + d[1], c[2] + d[2]).solid())) { t.empty(c[0], c[1], c[2]); if (in >= 0) broken[in] = true; }
         this.t = t;
@@ -114,7 +114,7 @@ public final class Blown {
             if (p < 100) continue;
             double cos = Math.max(0, -(dx * D[k][0] + dy * D[k][1] + dz * D[k][2]) / r);
             int o = 6 * i + k;
-            peak[o] = Math.rint(Break.onFace(p, cos));
+            peak[o] = Math.rint(Plates.onFace(p, cos));
             lasts[o] = Math.E * whole(im / p, 1e6);
             comes[o] = whole(arrives(wave, r), 1e6);
             last = Math.max(last, comes[o] + lasts[o]);
@@ -145,7 +145,7 @@ public final class Blown {
     /** Whether every wall holds so many times what the front brings to it, peak and push: then what gas and echoes add cannot take one either, and the air need not be worked. */
     boolean holds(double times) {
         if (times <= 0) return false;
-        for (int o = 0; o < peak.length; o++) if (peak[o] > 0 && Break.breaks(Break.press(t, s.x[o / 6], s.y[o / 6], s.z[o / 6], times * peak[o], times * peak[o] * lasts[o] / Math.E, o % 6 ^ 1))) return false;
+        for (int o = 0; o < peak.length; o++) if (peak[o] > 0 && Plates.breaks(Plates.press(t, s.x[o / 6], s.y[o / 6], s.z[o / 6], times * peak[o], times * peak[o] * lasts[o] / Math.E, o % 6 ^ 1))) return false;
         return true;
     }
     /**
@@ -224,7 +224,7 @@ public final class Blown {
                         if (holds[o] == 0) holds[o] = holds(i, k ^ 1);
                         if (moves[o] > 0) moves[o] += (p - holds[o]) * h;
                         else if (p > holds[o]) {
-                            if (most[o] >= 300) t.bends(s.x[i], s.y[i], s.z[i], Break.strain(Break.press(t, s.x[i], s.y[i], s.z[i], most[o], had[o], k ^ 1)));
+                            if (most[o] >= 300) t.bends(s.x[i], s.y[i], s.z[i], Plates.strain(Plates.press(t, s.x[i], s.y[i], s.z[i], most[o], had[o], k ^ 1)));
                             had[o] = most[o] = asked[o] = bore[o] = under[o] = 0;
                             moves[o] = (p - holds[o]) * h;
                         }
@@ -237,9 +237,9 @@ public final class Blown {
                     if (most[o] < 300 || had[o] < asked[o] || had[o] <= bore[o] && most[o] == under[o]) continue;
                     // what it has borne it bears again: a room that rings brings the same push many times
                     bore[o] = had[o]; under[o] = most[o];
-                    long a = Break.press(t, s.x[i], s.y[i], s.z[i], most[o], had[o], k ^ 1);
-                    if (Break.breaks(a)) { flies = Math.max(flies, Break.speed(a)); sides |= 1 << k; continue; }
-                    asked[o] = Break.strain(a) < .4 ? 1.1 * had[o] : 0;
+                    long a = Plates.press(t, s.x[i], s.y[i], s.z[i], most[o], had[o], k ^ 1);
+                    if (Plates.breaks(a)) { flies = Math.max(flies, Plates.speed(a)); sides |= 1 << k; continue; }
+                    asked[o] = Plates.strain(a) < .4 ? 1.1 * had[o] : 0;
                 }
                 // what has given is pressed on and flies; the gap round it is as large as its face when it has gone a quarter of a metre, and only then the gas is out and the block away: who gives first does not spare its neighbours at once
                 if (gave) {
@@ -267,7 +267,7 @@ public final class Blown {
     /** What a block bears however long it is pressed that way, Pa. */
     private double holds(int i, int way) {
         double lo = 1, hi = 1e9;
-        while (hi > 1.01 * lo) { double m = Math.sqrt(lo * hi); if (Break.breaks(Break.press(t, s.x[i], s.y[i], s.z[i], m, 1e9, way))) hi = m; else lo = m; }
+        while (hi > 1.01 * lo) { double m = Math.sqrt(lo * hi); if (Plates.breaks(Plates.press(t, s.x[i], s.y[i], s.z[i], m, 1e9, way))) hi = m; else lo = m; }
         return hi;
     }
     /** A piece in flight: from where, which way, how quick, N s, Pa, since when. */

@@ -52,10 +52,9 @@ cat >> $D/destruction/law/Air.java <<'J'
 J
 of laws-solid-c/java/Stand.java | sed 's/private long\[\] bore;/long[] bore;/; s/private long\[\] loads()/long[] loads()/' > $D/destruction/law/Stand.java
 grep -q '^    final double\[\] had, most, owed' $D/destruction/law/Blown.java && grep -q '^    long\[\] loads()' $D/destruction/law/Stand.java && grep -q '^    long\[\] bore;' $D/destruction/law/Stand.java || { echo "the law's text has changed where this script opens it" >&2; exit 1; }
-# how a plate bears, for the laws and for today's way alike: that one has strength vary by place, the laws' own stuffs are even; and what a wind presses, which has its trial's name here for Airs is ours
-of laws-solid-c/java/Break.java | sed '/static double uneven(/,/}/s/return 1;/return .85 + .3 * hash(x, y, z);/; s/\(double weak = \|m\.weak = \)uneven(x, y, z)/\1s.uneven() ? uneven(x, y, z) : 1/; s/^    static double onFace(/    public static double onFace(/' > $D/destruction/law/Break.java
+# how a plate bears: here by another name, for today's way and the nuke go by Break as they always have, until they leave; and what a wind presses, which has its trial's name here for Airs is ours
+of laws-solid-c/java/Break.java > $D/destruction/law/Plates.java
 of laws-solid-c/java/Gusts.java > $D/destruction/law/Gusts.java
-grep -q 's.uneven() ? uneven' $D/destruction/law/Break.java && grep -q 'return .85 + .3 \* hash' $D/destruction/law/Break.java && grep -q 'public static double onFace' $D/destruction/law/Break.java || { echo "Break has changed where this script opens it" >&2; exit 1; }
 # of the trial's stand-in for front and gas the law uses one answer
 { printf 'package ua.zentix.destruction.law;\n\n/** Of a push that breaks a plate, the share it bore until it did. */\nfinal class Bore {\n    private Bore() {}\n\n'; of laws-solid-c/java/Blast.java | sed -n '/static double bore(/,/^    }/p'; echo '}'; } > $D/destruction/law/Bore.java
 if [ -n "$2" ]; then
@@ -67,6 +66,8 @@ if [ -n "$2" ]; then
   grep -q '^    final double\[\] had, most, pace' $D/destruction/law/Many.java && ! grep -q parallel $D/destruction/law/Village.java || { echo "the law of several charges has changed where this script opens it" >&2; exit 1; }
   echo "$c2" > mod/laws/src/law/several.txt
 fi
+sed -i 's/\bBreak\b/Plates/g' $(find $D -name '*.java')
+grep -q '^public final class Plates' $D/destruction/law/Plates.java || { echo "Break has changed where this script opens it" >&2; exit 1; }
 # the twenty buildings, and the two small helps they call
 V=mod/laws/src/law/test/ua/zentix/destruction/law; mkdir -p $V
 of laws-lead/twenty/Twenty.java > $V/Twenty.java

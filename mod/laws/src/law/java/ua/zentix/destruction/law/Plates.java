@@ -18,7 +18,7 @@ import ua.zentix.destruction.law.Stuff.Form;
  * The middle of a plate goes before its held edges, so holes have ragged stumps at corners and floors; under a load that outlasts the
  * plate's own movement (gas in a room, a very large far charge) it goes from edge to edge. No allocation; the answer is packed.
  */
-public final class Break {
+public final class Plates {
     private static final double P0 = 101_325, SOUND = 343;
     /** Part of the mass that moves with the middle of the plate (UFC 3-340-02 table 3-12, 0.66 for a one-way strip in the plastic range). */
     private static final double MOVING = .66;
@@ -33,7 +33,7 @@ public final class Break {
 
     private static final int[] DX = {1, -1, 0, 0, 0, 0}, DY = {0, 0, 1, -1, 0, 0}, DZ = {0, 0, 0, 0, 1, -1};
 
-    private Break() {}
+    private Plates() {}
 
     // ---- the answer: bit 0 breaks, 1-3 way it leaves (0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z), 4-15 share of pressure, 16-27 share of impulse, 32-63 speed, of one that holds its strain ----
     private static long pack(boolean breaks, int way, double peak, double impulse, double speed) {
@@ -84,7 +84,7 @@ public final class Break {
 
     /** Uneven strength of real material, 0.85..1.15, the same on every ask of the place. */
     static double uneven(int x, int y, int z) {
-        return .85 + .3 * hash(x, y, z);
+        return 1;
     }
 
     static double hash(int x, int y, int z) {
@@ -94,7 +94,7 @@ public final class Break {
     }
 
     /** Pressure on a face the wave of {@code p} Pa meets at {@code cos} to its normal: reflected head-on, the wave's own along it. */
-    public static double onFace(double p, double cos) {
+    static double onFace(double p, double cos) {
         double c = clamp(cos), full = 2 * p * (7 * P0 + 4 * p) / (7 * P0 + p);
         return full * c * c + p * (1 + c * c - 2 * c);
     }
@@ -139,7 +139,7 @@ public final class Break {
         if (s.form() == Form.FIRM || !(peak > 0) || !(impulse > 0)) return pack(false, way, 1 - s.cover(), 1 - s.cover(), 0);
         double cos = gas ? 1 : wx * DX[way] + wy * DY[way] + wz * DZ[way];
         double p = gas ? peak : onFace(peak, cos), i = impulse * p / peak;
-        double weak = s.uneven() ? uneven(x, y, z) : 1, resist, mass = s.mass(), limit;
+        double weak = uneven(x, y, z), resist, mass = s.mass(), limit;
 
         if (s.form() == Form.LOOSE || s.form() == Form.CROWN) {
             resist = s.bend() * weak;

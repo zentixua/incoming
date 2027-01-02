@@ -1,7 +1,7 @@
 package ua.zentix.destruction.law;
 
 /**
- * Conventional free-field ground motion in SI units; independent of the nuclear path and of Minecraft.
+ * Conventional free-field ground motion in SI units, of charges of tonnes at tens of metres.
  * <p>
  * Drake &amp; Little, TM 5-855-1 (1986), ch. 5: V = 160 f (R/W^(1/3))^(-n) ft/s, R in ft, W in lb TNT.
  * Checked against the TM formula through its published reproduction: Chew &amp; Leong, APCOM 2013, p. 2,

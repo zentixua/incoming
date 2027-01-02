@@ -5,7 +5,7 @@ package ua.zentix.laws.front;
 import java.util.Arrays;
 
 import ua.zentix.base.api.Shock;
-import ua.zentix.destruction.law.Break;
+import ua.zentix.destruction.law.Plates;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Stuff;
 
@@ -121,9 +121,9 @@ public final class OneFront {
         return m;
     }
 
-    /** Whether the weakest pane breaks when the wave meets it straight, by {@link Break} itself. */
+    /** Whether the weakest pane breaks when the wave meets it straight, by {@link Plates} itself. */
     private static boolean pane(double p, double i) {
-        for (int k = 0; k < 40; k++) if (Break.breaks(Break.ask(PANE, k, 0, 0, p, i, 1, 0, 0))) return true;
+        for (int k = 0; k < 40; k++) if (Plates.breaks(Plates.ask(PANE, k, 0, 0, p, i, 1, 0, 0))) return true;
         return false;
     }
 
@@ -771,7 +771,7 @@ public final class OneFront {
                         double cover = what[o].cover();
                         if (breaks && p > DARK) {
                             long ans = strike(o, x, y, z, root(p, false), root(l, true), 0, out, core);
-                            later(o, p * raise(Break.peakShare(ans), false), l * raise(Break.impulseShare(ans), true));
+                            later(o, p * raise(Plates.peakShare(ans), false), l * raise(Plates.impulseShare(ans), true));
                         } else {
                             later(o, p * raise(1 - cover, false), l * raise(1 - cover, true));
                         }
@@ -811,16 +811,16 @@ public final class OneFront {
                     }
                     if (p <= DARK) continue;
                     long ans = strike(o, x, y, z, root(p, false), root(l, true), bestSide, out, core);
-                    if (Break.breaks(ans)) {
-                        later(o, p * raise(Break.peakShare(ans), false), l * raise(Break.impulseShare(ans), true));
+                    if (Plates.breaks(ans)) {
+                        later(o, p * raise(Plates.peakShare(ans), false), l * raise(Plates.impulseShare(ans), true));
                     }
                 } else if (p > DARK && solid(x, y, z, axis)) {
                     // what blocks a large cell gives way or not as one block of it does
                     double d = Math.sqrt((double) x * x + (double) y * y + (double) z * z) * s;
                     of.asked++;
-                    long ans = Break.ask(of.land, sx_, sy_, sz_, of.wave.peak(d) * root(p, false), of.wave.impulse(d) * root(l, true), x * s / d, y * s / d, z * s / d);
-                    if (Break.breaks(ans)) {
-                        later(o, peak[o] + p * (1 - a[q]) * raise(Break.peakShare(ans), false), late[o] + l * (1 - a[q]) * raise(Break.impulseShare(ans), true));
+                    long ans = Plates.ask(of.land, sx_, sy_, sz_, of.wave.peak(d) * root(p, false), of.wave.impulse(d) * root(l, true), x * s / d, y * s / d, z * s / d);
+                    if (Plates.breaks(ans)) {
+                        later(o, peak[o] + p * (1 - a[q]) * raise(Plates.peakShare(ans), false), late[o] + l * (1 - a[q]) * raise(Plates.impulseShare(ans), true));
                     }
                 }
             }
@@ -893,21 +893,21 @@ public final class OneFront {
             long ans;
             double size = 1;
             worked++;
-            if (behind == null) ans = Break.ask(cells, bx, by, bz, pa, im, wx, wy, wz);
+            if (behind == null) ans = Plates.ask(cells, bx, by, bz, pa, im, wx, wy, wz);
             else {
                 size = rise(bx, by, bz);
                 double q = Shock.dynamic(pa), turned = Math.max(0, side < 2 ? (side == 0 ? -wx : wx) : side < 4 ? (side == 2 ? -wy : wy) : side == 4 ? -wz : wz);
                 double back = Math.min(1, back(x, y, z, side) / Math.max(1e-3, p)), hold = pa * (1 - back) + q * (back * DRAG + (1 - back) * turned);
                 double face = Shock.reflected(pa), clears = 3 * size / Shock.front(pa);
                 double blow = (Math.max(0, face - hold) * Math.min(phase, clears) / 2 + Math.min(face, hold) * Math.min(phase / 2, Math.max(phase < clears ? phase / 2 : 0, GIVES))) * pa / face;
-                ans = Break.ask(cells, bx, by, bz, pa, Math.min(im, blow), wx, wy, wz);
+                ans = Plates.ask(cells, bx, by, bz, pa, Math.min(im, blow), wx, wy, wz);
                 // the push that stays when the blow is over
-                if (!Break.breaks(ans) && phase > clears) {
-                    long held = Break.ask(cells, bx, by, bz, hold, hold * phase / 2, 0, 0, 0);
-                    if (Break.breaks(held)) ans = held;
+                if (!Plates.breaks(ans) && phase > clears) {
+                    long held = Plates.ask(cells, bx, by, bz, hold, hold * phase / 2, 0, 0, 0);
+                    if (Plates.breaks(held)) ans = held;
                 }
             }
-            if (Break.breaks(ans) && out != null && mine(x, y, z, core)) out.gone(bx, by, bz, (float) d);
+            if (Plates.breaks(ans) && out != null && mine(x, y, z, core)) out.gone(bx, by, bz, (float) d);
             return ans;
         }
 
@@ -919,7 +919,7 @@ public final class OneFront {
         /** Of the wave, what stands behind the plate the block is in, on the side away from {@code side}. */
         private float back(int x, int y, int z, int side) {
             int dx = side == 0 ? -1 : side == 1 ? 1 : 0, dy = side == 2 ? -1 : side == 3 ? 1 : 0, dz = side == 4 ? -1 : side == 5 ? 1 : 0;
-            for (int k = 1; k <= Break.DEEP; k++) {
+            for (int k = 1; k <= Plates.DEEP; k++) {
                 int px = x + dx * k, py = y + dy * k, pz = z + dz * k;
                 if (!in(px, py, pz)) return 0;
                 int i = index(px, py, pz);

@@ -463,7 +463,7 @@ final class Many {
         double free = 1;
         for (Charge c : l) { double[] r = room(c); if (r[1] > .5) return false; free = Math.min(free, r[0]); }
         double times = Math.min(1e4, Blown.SURE / free);
-        for (int o = 0; o < peaks.length; o++) if (peaks[o] > 0 && !out[o / 6] && Break.breaks(Break.press(rested, s.x[o / 6], s.y[o / 6], s.z[o / 6], times * peaks[o], times * blows[o], o % 6 ^ 1))) return false;
+        for (int o = 0; o < peaks.length; o++) if (peaks[o] > 0 && !out[o / 6] && Plates.breaks(Plates.press(rested, s.x[o / 6], s.y[o / 6], s.z[o / 6], times * peaks[o], times * blows[o], o % 6 ^ 1))) return false;
         return true;
     }
     /** {@link Blown#room}. */
@@ -498,7 +498,7 @@ final class Many {
             int i = s.at(c.x, c.y, c.z);
             double p = c.kg * HEAT * QuickAir.G1;
             if (c.kg <= 0 || i >= 0 && out[i]) continue;
-            if (i >= 0 && !s.ground[i] && s.stuff[i].solid() && java.util.stream.IntStream.range(0, 6).anyMatch(k -> Break.breaks(Break.press(land, c.x, c.y, c.z, p, p * BURNS, k)))) r.add(new At(c.x, c.y, c.z));
+            if (i >= 0 && !s.ground[i] && s.stuff[i].solid() && java.util.stream.IntStream.range(0, 6).anyMatch(k -> Plates.breaks(Plates.press(land, c.x, c.y, c.z, p, p * BURNS, k)))) r.add(new At(c.x, c.y, c.z));
             // set into soil or rock at its face it throws that open, as it lies there or listed; deep under, its gas stays shut in
             if (c.y >= 0 && (i < 0 || s.ground[i]) && land.at(c.x, c.y, c.z).natural() && Arrays.stream(D).anyMatch(d -> !land.at(c.x + d[0], c.y + d[1], c.z + d[2]).solid())) r.add(new At(c.x, c.y, c.z));
         }
@@ -551,7 +551,7 @@ final class Many {
             if (p < 100) continue;
             double cos = Math.max(0, -(dx * D[k][0] + dy * D[k][1] + dz * D[k][2]) / r);
             face[m] = 6 * i + k;
-            v[0][m] = Math.rint(Break.onFace(p, cos));
+            v[0][m] = Math.rint(Plates.onFace(p, cos));
             v[1][m] = Math.E * whole(im / p, 1e6);
             peaks[6 * i + k] += v[0][m]; blows[6 * i + k] += v[0][m] * v[1][m] / Math.E;
             v[2][m] = whole(way.to(r), 1e6);
@@ -615,10 +615,10 @@ final class Many {
                 int j = f.live[l], o = f.face[j];
                 if (on[o] == 0 || many[o] < 2 || f.in[j] != push[o]) continue;
                 double u = (t - f.comes[j]) / f.lasts[j];
-                if (u < 1 && on[o] > 1) top[o] = Math.max(top[o], Break.onFace(Shock.peak(f.r[j], nowKg[o]) * f.share[j], f.cos[j]));
+                if (u < 1 && on[o] > 1) top[o] = Math.max(top[o], Plates.onFace(Shock.peak(f.r[j], nowKg[o]) * f.share[j], f.cos[j]));
                 if (most2[o] >= 0) continue;
                 double p = Shock.peak(f.r[j], allKg[o]) * f.share[j];
-                fresh[o] = Math.max(fresh[o], Break.onFace(p, f.cos[j]) * Shock.impulse(f.r[j], allKg[o]) * f.late[j] / p);
+                fresh[o] = Math.max(fresh[o], Plates.onFace(p, f.cos[j]) * Shock.impulse(f.r[j], allKg[o]) * f.late[j] / p);
             }
         }
         for (int l = 0; l < touched; l++) {
@@ -728,16 +728,16 @@ final class Many {
                 if (most2b[o] >= 300) {
                     if (holds[o] == 0) holds[o] = holds(i, k);
                     if (moves[o] > 0) moves[o] += (p - holds[o]) * h;
-                    else if (p > holds[o]) { if (most[o] >= 300) hurt[i] = Math.max(hurt[i], Break.strain(Break.press(rested, s.x[i], s.y[i], s.z[i], most[o], had[o], k ^ 1))); had[o] = most[o] = asked[o] = borne[o] = under[o] = 0; moves[o] = (p - holds[o]) * h; }
+                    else if (p > holds[o]) { if (most[o] >= 300) hurt[i] = Math.max(hurt[i], Plates.strain(Plates.press(rested, s.x[i], s.y[i], s.z[i], most[o], had[o], k ^ 1))); had[o] = most[o] = asked[o] = borne[o] = under[o] = 0; moves[o] = (p - holds[o]) * h; }
                 }
                 if (p <= 0) { had[o] = Math.max(0, had[o] + p * h); continue; }
                 had[o] += p * h;
                 most[o] = Math.max(most[o], p);
                 if (most[o] < 300 || had[o] < asked[o] || had[o] <= borne[o] && most[o] == under[o]) continue;
                 borne[o] = had[o]; under[o] = most[o];
-                long a = Break.press(rested, s.x[i], s.y[i], s.z[i], most[o], had[o], k ^ 1);
-                if (Break.breaks(a)) { flies = Math.max(flies, Break.speed(a)); sides |= 1 << k; continue; }
-                asked[o] = Break.strain(a) < .4 ? 1.1 * had[o] : 0;
+                long a = Plates.press(rested, s.x[i], s.y[i], s.z[i], most[o], had[o], k ^ 1);
+                if (Plates.breaks(a)) { flies = Math.max(flies, Plates.speed(a)); sides |= 1 << k; continue; }
+                asked[o] = Plates.strain(a) < .4 ? 1.1 * had[o] : 0;
             }
             if (gave) {
                 pace[i] = Math.max(0, pace[i] + hard / s.stuff[i].mass() * h);
@@ -765,13 +765,13 @@ final class Many {
 
     private double[] bent() {
         double[] b = hurt.clone();
-        for (int i = 0; i < n; i++) if (!out[i]) for (int k = 0; k < 6; k++) { int o = 6 * i + k; if (node[o] != -2 && most[o] >= 300 && had[o] > 0) b[i] = Math.max(b[i], Break.strain(Break.press(rested, s.x[i], s.y[i], s.z[i], most[o], had[o], k ^ 1))); }
+        for (int i = 0; i < n; i++) if (!out[i]) for (int k = 0; k < 6; k++) { int o = 6 * i + k; if (node[o] != -2 && most[o] >= 300 && had[o] > 0) b[i] = Math.max(b[i], Plates.strain(Plates.press(rested, s.x[i], s.y[i], s.z[i], most[o], had[o], k ^ 1))); }
         return b;
     }
     /** What a face bears however long it presses, Pa. */
     private double holds(int i, int k) {
         double lo = 1, hi = 1e9;
-        while (hi > 1.01 * lo) { double m = Math.sqrt(lo * hi); if (Break.breaks(Break.press(rested, s.x[i], s.y[i], s.z[i], m, 1e9, k ^ 1))) hi = m; else lo = m; }
+        while (hi > 1.01 * lo) { double m = Math.sqrt(lo * hi); if (Plates.breaks(Plates.press(rested, s.x[i], s.y[i], s.z[i], m, 1e9, k ^ 1))) hi = m; else lo = m; }
         return hi;
     }
 

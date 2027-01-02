@@ -8,7 +8,7 @@ import java.util.Arrays;
  * <ol>
  * <li><b>Reach.</b> How far is a block from what goes straight down to the ground? Up and down is free, sideways costs by material and by the height of the run it is in (today's {@link Frame}). Too far, and
  * clearly farther than it stood: it falls. What was held from two opposite sides and is now held from one gets its load at once: a reach over the root of two.</li>
- * <li><b>Rubble.</b> What falls lands on what stands under it in its column. A floor breaks if the blow is more than its plate takes ({@link Break}, by its spans as it was built).</li>
+ * <li><b>Rubble.</b> What falls lands on what stands under it in its column. A floor breaks if the blow is more than its plate takes ({@link Plates}, by its spans as it was built).</li>
  * <li><b>Foot.</b> At every height, what hangs together above it stands on its foot as a beam's end: its weight holds it down, its material holds it together. If its weight lies too far out, or a push from
  * the side tips it or folds its posts, all above goes.</li>
  * </ol>
@@ -517,7 +517,7 @@ final class Stand {
                         mass += kg[j];
                     }
                     push *= Math.sqrt(kg[i] / (kg[i] + mass));
-                    if (push > 0 && Break.breaks(Break.press(grid[base + (l - 1) * dy] < 0 ? cells : hollow, x[i], y[i], z[i], 1e9, push, 3))) go[c++] = i;
+                    if (push > 0 && Plates.breaks(Plates.press(grid[base + (l - 1) * dy] < 0 ? cells : hollow, x[i], y[i], z[i], 1e9, push, 3))) go[c++] = i;
                 }
                 top = -1;
             }
@@ -953,7 +953,7 @@ final class Stand {
                     }
                     // a blow is over before the building has moved far: how far it does, against half the way to its foot's edge: what its weight holds it back with is less the farther it leans, and none there
                     double bears = Math.min(stiff, arm > 0 ? Math.max(0, (down * (force > 0 ? high : low) + glue + props(gives, high2, i, k, force, l) - (by * force > 0 ? Math.abs(by) : 0)) / arm) : stiff);
-                    double pulse = Math.abs(b[i] * scale), moved = pulse * pulse * Break.pulse(Math.abs(force) / Math.max(1, bears)) / (2 * m[i] * Math.max(1, bears));
+                    double pulse = Math.abs(b[i] * scale), moved = pulse * pulse * Plates.pulse(Math.abs(force) / Math.max(1, bears)) / (2 * m[i] * Math.max(1, bears));
                     side = moved / ((force > 0 ? high : low) / 2);
                 }
                 if (note) {
@@ -1016,7 +1016,7 @@ final class Stand {
         // a gust pushes as hard until it is over; then what has begun to move is braked by what bears without it, lift and all
         if (p.swings == 1) { double more = force - bears; return more <= 0 ? 0 : (more * p.swing * p.swing + more * p.swing * more * p.swing / Math.max(1, after)) / (2 * kg); }
         double i = force * p.swing / 2;
-        return p.swings * i * i * Break.pulse(force / Math.max(1, bears)) / (2 * kg * Math.max(1, bears));
+        return p.swings * i * i * Plates.pulse(force / Math.max(1, bears)) / (2 * kg * Math.max(1, bears));
     }
 
     private boolean beyond(int i, int rim, int edge) { int a = Math.abs(rim) == 1 ? x[i] - x0 : z[i] - z0; return rim > 0 ? a > edge : a < edge; }
@@ -1271,7 +1271,7 @@ final class Stand {
 
     /**
      * A gust rises, and what is the weakest gives first and is gone before the rest is asked ({@link Gusts} anew, with the hole it left): so a roof that leaves spares its walls or opens them, as it may be. Three questions at each strength,
-     * those of a burst: does a plate bend ({@link Break}), does the lift find enough weight and ties ({@link #lifted}), does a foot tip or fold. Asked again at the same strength nothing more goes, for nothing is added up over time.
+     * those of a burst: does a plate bend ({@link Plates}), does the lift find enough weight and ties ({@link #lifted}), does a foot tip or fold. Asked again at the same strength nothing more goes, for nothing is added up over time.
      *
      * @param pa half the density times speed squared, of the strongest gust
      * @param seconds how long the whole blow lasts, not how long one looks at it: what gives needs time to go, a part of a second for a wall; from there on length has no say
@@ -1365,10 +1365,10 @@ final class Stand {
             if (!(net > 0)) return false;
             double p = net * q;
             // what is pressed up has its own weight to hold it
-            if (k == 3) for (int c = cell[i], d = 0; d < Break.DEEP && there(c) >= 0 && stuff[grid[c]].solid(); c += dy, d++) p -= kg[grid[c]] * G;
+            if (k == 3) for (int c = cell[i], d = 0; d < Plates.DEEP && there(c) >= 0 && stuff[grid[c]].solid(); c += dy, d++) p -= kg[grid[c]] * G;
             if (p <= 0) return false;
             if (!judged) { double was = found.net(i, k); if (was * USUAL >= net * q) return false; }
-            return Break.breaks(Break.stays(hollow, x[i], y[i], z[i], p, seconds, k ^ 1));
+            return Plates.breaks(Plates.stays(hollow, x[i], y[i], z[i], p, seconds, k ^ 1));
         }
     }
 
@@ -1476,11 +1476,11 @@ final class Stand {
                     int o = s * (x ? 1 : dz);
                     if (there(cell[i] - o) >= 0 && stuff[there(cell[i] - o)].solid()) continue;
                     double m = 0;
-                    for (int c = cell[i], d = 0; d < (slight[i] ? 1 : Break.DEEP) && there(c) >= 0 && stuff[grid[c]].solid(); c += o, d++) m += kg[grid[c]];
+                    for (int c = cell[i], d = 0; d < (slight[i] ? 1 : Plates.DEEP) && there(c) >= 0 && stuff[grid[c]].solid(); c += o, d++) m += kg[grid[c]];
                     if (slight[i] && there(cell[i] + o) >= 0 && stuff[there(cell[i] + o)].solid()) continue;
                     double pa = m * less[i] * G * g * SWAY * by;
                     // so many swings as one that moves it as far as all of them
-                    if (Break.breaks(Break.press(hollow, Stand.this.x[i], Stand.this.y[i], Stand.this.z[i], pa, pa * swing / 2 * Math.sqrt(swings), (x ? 0 : 4) + (s > 0 ? 0 : 1)))) { if (go == null) go = new boolean[n]; go[i] = true; }
+                    if (Plates.breaks(Plates.press(hollow, Stand.this.x[i], Stand.this.y[i], Stand.this.z[i], pa, pa * swing / 2 * Math.sqrt(swings), (x ? 0 : 4) + (s > 0 ? 0 : 1)))) { if (go == null) go = new boolean[n]; go[i] = true; }
                 }
                 for (Push r : new Push[]{p, q}) {
                     int c = foot(false, r, there, g * G * SWAY * by, false);
