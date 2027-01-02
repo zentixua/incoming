@@ -625,13 +625,13 @@ final class Stand {
     // ---- posts ----
 
     /** What each block had to pass on as the building was found, kg. */
-    private long[] bore;
+    long[] bore;
 
     /**
      * What goes down through each block, kg: every block's weight goes the nearest way to what bears it, as the reach has it, shared alike where several ways are as near. What stands together in a column with one way is one thing: it gives to the
      * ground under it, or to all the sides its way comes from. Whole kilograms; what does not share evenly is left out, a few grams in the ton, the same turned.
      */
-    private long[] loads() {
+    long[] loads() {
         int[] way = ways(4);
         boolean[] land = land();
         long[] through = new long[n];

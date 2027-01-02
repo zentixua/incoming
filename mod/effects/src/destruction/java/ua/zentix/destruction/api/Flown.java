@@ -1,0 +1,28 @@
+package ua.zentix.destruction.api;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Whoever takes blocks out of the world himself and lays them down himself, and has them flown here in between ({@link Destruction#fly}): what falls is his to say, so no law of support is asked, and the world is not written.
+ * Each block he gave comes back once, by {@link #lies} or {@link #bits}. Server thread.
+ */
+public interface Flown {
+    /**
+     * @param key   his own name for it
+     * @param from  where it stood: the world has nothing there any more
+     * @param speed m/s, as it was pushed off; {@link Vec3#ZERO}: it has lost its hold
+     */
+    record Body(Object key, BlockPos from, BlockState is, Vec3 speed) {}
+
+    /** It has come to rest there. {@code as}: how it lies, turned. */
+    void lies(Object key, BlockPos at, BlockState as);
+
+    /** It has gone to bits there. */
+    void bits(Object key, BlockPos at);
+
+    /** The piece that this block is part of has struck what stands: Pa and N s on that face, and its speed, m/s. */
+    void strikes(Object key, BlockPos at, Direction face, double peak, double push, double speed);
+}
