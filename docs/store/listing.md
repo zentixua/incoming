@@ -43,8 +43,8 @@ bash .github/scripts/store_body.sh docs/store/curseforge.md docs/store/curseforg
 Links to the guide, licence and credits in the store texts and README name the tag of the released version, so that they
 describe the same version as the file; a release moves them to its own tag. Images stay on `main`.
 
-The text on authorship and AI is the owner's own: in the first person in the store texts, in the third in the README and
-`META-INF/CONTENTS.txt`. It stays letter for letter as the owner typed it (the English store text has a space after the
+The text on authorship and AI is the owner's own: in the first person in the store texts and the README, in the third in
+`META-INF/CONTENTS.txt`. It stays letter for letter as the owner typed it (the English text has a space after the
 bracket and no full stop); nobody corrects it.
 Besides it, Modrinth's own field "Contains AI-generated content" is set: for code, page text, and assets drawn by scripts (the
 banner's lettering and the icon among them). The photosensitivity disclosure is set for the flashes. Verify the disclosure
