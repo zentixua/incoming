@@ -6,7 +6,7 @@ import java.util.*;
 
 /** The steps that are being worked, or wait for something. Each has its chunks for itself in its tick, and a chunk has one step a tick. Under the engine's lock. */
 final class Jobs {
-    static final class Job { final long tick; final Set<Long> own = new TreeSet<>(); boolean busy; Missing lacks; final Map<Object, Object> once = new HashMap<>(); private Job(long tick, long chunk) { this.tick = tick; own.add(chunk); } }
+    static final class Job { final long tick; final Set<Long> own = new TreeSet<>(); boolean busy; Missing lacks; /** So many of what it asked are answered, and stay so. */ int answered; final Map<Object, Object> once = new HashMap<>(); private Job(long tick, long chunk) { this.tick = tick; own.add(chunk); } }
 
     private final Engine of;
     private final Map<Long, Map<Long, Job>> by = new HashMap<>();
@@ -59,7 +59,7 @@ final class Jobs {
     private boolean ready(Job j) {
         Missing m = j.lacks;
         if (m != null) {
-            for (Ask a : m.asks) if (of.answer(a) == null) return false;
+            for (; j.answered < m.asks.size(); j.answered++) if (of.answer(m.asks.get(j.answered)) == null) return false;
             for (long c : m.land) if (of.page(c, j.tick) == null) return false;
             if (m.own && !join(j, m.land)) return false;
         }
@@ -91,6 +91,16 @@ final class Jobs {
         Job j = of(s);
         j.busy = false;
         j.lacks = m;
+        j.answered = 0;
+        busy--;
+        none = false;
+    }
+
+    /** All it has asked is answered. */
+    void again(Step s) {
+        Job j = of(s);
+        j.busy = false;
+        j.lacks = null;
         busy--;
         none = false;
     }

@@ -20,6 +20,7 @@
   "zentix_effects.why.struck": "The block at %s %s %s was hit hard.",
   "zentix_effects.why.pushed": "The block at %s %s %s was pushed off.",
   "zentix_effects.why.fell": "The block at %s %s %s fell: what held it was gone.",
+  "zentix_effects.why.weakened": "The block at %s %s %s fell: it bore less than it had to, as a mod has said of this place.",
   "zentix_effects.why.slid": "The block at %s %s %s lay loose and fell on: what it lay on was gone.",
   "zentix_effects.why.crushed": "The block at %s %s %s was crushed by a charge that touched it.",
   "zentix_effects.why.burnt": "The block at %s %s %s burnt through.",

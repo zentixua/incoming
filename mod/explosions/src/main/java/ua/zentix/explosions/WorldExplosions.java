@@ -22,6 +22,7 @@ import ua.zentix.base.api.Heat;
 import ua.zentix.blast.run.Takeover;
 import ua.zentix.destruction.api.Destruction;
 import ua.zentix.fire.Fires;
+import ua.zentix.world.WorldLaws;
 
 /** Every ordinary explosion of the world, the game's and other mods', goes by the laws of the explosions library, but those a tag leaves to their author. */
 @Mod(WorldExplosions.ID)
@@ -54,6 +55,7 @@ public final class WorldExplosions {
             }
         });
         CleanAir.command();
+        WorldLaws.command();
         Fires.command();
         new Takeover(ORIGIN, WorldExplosions::ours, PointBlank::spares).register(NeoForge.EVENT_BUS);
     }

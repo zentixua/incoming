@@ -96,8 +96,21 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
      * from cell to cell. All the smoke there was gone and the air ran at 1700 to 10000 m/s for minutes. So nothing of it comes before there is room; what stays shut takes what it can hold, and the rest is lost in the rock.
      */
     static double room(MatterBlocks blocks, double x, double y, double z, Amounts given) {
-        double wants = Math.max(Math.max(Math.max(given.soot(), given.fine()), Math.max(given.coarse(), given.mist())), Math.max(given.grains(), Math.abs(given.heat()))) / DENSE;
+        double wants = 0; for (double k : kinds(given)) wants = Math.max(wants, k / DENSE);
         return wants <= NONE ? 1 : Math.min(blocks.room(x, y, z, Math.max(3 * Math.cbrt(wants), 1), wants) / wants, 1);
+    }
+
+    /** The kinds that a cell holds a number of each. */
+    private static double[] kinds(Amounts a) { return new double[] {a.soot(), a.fine(), a.coarse(), a.mist(), a.grains(), Math.abs(a.heat())}; }
+
+    /**
+     * How much of what still comes of {@code all} a place takes that has room for {@code room} of it and was given {@code was} before: together no more than it can hold. By the room alone a shut nook in the rock had its fill twice, and where the air drove
+     * it together a cell lost what is more than it can say: 7 % of its soot.
+     */
+    static double rest(double room, Amounts all, Amounts was) {
+        double[] a = kinds(all), w = kinds(was); double holds = 0, share = 1; for (double k : a) holds = Math.max(holds, room * k);
+        for (int i = 0; i < a.length; i++) if (a[i] > w[i]) share = Math.min(share, (holds - w[i]) / (a[i] - w[i]));
+        return Math.max(share, 0);
     }
 
     /** How a source stands in its room: {@code walls} ways end at a wall ({@link MatterBlocks#walls}), its gas comes {@code far} m ({@link #far}); {@code breath}: a piece of what goes on for long ({@link Matter.Event#piece}); {@code aside}, {@code age}: as its releases have them, for the gas that waited is as old as the event. */

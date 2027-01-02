@@ -49,6 +49,7 @@ import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.Heat;
 import ua.zentix.base.api.Trace;
 import ua.zentix.base.api.Unopened;
+import ua.zentix.base.api.Visibility;
 import ua.zentix.base.api.Wind;
 import ua.zentix.base.api.WorkBudget;
 import ua.zentix.base.api.WorldClock;
@@ -535,6 +536,12 @@ public final class Field implements Place, Fire.Told {
     public int held() {
         mine();
         return numbers.size() + writers.size();
+    }
+
+    /** For tests: whether anything is kept of a chunk beside the tick. */
+    public boolean keeps(ChunkPos at) {
+        mine();
+        return beside.knows(at);
     }
 
     // ---- the law's world ----
@@ -1064,19 +1071,19 @@ public final class Field implements Place, Fire.Told {
         hurries = false;
     }
 
-    /** Ticks between two looks for {@link Seen.Far}; how far they are told, m; how many to one player. */
+    /** Ticks between two looks for {@link Seen.Far}; how many to one player. */
     static final int FAR_EVERY = 40;
-    private static final int FAR = 1500, FAR_MOST = 48;
+    private static final int FAR_MOST = 48;
     private final Set<UUID> toldFar = new HashSet<>();
     private long lastFar;
 
-    /** Smoke of a fire is seen from much further than its blocks: players whose chunks do not reach it are told where it burns. */
+    /** Smoke of a fire is seen from much further than its blocks, until haze closes (one burning block lifts it a hundred metres, and that is a dot only beyond): players whose chunks do not reach it are told where it burns. */
     private void far(List<double[]> all) {
         for (ServerPlayer p : level.players()) {
             List<Seen.Far> to = new ArrayList<>();
             for (double[] a : all) {
                 double x = a[0] / a[3] + .5, y = a[1] / a[3] + .5, z = a[2] / a[3] + .5;
-                if (p.distanceToSqr(x, y, z) > (double) FAR * FAR || p.getChunkTrackingView().contains(new ChunkPos(Mth.floor(x) >> 4, Mth.floor(z) >> 4))) continue;
+                if (p.distanceToSqr(x, y, z) > Visibility.CLEAR * Visibility.CLEAR || p.getChunkTrackingView().contains(new ChunkPos(Mth.floor(x) >> 4, Mth.floor(z) >> 4))) continue;
                 to.add(new Seen.Far((float) x, (float) y, (float) z, (float) a[3], (float) Math.sqrt(a[4] / Math.PI)));
             }
             to.sort(Comparator.comparingDouble(f -> p.distanceToSqr(f.x(), f.y(), f.z())));
