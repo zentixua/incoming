@@ -239,7 +239,6 @@ public final class Ruin {
             double to = village.after(village.moments[mine]);
             now = Math.min(now + seconds, to);
             over = of.on(now);
-            if (over || now >= to) arrives(over);
             List<Gone> l = new ArrayList<>();
             Stand s = of.s;
             for (int i = 0; i < s.n; i++) if (of.out[i] && !told[i] && !of.fell[i]) {
@@ -247,6 +246,8 @@ public final class Ruin {
                 l.add(new Gone(s.x[i], s.y[i] + low, s.z[i], of.when[i], of.pace[i], false));
             }
             l.sort(ORDER);
+            // last: from here on another event's thread may change what this one has lost
+            if (over || now >= to) arrives(over);
             return l;
         }
 
@@ -295,8 +296,12 @@ public final class Ruin {
     private void next() {
         if (there == 0 || there + done < events()) return;
         there = 0;
-        village.comes(village.moments[stage + 1]);
-        stage++;
+        try {
+            village.comes(village.moments[stage + 1]);
+        } finally {
+            // if the law has failed there the others go on all the same, or they would wait for ever
+            stage++;
+        }
     }
 
     /** Works all events to their end, at once: the answer of each. */
