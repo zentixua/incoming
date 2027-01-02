@@ -995,7 +995,7 @@ final class LabScenes {
                 if (set.containsKey("count")) for (int half = 0; half < 2; half++) {        // where the earlier solution's time is, and in the middle of the two
                     if (v.equals(set.getOrDefault("view", "mid,near").split(",")[0]) && half == 0) { LabBench.Clock k = new LabBench.Clock(lab, dt -> List.of()); k.unseen(.05f); k.unseen(.05f); }
                     p.at(p.to() - (2 - half) * .025); int[] n = p.counted(); lab.flat = 0; lab.screen().forget(); lab.frame(c, null, 0, 0, false); n = p.counted();
-                    System.out.printf("%s, %s: bricks %d, light %.0f reads a node (%.1f a cell), march %.1f a pixel of %d, %.0f in matter (%.0f %% of pixels), samples %.1f (taken back %.1f, bare %.1f, in clear air %.1f), eighths %.1f, tiles rays pass %.2f, are drawn %.2f, covered over a hundredth %.3f%n", line, half == 0 ? "one" : "between two", lab.engine.bricksInUse(), n[1] / (double) n[0], n[1] / (double) n[0] * 1000 / 4096, n[3] / (double) n[2], n[2], n[5] / (double) Math.max(n[4], 1), 100. * n[4] / n[2], n[6] / (double) n[2], n[8] / (double) n[2], n[9] / (double) n[2], n[10] / (double) n[2], n[7] / (double) n[2], tiled(lab.screen(), 1), tiled(lab.screen(), 8), covered(lab, w, ht));
+                    System.out.printf("%s, %s: bricks %d, light %.0f reads a node (%.1f a cell), march %.1f a pixel of %d, %.0f in matter (%.0f %% of pixels), samples %.1f (taken back %.1f, bare %.1f, in clear air %.1f), eighths %.1f, tiles rays pass %.2f, are drawn %.2f, covered over a hundredth %.3f%n", line, half == 0 ? "one" : "between two", lab.engine.bricksInUse(), n[1] / (double) n[0], n[1] / (double) n[0] * 1000 / 4096, n[3] / (double) n[2], n[2], n[5] / (double) Math.max(n[4], 1), 100. * n[4] / n[2], n[6] / (double) n[2], n[8] / (double) n[2], n[9] / (double) n[2], n[10] / (double) n[2], n[7] / (double) n[2], tiled(lab.screen(), 1), tiled(lab.screen(), 8), covered(lab, w, ht)); deep(line, n);
                 }
                 if (set.containsKey("count")) continue;
                 float[][] t = new float[2][];
@@ -1014,6 +1014,13 @@ final class LabScenes {
                 lab.flat = 0;
             }
         }
+    }
+
+    /** How deep in the matter a view's reads are made, by the share of the scene still seen there: what sharing light among rays could save at most. */
+    static void deep(String line, int[] n) {
+        String[] to = {"1", ".7", ".5", ".35", ".2", ".1"}; double all = n[3] & 0xffffffffL; StringBuilder b = new StringBuilder("DEEP " + line);
+        for (int k = 0; k < 6; k++) b.append(String.format(Locale.ROOT, " | under %s: reads %.1f %%, of light %.1f %%, samples %d, lit %d", to[k], 100 * n[12 + k] / all, 100 * n[18 + k] / all, n[24 + k], n[30 + k]));
+        System.out.println(b);
     }
 
     /** Share of the tiles of a view with that bit of {@code tile.glsl}. */

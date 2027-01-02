@@ -36,7 +36,7 @@ final class LabWeak {
         }
     }
 
-    private static boolean rows; private static final int[] count = new int[12];
+    private static boolean rows; private static final int[] count = new int[48];
 
     private static void row(MatterLab lab, LabStrikes strikes, double zero, String cells, String second, String view, int width, int frames, double share, float dt) {
         MatterEngine e = lab.engine; float[] c = LabScenes.camera("open", view, 0); e.eye(c[0], c[1], c[2]); lab.size(width); lab.screen().rays(share); MatterGl.Watch watch = MatterGl.watch = new MatterGl.Watch();

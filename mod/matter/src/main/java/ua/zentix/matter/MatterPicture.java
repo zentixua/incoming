@@ -290,9 +290,9 @@ public final class MatterPicture {
 
     /** The lab's counters since the last call: nodes, their reads, rays, their reads, rays in matter, their reads. */
     int[] counted() {
-        int[] n = new int[12];
-        if (counts == 0) counts = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 48, GL15C.GL_DYNAMIC_COPY);
-        GL11C.glFinish(); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, counts); GL15C.glGetBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, n); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, new int[12]);
+        int[] n = new int[48];
+        if (counts == 0) counts = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 192, GL15C.GL_DYNAMIC_COPY);
+        GL11C.glFinish(); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, counts); GL15C.glGetBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, n); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, new int[48]);
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 7, counts); return n;
     }
 

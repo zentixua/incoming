@@ -44,12 +44,18 @@ uniform vec4 AIR, AIRC;                                         // air: haze, cl
 uniform vec3 AIRS[18];                                          // what that light is more or less by the way, sixteen of them (MatterPicture.way) and the first two again: under a shader pack its own horizon, else 0
 vec3 round_(vec3 d) { float x = d.x / max(abs(d.x) + abs(d.z), 1e-9), u = d.z < 0. ? 12. + 4. * x : 4. - 4. * x; return mix(AIRS[int(u)], AIRS[int(u) + 1], fract(u)); }
 #ifdef COUNT
-layout(std430, binding = 7) buffer Count { uint cnt[12]; };
+layout(std430, binding = 7) buffer Count { uint cnt[48]; };
 uint reads = 0u, backs = 0u, bare = 0u, clear = 0u;
+// By the share of the scene still seen at a sample, six bins (1 .7 .5 .35 .2 .1): all reads, those of its light, samples, samples that were lit
+uint deep[24]; int bin_ = 0; uint upto = 0u, from__ = 0u; int binOf(float T) { return T > .7 ? 0 : T > .5 ? 1 : T > .35 ? 2 : T > .2 ? 3 : T > .1 ? 4 : 5; }
+#define LIGHTS_ON from__ = reads;
+#define LIGHTS_OFF deep[6 + bin_] += reads - from__;
 #define READ(n) reads += uint(n)
 #define TICK(n) n += 1u
 #else
 #define READ(n)
+#define LIGHTS_ON
+#define LIGHTS_OFF
 #define TICK(n)
 #endif
 #include walk
@@ -63,6 +69,22 @@ uint reads = 0u, backs = 0u, bare = 0u, clear = 0u;
 #define FIELDS
 #include bank
 #include rolling
+#endif
+// A trial, off (docs/design/matter/shared-light.md): SHARES_.5 (and FEW_4): where less than that share of the scene is still seen, a ray works out the light of every fourth of its samples alone and holds it for the three after
+// it. Which ones goes by its own chance, so the rays beside it light those between, and the join over neighbours and frames (resolve.csh) is where they share. Density, detail and depth stay each sample's own.
+#if defined(SHARES) && !defined(FRONT)
+#ifndef FEW
+#define FEW 4
+#endif
+#define OWN own_
+#else
+#define OWN true
+#endif
+// The other trial, off: STRIDE_.5: there every sample stands for twice as long a piece, density and all, and the rays beside it, begun at other places, have those between.
+#if defined(STRIDE) && !defined(FRONT)
+#define STRIDED (T < STRIDE ? 2. : 1.)
+#else
+#define STRIDED 1.
 #endif
 const float WIDE = .7;                  // share of a broken cell's matter spread over its parent's
 const float LONG = .35, SHORT = .08;     // steps in cells
@@ -333,6 +355,9 @@ void main() {
 #endif
 #endif
     }
+#ifdef COUNT
+    for (int k = 0; k < 24; k++) deep[k] = 0u;
+#endif
     float carry = j, fine = .5, first = t;     // never back behind the eye
 #ifdef FLAMES
     float flame; { vec3 s = stops(d); s = mix(s, vec3(1e10), lessThan(s, vec3(0))); flame = min(s.x, min(s.y, s.z)); if (flame == 1e10) flame = -1.; for (int k = 0; k < 3; k++) imageStore(OF, pixel() + ivec2(k * (imageSize(OF).x / 3), 0), vec4(k == 2 ? -1 : 0)); }
@@ -349,6 +374,9 @@ void main() {
 #define age (two ? AGES.y : AGES.x)
 #define night NEARC.w
 #define SEEN (int(SZ.x * SZ.y * SZ.z / 5832. + .5) * 8)
+#if defined(SHARES) && !defined(FRONT)
+    uint held_ = 0u;       // the light held, a byte a colour
+#endif
     int b = -1, i = 0, nn = 0;
     for (int n = 0; n < 260 && t < stop && T > .025; n++) {
         nn = n; vec3 p = EYE + d * (t + 1e-3), lo, size; int l, L = clamp(int(floor(log2(max(t * PIX.z, .25) * 4.) + j - .5)), 0, TOP);
@@ -398,6 +426,9 @@ void main() {
             for (; slice < 37 && exp2(float(slice) * 12. / 31.) - 1. < s; slice++) imageStore(O, ivec3(q, slice), vec4(C, T));
 #endif
             i += 1;
+#ifdef COUNT
+            deep[bin_] += reads - upto; upto = reads; bin_ = binOf(T); deep[12 + bin_]++;
+#endif
 #ifdef FRONT
             two = fract(float(i) * .61803) < MIX.x || MIX.x >= 1.;
 #endif
@@ -447,9 +478,12 @@ void main() {
                     float few_ = max(max(.4, .003 * s), -GAPS * roll_.x); TICK(bare); if (st > 1.7 * few_) { TICK(backs); s -= st; st = few_; s = max(s, first - (1. - j) * st); } else st = min(st * 1.6, few_); continue; }
             }
 #endif
-            vec4 li = textureLod(LIGHT, lc, 0.); READ(1);
+            LIGHTS_ON vec4 li = textureLod(LIGHT, lc, 0.); READ(1); LIGHTS_OFF
 #if !defined FRONT && !defined VAST
             li.x += 1e-5 * size_;                               // nothing to the eye: used here, size_ lets the compiler do with 96 registers and not 112 (registers.py)
+#endif
+#if defined(SHARES) && !defined(FRONT)
+            bool own_ = T >= SHARES || held_ == 0u || (i + int(j * 64.)) % FEW == 0;
 #endif
             float heat = 0., k = DETAIL * min(li.z, 1.), g = WIDE * min(k, 1.), fold = 1.;
 #ifdef VAST
@@ -472,7 +506,7 @@ void main() {
             fl.w = max(fl.w, min(GATHERS / size_, 5. * e) * dusty(a) * (1. - vast_) * (1. - smoothstep(150., 350., s)));
 #endif
             if (e * cell < 1e-5) { TICK(bare); st = min(st * 1.6, most); continue; }
-            wide = min(min(most, CELL[l].x) * max(mix(.6, .3, smoothstep(.05, .4, T)) / (max(fl.w, e) * CELL[l].x), mix(1., LONG, smoothstep(.01, .12, e / max(fl.w, e)))), 2.5 * most);
+            wide = min(min(most, CELL[l].x) * max(mix(.6, .3, smoothstep(.05, .4, T)) / (max(fl.w, e) * CELL[l].x), mix(1., LONG, smoothstep(.01, .12, e / max(fl.w, e)))), 2.5 * most) * STRIDED;
 #ifndef FRONT
 #ifdef PLAIN
             k = 0.;
@@ -559,7 +593,7 @@ void main() {
                 nz = mix(nz, knobs, vast); heat = -nz; if (FINER.y > 0. && vast > 0.) heat = FINER.x * heat - FINER.y * finer(x0);
 #endif
                 // a front inside the step: back, and on in short steps, so that every ray finds the same surface
-                if (e0 * st > .1 + .8 * (1. - T) && st > LUMPY * SHORT) { TICK(backs); s -= st; st = max(st * .35, LUMPY * SHORT); 
+                if (e0 * st > (.1 + .8 * (1. - T)) * STRIDED && st > LUMPY * SHORT) { TICK(backs); s -= st; st = max(st * .35, LUMPY * SHORT); 
                     s = max(s, first - (1. - j) * st);
                     continue; }
                 // the billow's own shade: what the detail adds or takes on the way to the sun, a fold and no deeper however dense it is
@@ -572,9 +606,9 @@ void main() {
 #ifdef NOFOLD
                 if (false)
 #else
-                if (!drawn && T * e0 * st > .03)
+                if (!drawn && OWN && T * e0 * st > .03)
 #endif
-                { float n1 = billow(x0 + to, wa, size_, foot(mid)); more = (broken(e, fl.w, n1, got, k) - e) * min(deep_ * 1.6, HELD / fl.w);
+                { LIGHTS_ON float n1 = billow(x0 + to, wa, size_, foot(mid)); LIGHTS_OFF more = (broken(e, fl.w, n1, got, k) - e) * min(deep_ * 1.6, HELD / fl.w);
 #ifdef VAST
                   slope = (1. - (1. - GRAIN) * max(lobed(0, EYE.y + d.y * s), lobed(1, EYE.y + d.y * s))) * SLOPE * ripe * (knobs - nz) * k * min(fl.w * cell, 1.5);
                   slope *= vast / (1. + abs(slope)); more *= 1. - vast;
@@ -639,14 +673,21 @@ void main() {
 #endif
             }
 #endif
+#ifdef COUNT
+            if (OWN) { deep[18 + bin_]++; if (LIGHTS > 0) deep[6 + bin_]++; }
+#endif
             vec3 al = a.rgb / a.w, fire = vec3(0);
 #if defined(VAST) && !defined(FRONT)
             float out_ = 1., cold = 1., torn = 0.; for (int b = two ? 4 : 0, n_ = b + 4; b < n_ && HOT[b].w > 0.; b++) { float r = afar(b, EYE + d * s), in_ = shines(r); out_ *= 1. - inHot(r); cold *= 1. - in_; torn = mix(torn, CORE[b].z, in_); }
+#ifdef SHARES
+            own_ = own_ || out_ < 1.;       // fire is each sample's own
+#endif
             if (out_ < 1.) { fire = (1. - cold) * burns(HOTTEST * clamp(li.w, 0., 1.) * (1. + TORN * torn * heat)); li.w *= out_; e *= 1. + BLINDS * (1. - exp(-fire.r)); }
 #endif
 #if defined(VAST) && !defined(FRONT)
             for (int b = 0; b < 3 && HUE[b].w > 0.; b++) al *= mix(vec3(1), HUE[b].rgb, min(HUE[b].w, 1.) * (1. - smoothstep(1., 1.3, outOf(b, EYE + d * s, brown(a)))));
 #endif
+            vec3 sc = vec3(0); if (OWN) {
             float laid = 0.;
 #ifdef VAST
 #ifndef FRONT
@@ -655,7 +696,7 @@ void main() {
             laid = (1. - vast_) * brown(a);
 #endif
 #endif
-            vec3 sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
+            vec3 ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
             if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb 
 #ifdef VAST
                 * min(max(pow(fold, 2. + 3. * dusty(a) * (1. - vast_)), laid * min(ROUNDS * fold, .55)), 1. + LIT_ * laid);       // presentation: dust by a ball that lights it brighter than the day is still seen in its billows
@@ -722,8 +763,13 @@ void main() {
 #if defined(SHOWGRAINS) && defined(VAST) && !defined(FRONT)
             { vec2 g_ = grained(EYE + d * s - fl.xyz * age, high); sc = vec3(.25 * g_.x * g_.y, .25 * g_.x * g_.y, 1. - g_.y); }
 #endif
+#if defined(SHARES) && !defined(FRONT)
+            held_ = packUnorm4x8(vec4(sqrt(sc * .25), 1)); } else sc = unpackUnorm4x8(held_).rgb; if (!own_) sc *= sc * 4.;
+#else
+            }
+#endif
             float thick = e * st, w = T * (1. - exp(-thick)); C += w * sc; T -= w;
-            md += w * s; st = min(thick < .07 + .5 * (1. - T) ? st * 1.6 : st, wide);
+            md += w * s; st = min(thick < (.07 + .5 * (1. - T)) * STRIDED ? st * 1.6 : st, wide);
         }
         carry = clamp((s - te) / st, 0., 1.); fine = min(st / most, 1.); t = te + 1e-3;
     }
@@ -746,6 +792,7 @@ void main() {
     ivec2 q = pixel(); if (max(mw, max(C.r, max(C.g, C.b))) > LEAST && (tileOf(q) & MET) == 0u) atomicOr(tile[tileAt(q)], MET); imageStore(O, q, vec4(C, T)); imageStore(OD, q, vec4(at, end, pu));
 #endif
 #ifdef COUNT
+    deep[bin_] += reads - upto; for (int k = 0; k < 24; k++) atomicAdd(cnt[12 + k], deep[k]);
     atomicAdd(cnt[2], 1u); atomicAdd(cnt[6], uint(i)); atomicAdd(cnt[7], uint(nn)); atomicAdd(cnt[3], reads); atomicAdd(cnt[8], backs); atomicAdd(cnt[9], bare); atomicAdd(cnt[10], clear); if (mw > 0.) { atomicAdd(cnt[4], 1u); atomicAdd(cnt[5], reads); }
 #endif
 }
