@@ -201,6 +201,14 @@ public class Air {
         if (air[i] == 0) f.out += kg;
         wakes(i);
     }
+    /** What a charge at that block gives, where its straight flight has brought it ({@link Straight}). */
+    void give(Straight g, int x, int y, int z, double joules, double kg, Fuel f) {
+        for (int q = 0; q < g.at.length; q++) {
+            int i = at(x + g.at[q][0], y + g.at[q][1], z + g.at[q][2]);
+            // of a mirrored air the far side is not there, and what it has is known by this one
+            if (i < 0 && mirrored) f.gave += g.share[q] * kg; else give(i, g.share[q] * joules, g.share[q] * kg, f);
+        }
+    }
     /** The gas of the charges of one moment, that burns on together, until it is {@link #burnt}. */
     Fuel fuel() { Fuel f = new Fuel(); f.at = f(); fuels.add(f); return f; }
     void burnt(Fuel f) { fuels.remove(f); }
@@ -281,9 +289,11 @@ public class Air {
 
     /** False, and nothing has changed, if a block would give more than it has. */
     private boolean step(float dt) {
+        if (waves != null) comes(clock + dt / 2);
         // what presses is the pressure and, for tau, the way it has been going
         float ahead = before > 0 ? (float) (tau / before) : 0;
         do for (int p = 0; p < parts; p++) going(lows[p], highs[p], e, sum, air, ahead, press); while (spreads());
+        if (waves != null) for (int k = 0; k < 3; k++) for (int j = 0; j < rim[k].length; j++) press[beyond[k][j]] = e[beyond[k][j]];
         for (int p = 0; p < parts; p++) {
             int lo = lows[p], hi = highs[p];
             for (int k = 0; k < 3; k++) {
@@ -337,6 +347,7 @@ public class Air {
         for (int k = 0; k < 3; k++) { float[] t = u[k]; u[k] = un[k]; un[k] = t; }
         float[] t = sum; sum = now; now = t;
         before = dt;
+        clock += dt;
         if (half >= 0) mirror();
         return true;
     }
@@ -435,7 +446,11 @@ public class Air {
         int l = m.length, step = by[k];
         float[] v = un[k], r = ra, t = rb;
         for (int j = 0; j < l; j++) { int i = m[j]; r[j] = v[i]; t[j] = mass[i] + mass[i + step]; }
+        // what answers is only what the house makes of the wave, not the wave
+        float[] own = waves == null ? null : blows[k];
+        if (own != null) for (int j = 0; j < l; j++) r[j] -= own[j];
         holds(l, dt, t, away[k], cos[k], moved[k], way[k], r);
+        if (own != null) for (int j = 0; j < l; j++) r[j] += own[j];
         for (int j = 0; j < l; j++) v[m[j]] = r[j];
     }
     private static void holds(int l, float dt, float[] m, float[] r, float[] q, float[] s, float[] w, float[] v) {
@@ -451,7 +466,49 @@ public class Air {
         float[] w = way[k], f = flux[k], v = un[k], r = ra, t = rb;
         for (int j = 0; j < l; j++) { int i = m[j]; r[j] = f[i]; t[j] = v[i]; }
         adds(l, w, r, gone[k]);
+        if (waves != null) for (int j = 0; j < l; j++) t[j] -= blows[k][j];
         if (from != null) answers(l, dt, away[k], cos[k], w, t, moved[k]);
+    }
+    // ---- a wave from without: what is beyond the rim is the open's air with that wave in it, and only what comes back from the house goes out through it
+    /** What a wave is at a place of the open: when it comes, s by this air's clock; its peak, Pa; how long, s; and which way it blows. */
+    interface Wave { void at(double x, double y, double z, double[] comesPeakLastsWay); }
+    private Wave waves;
+    private double clock;
+    private final int[][] beyond = new int[3][];
+    private final float[][] arrives = new float[3][], peaks = new float[3][], lengths = new float[3][], winds = new float[3][], blows = new float[3][];
+    /** (1 - u) exp(-u), the course of a wave by its length, to twelve of them, as the front's ({@link Blown}). */
+    private static final float[] COURSE = new float[12 * 128 + 2];
+    static { for (int i = 0; i < COURSE.length; i++) COURSE[i] = (float) ((1 - i / 128.) * StrictMath.exp(-i / 128.)); }
+    static double course(double u) { if (u < 0 || u >= 12) return 0; double at = u * 128; int i = (int) at; return COURSE[i] + (at - i) * (COURSE[i + 1] - COURSE[i]); }
+    /** Begins at that moment of the clock. */
+    void washed(Wave w, double since) {
+        waves = w; clock = since;
+        double[] a = new double[6];
+        for (int k = 0; k < 3; k++) {
+            int l = rim[k].length;
+            beyond[k] = new int[l]; arrives[k] = new float[l]; peaks[k] = new float[l]; lengths[k] = new float[l]; winds[k] = new float[l]; blows[k] = new float[l];
+            for (int j = 0; j < l; j++) {
+                int i = rim[k][j], o = way[k][j] > 0 ? i + by[k] : i, y = o / n - 1, x = o % n / nz, z = o % nz;
+                beyond[k][j] = o;
+                w.at(x + x0, y + y0, z + z0, a);
+                arrives[k][j] = (float) (a[0] - since); peaks[k][j] = (float) a[1]; lengths[k][j] = (float) (1 / a[2]);
+                winds[k][j] = (float) (a[3 + k] * (a[1] > 0 ? ua.zentix.base.api.Shock.wind(a[1]) / a[1] : 0));
+            }
+        }
+        since0 = since;
+    }
+    private double since0;
+    private void comes(double now) {
+        float t = (float) (now - since0);
+        for (int k = 0; k < 3; k++) {
+            float[] c = arrives[k], p = peaks[k], l = lengths[k], w = winds[k], b = blows[k];
+            int[] to = beyond[k];
+            for (int j = 0; j < to.length; j++) {
+                float u = (t - c[j]) * l[j], q = 0;
+                if (u >= 0 && u < 12) { float at = u * 128; int i = (int) at; q = p[j] * (COURSE[i] + (at - i) * (COURSE[i + 1] - COURSE[i])); }
+                e[to[j]] = q / G1; mass[to[j]] = RHO0 * (1 + q * (1 / (G * P0))); b[j] = q * w[j];
+            }
+        }
     }
     private static void adds(int l, float[] w, float[] f, float[] to) { for (int j = 0; j < l; j++) to[j] += w[j] * f[j]; }
 
