@@ -57,6 +57,8 @@ public record Stuff(String name, Form form, double density, double thickness, do
     }
 
     public static final Stuff AIR = new Stuff("air", Form.VOID, 0, 0, 0, 0, 0, 0, Cut.EARTH, false, 0, Hold.NONE);
+    /** Nothing stands on it and it stops no step, but it takes a burst ({@link Under#water(Stuff)}). */
+    public static final Stuff WATER = new Stuff("water", Form.VOID, 1000, 1, 0, 0, 0, 1, Cut.EARTH, false, 0, Hold.NONE);
     public static final Stuff UNKNOWN = new Stuff("unknown", Form.FIRM, 0, 1, 0, 0, 0, 1, Cut.REINFORCED, false, 0, Hold.NONE);
 
     /** A block of a shared material that fills {@code share} of its cell. */

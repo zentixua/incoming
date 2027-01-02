@@ -32,7 +32,7 @@ public final class Blast {
      * Game rule, not physical: water takes the whole blast, as the game has it. Cannons, farms and moats are built on it. What a window
      * on the world gives for water and other liquids.
      */
-    public static final Stuff WATER = new Stuff("water", Stuff.Form.VOID, 1000, 1, 0, 0, 0, 1, Cut.EARTH, false, 0, Stuff.Hold.NONE);
+    public static final Stuff WATER = Stuff.WATER;
 
     static boolean water(Stuff s) {
         return Under.water(s);

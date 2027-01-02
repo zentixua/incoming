@@ -123,6 +123,35 @@ public final class GroundGameTests {
         });
     }
 
+    /** Deep in a pond a charge breaks nothing on its bank and digs nothing; from the top of the same water it breaks the wall there. */
+    private static void pond(GameTestHelper t, int y, boolean breaks) {
+        land(t, Blocks.DIRT, Blocks.GRASS_BLOCK);
+        for (BlockPos p : BlockPos.betweenClosed(new BlockPos(2, 4, 2), new BlockPos(8, 8, 8))) t.setBlock(p, Blocks.WATER);
+        for (BlockPos p : BlockPos.betweenClosed(new BlockPos(9, 9, 3), new BlockPos(9, 11, 7))) t.setBlock(p, Blocks.OAK_PLANKS);
+        LevelLaws laws = WorldLaws.of(t.getLevel());
+        LineGameTests.give(t.getLevel(), t.absolutePos(new BlockPos(5, y, 5)), 50, LineGameTests.cause(WorldRules.ALL), 0);
+        t.succeedWhen(() -> {
+            LineGameTests.over(t, laws);
+            t.assertTrue(laws.engine.fault == null, "a law has failed: " + laws.engine.fault);
+            int stand = 0, water = 0;
+            for (BlockPos p : BlockPos.betweenClosed(new BlockPos(9, 9, 3), new BlockPos(9, 11, 7))) if (t.getBlockState(p).is(Blocks.OAK_PLANKS)) stand++;
+            for (BlockPos p : BlockPos.betweenClosed(new BlockPos(2, 4, 2), new BlockPos(8, 8, 8))) if (t.getBlockState(p).is(Blocks.WATER)) water++;
+            Base.LOG.info("GROUND pond: a charge at {} leaves {} of 15 boards and {} of 245 of water", y, stand, water);
+            t.assertTrue(breaks ? stand < 8 : stand == 15 && water == 245, stand + " of 15 boards stand, " + water + " of water");
+            for (int k = 4; k <= 8; k++) if (!breaks) t.assertBlockPresent(Blocks.DIRT, new BlockPos(1, k == 8 ? 7 : k, 5));
+        });
+    }
+
+    @GameTest(template = "pad", batch = "ground_pond", timeoutTicks = 1200)
+    public static void waterTakesADeepBurst(GameTestHelper t) {
+        pond(t, 4, false);
+    }
+
+    @GameTest(template = "pad", batch = "ground_pond_top", timeoutTicks = 1200)
+    public static void aBurstOverWaterBreaksTheBank(GameTestHelper t) {
+        pond(t, 9, true);
+    }
+
     /** In sand the sides come down: no step higher than a block, two over three columns. */
     @GameTest(template = "pad", batch = "ground_sand", timeoutTicks = 2400)
     public static void sandLiesAtItsSlope(GameTestHelper t) {

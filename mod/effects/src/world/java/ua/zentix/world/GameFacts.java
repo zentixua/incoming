@@ -37,7 +37,7 @@ final class GameFacts implements Facts {
     public Stuff stuff(int code) {
         return stuffs.computeIfAbsent(code, c -> {
             BlockFacts f = facts(c);
-            return Stuff.of(f.material(), f.share()).even();
+            return f.wet() && Stuff.of(f.material(), 1).form() == Stuff.Form.VOID ? Stuff.WATER : Stuff.of(f.material(), f.share()).even();
         });
     }
 
@@ -46,6 +46,10 @@ final class GameFacts implements Facts {
         SortedMap<String, Double> all = new TreeMap<>();
         if (code == 0) return all;
         BlockFacts f = facts(code);
+        if (stuff(code) == Stuff.WATER) {
+            all.put("water", Stuff.WATER.mass());
+            return all;
+        }
         double wood = Math.min(f.fuel(), f.mass()), rest = f.mass() - wood;
         if (wood > 0) all.put("wood", wood);
         if (rest > 0 || wood <= 0) all.merge(f.material().name(), rest, Double::sum);
