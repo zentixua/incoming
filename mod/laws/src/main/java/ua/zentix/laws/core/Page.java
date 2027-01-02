@@ -65,9 +65,9 @@ final class Page {
         return new View(base, a, b, o + n);
     }
 
-    /** Whether the game changed that block after that moment. */
-    boolean changed(int in, long after) {
-        for (int k = when.length - 1; k >= 0 && when[k] > after; k--) if (where[k] == in && (when[k] & 1) == 0) return true;
+    /** Whether the game changed that block after the one moment and not after the other. */
+    boolean changed(int in, long after, long to) {
+        for (int k = when.length - 1; k >= 0 && when[k] > after; k--) if (when[k] <= to && where[k] == in && (when[k] & 1) == 0) return true;
         return false;
     }
 
