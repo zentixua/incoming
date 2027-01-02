@@ -1,0 +1,6 @@
+1 kg at 0: 359 and 359 steps, 0.0 Pa apart, 166 ms for 77
+1 kg at 5: 376 and 376 steps, 0.0 Pa apart, 40 ms for 32
+7 kg at 0: 379 and 379 steps, 0.0 Pa apart, 50 ms for 93
+7 kg at 5: 394 and 394 steps, 0.0 Pa apart, 60 ms for 110
+19 kg at 0: 393 and 393 steps, 0.0 Pa apart, 111 ms for 269
+19 kg at 5: 411 and 411 steps, 0.0 Pa apart, 139 ms for 358

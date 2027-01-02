@@ -1,0 +1,7 @@
+20 houses, 1.0 kg, 3 workers, new form: first 3.44 s; then 1.40 1.37 1.37 1.37 1.38; worst 1.40 s; a house 0.197 s of a thread in the mean; lost 1329
+20 houses, 4.0 kg, 3 workers, new form: first 1.93 s; then 1.48 1.27 1.26 1.31 1.25; worst 1.48 s; a house 0.178 s of a thread in the mean; lost 5312
+20 houses, 19.0 kg, 3 workers, new form: first 1.65 s; then 1.35 1.29 1.33 1.31 1.32; worst 1.35 s; a house 0.179 s of a thread in the mean; lost 10613
+20 houses, 20 weights and places, 3 workers, new form: first 1.83 s; then 1.71 1.72 1.76 1.84 1.72; worst 1.84 s; a house 0.246 s of a thread in the mean; lost 5077
+20 houses, 1.0 kg, 3 workers, older form: first 9.64 s; then 7.41 7.19; worst 7.41 s; a house 0.990 s of a thread in the mean; lost 1336
+20 houses, 19.0 kg, 3 workers, older form: first 9.93 s; then 8.15 8.49; worst 8.49 s; a house 1.169 s of a thread in the mean; lost 10625
+20 houses, 20 weights and places, 3 workers, older form: first 12.61 s; then 12.27 12.23; worst 12.27 s; a house 1.705 s of a thread in the mean; lost 5100

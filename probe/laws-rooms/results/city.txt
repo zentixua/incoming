@@ -1,0 +1,15 @@
+1000 buildings every 32 m (30 % flats of 2383 blocks), 4.0 kg in each, known 90 s before, 3 workers: ready at the burst 989 (99 %), the last building 0.9 s after it; rate 11.0 buildings a second
+    within 64 m of the player (12 buildings): 1509 blocks lost, late by 0.00 s in the middle, 0.00 nine in ten, 0.00 the last; over 2 s 0.0 %
+    all: 195477 blocks lost, late by 0.00 s in the middle, 0.00 nine in ten, 0.86 the last; over 2 s 0.0 %
+1000 buildings every 32 m (30 % flats of 2383 blocks), 1 to 19 kg in each, known 90 s before, 3 workers: ready at the burst 875 (88 %), the last building 12.9 s after it; rate 9.7 buildings a second
+    within 64 m of the player (12 buildings): 2903 blocks lost, late by 0.00 s in the middle, 0.00 nine in ten, 0.00 the last; over 2 s 0.0 %
+    all: 222009 blocks lost, late by 0.00 s in the middle, 3.40 nine in ten, 12.90 the last; over 2 s 11.4 %
+1000 buildings every 32 m (30 % flats of 2383 blocks), 1 to 19 kg in each, known 180 s before, 3 workers: ready at the burst 1000 (100 %), the last building 0.0 s after it; rate 9.6 buildings a second
+    within 64 m of the player (12 buildings): 2903 blocks lost, late by 0.00 s in the middle, 0.00 nine in ten, 0.00 the last; over 2 s 0.0 %
+    all: 222009 blocks lost, late by 0.00 s in the middle, 0.00 nine in ten, 0.00 the last; over 2 s 0.0 %
+2000 buildings every 32 m (30 % flats of 2383 blocks), 4.0 kg in each, known 180 s before, 3 workers: ready at the burst 1940 (97 %), the last building 6.3 s after it; rate 10.7 buildings a second
+    within 64 m of the player (13 buildings): 2789 blocks lost, late by 0.00 s in the middle, 0.00 nine in ten, 0.00 the last; over 2 s 0.0 %
+    all: 385084 blocks lost, late by 0.00 s in the middle, 0.00 nine in ten, 6.24 the last; over 2 s 1.8 %
+1000 buildings every 32 m (30 % flats of 2383 blocks), 4.0 kg in each, known 0 s before, 3 workers: ready at the burst 0 (0 %), the last building 90.2 s after it; rate 11.1 buildings a second
+    within 64 m of the player (12 buildings): 1509 blocks lost, late by 0.44 s in the middle, 1.03 nine in ten, 1.05 the last; over 2 s 0.0 %
+    all: 195477 blocks lost, late by 45.72 s in the middle, 80.01 nine in ten, 90.18 the last; over 2 s 98.5 %
