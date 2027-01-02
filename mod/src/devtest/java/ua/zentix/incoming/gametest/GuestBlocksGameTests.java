@@ -40,9 +40,14 @@ import ua.zentix.base.api.BlockFacts;
 import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.WorldRules;
+import ua.zentix.blast.api.Detonation;
+import ua.zentix.blast.run.Blasts;
+import ua.zentix.blast.run.Bursts;
+import ua.zentix.destruction.api.Destruction;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.registry.ModEntities;
 import ua.zentix.incoming.strike.StrikeRules;
+import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.warhead.StrikeWiring;
 import ua.zentix.world.WorldLaws;
 
@@ -57,7 +62,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.concurrent.locks.LockSupport;
 
 /**
  * The blocks of well-known mods before our laws and under the engine's hand ({@link BlockWriter#put}, {@link BlockWriter#breaks}): what each is made of, that what it holds is there once and only once, and that one of
@@ -195,6 +199,12 @@ public final class GuestBlocksGameTests {
     private static Map<String, Integer> count(List<ItemStack> stacks, ServerLevel level) {
         Map<String, Integer> n = new TreeMap<>();
         for (ItemStack s : stacks) if (!s.isEmpty()) things(s.save(level.registryAccess()), n);
+        return n;
+    }
+
+    static Map<String, Integer> things(CompoundTag tag) {
+        Map<String, Integer> n = new TreeMap<>();
+        things(tag, n);
         return n;
     }
 
@@ -467,9 +477,7 @@ public final class GuestBlocksGameTests {
 
     private static int diamonds(ServerLevel level, BlockPos at) {
         CompoundTag t = BlockWriter.whole(level, at);
-        Map<String, Integer> n = new TreeMap<>();
-        if (t != null) things(t, n);
-        return n.getOrDefault("minecraft:diamond", 0);
+        return t == null ? 0 : things(t).getOrDefault("minecraft:diamond", 0);
     }
 
     /** Of each class of each mod one block: those that hold things and say so in their save, and those of several places. */
@@ -512,11 +520,33 @@ public final class GuestBlocksGameTests {
         return n;
     }
 
-    private static void burst(GameTestHelper h, int part, int of) {
-        if (!WorldLaws.ON) {
+    /** How a burst takes what is built: through the engine's own account, by the new law as ordinary bursts go, or as before it. */
+    enum Way {
+        CORE, NEW, OLD;
+
+        void off(ServerLevel level, BlockPos at, double kg) {
+            var cause = StrikeWiring.cause(StrikeRules.ALL, null, ModEntities.CRUISE_MISSILE.get());
+            if (this == CORE) WorldLaws.burst(level, at, "tnt", kg, cause, 1);
+            else Detonation.of(Vec3.atCenterOf(at), kg, cause).go(level);
+        }
+
+        boolean goes(ServerLevel level, BlockPos at) {
+            return WorldLaws.ON && WorldLaws.goes(level) || Blasts.ALL.bursts(level).busy() || !StrikeWorld.get(level).idle() || Destruction.falls(level, at, 200);
+        }
+    }
+
+    static void way(GameTestHelper h, Way way) {
+        boolean was = Bursts.on;
+        Bursts.on = way == Way.NEW;
+        StrikeGameTests.afterTest(h, () -> Bursts.on = was);
+    }
+
+    private static void burst(GameTestHelper h, Way way, int part, int of) {
+        if (way == Way.CORE && !WorldLaws.ON) {
             h.succeed();
             return;
         }
+        way(h, way);
         ServerLevel level = h.getLevel();
         ChunkPos home = new ChunkPos(h.absolutePos(AT));
         hold(level, home, true);
@@ -533,19 +563,19 @@ public final class GuestBlocksGameTests {
             guests.add(new Guest(b, parts));
         }
         int held = inside(level, home);
-        Incoming.LOG.info("GUESTS burst {}: {} among {}", part, guests.stream().map(g -> name(g.block)).toList(), held);
+        Incoming.LOG.info("GUESTS burst {} {}: {} among {}", way, part, guests.stream().map(g -> name(g.block)).toList(), held);
         AABB room = new AABB(h.absolutePos(AT)).inflate(HELD * 16, 60, HELD * 16);
         level.getEntitiesOfClass(ItemEntity.class, room).forEach(Entity::discard);
         // between four cells each
         for (int x = 8; x < 6 + SIDE * APART; x += APART * 2) for (int z = 8; z < 6 + SIDE * APART; z += APART * 2)
-            WorldLaws.burst(level, h.absolutePos(new BlockPos(x, y, z)), "tnt", 150, StrikeWiring.cause(StrikeRules.ALL, null, ModEntities.CRUISE_MISSILE.get()), 1);
+            way.off(level, h.absolutePos(new BlockPos(x, y, z)), 150);
         long began = System.nanoTime();
         h.startSequence().thenIdle(5).thenWaitUntil(() -> {
-            if (!WorldLaws.goes(level)) return;
-            LockSupport.parkNanos(5_000_000);
+            if (!way.goes(level, h.absolutePos(AT))) return;
+            StrikeGameTests.pause();
             String doing = WorldLaws.doing(level);
             if (System.nanoTime() - began > ENOUGH) {
-                Incoming.LOG.error("GUESTS burst {} does not end, {} s of it: {}", part, (System.nanoTime() - began) / 1_000_000_000, doing.substring(0, Math.min(3000, doing.length())));
+                Incoming.LOG.error("GUESTS burst {} {} does not end, {} s of it: {}", way, part, (System.nanoTime() - began) / 1_000_000_000, doing.substring(0, Math.min(3000, doing.length())));
                 throw new IllegalStateException("it does not end");
             }
             h.fail("the engine is at work");
@@ -560,10 +590,10 @@ public final class GuestBlocksGameTests {
                 if (given > 1) wrong.add(name(g.block) + " of " + g.parts.size() + " places gave " + given);
                 if (given == 1 && left > 0) wrong.add(name(g.block) + " lies there and " + left + " of its " + g.parts.size() + " places stand");
             }
-            Incoming.LOG.info("GUESTS burst {}: {} kinds of {}, {} broken, {} diamonds of {}", part, guests.size(), all.size(), broken, has, held);
-            Incoming.LOG.info("GUESTS burst {}: still to do {}", part, WorldLaws.doing(level).lines().findFirst().orElse(""));
-            Incoming.LOG.info("GUESTS burst {}: stand {}", part, guests.stream().filter(g -> g.parts.stream().noneMatch(p -> level.getBlockState(p).isAir())).map(g -> name(g.block) + " " + BlockFacts.of(g.block.defaultBlockState()).material().name()).toList());
-            for (String w : wrong) Incoming.LOG.info("GUESTS burst {}: {}", part, w);
+            Incoming.LOG.info("GUESTS burst {} {}: {} kinds of {}, {} broken, {} diamonds of {}", way, part, guests.size(), all.size(), broken, has, held);
+            Incoming.LOG.info("GUESTS burst {} {}: still to do {}", way, part, WorldLaws.doing(level).lines().findFirst().orElse(""));
+            Incoming.LOG.info("GUESTS burst {} {}: stand {}", way, part, guests.stream().filter(g -> g.parts.stream().noneMatch(p -> level.getBlockState(p).isAir())).map(g -> name(g.block) + " " + BlockFacts.of(g.block.defaultBlockState()).material().name()).toList());
+            for (String w : wrong) Incoming.LOG.info("GUESTS burst {} {}: {}", way, part, w);
             h.assertTrue(broken > guests.size() / 4, "only " + broken + " of " + guests.size() + " broke");
             h.assertTrue(has == held, has + " diamonds of " + held);
             h.assertTrue(wrong.isEmpty(), "given more than once: " + wrong);
@@ -572,17 +602,47 @@ public final class GuestBlocksGameTests {
 
     @GameTest(template = "range", batch = "guests_burst_0", timeoutTicks = 20000)
     public static void aBurstAmongTheFirst(GameTestHelper h) {
-        burst(h, 0, 3);
+        burst(h, Way.CORE, 0, 3);
     }
 
     @GameTest(template = "range", batch = "guests_burst_1", timeoutTicks = 20000)
     public static void aBurstAmongTheSecond(GameTestHelper h) {
-        burst(h, 1, 3);
+        burst(h, Way.CORE, 1, 3);
     }
 
     @GameTest(template = "range", batch = "guests_burst_2", timeoutTicks = 20000)
     public static void aBurstAmongTheThird(GameTestHelper h) {
-        burst(h, 2, 3);
+        burst(h, Way.CORE, 2, 3);
+    }
+
+    @GameTest(template = "range", batch = "guests_burst_new_0", timeoutTicks = 20000)
+    public static void aBurstByNewLawAmongTheFirst(GameTestHelper h) {
+        burst(h, Way.NEW, 0, 3);
+    }
+
+    @GameTest(template = "range", batch = "guests_burst_new_1", timeoutTicks = 20000)
+    public static void aBurstByNewLawAmongTheSecond(GameTestHelper h) {
+        burst(h, Way.NEW, 1, 3);
+    }
+
+    @GameTest(template = "range", batch = "guests_burst_new_2", timeoutTicks = 20000)
+    public static void aBurstByNewLawAmongTheThird(GameTestHelper h) {
+        burst(h, Way.NEW, 2, 3);
+    }
+
+    @GameTest(template = "range", batch = "guests_burst_old_0", timeoutTicks = 20000)
+    public static void aBurstByOldLawAmongTheFirst(GameTestHelper h) {
+        burst(h, Way.OLD, 0, 3);
+    }
+
+    @GameTest(template = "range", batch = "guests_burst_old_1", timeoutTicks = 20000)
+    public static void aBurstByOldLawAmongTheSecond(GameTestHelper h) {
+        burst(h, Way.OLD, 1, 3);
+    }
+
+    @GameTest(template = "range", batch = "guests_burst_old_2", timeoutTicks = 20000)
+    public static void aBurstByOldLawAmongTheThird(GameTestHelper h) {
+        burst(h, Way.OLD, 2, 3);
     }
 
     /** Single blocks on a stone floor, each so far from 150 kg: what of them stays. A measurement. */
@@ -606,7 +666,7 @@ public final class GuestBlocksGameTests {
         }
         WorldLaws.burst(level, h.absolutePos(c), "tnt", 150, StrikeWiring.cause(StrikeRules.ALL, null, ModEntities.CRUISE_MISSILE.get()), 1);
         h.startSequence().thenIdle(5).thenWaitUntil(() -> {
-            LockSupport.parkNanos(5_000_000);
+            StrikeGameTests.pause();
             h.assertFalse(WorldLaws.goes(level), "the engine is at work");
         }).thenExecute(() -> {
             for (int i = 0; i < row.size(); i++) {
