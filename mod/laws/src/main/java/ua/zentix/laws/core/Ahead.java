@@ -43,8 +43,10 @@ final class Ahead {
         }
         long began = System.nanoTime();
         Sim s = new Sim();
+        T.say("AHEAD begins " + g.by.keySet() + " world " + of.world() + " mails " + g.mail.size());
         boolean over = true;
-        try { over = play(g, s); } catch (Missing m) { of.wants(m.land); } catch (RuntimeException | StackOverflowError | AssertionError e) { /* it fails again at its moment, and is told then */ }
+        try { over = play(g, s); } catch (Missing m) { of.wants(m.land); T.say("AHEAD lacks land " + m.land.size()); } catch (RuntimeException | StackOverflowError | AssertionError e) { /* it fails again at its moment, and is told then */ }
+        T.say("AHEAD ends over=" + over + " ms " + (System.nanoTime() - began) / 1000000);
         synchronized (of) { p.when = System.nanoTime(); p.cost = p.when - began; p.land = s.read; stale = true; if (!over) played.remove(p); }
         return true;
     }
@@ -53,7 +55,8 @@ final class Ahead {
     private void next(long now) {
         Map<Long, Group> at = new HashMap<>();
         Map<Mail, Group> in = new IdentityHashMap<>();
-        for (var t : of.coming().entrySet()) for (List<Mail> l : t.getValue().values()) for (Mail m : l) {
+        // what comes in the very next tick is asked for itself in a moment, and what comes before it may still be under way
+        for (var t : of.coming().entrySet()) if (t.getKey() > of.world() + 1) for (List<Mail> l : t.getValue().values()) for (Mail m : l) {
             int r = of.laws.ahead(m);
             if (r < 0 || in.containsKey(m)) continue;
             Group g = new Group();

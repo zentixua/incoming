@@ -41,11 +41,14 @@ public final class Foretold {
         while (due(ticks)) said++;
         if (!(weapon.spec().charge() > 0)) return;
         at = burst.at();
+        ua.zentix.laws.core.T.say("SAYS in " + ticks + " at " + at + " holed " + burst.holed() + " from " + body.position() + " who " + body.getId());
         Warheads.charge(level, weapon, burst, body, owner).ahead(level, body.getUUID(), Math.max(1, (int) ticks));
     }
 
     /** It bursts now: shot down, or met by something on its way, elsewhere than it said. */
     public void bursts(ServerLevel level, Vec3 where) {
+        ua.zentix.laws.core.T.flash = System.nanoTime();
+        ua.zentix.laws.core.T.say("BURSTS " + where + " said " + at);
         if (at != null && at.distanceTo(where) > NEAR) over(level);
         at = null;
     }

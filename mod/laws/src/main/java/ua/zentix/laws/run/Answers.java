@@ -86,6 +86,7 @@ public final class Answers {
         List<Known> l;
         synchronized (this) { asked++; l = of.getOrDefault(q, List.of()); }
         for (Known k : l) if (k.holds(b.found())) return k.said;
+        if (ua.zentix.laws.core.T.ON) why(q, l.size(), b);
         // somebody is at the same question just now: his answer comes sooner than one begun anew
         CompletableFuture<Known> mine = new CompletableFuture<>(), his = going.putIfAbsent(q, mine);
         if (his != null) { Known k = his.join(); if (k != null && k.holds(b.found())) return k.said; }
@@ -94,11 +95,23 @@ public final class Answers {
     }
     private final Map<Question, CompletableFuture<Known>> going = new ConcurrentHashMap<>();
 
+    private synchronized void why(Question q, int same, Building b) {
+        StringBuilder s = new StringBuilder("ANSWER not known: blocks " + q.x.length + " came " + q.came.size() + " same name " + same);
+        for (Question o : of.keySet()) {
+            if (o.x.length != q.x.length) continue;
+            int diff = 0; String first = "";
+            if (o.came.size() == q.came.size()) for (int i = 0; i < o.came.size(); i++) if (!o.came.get(i).equals(q.came.get(i))) { if (o.came.get(i) instanceof List<?> u && q.came.get(i) instanceof List<?> v) { for (int k = 0; k < Math.min(u.size(), v.size()); k++) if (!u.get(k).equals(v.get(k))) { if (diff++ < 3) first += " [" + k + ": " + u.get(k) + " / " + v.get(k) + "]"; } } else diff++; }
+            s.append("; known one: before ").append(Arrays.equals(o.before, q.before)).append(" came ").append(o.came.size()).append(" differs ").append(diff).append(first);
+        }
+        ua.zentix.laws.core.T.say(s.toString());
+    }
+
     private Known work(Struck law, Question q, Building b, boolean[] before, List<Struck.Came> came) {
         long began = System.nanoTime();
         Looked at = new Looked(b.found());
         Struck.Work w = law.begin(new Building(at, b.x(), b.y(), b.z()), before, came);
         if (!w.on(1e9)) throw new IllegalStateException("it never comes to rest");
+        ua.zentix.laws.core.T.say("ANSWER worked ms " + (System.nanoTime() - began) / 1000000 + " blocks " + b.size() + " gone " + w.gone().size());
         Known k = new Known(at.cubes, new Said(w.gone(), w.bent()));
         synchronized (this) {
             worked++;

@@ -652,6 +652,8 @@ public final class Blasts {
                 CompletableFuture<Blast> answer = new CompletableFuture<>();
                 Crafts crafts = Bursts.on ? g.crafts.remove(w) : Crafts.round(level, at, w.kg, d.pierced(), w.crater());
                 if (crafts != null) crafts.early = g.bursts.aboard();
+                // with craft beside it a building has to know of them before it is asked
+                else g.bursts.strikes(w);
                 all.add(new Counted(w, left, seen, crafts, answer));
                 laws.add(() -> WorkBudget.background("blast", () -> {
                     Blast big = count(d, at, w.kg, w.crater(), left, pierced, holes, within, cracks, crafts != null);
@@ -682,7 +684,10 @@ public final class Blasts {
         private void reach(Counted c) {
             Waiting w = c.w;
             Blast blast = answer(c.laws, w);
-            if (blast == null) breaks.add(() -> w.order.then.accept(Detonation.Answer.REFUSED));
+            if (blast == null) breaks.add(() -> {
+                g.bursts.fails(w);
+                w.order.then.accept(Detonation.Answer.REFUSED);
+            });
             else {
                 boolean other = w.breaks && Bursts.takes(level, blast, w.kg);
                 long[] shared = w.breaks && !other ? Arrays.stream(blast.place, 0, blast.size).filter(g.until::containsKey).toArray() : new long[0];
@@ -697,6 +702,7 @@ public final class Blasts {
                     g.bursts.add(w, w.at, blast, c.left, w.order.gone);
                 });
                 else breaks.add(() -> {
+                    g.bursts.fails(w);
                     Front front = w.breaks ? goes(level, w, blocks, c.left, blast, g) : null;
                     w.order.then.accept(Detonation.Answer.WENT_OFF);
                     if (front == null && shared.length == 0) w.order.gone.run();

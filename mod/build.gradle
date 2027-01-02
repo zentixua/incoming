@@ -318,6 +318,7 @@ neoForge {
         }
         configureEach {
             // which way ordinary bursts take what is built (blast/run/Bursts): -Plaw=new
+            systemProperty 'zentix.t', 'true'
             if (project.hasProperty('law')) systemProperty 'zentix.law', project.property('law').toString()
             systemProperty 'forge.logging.markers', 'REGISTRIES'
             logLevel = org.slf4j.event.Level.INFO

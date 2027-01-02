@@ -70,12 +70,18 @@ public final class Bursts {
         final @Nullable Object who;
         /** The tick in which it goes off. */
         final int due;
+        /** Where, as it was said; of several the first. */
+        final Vec3 at;
         CompletableFuture<List<Lies>> lies;
-        /** Null: not given yet. */
+        /** What the engine was given; null: nothing yet. */
+        @Nullable List<Lies> given;
         @Nullable List<Deed> deeds;
+        /** The tick in which that would go off. */
+        int comes;
 
-        Early(@Nullable Object who, int due) {
+        Early(@Nullable Object who, int due, Vec3 at) {
             this.who = who;
+            this.at = at;
             this.due = due;
         }
     }
@@ -96,9 +102,10 @@ public final class Bursts {
         private int parts = 1;
         private boolean told, answered;
         /** The engine's own tick in which it went off. */
-        private final long began = LawsOf.tick(level);
+        private final long began;
 
-        Gone(Blasts.Waiting w, Vec3 at, Blast today, BlockWindow window, Houses in, boolean near, List<Deed> deeds, Runnable gone) {
+        Gone(Blasts.Waiting w, Vec3 at, Blast today, BlockWindow window, Houses in, boolean near, List<Deed> deeds, long began, Runnable gone) {
+            this.began = began;
             this.deeds = deeds;
             this.w = w;
             this.at = at;
@@ -226,10 +233,15 @@ public final class Bursts {
         Houses in = new Houses(land(window));
         boolean near = near(today, in);
         if (w.items() >= 0) items.put(w.cause().event(), w.items());
-        List<Deed> deeds = new ArrayList<>();
-        // at once; what it cuts by touch goes a tick before its front
-        if (!others.remove(w.cause().event())) for (Lies l : lies(at, today, in, near, w.order() == null ? List.of() : w.order().what().pierced())) deeds.add(give(l, w.cause(), 0));
-        under.add(new Gone(w, at, today, window, in, near, deeds, gone));
+        Begun early = begun.remove(w);
+        List<Deed> deeds = new ArrayList<>(early == null ? List.of() : early.deeds);
+        ua.zentix.laws.core.T.say("GOES OFF " + lies(at, today, in, near, w.order() == null ? List.of() : w.order().what().pierced()));
+        if (!others.remove(w.cause().event()) && early == null) {
+            List<Lies> as = lies(at, today, in, near, w.order() == null ? List.of() : w.order().what().pierced());
+            for (Lies l : as) deeds.add(give(l, w.cause(), 0));
+            came(w, as);
+        }
+        under.add(new Gone(w, at, today, window, in, near, deeds, early == null ? LawsOf.tick(level) : early.tick, gone));
     }
 
     /** Of the last bursts, what share of the blocks they grind to bits leave an item, if not as ever. */
@@ -256,6 +268,7 @@ public final class Bursts {
     void other(BlockPos at, double kg, Cause cause) {
         if (cause.origin().equals(WorldLaws.AHEAD)) return;
         for (Gone g : under) if (g.w.cause().event().equals(cause.event())) return;
+        for (Blasts.Waiting w : begun.keySet()) if (w.cause().event().equals(cause.event())) return;
         others.add(cause.event());
         Detonation.of(Vec3.atCenterOf(at), kg, cause).go(level, a -> {
             if (a != Detonation.Answer.WENT_OFF) others.remove(cause.event());
@@ -347,6 +360,7 @@ public final class Bursts {
 
     /** Once a tick, when all that goes off in it has. Server thread. */
     void tick(Blasts.Going g) {
+        ua.zentix.laws.core.T.tick = now();
         if (!on || !WorldLaws.there(level)) {
             said.clear();
             return;
@@ -373,24 +387,90 @@ public final class Bursts {
             b.drop();
             return true;
         });
-        early.removeIf(e -> {
-            if (now < e.due) return gives(e, now);
-            drops(e);
-            return true;
-        });
+        for (Early e : List.copyOf(early)) {
+            if (e.deeds == null && now < e.due + LATE) gives(e, now);
+            // it has not come, and would go off by itself
+            else if (now >= (e.deeds == null ? e.due + LATE : e.comes - 1)) {
+                drops(e);
+                early.remove(e);
+            }
+        }
     }
 
-    /** What has been worked out since the last tick goes to the engine, for the tick after the one it is due in: that one never comes. True: nothing came of it. */
-    private boolean gives(Early e, int now) {
-        if (e.deeds != null || !e.lies.isDone()) return false;
+    /**
+     * Ticks after the one it is due in for which a burst is foreseen, and it is called off before that: a round is a little late, and its charge goes off some ticks after it has struck. Called off sooner, the engine would let go of its land and of all it has
+     * worked there, just before it is asked.
+     */
+    private static final int LATE = 12;
+
+    /** What has been worked out since the last tick goes to the engine. Whoever says the same of his burst as before is expected as before: nothing of it is begun anew. */
+    private void gives(Early e, int now) {
+        if (!e.lies.isDone()) return;
         List<Lies> l = e.lies.join();
-        if (l == null) return true;
-        e.deeds = l.stream().map(g -> give(g, FORESEES, e.due + 1 - now)).toList();
-        return false;
+        Early before = e.who == null ? null : early.stream().filter(o -> o != e && e.who.equals(o.who)).findFirst().orElse(null);
+        if (l == null) early.remove(e);
+        else if (before != null && l.equals(before.given) && before.comes > e.due + 2 && before.comes <= e.due + 2 * LATE) {
+            e.given = before.given;
+            e.deeds = before.deeds;
+            e.comes = before.comes;
+            before.deeds = null;
+        } else {
+            e.given = l;
+            e.comes = e.due + LATE;
+            ua.zentix.laws.core.T.say("GIVES ahead due " + e.due + " now " + now + " " + l);
+            e.deeds = new ArrayList<>(l.stream().map(g -> give(g, FORESEES, e.comes - now)).toList());
+        }
+        // not before the new one is there, or the engine would let go of the land between them
+        if (before != null) {
+            drops(before);
+            early.remove(before);
+        }
+    }
+
+    /** One of those that were foreseen has gone off and is the engine's: what was foreseen of it is over, whether it came as it was said or not. */
+    private void came(Blasts.Waiting w, List<Lies> as) {
+        Object who = w.order() == null || w.order().what().body() == null ? null : w.order().what().body().getUUID();
+        for (Early e : List.copyOf(early)) {
+            if (e.who != null && e.who.equals(who)) {
+                drops(e);
+                early.remove(e);
+            } else if (e.who == null && e.deeds != null) for (int i = 0; i < e.deeds.size(); i++) {
+                Lies g = e.given.get(i);
+                if (e.deeds.get(i) != null && as.stream().anyMatch(l -> l.at.equals(g.at) && l.kg == g.kg)) {
+                    e.deeds.get(i).end();
+                    e.deeds.set(i, null);
+                }
+            }
+        }
+    }
+
+    /** What the engine was given of a burst before its light and harm were counted, and in which of its ticks. */
+    private record Begun(List<Deed> deeds, long tick) {}
+
+    private final Map<Blasts.Waiting, Begun> begun = new IdentityHashMap<>();
+
+    /** A round has struck where it said it would: what it does to what is built is the engine's from now on, and need not wait till all else of the burst is counted. */
+    void strikes(Blasts.Waiting w) {
+        if (!on || !WorldLaws.there(level) || !w.breaks() || w.kg() > MOST || w.order() == null || w.order().what().body() == null) return;
+        Object who = w.order().what().body().getUUID();
+        for (Early e : early) if (who.equals(e.who) && e.given != null && !e.given.isEmpty() && e.at.distanceToSqr(w.at()) < 1e-6) {
+            List<Lies> as = e.given;
+            List<Deed> deeds = new ArrayList<>();
+            begun.put(w, new Begun(deeds, LawsOf.tick(level)));
+            for (Lies l : as) deeds.add(give(l, w.cause(), 0));
+            came(w, as);
+            return;
+        }
+    }
+
+    /** It did not go off after all: refused, or its laws have failed. */
+    void fails(Blasts.Waiting w) {
+        Begun b = begun.remove(w);
+        if (b != null) b.deeds.forEach(Deed::end);
     }
 
     private static void drops(Early e) {
-        if (e.deeds != null) e.deeds.forEach(Deed::end);
+        if (e.deeds != null) for (Deed d : e.deeds) if (d != null) d.end();
     }
 
     /** {@link Detonation#ahead}. */
@@ -480,14 +560,11 @@ public final class Bursts {
         List<Fore> in = new ArrayList<>();
         // TNT beside it goes off with it: that heap is known when it does
         for (Fore f : of) if (f.what != null || Heap.round(blasts.world(level, g, BlockPos.containing(f.at)), BlockPos.containing(f.at)).blocks.isEmpty()) in.add(f);
-        early.removeIf(e -> {
-            if (who == null || !who.equals(e.who)) return false;
-            drops(e);
-            return true;
-        });
+        // what was said before stands until this is known, unless that is not known yet either
+        early.removeIf(e -> who != null && who.equals(e.who) && e.deeds == null);
         if (in.isEmpty()) return;
         in.sort(Comparator.comparingDouble((Fore f) -> f.at.y).thenComparingDouble(f -> f.at.x).thenComparingDouble(f -> f.at.z));
-        Early e = new Early(who, due);
+        Early e = new Early(who, due, in.getFirst().at);
         List<Supplier<List<Lies>>> ask = new ArrayList<>();
         for (Fore f : in) {
             BoundingBox box = new BoundingBox(BlockPos.containing(f.at)).inflatedBy(Wave.reach(1.8 * f.kg) + 2);

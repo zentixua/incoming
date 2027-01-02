@@ -1408,12 +1408,25 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
     /** What it has told the explosions library of the burst it flies to. */
     private final Foretold foretold = new Foretold(this);
 
-    /** Says its burst ahead: at the first thing between it and its aim, else at the aim, as {@link #advance} will have it. */
+    /** So near, in ticks, it flies straight at its aim: before that its time goes by its route. */
+    private static final int STRAIGHT = 40;
+
+    /**
+     * Says its burst ahead: at the first thing between it and its aim, else at the aim, as {@link #advance} will have it. Of the way only what is in memory is looked at, from the aim back: the land round it is there long before the rest
+     * ({@link #PRELOAD_TICKS}), and it is the last of the way that says where. In the world or outside it.
+     */
     private void foresee(ServerLevel level, Vec3 dir) {
-        if (nuclear != null || !armed() || !onFinalLeg() || tracker == null || !(speed > 0)) return;
+        if (nuclear != null || !armed() || tracker == null || !(speed > 0)) return;
         Vec3 pos = position(), aim = tracker.point(), to = aim.subtract(pos);
-        double ticks = to.length() / speed;
-        if (!foretold.due(ticks) || to.dot(dir) <= 0 || !Terrain.readyAlong(level, pos, aim)) return;
+        double ticks = Math.max(onFinalLeg() ? 0 : STRAIGHT + 1, to.length() / speed);
+        if (ticks > STRAIGHT) ticks = Math.max(STRAIGHT + 1, etaTicks());
+        if (!foretold.due(ticks) || onFinalLeg() && to.dot(dir) <= 0 || !Terrain.ready(level, BlockPos.containing(aim))) return;
+        // round a corner it comes from there
+        if (!onFinalLeg()) {
+            Vec3 last = route.points().getLast();
+            to = aim.subtract(pos = new Vec3(last.x, pos.y, last.z));
+        }
+        pos = Terrain.readyUntil(level, aim, pos);
         Vec3 contact = blockContact(level, pos, aim);
         // where nothing is met it goes on past an aim that hangs in the air
         if (contact == null) {
@@ -1542,6 +1555,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
             return true;
         }
         moveAlong(level, next, dir);
+        foresee(level, dir);
         return true;
     }
 

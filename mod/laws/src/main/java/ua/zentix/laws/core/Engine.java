@@ -101,7 +101,7 @@ public final class Engine implements Land {
     private synchronized void hears(Line line) {
         long now = world + 1;
         switch (line) {
-            case Line.Give(long in, Mail m) -> { Write.Piece p = laws.lands(m); if (p != null && aloft.remove(p) == null) landed.add(p); post(now + in, m); wait.told(now + in); }
+            case Line.Give(long in, Mail m) -> { Write.Piece p = laws.lands(m); if (p != null && aloft.remove(p) == null) landed.add(p); post(now + in, m); wait.told(now + in); round(m); }
             case Line.Set(long at, int was, Held to, long saved) -> { recent.add(new Change(now, at, was, to.code())); change(now, at, to.code()); wait.told(now); }
             case Line.Present(long c, boolean is, long t) -> { present.computeIfAbsent(c, k -> new TreeMap<>()).put(now, is); turned.add(c); }
             case Line.Land l -> land(l);
@@ -132,6 +132,16 @@ public final class Engine implements Land {
         kept.values().removeIf(List::isEmpty);
         // what would look at them has nothing to look at
         mail.clear();
+    }
+
+    /** All the land it may reach is asked for at once, the nearest first: a step says what it lacks one look after the other, and each of them is a way to the world's thread and back. */
+    private void round(Mail m) {
+        int r = laws.ahead(m);
+        // the outermost that is looked at stands out over the reach by an eighth and a cell (Bursts.One)
+        if (r > 0) r += r / 8 + 3;
+        if (r <= 0) return;
+        int c = r + 15 >> 4;
+        for (long k : m.chunks()) for (int d = 0; d <= c; d++) for (int x = -d; x <= d; x++) for (int z = -d; z <= d; z += Math.abs(x) == d || d == 0 ? 1 : 2 * d) { long n = At.chunk(At.cx(k) + x, At.cz(k) + z); if (!pages.containsKey(n) && !fresh.containsKey(n)) wanted.add(n); }
     }
 
     private void post(long tick, Mail m) { for (long c : m.chunks()) { List<Mail> l = mail.computeIfAbsent(tick, t -> new HashMap<>()).computeIfAbsent(c, k -> new ArrayList<>()); l.add(m); } }
