@@ -138,8 +138,8 @@ public final class Writer {
     private void again(Open o, List<Long> again) { waits = false; chunk(o); if (waits) again.add(o.chunk); }
     private void heard() { if (!lines.isEmpty()) j.hear(List.copyOf(lines)); lines.clear(); mine.clear(); }
 
-    /** So many chunks are looked at together. */
-    private static final int AHEAD = 32;
+    /** So many chunks are looked at together: what there is no time for has been looked at in vain. */
+    private static final int AHEAD = 8;
 
     /** The next chunks there are in memory; what goes one by one in them is asked about together. */
     private void ahead(Order l, ArrayDeque<Open> open) {
