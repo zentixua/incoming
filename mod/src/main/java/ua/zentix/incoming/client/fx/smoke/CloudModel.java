@@ -43,7 +43,7 @@ public final class CloudModel extends Fireball {
      * is then a fifth soot by extinction, a grey-brown dust cloud as in footage.
      */
     public static final double SOOT_SURVIVES = 0.03;
-    /** Soil density, kg/m³ (crater: {@link CraterModel#chargeVolume}). */
+    /** Soil density, kg/m³ (crater: {@link CraterModel.Soil#crater(double)}). */
     public static final double SOIL_DENSITY = 1600;
     /** Loose crater-soil share becoming airborne dust finer than ~50 µm, est. (cohesive material: {@code BlastTarget.Matter#fines}). */
     public static final double DUST_LOFTED = 0.02;

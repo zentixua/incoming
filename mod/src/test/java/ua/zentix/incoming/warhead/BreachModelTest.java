@@ -1,5 +1,6 @@
 package ua.zentix.incoming.warhead;
 
+import ua.zentix.destruction.law.Crater;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.strike.WeaponType;
 
@@ -81,7 +82,7 @@ class BreachModelTest {
     void tampedEarthBreachMatchesBuriedBlast() {
         for (double k : new double[]{50, 150, 2423}) {
             double r = BreachModel.Material.EARTH.radius(k, BreachModel.TAMPED);
-            double breach = BuriedBlast.BREACH * Math.cbrt(k);
+            double breach = Crater.HELD * Math.cbrt(k);
             assertEquals(breach, r, 0.1 * breach, k + " kg");
         }
     }

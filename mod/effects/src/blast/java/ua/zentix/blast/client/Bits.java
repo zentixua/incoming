@@ -1,5 +1,6 @@
 package ua.zentix.blast.client;
 
+import ua.zentix.destruction.law.Crater;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
@@ -34,7 +35,7 @@ final class Bits {
         Minecraft mc = Minecraft.getInstance();
         if (!(s.digs() > 0) || at.distanceTo(mc.gameRenderer.getMainCamera().getPosition()) > SEEN) return;
         RandomSource r = RandomSource.create(seed);
-        double hole = .325 * Math.cbrt(s.kg());
+        double hole = Crater.of(s.kg(), 0, 1).radius();
         int n = (int) Math.min(MOST, LUMPS * Math.pow(s.kg() * s.digs(), 2 / 3.));
         // a turf is thin: what flies is the soil under it
         BlockState of = s.ground().is(Blocks.GRASS_BLOCK) ? Blocks.DIRT.defaultBlockState() : s.ground();

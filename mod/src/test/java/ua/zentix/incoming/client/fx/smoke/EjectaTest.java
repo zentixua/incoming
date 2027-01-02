@@ -14,7 +14,7 @@ class EjectaTest {
     /** One law for lumps: the speed at the edge of the crater is C₂√(gR), faster at the middle. */
     @Test
     void lumpsFlyFasterFromTheMiddle() {
-        Ejecta e = new Ejecta(CraterModel.chargeRadius(50, CraterModel.Soil.DRY));
+        Ejecta e = new Ejecta(CraterModel.Soil.DRY.crater(50).radius());
         assertEquals(Ejecta.C2 * Math.sqrt(ua.zentix.incoming.warhead.EjectaLaw.G * e.radius), e.speed(1), 1e-9);
         assertTrue(e.speed(0.01) > e.speed(0.5));
         assertEquals(e.radius, e.from(1), 1e-9);

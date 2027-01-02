@@ -18,7 +18,6 @@ import ua.zentix.incoming.client.fx.plume.Motor;
 import ua.zentix.incoming.client.fx.plume.Smoke;
 import ua.zentix.incoming.client.fx.smoke.CloudModel;
 import ua.zentix.incoming.client.fx.smoke.LaunchJet;
-import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.incoming.nuclear.model.DustModel;
 import ua.zentix.incoming.nuclear.model.FuelPool;
 import ua.zentix.incoming.nuclear.model.SmokeParcels;
@@ -353,7 +352,7 @@ class MatterSourceTest {
                 if (fuel == 0) dust = products.fine();
                 else assertEquals(dust, products.fine(), 1e-9 * dust, "fuel takes none of the dust the charge raised");
                 // COMBIC, table B-9: all of the small dust and no more
-                double kg = CraterModel.chargeVolume(tnt, g.soil) * g.matter.density;
+                double kg = g.soil.crater(tnt).volume() * g.matter.density;
                 assertEquals(kg * (0.00253 + 0.00734) * Grains.SMALL, s.total().fine(), .01 * s.total().fine(), "the crater's small dust");
             }
         }

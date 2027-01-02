@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.fx;
 
+import ua.zentix.destruction.law.Crater;
 import ua.zentix.base.api.Trace;
 import ua.zentix.scene.sound.BlastEchoes;
 import ua.zentix.blast.client.BlastSound;
@@ -32,7 +33,6 @@ import ua.zentix.incoming.net.S2C;
 import net.minecraft.world.level.block.state.BlockState;
 import ua.zentix.base.api.BlackBody;
 import ua.zentix.incoming.nuclear.model.ChemicalFront;
-import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.incoming.util.Particles;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.util.OpenBox;
@@ -341,7 +341,7 @@ public final class BlastEffects {
             double tnt = model.source.chargeKg();
             switch (t.family()) {
                 case WATER -> { }       // the column and its drops are matter
-                case SOIL, HARD -> pieces(level, new Ejecta(CraterModel.chargeRadius(tnt, mat.soil())), pos, UP, t.clodVolume(tnt));
+                case SOIL, HARD -> pieces(level, new Ejecta(mat.soil().crater(tnt).radius()), pos, UP, t.clodVolume(tnt));
                 case SLAB -> slab(level, t, tnt);
                 case AIR -> {
                 }
@@ -542,7 +542,7 @@ public final class BlastEffects {
         if (t == 20 && charge > 0) {
             // mass of material destroyed at the target (same budget as cloud dust and ejecta); airbursts and water blasts — 0
             double kg = model.target.ballistic(charge);
-            if (kg > 0) BlastSounds.debris(pos, kg, 2 * CraterModel.chargeRadius(charge, model.target.material().soil()), pitch);
+            if (kg > 0) BlastSounds.debris(pos, kg, 2 * model.target.material().soil().crater(charge).radius(), pitch);
         }
     }
 
@@ -613,8 +613,8 @@ public final class BlastEffects {
                 if (cloud != null) {
                     // flash above the crater, clods from the law's ejecta crater (dug by the server)
                     flash(level, cloud);
-                    CraterModel.Soil soil = mat.soil();
-                    pieces(level, new Ejecta(law.craterRadius(soil)), pos, UP, law.craterVolume(soil));
+                    Crater crater = law.crater(mat.soil());
+                    pieces(level, new Ejecta(crater.radius()), pos, UP, crater.volume());
                 } else {
                     // underground, the flash is visible only inside the cavity and nearby
                     flash(level, charge, 8, 70, 0.8f, 0xFFF1C8);
@@ -629,9 +629,9 @@ public final class BlastEffects {
             // crater ejecta fall back as for a surface blast crater ({@link #crater}): soil in the law's bowl excluding airborne
             // dust, from a height of about the crater diameter; no ejecta underground or in water
             if (t == 20 && cloud != null && !mat.isWater()) {
-                CraterModel.Soil soil = mat.soil();
-                BlastSounds.debris(surface, law.craterVolume(soil) * CloudModel.SOIL_DENSITY * (1 - CloudModel.DUST_LOFTED),
-                        2 * law.craterRadius(soil), 0.75f);
+                Crater crater = law.crater(mat.soil());
+                BlastSounds.debris(surface, crater.volume() * CloudModel.SOIL_DENSITY * (1 - CloudModel.DUST_LOFTED),
+                        2 * crater.radius(), 0.75f);
             }
             return t < 240;
         }

@@ -7,7 +7,7 @@ import ua.zentix.blast.law.FuelBall;
  * One law for the strike's fuel: on how many blocks and how long it burns.
  * Without Minecraft.
  * <p>
- * Area is the charge crater disk ({@link CraterModel#chargeRadius} for dry soil): fuel soaks into ejected, mixed bowl
+ * Area is the charge crater disk ({@link CraterModel.Soil#crater(double)} for dry soil): fuel soaks into ejected, mixed bowl
  * soil. Mass burning rate per area is a large pool's ({@link Fuel#poolBurn}) × {@link #THIN_LAYER}: a millimeters-thin
  * layer on soil burns slower than a deep pool. Burns for {@link #seconds}, heat release {@link #watts}: Shahed ~2.5 min
  * at ~2 MW, missile ~16 min at ~3 MW. Near the end (last fifth), the layer burns out in patches — burning area and heat
@@ -63,7 +63,7 @@ public record FuelPool(double kg, double radius, double seconds, double watts, F
      */
     public static FuelPool of(Fuel fuel, double fuelKg, double chargeKg) {
         double kg = FuelBall.POOL_SHARE * Math.max(0, fuelKg);
-        double radius = CraterModel.chargeRadius(chargeKg, CraterModel.Soil.DRY);
+        double radius = CraterModel.Soil.DRY.crater(chargeKg).radius();
         double burn = THIN_LAYER * fuel.poolBurn * Math.PI * radius * radius;
         if (kg <= 0 || burn <= 0) return NONE;
         return new FuelPool(kg, radius, kg / burn, burn * fuel.heatJPerKg, fuel);

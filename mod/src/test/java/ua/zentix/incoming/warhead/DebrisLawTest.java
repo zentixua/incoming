@@ -28,7 +28,7 @@ class DebrisLawTest {
     /** Clods leave by the Housen law: no slower than the rim speed, faster from nearer the centre, from inside the crater. */
     @Test
     void clodsLeaveByTheHousenLaw() {
-        double r = CraterModel.chargeRadius(50, CraterModel.Soil.DRY);
+        double r = CraterModel.Soil.DRY.crater(50).radius();
         Random random = new Random(7);
         double[] p = new double[4];
         for (int i = 0; i < 200; i++) {

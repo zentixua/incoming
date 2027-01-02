@@ -1,7 +1,9 @@
 package ua.zentix.incoming.nuclear.model;
 
+import ua.zentix.destruction.law.Crater;
+
 /**
- * Apparent surface-burst crater: radius 23·Y^0.3 m, depth 7.7·Y^0.3 m (dry soil),
+ * Apparent crater of a nuclear surface burst (a charge's: {@link Crater}): radius 23·Y^0.3 m, depth 7.7·Y^0.3 m (dry soil),
  * paraboloid profile with an ejecta rim around it.
  */
 public final class CraterModel {
@@ -23,10 +25,17 @@ public final class CraterModel {
         Soil(double factor) {
             this.factor = factor;
         }
+
+        /** The crater {@code kg} of TNT dig in it, {@code deep} m under its top. */
+        public Crater crater(double kg, double deep) {
+            return Crater.of(kg, deep, factor);
+        }
+
+        public Crater crater(double kg) {
+            return crater(kg, 0);
+        }
     }
 
-    /** Charge crater diameter per ∛W, m/kg^⅓, and depth as a diameter fraction ({@link #chargeRadius}). */
-    public static final double CHARGE_D = 0.65, CHARGE_DEPTH = 0.25;
     /** Rim height at the edge as a fraction of depth. */
     private static final double RIM = 0.25;
     /** Inner rim slope starts at this radius fraction. */
@@ -63,45 +72,12 @@ public final class CraterModel {
         return depth * (1 - u * u);
     }
 
-    /** Rim around a bowl of radius {@code rc} and depth {@code depth}, m: same law for nuclear and conventional craters. */
+    /** Rim around a bowl of radius {@code rc} and depth {@code depth}, m. */
     public static double rim(double r, double rc, double depth) {
         double peak = RIM * depth;
         if (r <= RIM_INNER * rc || r >= 2 * rc) return 0;
         double u = r < rc ? (r - RIM_INNER * rc) / ((1 - RIM_INNER) * rc) : (2 * rc - r) / rc;
         return peak * u * u;
-    }
-
-    /**
-     * Apparent crater for charge {@code tntKg} kg TNT on the soil surface (contact explosion): diameter {@link #CHARGE_D}·∛W m,
-     * depth one quarter of diameter. Data (Ambrosini, Luccioni, Danesi, “Craters produced by explosions on the soil surface”,
-     * Mecánica Computacional XXII, 2003): EMRTC experiment — 250 kg TNT on ground, Ø 3.8 m (0.60·∛W); calculation with charge
-     * center at ground level — 0.61·∛W, charge resting on ground — 0.42·∛W; Kinney and Graham statistics of ~200 surface blasts —
-     * 0.8·∛W ± 30 %; “depth usually about a quarter of diameter” (ibid.). A buried charge (delayed bomb) digs more —
-     * {@code BuriedBlast}. Soil uses the same multipliers as nuclear craters ({@link Soil}). Body impact (Shahed ~1 MJ versus
-     * 200 MJ charge) does not change the crater.
-     */
-    public static double chargeRadius(double tntKg, Soil soil) {
-        return tntKg <= 0 ? 0 : 0.5 * CHARGE_D * Math.cbrt(tntKg) * soil.factor;
-    }
-
-    /** Charge crater depth, m: {@link #CHARGE_DEPTH} of diameter. */
-    public static double chargeDepth(double tntKg, Soil soil) {
-        return 2 * CHARGE_DEPTH * chargeRadius(tntKg, soil);
-    }
-
-    /**
-     * Whether a charge {@code height} m above (negative: below) the ground's top digs a crater {@code depth} m deep: the ground
-     * lies within the crater's depth plus one block of it. One rule for the server's dig ({@code Craters.dig}) and the client's
-     * crater dust ({@code CloudModel.crater}).
-     */
-    public static boolean digs(double depth, double height) {
-        return depth > 0 && Math.abs(height) <= depth + 1;
-    }
-
-    /** Charge crater bowl volume (paraboloid π/2·r²·h), m³: this much soil is ejected. */
-    public static double chargeVolume(double tntKg, Soil soil) {
-        double r = chargeRadius(tntKg, soil);
-        return Math.PI / 2 * r * r * chargeDepth(tntKg, soil);
     }
 
     /** Whether a crater forms: burst no higher than 0.1 of the surface-burst fireball's maximum radius. */

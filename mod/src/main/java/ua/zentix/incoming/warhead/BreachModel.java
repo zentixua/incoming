@@ -7,7 +7,7 @@ package ua.zentix.incoming.warhead;
  * displace or destroy an obstacle” (B-5a): external charge uses obstacle thickness (3-12b), destroying everything
  * within it. Applies only with free rear face (3-15b(1): “free reflection surface … allows spalling”): charge
  * breaches a slab over void (bridge deck, room roof, cave roof), not ground half-space, where a crater forms
- * ({@link ua.zentix.incoming.nuclear.model.CraterModel#chargeRadius}).
+ * ({@link ua.zentix.incoming.nuclear.model.CraterModel.Soil#crater(double)}).
  * <p>
  * Approximation: formula is a demolition charge rule ensuring breach (FM rounds R up to ¼ m, recommends stronger
  * material when uncertain), so real breach of same charge is likely wider; FM does not say how much. Formula

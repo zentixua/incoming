@@ -1,5 +1,7 @@
 package ua.zentix.blast.client;
 
+import ua.zentix.destruction.law.Crater;
+import ua.zentix.destruction.law.Cut;
 import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -159,12 +161,12 @@ public final class BlastClient {
     }
 
     /**
-     * Its crater by the law of charges: a radius of .325·∛W, .7 of it in what is hard, a bowl half as deep; of a charge over the ground as much
+     * Its crater by the law of charges ({@link Crater}); of a charge over the ground as much
      * less as it digs less. The hole in the world is wider than the law's ({@link ua.zentix.blast.law.Blast#CRATER}), its dust is the law's.
      */
     static LandBlast.Place place(Shown.Seen s, Soil soil, boolean few) {
-        double hole = .325 * Math.cbrt(s.kg() * s.digs()) * (soil.loose() ? 1 : .7);
-        return new LandBlast.Place(soil, s.high(), hole, Math.PI / 2 * hole * hole * (hole / 2), Double.POSITIVE_INFINITY, few, Scene.grounds(), s.stays());
+        Crater c = Crater.of(s.kg() * s.digs(), 0, (soil.loose() ? Cut.EARTH : Cut.ROCK).crater);
+        return new LandBlast.Place(soil, s.high(), c.radius(), c.volume(), Double.POSITIVE_INFINITY, few, Scene.grounds(), s.stays());
     }
 
     private record Glow(Burning of) implements Matter.Glow {

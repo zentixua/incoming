@@ -32,7 +32,7 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 
 /**
- * Ground effects after charge wave: conventional crater ({@link CraterModel#chargeRadius}) and tank-fuel fireball
+ * Ground effects after charge wave: conventional crater ({@link CraterModel.Soil#crater(double)}) and tank-fuel fireball
  * ignition ({@link FuelBall}). Each is a separate impact-queue work unit after main explosion; crater fuel is
  * {@code Warheads}'.
  */

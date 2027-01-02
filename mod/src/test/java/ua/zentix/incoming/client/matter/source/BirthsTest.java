@@ -36,7 +36,7 @@ class BirthsTest {
     private record Born(String cause, MatterSource of, double soot, double fine, double coarse, double until) {}
 
     private static List<Born> standard() {
-        double kg = 50, carbon = .185, fuel = 30, wide = CraterModel.chargeRadius(kg, CraterModel.Soil.DRY), hole = CraterModel.chargeRadius(kg, CraterModel.Soil.ROCK);
+        double kg = 50, carbon = .185, fuel = 30, wide = CraterModel.Soil.DRY.crater(kg).radius(), hole = CraterModel.Soil.ROCK.crater(kg).radius();
         Charge shahed = new Charge(kg, carbon, FuelPool.Fuel.PETROL, fuel);
         double soot = kg * carbon * .03 * SOOT + FuelBall.ballKg(fuel) * FuelPool.Fuel.PETROL.sootYield * .1 * SOOT, stem = 12;
         double soil = Math.PI / 4 * wide * wide * wide * Ground.TURF.matter.density, rock = Math.PI / 4 * hole * hole * hole * Ground.STONE.matter.density;

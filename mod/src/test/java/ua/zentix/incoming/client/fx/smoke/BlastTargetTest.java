@@ -53,10 +53,10 @@ class BlastTargetTest {
      */
     @Test
     void crushedMassFollowsTheMaterial() {
-        double soil = CraterModel.chargeVolume(SHAHED, CraterModel.Soil.DRY) * CloudModel.SOIL_DENSITY;
+        double soil = CraterModel.Soil.DRY.crater(SHAHED).volume() * CloudModel.SOIL_DENSITY;
         assertEquals(soil, BlastTarget.SOIL.mass(SHAHED), 1e-9);
         assertEquals(soil, BlastTarget.of(GroundMaterial.DIRT, SHAHED, 0).mass(SHAHED), 1e-9);
-        double rock = CraterModel.chargeVolume(SHAHED, CraterModel.Soil.ROCK) * BlastTarget.Matter.STONE.density;
+        double rock = CraterModel.Soil.ROCK.crater(SHAHED).volume() * BlastTarget.Matter.STONE.density;
         assertEquals(rock, BlastTarget.of(GroundMaterial.STONE, SHAHED, 0).mass(SHAHED), 1e-9);
         assertTrue(rock < 0.6 * soil, "in concrete the crater is smaller: " + rock + " against " + soil);
         assertEquals(0, BlastTarget.of(GroundMaterial.WATER, SHAHED, 0).mass(SHAHED));

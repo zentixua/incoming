@@ -51,7 +51,7 @@ public final class SurfaceSupportGameTests {
     private static void fractional(GameTestHelper h, boolean supported) {
         ServerLevel level = h.getLevel();
         // a layer of rock on the ground cannot bend like a free wall: nothing goes but the crater in its material
-        double reach = supported ? 1 + Blast.CRATER * CraterModel.chargeRadius(WeaponType.DRONE.spec().charge(), CraterModel.Soil.ROCK) : .5;
+        double reach = supported ? 1 + Blast.CRATER * CraterModel.Soil.ROCK.crater(WeaponType.DRONE.spec().charge()).radius() : .5;
         boolean debris = IncomingConfig.SERVER.debrisStay.get();
         IncomingConfig.SERVER.debrisStay.set(false);
         StrikeGameTests.afterTest(h, () -> IncomingConfig.SERVER.debrisStay.set(debris));
