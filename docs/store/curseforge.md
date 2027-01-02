@@ -88,7 +88,7 @@ Incoming opens no network connection of its own: no telemetry, update check or d
 
 ## How it is made
 
-**ZentixUA is the author and game designer of Incoming**: the idea, the physics concept, the direction of the architecture, and the choice of how everything looks and sounds. ZentixUA also playtests every major version and decides what goes into it. The mod is developed with the use of AI: code and texts are written with Claude Code and Codex under the author's direction. Screenshots and clips are taken in the game.
+I'm the author and designer of Incoming. The idea, the physics concept, the direction of the architecture and the choice of how everything looks and sounds are mine. I play and test every major version myself and decide what goes into it. The mod is developed with the use of AI ( the code and texts are written with Claude Code and Codex under my direction). Screenshots are taken in the game
 
 ## Links
 
