@@ -25,6 +25,8 @@ final class Things implements Lies, Keeper {
     private final Map<Long, List<Unsaved.Op>> again = new ConcurrentHashMap<>();
     /** Of which chunks the engine knows which copy is there. */
     private final Set<Long> told = new HashSet<>();
+    /** Chunks that have left memory since the last saving: what lies about there goes some ticks after the blocks. */
+    private final Set<Long> gone = new HashSet<>();
 
     Things(LevelLaws of) {
         this.of = of;
@@ -86,6 +88,7 @@ final class Things implements Lies, Keeper {
 
     void unloaded(long chunk) {
         told.remove(chunk);
+        gone.add(chunk);
     }
 
     /** Whether something may drop there: what lies there is in memory, and the engine knows which copy of it is on the disk. */
@@ -114,9 +117,21 @@ final class Things implements Lies, Keeper {
         }
     }
 
+    /** For the measurement. */
+    int copies() {
+        return onDisk.size();
+    }
+
     /** With the game's own saving: what was before the copies that are sure is not needed any more. */
     void saved() {
         Map<Long, Long> there = new HashMap<>(onDisk);
+        gone.removeIf(n -> {
+            if (!of.there(n)) {
+                if (of.level.areEntitiesLoaded(ChunkPos.asLong(At.cx(n), At.cz(n)))) return false;
+                onDisk.remove(n);
+            }
+            return true;
+        });
         of.storage().synchronize(true).thenRun(() -> there.forEach((n, stamp) -> of.journal.unsaved.saved(n, stamp, true)));
     }
 }

@@ -449,6 +449,7 @@ public final class Engine implements Land {
         Set<Long> s = due.deeds();
         for (var t : mail.values()) for (List<Mail> l : t.values()) for (Mail m : l) s.add(m.deed());
         for (List<Kept> l : kept.values()) for (Kept k : l) s.add(k.deed());
+        for (Loose l : aloft.values()) s.add(l.deed());
         return s;
     }
     public synchronized long world() { return world; }

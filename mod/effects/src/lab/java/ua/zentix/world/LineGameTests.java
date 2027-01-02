@@ -6,6 +6,7 @@ import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -205,6 +206,33 @@ public final class LineGameTests {
         t.succeedWhen(() -> {
             over(t, laws);
             t.assertTrue(boards(t) == stood && diamonds(t) == had, boards(t) + " of " + stood + " boards left");
+        });
+    }
+
+    /** What was done to land that has left memory since is remembered until its save is sure, and no longer: else the engine would keep a copy of every place where anything ever happened. */
+    @GameTest(template = "pad", batch = "line_away", timeoutTicks = 4000)
+    public static void landThatWentAwayIsLetGo(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        LevelLaws laws = WorldLaws.of(level);
+        BlockPos o = t.absolutePos(new BlockPos(1500, 2, 5));
+        long at = At.chunk(o.getX() >> 4, o.getZ() >> 4);
+        Cut.house(level, o);
+        int[] step = {0};
+        t.succeedWhen(() -> {
+            if (step[0] == 0) {
+                WorldLaws.burst(level, o.offset(3, 0, 3), "tnt", KG, cause(WorldRules.ALL), 0);
+                step[0]++;
+            }
+            over(t, laws);
+            if (step[0] == 1) {
+                t.assertTrue(laws.journal.unsaved.concerns(at), "nothing is remembered of it");
+                for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) level.setChunkForced(At.cx(at) + x, At.cz(at) + z, false);
+                step[0]++;
+            }
+            t.assertTrue(level.getChunkSource().getChunkNow(At.cx(at), At.cz(at)) == null, "it is still there");
+            level.save(null, false, false);
+            List<Long> left = laws.journal.unsaved.chunks().stream().filter(c -> Math.abs(At.cx(c) - At.cx(at)) < 20 && Math.abs(At.cz(c) - At.cz(at)) < 20).toList();
+            t.assertTrue(left.isEmpty(), left.size() + " chunks that are saved and gone are still remembered");
         });
     }
 }
