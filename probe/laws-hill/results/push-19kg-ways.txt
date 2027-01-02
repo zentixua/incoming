@@ -1,0 +1,27 @@
+== bare 0
+pushes that are none 23, more than 1.5 times too strong 13, too weak 9, missed 16; what it is out by, in the mean 76 Pa s
+                     all readings; what presses (suction on both sides counts as right); of those with a push over 30 Pa s in either
+slope 1:1              39 of   50 =  78 %    78 %     8 of  19 =  42 %
+terrace                40 of   50 =  80 %    80 %     8 of  18 =  44 %
+cliff foot             24 of   50 =  48 %    76 %    10 of  22 =  45 %
+brow                   38 of   50 =  76 %    78 %    10 of  21 =  48 %
+stilts over water      18 of   50 =  36 %    66 %     3 of  20 =  15 %
+ALL                   159 of  250 =  64 %    76 %    39 of 100 =  39 %
+== bare 3
+pushes that are none 18, more than 1.5 times too strong 3, too weak 16, missed 31; what it is out by, in the mean 92 Pa s
+                     all readings; what presses (suction on both sides counts as right); of those with a push over 30 Pa s in either
+slope 1:1              29 of   50 =  58 %    76 %     6 of  18 =  33 %
+terrace                30 of   50 =  60 %    76 %     5 of  17 =  29 %
+cliff foot             22 of   50 =  44 %    72 %     8 of  22 =  36 %
+brow                   20 of   50 =  40 %    74 %     5 of  18 =  28 %
+stilts over water      17 of   50 =  34 %    66 %     3 of  20 =  15 %
+ALL                   118 of  250 =  47 %    73 %    27 of  95 =  28 %
+== bare 4
+pushes that are none 27, more than 1.5 times too strong 9, too weak 8, missed 0; what it is out by, in the mean 35 Pa s
+                     all readings; what presses (suction on both sides counts as right); of those with a push over 30 Pa s in either
+slope 1:1              42 of   50 =  84 %    86 %    11 of  18 =  61 %
+terrace                42 of   50 =  84 %    86 %    10 of  17 =  59 %
+cliff foot             43 of   50 =  86 %    86 %    15 of  22 =  68 %
+brow                   41 of   50 =  82 %    84 %    13 of  21 =  62 %
+stilts over water      35 of   50 =  70 %    70 %    11 of  26 =  42 %
+ALL                   203 of  250 =  81 %    82 %    60 of 104 =  58 %

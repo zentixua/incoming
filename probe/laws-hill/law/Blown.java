@@ -43,23 +43,10 @@ public final class Blown {
             lo[0] = Math.min(lo[0], s.x[i]); lo[1] = Math.min(lo[1], s.z[i]);
             hi[0] = Math.max(hi[0], s.x[i]); hi[1] = Math.max(hi[1], s.y[i]); hi[2] = Math.max(hi[2], s.z[i]);
         }
-        int wide = hi[0] - lo[0] + 1, deep = hi[2] - lo[1] + 1;
-        int[] tops = new int[wide * deep];
-        Arrays.fill(tops, -1);
-        for (int i = 0; i < n; i++) if (!s.ground[i]) { int k = (s.x[i] - lo[0]) * deep + s.z[i] - lo[1]; tops[k] = Math.max(tops[k], s.y[i]); }
-        int low = 0;
-        while (low < c[1] && t.at(c[0], low, c[2]).natural()) low++;
-        int lift = low;
         OneFront.Wave wave = OneFront.Wave.tnt(kg);
         // the front sees the land as it lies, all it reaches, and land and water throw it back whole: no push breaks a hill
-        Lie lie = BARE == 0 ? null : new Lie(60, hi[1]);
-        OneFront.Land land = lie != null ? lie.front(false) : new OneFront.Land() {
-            public Stuff at(int x, int y, int z) { return t.at(x + c[0], y + c[1], z + c[2]); }
-            public int top(int x, int z) { x += c[0] - lo[0]; z += c[2] - lo[1]; return -c[1] + (x >= 0 && z >= 0 && x < wide && z < deep ? Math.max(tops[x * deep + z], lift - 1) : lift - 1); }
-            public int low() { return lift - 4 - c[1]; }
-            public int high() { return hi[1] + 1 - c[1]; }
-        };
-        OneFront front = new OneFront(land, 0, 0, 0, wave, 60);
+        Lie lie = new Lie(60, hi[1]);
+        OneFront front = new OneFront(lie.front(), 0, 0, 0, wave, 60);
 // what the front takes on its way says only how much of it goes on; whether a wall is lost is asked once, here, by all the push it has had
         front.field((x, y, z, r) -> { if (s.at(x + c[0], y + c[1], z + c[2]) >= 0) byFront++; });
         peak = new double[6 * n]; lasts = new double[6 * n]; comes = new double[6 * n];
@@ -78,17 +65,14 @@ public final class Blown {
             last = Math.max(last, comes[o] + lasts[o]);
         }
         if (fine == 0) return;
-        // the front's curve has in it what the gas does in the open; the air gives only what the walls add to that: the same charge is worked twice on one grid, among the walls and on bare ground, and the second is taken off. So no rule
-        // says what is "inside", and where nothing shuts the gas in the difference is nothing by itself. Past NEAR it is not worked, for so far off nothing of a house breaks, gas or no gas (Far)
+        // the front's curve, measured on a plain, has in it what the gas does there; the air gives only what it has over that: the same charge is worked twice on one grid, here and on a plain, and the second is taken off as far as the front
+        // comes. So no rule says what is "inside", nor what is land and what is building, and where nothing shuts the gas in the difference is nothing by itself. Past NEAR it is not worked, for so far off nothing of a house breaks, gas or no gas (Far)
         double far = Math.sqrt(sq(c[0], lo[0], hi[0]) + sq(c[2], lo[1], hi[2]) + sq(c[1], 0, hi[1])), cube = Math.cbrt(kg);
         boolean roof = far <= NEAR * cube;
         int edge = 3 + (int) Math.ceil(EDGE * cube);
-        int[] box = {Math.min(lo[0], c[0] - 1) - edge, lie == null ? -1 : lie.floor(Math.min(lo[0], c[0] - 1) - edge, Math.min(lo[1], c[2] - 1) - edge, Math.max(hi[0], c[0] + 1) + edge, Math.max(hi[2], c[2] + 1) + edge, edge), Math.min(lo[1], c[2] - 1) - edge, Math.max(hi[0], c[0] + 1) + edge + 1, Math.max(hi[1], c[1] + 1) + edge + 1, Math.max(hi[2], c[2] + 1) + edge + 1};
+        int[] box = {Math.min(lo[0], c[0] - 1) - edge, lie.floor(Math.min(lo[0], c[0] - 1) - edge, Math.min(lo[1], c[2] - 1) - edge, Math.max(hi[0], c[0] + 1) + edge, Math.max(hi[2], c[2] + 1) + edge, edge), Math.min(lo[1], c[2] - 1) - edge, Math.max(hi[0], c[0] + 1) + edge + 1, Math.max(hi[1], c[1] + 1) + edge + 1, Math.max(hi[2], c[2] + 1) + edge + 1};
         Gas air = roof ? new Gas(this::solid, box[0], box[1], box[2], box[3], box[4], box[5]) : null;
-        Bare bare = roof && BARE == 0 ? Bare.of(kg, c[1] - lift, fine) : null;
-        Gas own = roof && BARE == 1 ? new Gas((x, y, z) -> lie.is(x, y, z), box[0], box[1], box[2], box[3], box[4], box[5]) : null;
-        Plain plain = roof && BARE > 1 ? new Plain(lie, front, kg, fine) : null;
-        if (own != null) { own.fine = fine; own.from(c[0] + .5, c[1] + .5, c[2] + .5); own.give(own.at(c[0], c[1], c[2]), kg * HEAT, kg); }
+        Plain plain = roof ? new Plain(lie, front, kg, fine) : null;
         double burns = 0;
         if (air != null) {
             air.fine = fine;
@@ -97,9 +81,7 @@ public final class Blown {
             given = kg * HEAT;
             burns = BURNS;
         }
-        int[] node = new int[6 * n], open = new int[6 * n];
-        if (own != null) for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) open[6 * i + k] = own.at(s.x[i] + D[k][0], s.y[i] + D[k][1], s.z[i] + D[k][2]);
-        if (bare != null) for (int i = 0; i < n; i++) for (int k = 0; k < 6; k++) open[6 * i + k] = bare.at(s.x[i] + D[k][0] - c[0], s.y[i] + D[k][1] - lift, s.z[i] + D[k][2] - c[2]);
+        int[] node = new int[6 * n];
         faces(node, air);
         double now = 0;
         int step = 0;
@@ -111,7 +93,7 @@ public final class Blown {
             for (int i = 0; i < n; i++) if (!broken[i]) { double flies = 0, hard = 0; int sides = 0; for (int k = 0; k < 6; k++) {
                 int o = 6 * i + k;
                 if (node[o] == -2) continue;
-                double u = peak[o] == 0 ? -1 : (now + h / 2 - comes[o]) / lasts[o], g = air == null ? 0 : whole(air.over(node[o]) - (bare != null ? bare.over(step, open[o]) : own != null ? own.over(open[o]) : plain.over(step, o)), 1), p = g;
+                double u = peak[o] == 0 ? -1 : (now + h / 2 - comes[o]) / lasts[o], g = air == null ? 0 : whole(air.over(node[o]) - plain.over(step, o), 1), p = g;
                 if (u >= 0 && u < 1) { p = Math.max(g, peak[o] * (1 - u) * Math.exp(-u)); owed[o] += (p - g) * h; }
                 else if (u >= 1 && u < 12) p = Math.max(LOW, g - owed[o] * Math.E * (u - 1) * Math.exp(-u) / lasts[o]);
                 top = Math.max(top, Math.abs(p));
@@ -138,7 +120,6 @@ public final class Blown {
             if (air != null) {
                 if (now < burns) given += air.burn(kg * AFTER * Math.min(h, burns - now) / burns);
                 air.on(h);
-                if (own != null) { if (now < burns) own.burn(kg * AFTER * Math.min(h, burns - now) / burns); own.on(h); }
             }
             now += h;
             step++;
@@ -196,10 +177,8 @@ public final class Blown {
     /** For trials: what presses on each face, and the gas's share in it. */
     interface Tap { void at(double now, double h, int face, double p, double gas); }
     static final ThreadLocal<Tap> TAP = new ThreadLocal<>();
-    /** What bare ground is: 0 as before, a plain at the height of the land under the charge; 1 this land without the building; 2 a plain as near as the land is, laid along it; 3 that, as far as the land lets the front through; 4 as far as land and building do. */
-    static int BARE = Integer.getInteger("bare", 3);
-    static final double POWER = Double.parseDouble(System.getProperty("power", "1"));
-    static final int ROUND = Integer.getInteger("round", 3);
+    /** How far round a charge the land is looked at for its height, m (est.; 2 and 5 give the same). */
+    static final int ROUND = 3;
     /** To a wave water is as hard as rock. */
     static boolean water(Stuff s) { return !s.solid() && s.density() > 500; }
 
@@ -207,7 +186,6 @@ public final class Blown {
     private final class Lie {
         final int reach, floor, high;
         final int[] tops;
-        final boolean[] any = new boolean[1];
         Lie(int reach, int roof) {
             this.reach = reach;
             tops = new int[(2 * reach + 3) * (2 * reach + 3)];
@@ -224,9 +202,9 @@ public final class Blown {
         }
         boolean is(int x, int y, int z) { if (y < 0) return true; int i = s.at(x, y, z); Stuff q = t.at(x, y, z); return i >= 0 ? s.ground[i] : q.natural() || water(q); }
         int top(int x, int z) { int a = x - c[0] + reach + 1, b = z - c[2] + reach + 1; return a < 0 || b < 0 || a > 2 * reach + 2 || b > 2 * reach + 2 ? c[1] - 1 : tops[a * (2 * reach + 3) + b]; }
-        OneFront.Land front(boolean bare) {
+        OneFront.Land front() {
             return new OneFront.Land() {
-                public Stuff at(int x, int y, int z) { x += c[0]; y += c[1]; z += c[2]; return is(x, y, z) ? ROCK : bare ? Stuff.AIR : t.at(x, y, z); }
+                public Stuff at(int x, int y, int z) { x += c[0]; y += c[1]; z += c[2]; return is(x, y, z) ? ROCK : t.at(x, y, z); }
                 public int top(int x, int z) { return Lie.this.top(x + c[0], z + c[2]) - c[1]; }
                 public int low() { return floor - 4 - c[1]; }
                 public int high() { return high + 1 - c[1]; }
@@ -257,7 +235,10 @@ public final class Blown {
     }
     private static final Stuff ROCK = Stuff.of(ua.zentix.base.api.Material.FIRM, 1);
 
-    /** The gas of the charge on a plain, asked at the faces of a house on any land: a place lower than the plain lies on it, as far from the charge. */
+    /**
+     * What of the charge's gas the front has in it already, at the faces of a house on any land: that of the charge on a plain, as far off and as high over the charge, by the share of the front that comes there. A place lower than the plain
+     * lies on it, as far from the charge.
+     */
     private final class Plain {
         final Bare[] of;
         final int[] at;
@@ -271,17 +252,14 @@ public final class Blown {
             at = new int[6 * s.n * M * of.length / 2];
             by = new float[at.length];
             Arrays.fill(at, -1);
-            OneFront alone = null;
-            if (BARE == 3) { alone = new OneFront(lie.front(true), 0, 0, 0, OneFront.Wave.tnt(kg), 60); alone.field(null); } else if (BARE == 4) alone = front;
             int m = M / 2 * of.length;
             for (int i = 0; i < s.n; i++) if (!s.ground[i]) for (int k = 0; k < 6; k++) {
                 int dx = s.x[i] + D[k][0] - c[0], dy = s.y[i] + D[k][1] - c[1], dz = s.z[i] + D[k][2] - c[2], o = (6 * i + k) * m;
-                double way = alone == null ? 1 : Math.pow(alone.share(dx, dy, dz, true), POWER);
+                double way = front.share(dx, dy, dz, true);
                 for (int q = 0; q < of.length; q++) {
                     int up = k0 + q;
                     double w = way * (of.length == 1 ? 1 : q == 0 ? 1 - f : f), ax = Math.abs(dx), az = Math.abs(dz);
                     int y = dy + up;
-                    if (y < 0 && BARE == 5) continue;
                     if (y < 0) {
                         double flat = ax * ax + az * az, on = Math.sqrt(Math.max(0, flat + dy * dy - up * up));
                         if (flat == 0) ax = on; else { ax *= on / Math.sqrt(flat); az *= on / Math.sqrt(flat); }
@@ -322,7 +300,7 @@ public final class Blown {
     private static double sq(int v, int lo, int hi) { double d = Math.max(0, Math.max(lo - v, v - hi)); return d * d; }
     private static double whole(double v, double of) { return Math.rint(v * of) / of; }
     /** To the air: what covers less than half of its face, a fence or a rail, shuts nothing in. */
-    private boolean solid(int x, int y, int z) { if (y < 0) return true; int i = s.at(x, y, z); if (i < 0) { Stuff q = t.at(x, y, z); return q.solid() || BARE > 0 && water(q); } return !broken[i] && s.stuff[i].solid() && s.stuff[i].cover() >= .5; }
+    private boolean solid(int x, int y, int z) { if (y < 0) return true; int i = s.at(x, y, z); if (i < 0) { Stuff q = t.at(x, y, z); return q.solid() || water(q); } return !broken[i] && s.stuff[i].solid() && s.stuff[i].cover() >= .5; }
     private void faces(int[] node, Gas air) { for (int i = 0; i < s.n; i++) for (int k = 0; k < 6; k++) { int x = s.x[i] + D[k][0], y = s.y[i] + D[k][1], z = s.z[i] + D[k][2]; node[6 * i + k] = broken[i] || s.ground[i] || solid(x, y, z) ? -2 : air == null ? -1 : air.at(x, y, z); } }
     private static double arrives(OneFront.Wave w, double r) { double s = 0; for (double x = .05; x < r; x += .1) s += .1 / Shock.front(w.peak(x)); return s; }
 
