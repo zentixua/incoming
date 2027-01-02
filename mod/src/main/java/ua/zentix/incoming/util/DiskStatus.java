@@ -17,11 +17,9 @@ import java.util.concurrent.CompletableFuture;
  * Disk chunk status — one rule for the whole mod. Final blocks ({@link State#blocksFinal}) allow a disk ruin plan
  * ({@code nuclear.world.DiskShots}, preparation phase 2 in {@code nuclear.world.NuclearPrep}) and a ruined disk copy for
  * distant LODs ({@code nuclear.world.FarLods}: otherwise {@code nuclear.world.FarZone} loads it into the world).
- * Whole ({@link State#WHOLE}) allows the post-wave zone to load it without generation
- * ({@code nuclear.world.NuclearPrep}: chunk whose ruin window is whole). Difference: 1.17 worlds upgraded to 1.21 have
+ * Whole ({@link State#WHOLE}) loads without generation. Difference: 1.17 worlds upgraded to 1.21 have
  * blocks in place, but vanilla generates the below-zero world bottom on load. Their disk plan is valid (checks old
- * states at plan positions, excluding world bottom and bedrock); zone does not load them before the wave, player or
- * LODs do afterward; plan retained until zone end. Almost all chunks in old maps are such (Zearth — 77974 of 86392 disk
+ * states at plan positions, excluding world bottom and bedrock). Almost all chunks in old maps are such (Zearth — 77974 of 86392 disk
  * chunks, Greenfield — 295718 of 295936): classified “not whole”, they would get no disk plan and distant LODs would
  * load them into the world with generation.
  */

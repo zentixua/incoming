@@ -227,7 +227,12 @@ public final class DhUpdates {
 
     /** Whether the far picture of this world is made for the player: the server has DH, or his client has Voxy. Bots have neither. */
     public static boolean shows(ServerPlayer player) {
-        return DhChunks.available() || VoxyLods.shows(player) || player.serverLevel().getData(ModAttachments.DH_UPDATES).test;
+        return horizons(player.serverLevel()) || VoxyLods.shows(player);
+    }
+
+    /** The server has Distant Horizons, which draws land nobody has been to; a player's Voxy has only what it was sent. */
+    public static boolean horizons(ServerLevel level) {
+        return DhChunks.available() || level.getData(ModAttachments.DH_UPDATES).test;
     }
 
     /**
