@@ -236,7 +236,7 @@ final class Mails {
     }
 
     /** What is known of {@link Worn} blocks of a chunk, for as long as the blow they are told for may be on its way. */
-    record Bowed(long deed, long[] at, float[] share, long until) implements Kept {
+    record Weary(long deed, long[] at, float[] share, long until) implements Kept {
         public long[] chunks() { return in(at[0]); }
         public void write(DataOutput o) throws IOException { o.writeByte(2); o.writeLong(deed); Bytes.longs(o, at); for (float v : share) o.writeFloat(v); o.writeLong(until); }
     }
@@ -244,7 +244,7 @@ final class Mails {
 
     static Kept kept(DataInput i) throws IOException {
         int what = i.readByte();
-        if (what == 2) { long d = i.readLong(); long[] at = Bytes.longs(i); return new Bowed(d, at, floats(i, at.length), i.readLong()); }
+        if (what == 2) { long d = i.readLong(); long[] at = Bytes.longs(i); return new Weary(d, at, floats(i, at.length), i.readLong()); }
         if (what == 1) return new Fire(i.readLong(), i.readLong(), i.readLong(), i.readInt(), i.readLong(), i.readLong());
         long d = i.readLong();
         boolean shaken = i.readBoolean();

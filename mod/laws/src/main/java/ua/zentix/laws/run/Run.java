@@ -176,12 +176,12 @@ public final class Run implements Laws {
     private static void worn(Step s, Worn w) {
         s.own(toSet(w.chunks()));
         Map<Long, Float> all = new TreeMap<>();
-        for (Kept k : s.kept(w.chunks()[0])) if (k instanceof Bowed o && s.drops(o) && o.until() >= s.tick) for (int i = 0; i < o.at().length; i++) all.put(o.at()[i], o.share()[i]);
+        for (Kept k : s.kept(w.chunks()[0])) if (k instanceof Weary o && s.drops(o) && o.until() >= s.tick) for (int i = 0; i < o.at().length; i++) all.put(o.at()[i], o.share()[i]);
         for (int i = 0; i < w.at().length; i++) all.put(w.at()[i], w.share()[i]);
         long[] at = all.keySet().stream().mapToLong(a -> a).toArray();
         float[] share = new float[at.length];
         for (int i = 0; i < at.length; i++) share[i] = all.get(at[i]);
-        s.put(new Bowed(w.deed(), at, share, s.tick + WEARS));
+        s.put(new Weary(w.deed(), at, share, s.tick + WEARS));
     }
     private void judged(Step s, Judge j, Hits hits) {
         Index l = index(s.rules());

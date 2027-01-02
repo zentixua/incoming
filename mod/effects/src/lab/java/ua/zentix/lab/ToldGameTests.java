@@ -235,7 +235,8 @@ public final class ToldGameTests {
                     // of a few it is chance: one that only lost its hold gives little, one that was thrown much
                     if (!today.broke.containsKey(m) || m.natural() || Math.min(today.of.getOrDefault(m, 0), engine.of.getOrDefault(m, 0)) < 5) continue;
                     double a = today.broke.get(m) / Math.max(1, today.of.getOrDefault(m, 0)), b = engine.broke.get(m) / Math.max(1, engine.of.getOrDefault(m, 0));
-                    if (b < .5 * a) wrong.add(String.format(Locale.ROOT, "%s: %.1f kJ of dust a block of %s for %.1f", name, b / 1000, m.name(), a / 1000));
+                    // the law throws a wall of a room slower than today's does, 5 m/s for 16, and dust goes by that too
+                    if (b < .4 * a) wrong.add(String.format(Locale.ROOT, "%s: %.1f kJ of dust a block of %s for %.1f", name, b / 1000, m.name(), a / 1000));
                 }
                 if (today.cracks > 0 && engine.cracks == 0) wrong.add(name + ": no cracks for " + today.cracks);
             }

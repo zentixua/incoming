@@ -57,10 +57,10 @@ public final class Answers {
             Stuff v = near[i];
             return v != null ? v : (near[i] = of.at(x, y, z));
         }
-        private static long cube(int x, int y, int z) { return (long) (x >> 4 & 0x1FFFFF) << 42 | (long) (y >> 4 & 0x1FFFFF) << 21 | z >> 4 & 0x1FFFFF; }
-        private static int part(long c, int shift) { return (int) (c >> shift << 43 >> 43) << 4; }
         /** Said with the question. */
         @Override public double strain(int x, int y, int z) { return of.strain(x, y, z); }
+        private static long cube(int x, int y, int z) { return (long) (x >> 4 & 0x1FFFFF) << 42 | (long) (y >> 4 & 0x1FFFFF) << 21 | z >> 4 & 0x1FFFFF; }
+        private static int part(long c, int shift) { return (int) (c >> shift << 43 >> 43) << 4; }
     }
 
     private record Known(Map<Long, Stuff[]> cubes, Said said) {

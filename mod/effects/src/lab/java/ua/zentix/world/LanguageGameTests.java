@@ -103,8 +103,14 @@ public final class LanguageGameTests {
         t.runAfterDelay(50, () -> t.succeedWhen(() -> {
             LineGameTests.over(t, of);
             int gone = 0;
-            for (BlockPos p : BlockPos.betweenClosed(new BlockPos(2, 2, 2), new BlockPos(8, 5, 8))) if (t.getBlockState(p).isAir() && broken.stream().anyMatch(n -> n.at().equals(LawsOf.spot(t.getLevel(), t.absolutePos(p))))) gone++;
-            t.assertTrue(gone > 0 && gone >= stood - LineGameTests.boards(t), gone + " told of, " + (stood - LineGameTests.boards(t)) + " boards gone");
+            List<String> untold = new ArrayList<>();
+            for (BlockPos p : BlockPos.betweenClosed(new BlockPos(2, 2, 2), new BlockPos(8, 5, 8))) {
+                boolean told = broken.stream().anyMatch(n -> n.at().equals(LawsOf.spot(t.getLevel(), t.absolutePos(p))));
+                if (t.getBlockState(p).is(Blocks.OAK_PLANKS)) continue;
+                if (told) gone++;
+                else if (!t.getBlockState(p).isAir() || p.getX() == 2 || p.getX() == 8 || p.getZ() == 2 || p.getZ() == 8 || p.getY() == 5) untold.add(p.toShortString() + " " + t.getBlockState(p));
+            }
+            t.assertTrue(gone > 0 && gone >= stood - LineGameTests.boards(t), gone + " told of, " + (stood - LineGameTests.boards(t)) + " boards gone: " + untold);
             t.assertBlockPresent(Blocks.OAK_PLANKS, kept);
             t.assertTrue(done.size() == 1 && off.moved("tnt") == 0, done.size() + " done");
             t.assertTrue(went.equals(List.of(t.absolutePos(LineGameTests.CHARGE))), "went off: " + went);

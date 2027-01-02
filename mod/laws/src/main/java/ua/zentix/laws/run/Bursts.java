@@ -83,6 +83,8 @@ final class Bursts {
         private void looks(Map<Long, List<Long>> known) {
             low = Math.max(by.bottom, At.y(b.at()) - reach);
             high = near(b.at(), reach, chunks, known, buildings);
+            // what stands or lies about by itself is no building, and a wood would be one of a hundred thousand blocks: whoever gives the burst sees to it
+            buildings.removeIf(l -> l.stream().noneMatch(p -> Hangs.house(by.stands(s, p))));
         }
 
         Object key() { return List.of("front", b, Set.copyOf(firm)); }

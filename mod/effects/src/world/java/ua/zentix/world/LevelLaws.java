@@ -175,7 +175,7 @@ final class LevelLaws implements Keeper {
     private void rests() {
         boolean went = goes;
         owed = engine.still() ? engine.owed() : Set.of();
-        // a worker may have ended the last step since the land was last let go: at rest nobody would tell of a change to it
+        // the land is let go by the journal's tick: a step that ended since has left its pages, and a world at rest is told of no change
         goes = !engine.still() || owed.stream().anyMatch(hand::near) || engine.holds();
         if (went && !goes) journal.hear(new Line.Rests());
         rubble = goes ? Set.of() : engine.rubble();
