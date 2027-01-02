@@ -30,6 +30,18 @@ final class Straight {
 
     Straight(double kg, Gas.Land solid, Gives gives) { this(kg, NONE, solid, gives); }
     static final int[] NONE = new int[3];
+    /** kg/m3 of a cast charge. */
+    private static final double CAST = 1630;
+    /** Where in its block the middle of a charge can lie: it is a ball, and no nearer to what stands beside its block than its own radius. As a point against a wall it would only brush all of the wall but the one block it touches. */
+    static int[] lies(int[] in, double kg, Gas.Land solid) {
+        int most = Math.max(0, (int) Math.floor((.5 - Math.cbrt(3 * kg / (4 * Math.PI * CAST))) * FINE));
+        int[] r = in.clone();
+        for (int q = 0; q < 3; q++) {
+            int way = Integer.signum(in[q]);
+            if (Math.abs(in[q]) > most && solid.solid(q == 0 ? way : 0, q == 1 ? way : 0, q == 2 ? way : 0)) r[q] = way * most;
+        }
+        return r;
+    }
     /** Parts of a block its place is told in. */
     static final int FINE = 16;
     /** {@code in}: where in its block the charge lies, sixteenths of it from the middle. */

@@ -54,7 +54,8 @@ final class Nearer {
         for (String k : a.length > 0 && !a[0].equals("told") ? a[0].split(",") : new String[]{"50"}) {
             double kg = Double.parseDouble(k);
             jobs.add(() -> System.out.println(k + " kg on the pane, pane cut   " + run(f, 10, 9, -1, kg, Set.of(key(10, 9, 0)), told)));
-            for (int q : new int[]{-5, -3, 0, 3, 5}) for (boolean w : new boolean[]{false, true}) jobs.add(() -> System.out.println(k + " kg " + (w ? "at the window, pane cut" : "at the pier") + String.format(Locale.ROOT, " %.2f m off ", .5 - q / 16.) + run(f, w ? 10 : 12, 9, -1, kg, w ? Set.of(key(10, 9, 0)) : Set.of(), told, 0, 0, q)));
+            for (int q : new int[]{-5, -3, 0, 3, 5, 7}) for (boolean w : new boolean[]{false, true}) jobs.add(() -> System.out.println(k + " kg " + (w ? "at the window, pane cut" : "at the pier") + String.format(Locale.ROOT, " %.2f m off ", .5 - q / 16.) + run(f, w ? 10 : 12, 9, -1, kg, w ? Set.of(key(10, 9, 0)) : Set.of(), told, 0, 0, q)));
+            for (int q : new int[]{-5, 0, 3, 7}) jobs.add(() -> System.out.println(k + " kg at the pier, its block cut" + String.format(Locale.ROOT, " %.2f m off ", .5 - q / 16.) + run(f, 12, 9, -1, kg, Set.of(key(12, 9, 0)), told, 0, 0, q)));
             for (int d : new int[]{1, 2, 3, 4, 6, 9, 14}) { jobs.add(() -> System.out.println(k + " kg at the window, " + d + " off   " + run(f, 10, 9, -d, kg, Set.of(), told))); }
             for (int d : new int[]{1, 2, 3, 4, 6, 9}) { jobs.add(() -> System.out.println(k + " kg at the pier,   " + d + " off   " + run(f, 12, 9, -d, kg, Set.of(), told))); }
             jobs.add(() -> System.out.println(k + " kg in the room          " + run(f, 11, 9, 3, kg, Set.of(), told)));
