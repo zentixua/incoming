@@ -122,7 +122,7 @@ final class Pieces {
             s.lay(deed, at, p, as, mg);
             s.move(deed, Holder.PIECES, Holder.BLOCKS, Holder.KG, mg);
             s.move(deed, Holder.WHOLE, Holder.BLOCKS, Holder.KG, by.mg(as) - mg);
-            s.send(1, new Rest(deed, at));
+            s.send(1, new Rest(deed, at, true));
             // who flies it may bring it back to where it slid off, and again, for ever
             slides.lies(deed, at, code, At.y(at) >= At.y(p.at()) && Math.abs(At.x(at) - At.x(p.at())) <= 1 && Math.abs(At.z(at) - At.z(p.at())) <= 1);
             return;
@@ -146,6 +146,7 @@ final class Pieces {
     void rests(Rest r, Set<Long> gone, Fires fires) {
         long at = r.at();
         int c = s.at(at);
+        bears(r, c, gone);
         if (c == 0 || !s.falls(r.deed()) || gone.contains(at) || At.y(at) == by.bottom || s.at(At.x(at), At.y(at) - 1, At.z(at)) != 0 || !s.kept(List.of(r.deed()), List.of(at)).isEmpty()) return;
         long mg = by.mg(c) - fires.out(at);
         gone.add(at);
@@ -155,6 +156,22 @@ final class Pieces {
         s.note(new Note(at, s.tick, r.deed(), Note.Why.SLID, 0, 0, Run.bears(by.stuff(c)), 0, "", 0));
         Write.Piece p = s.take(r.deed(), at, mg);
         if (by.outside) s.let(new Loose(r.deed(), p, c, mg, 0, 0, 0)); else again(r.deed(), p, c, mg, at);
+    }
+
+    /** Whether it is still all that hangs together there: somebody may have built on to it since. */
+    private boolean whole(Awake a, long at) { return whole.computeIfAbsent(a, k -> Run.toSet(a.at()).containsAll(by.together(s, List.of(at)))); }
+    private final Map<Awake, Boolean> whole = new IdentityHashMap<>();
+
+    /** What has come to lie weighs on what bears it; what came in half a second is one question ({@link Run#EVERY}). */
+    private void bears(Rest r, int c, Set<Long> gone) {
+        if (c == 0 || !r.fresh() || !s.falls(r.deed()) || gone.contains(r.at()) || !s.loose(r.at())) return;
+        long b = Loads.bears(s, by, r.at());
+        if (At.y(b) < by.bottom || !by.built(s.at(b))) return;
+        Asks a = new Asks(r.deed(), new long[]{b}, new long[]{r.at()});
+        // a building with a plan is not asked about the rest of the land
+        Awake of = Run.of(s, b);
+        if (by.outside && of != null && whole(of, b)) s.foot(a, Run.toSet(of.chunks()));
+        s.send(Run.next(s.tick), a);
     }
 
     /** From rest, from there. */

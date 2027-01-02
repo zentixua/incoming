@@ -45,6 +45,8 @@ dunes-moved Attack moved dunes 0 $(many 10 3) 4
 dunes-kill Attack kill2 dunes 0 $(many 10 3) $(many 20 4)
 quiet Attack order quiet 0 $(many 20 6) 3
 violent Attack order violent 0 $(many 20 5) 2
+shaken Attack order shaken 0 $(many 12 4) 3
+shaken-threads Attack threads shaken 0 $(many 8 3) 3
 violent-threads Attack threads violent 0 $(many 10 3) 4
 twice Attack order twice 0 $(many 10 3) 2
 two Attack kill1 two 0 4 $(many 60 10)

@@ -1,5 +1,7 @@
 # The split into libraries and mods
 
+What the engine is, its words (mods, engine, game; laws, scene, base, bridge) and which law is on: [laws/foundation.md](laws/foundation.md). Here: the parts as they are built, their borders, shared types and calls. They are older than those words and keep their names.
+
 Goal: one universal chain of cause and effect. A missile, TNT, a fireplace or another mod's launcher gives a cause; the same laws decide what breaks, falls, burns
 and smokes. It is a sandbox of simple laws: we write laws, never scenarios, and scenarios come out of the laws meeting each other. The test: something nobody
 planned happens and is right, with no line of code for that case. Every part has one responsibility and can be used without the others' weapons.
@@ -11,7 +13,8 @@ planned happens and is right, with no line of code for that case. Every part has
 | Explosions | wave, gases, harm to mobs and players, fireball, flash, blast sound, heat given, dust lifted by the wave | whether a block breaks |
 | Destruction | strength, what breaks, crater, thrown and falling pieces (one model), support, blows below, rubble pile, its dust and sound | why the load came |
 | Fires | what burns, spread, soot, charring, putting out, flames, roar, its smoke | falling of what burnt through |
-| Laws (`mod/laws`, pure Java, being built on `claude/stihiya`) | account of matter, time, and the solvers of what follows, behind a small language | anything of Minecraft's: its outer layer is a part of its own |
+| Laws (`mod/laws`, pure Java) | account of matter, time, and the solvers of what follows, behind a small language ([for mods](../dev/engine-language.md)) | anything of Minecraft's |
+| World (`world`, the bridge) | the engine in a world of the game: copies of land, what is written and owed, saves, mods' way in (`LawsOf`) | any law |
 | Base, with a client half (scene) | block facts, air and wind, clocks, work budget, chunk readiness, one block writer (claims, light, far terrain), the cause of an event; client: the one volume engine, light, sound mix | no look or gameplay of its own |
 
 Mods: Incoming (all; only its strikes; nuke, blackout, weapons); Explosions mod (explosions + destruction); Fires mod (fires + destruction). All with volume.
@@ -39,7 +42,7 @@ Mods: Incoming (all; only its strikes; nuke, blackout, weapons); Explosions mod 
 - Neutral new ids, old public ones still read. Libraries add no blocks, items or entities (the falling-piece prototype may challenge this).
 
 ## Imports
-May import: laws -> the JDK alone; base -> laws, Minecraft, NeoForge; all others also laws; scene -> base, matter; destruction, fire -> base (client halves: scene); blast -> base, destruction (client half: scene);
+May import: laws -> the JDK alone; base -> laws, Minecraft, NeoForge; all others also laws; world -> base; scene -> base, matter; destruction, fire -> base (client halves: scene); blast -> base, world, destruction (client half: scene);
 Incoming and world mods -> all. Nothing else; the class path of each subproject holds it. No weapon, nuke or `incoming` word in a library.
 
 ## Shared types (`ua.zentix.base.api`; the client half `ua.zentix.scene.Scene`)
@@ -57,7 +60,7 @@ A change of a type changes this section in the same PR. SI units everywhere, pla
 - `BlockWriter`: the only way a library changes the world: asks claims with the `Cause` (one refusal closes that chunk for the event), leaves a chunk that is not ready (`ready` tells it from a refusal) and a block that is another now. Neighbours react to `set` only when told: `wake`. `watch`: a mod that keeps something about blocks beside the game (far terrain, light at the edge of what is loaded) is told every change. `log`: a mod that keeps a block log is told what stood there, what stands now, what a chest held and the `Cause`, for each block of `set` and of a mod's own write wrapped in `logged`: no event of the game tells of these, while `exploded` and `wake` go the game's own way and are heard there. `exploded` removes with the
   vanilla `Explosion` (drop rule, the block's own reaction). `may` answers beforehand.
 - `Running`: the one way in which what goes on is told to players: an event's state to those near, or to whom the event's own rule names (`Hearers`), late joiners included, each with its age; and `News`, what moves or changes every tick, in an event (`Event.tell`) or on a piece of land (`tell` by chunk): all of a tick, whoever's, in one packet to each player, in the order it was told. `newcomers`: what a late joiner gets in place of the news he missed (null: asked again on the next tick). Falls, explosions, burnt blocks and gas all go this way; no part has packets of its own.
-- `Vents`: gas by the openings it goes through (`Vent`: place, way, size, kilograms a second, speed, warmth, soot, dust; below 0: in), from whatever law works air out: it says every tick what goes where, players are told only when the stream is no longer what it would be by itself. `Openings` makes holes out of single faces of blocks (`Struck.Out` of `mod/laws` names them; `Inside`: which air was a room's). The client half (`scene`): a jet of smoke and dust out of each, and its roar (`JetNoise`, `scene/sound/Roar`). A charge whose gases are told of so gives only the rest where it stands (`Detonation.stays`).
+- `Vents`: gas by the openings it goes through (`Vent`: place, way, size, kilograms a second, speed, warmth; below 0: in), from whatever law works air out: it says every tick what goes where, players are told only when the stream is no longer what it would be by itself. `Openings` makes holes out of single faces of blocks (`Struck.Out` of `mod/laws` names them; `Inside`: which air was a room's). The client half (`scene`): its roar (`JetNoise`, `scene/sound/Roar`). It gives no smoke: what a charge gives inside the smoke engine lets out by the same openings.
 - `WorkBudget`: one per server, sized by the mod that has a setting for it; a part registers a lane: a simple worker, or one with a queue (`UnitQueue`), its own `WorkClock` and an early window before the worlds tick; `background` for laws on a shot, each kind of work under a name of its own, for the kinds go by turns; `helpers`: whose threads, and how many, such work may cut itself into parts for (destruction's `Split`).
 - `Cores`: makes pools of background threads (`pool`), a new one always here: each has its own size and queue, together no more work at once than the server's thread, the picture and the game's own work leave cores for, what a player waits
   for first. A task never waits for one of another pool.

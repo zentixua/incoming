@@ -13,8 +13,12 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix3f;
+import org.joml.Quaternionf;
 import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.Contraptions;
+import ua.zentix.base.api.Craft;
 import ua.zentix.destruction.api.Destruction;
 import ua.zentix.destruction.api.Flown;
 
@@ -41,6 +45,20 @@ final class Thrown implements Flown {
         Integer key = next++;
         is.put(key, block);
         now.add(new Body(key, BlockPos.containing(from), block, speed, 0));
+    }
+
+    /** These have lost their hold on what moves so: they fly on as one, as it moved. */
+    void parts(List<Contraptions.Gone> all, Craft.Pose as) {
+        List<Of> blocks = new ArrayList<>();
+        for (Contraptions.Gone g : all) {
+            Integer key = next++;
+            is.put(key, g.is());
+            blocks.add(new Of(key, g.own(), g.is()));
+        }
+        double[] r = as.axes();
+        // by columns
+        Matrix3f turn = new Matrix3f((float) r[0], (float) r[3], (float) r[6], (float) r[1], (float) r[4], (float) r[7], (float) r[2], (float) r[5], (float) r[8]);
+        Destruction.fly(level, cause, new Part(blocks, BlockPos.containing(as.point()), as.at(), turn.getNormalizedRotation(new Quaternionf()), as.speed(), as.spin()), this);
     }
 
     void go() {

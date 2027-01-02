@@ -66,7 +66,7 @@ sources (`sound/`, `client/sound/`). Every blast of any part or mod enters throu
   log distance rings (within 0.5 dB of the exact sum, `FireRoarTest`) and follows the modelled storm (`FireStorm.map`,
   the pall's flame) and real local fire, not the server's fire count.
 
-- Gas out of an opening: `scene/sound/Roar`, by the stream alone (`JetNoise`).
+- Gas out of an opening: `scene/sound/Roar`, by the stream alone (`JetNoise`); near the speed of sound it crackles.
 
 ## Crater fire
 - `CraterFire`: a continuous fire recording at native speed; level from `Sources.poolFlame` (`POOL_FLAME_EFFICIENCY`,

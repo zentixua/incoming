@@ -11,6 +11,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.base.Base;
+import ua.zentix.base.api.Curves;
 import ua.zentix.base.api.Shock;
 import ua.zentix.base.api.Vent;
 import ua.zentix.base.api.sound.JetNoise;
@@ -24,8 +25,11 @@ import ua.zentix.base.api.sound.Spectrum;
  */
 public final class Roar {
     public static final double SPEED = Shock.SOUND;
-    private static final Supplier<SoundEvent> LOOP = Suppliers.memoize(() -> SoundEvent.createVariableRangeEvent(Base.id("gas")));
-    /** Channels at once. */
+    private static final Supplier<SoundEvent> PLAIN = Suppliers.memoize(() -> SoundEvent.createVariableRangeEvent(Base.id("gas"))),
+            CRACKLE = Suppliers.memoize(() -> SoundEvent.createVariableRangeEvent(Base.id("gas.crackle")));
+    /** Share of the speed of sound outside from which a stream begins to throw little shocks, and from which all its roar is full of them (est.). */
+    private static final double FIRST = .8, FULL = 1.4;
+    /** Places it is heard from at once; each holds a channel, two while its stream is about as fast as sound. */
     public static final int VOICES = 3;
     /** Loudness of the recording, LUFS ({@code gas()} in {@code tools/build_sounds.py}), and the pitch it is built for, Hz: a window of a metre that blows at 150 m/s. */
     private static final double FILE_LUFS = Loudness.MOTOR_LUFS, FILE_PITCH = 30;
@@ -46,14 +50,14 @@ public final class Roar {
     /** What is heard from one side. {@code bands}: power at the ear by octaves, A-weighted. */
     static final class Heard {
         Vec3 at;
-        double power, pitch;
+        double power, pitch, shocks;
         final double[] bands = new double[Propagation.BANDS];
 
         Heard(Vec3 at) {
             this.at = at;
         }
 
-        void add(Vec3 from, double[] levels, double hz) {
+        void add(Vec3 from, double[] levels, double hz, double speed) {
             double p = 0;
             for (int b = 0; b < bands.length; b++) {
                 double one = Math.pow(10, levels[b] / 10);
@@ -64,6 +68,7 @@ public final class Roar {
             double k = p / power;
             at = at.lerp(from, k);
             pitch += (Math.log(hz) - pitch) * k;
+            shocks += (Curves.smooth(FIRST, FULL, speed / SPEED) - shocks) * k;
         }
 
         double level() {
@@ -78,7 +83,7 @@ public final class Roar {
     }
 
     private static final class Voice {
-        AmbientLoop loop;
+        final AmbientLoop[] loops = new AmbientLoop[2];
         Vec3 at;
         float open = 1;
         int age;
@@ -113,7 +118,7 @@ public final class Roar {
                 }
             }
             if (to == null || near > TOGETHER && out.size() < VOICES) out.add(to = new Heard(o.of.at));
-            to.add(o.of.at, levels, JetNoise.pitch(v.wide(), v.speed()));
+            to.add(o.of.at, levels, JetNoise.pitch(v.wide(), v.speed()), v.speed());
         }
         return out;
     }
@@ -143,28 +148,39 @@ public final class Roar {
             else free.remove(v);
             v.at = h.at;
             if (fresh || ++v.age % LOOKS == 0) v.open = SoundFilters.open(ear, h.at);
-            if (v.loop == null || !v.loop.playing()) {
-                if (!fresh && v.age % 10 != 0) continue;
-                v.loop = new AmbientLoop(LOOP.get(), SoundSource.AMBIENT, 1, Ear.variant(LOOP.get(), voices.indexOf(v)), SLEW);
-                lead(v, h, ear, volume);
-                v.loop.prime();
-                Minecraft.getInstance().getSoundManager().play(v.loop);
-            } else lead(v, h, ear, volume);
+            play(v, h, ear, volume, fresh || v.age % 10 == 0);
         }
         for (Voice v : free) {
-            if (v.loop != null) v.loop.end();
+            end(v);
             voices.remove(v);
         }
     }
 
-    private static void lead(Voice v, Heard h, Vec3 ear, float volume) {
-        double d = ear.distanceTo(h.at);
-        v.loop.set(ear, h.at, volume, SoundFilters.air(d), pitch(Math.exp(h.pitch)));
-        v.loop.open(v.open);
+    /** Plain and crackling share the power, so nothing swells as one goes over into the other. */
+    private void play(Voice v, Heard h, Vec3 ear, float volume, boolean starts) {
+        for (int k = 0; k < 2; k++) {
+            float mine = volume * (float) Math.sqrt(k == 0 ? 1 - h.shocks : h.shocks);
+            AmbientLoop l = v.loops[k];
+            boolean plays = l != null && l.playing();
+            if (!plays && (mine < Ear.AUDIBLE || !starts)) continue;
+            if (!plays) {
+                SoundEvent event = (k == 0 ? PLAIN : CRACKLE).get();
+                l = v.loops[k] = new AmbientLoop(event, SoundSource.AMBIENT, 1, Ear.variant(event, voices.indexOf(v)), SLEW);
+            }
+            l.set(ear, h.at, mine, SoundFilters.air(ear.distanceTo(h.at)), pitch(Math.exp(h.pitch)));
+            l.open(v.open);
+            if (plays) continue;
+            l.prime();
+            Minecraft.getInstance().getSoundManager().play(l);
+        }
+    }
+
+    private static void end(Voice v) {
+        for (AmbientLoop l : v.loops) if (l != null) l.end();
     }
 
     public void clear() {
-        for (Voice v : voices) if (v.loop != null) v.loop.end();
+        voices.forEach(Roar::end);
         voices.clear();
     }
 

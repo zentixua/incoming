@@ -33,9 +33,6 @@ cat >> $D/destruction/law/Blown.java <<'J'
         for (int k = 0; k < 3; k++) v[k] = all == 0 ? 0 : v[k] / all * pace[i];
         return v;
     }
-
-    /** The worked air, to be looked at and not touched; null: there is none, or the answer has been given. */
-    Air air() { return air; }
 }
 J
 # and another: what goes through a face of the air just now, for who shows it
@@ -51,7 +48,6 @@ cat >> $D/destruction/law/Air.java <<'J'
         return carried(mass[from], e[from], v * out);
     }
     static double[] carried(double mass, double e, double v) { double kg = mass * v, kelvin = (P0 + G1 * e) / (287 * mass); return new double[]{kg, kg * 1005 * (kelvin - 288.15)}; }
-    double kg(int i) { return rooms != null ? rooms.kg(i) : mass[i]; }
     /** The one gas of an air that has but one charge. */
     Fuel fuelled() { return fuels.isEmpty() ? fuel() : fuels.getFirst(); }
 }
@@ -68,7 +64,6 @@ cat >> $D/destruction/law/Rooms.java <<'J'
         int r = u[l] >= 0 ? la[l] : lb[l];
         return Air.carried(r == 0 ? RHO0 : mass[r] * one[r], r == 0 ? 0 : e[r] * one[r], u[l] * fill[l] * out);
     }
-    double kg(int i) { int r = of[i]; return r == 0 ? RHO0 : mass[r] * one[r]; }
 }
 J
 of laws-solid-c/java/Stand.java | sed 's/private long\[\] bore;/long[] bore;/; s/private long\[\] loads()/long[] loads()/' > $D/destruction/law/Stand.java
@@ -87,6 +82,9 @@ sed -i 's/^final class Bends/public final class Bends/; s/^    static double onF
 V=mod/laws/src/law/test/ua/zentix/destruction/law; mkdir -p $V
 of laws-lead/twenty/Twenty.java > $V/Twenty.java
 { printf 'package ua.zentix.destruction.law;\n\nimport java.util.*;\n\n/** What the twenty call of an older trial. */\nfinal class Trial {\n'; of laws-trial-force/java/ua/zentix/destruction/law/Trial.java | sed -n '/static List<int\[\]> blocks(/,/^    }/p; /static Town storeys(/,/^    }/p'; echo '}'; } > $V/Trial.java
+# the real cases with the bands that were written before any law was run on them (#1699), and the houses they borrow
+git show 751b38ce:probe/laws-cases/java/Real.java > $V/Real.java
+{ printf 'package ua.zentix.destruction.law;\n\n/** The house of the trials that the real cases borrow. */\nfinal class Cases {\n'; of laws-solid-c/java/Cases.java | sed -n '/static Town home(/,/^    }/p; /static Town wood()/p'; echo '}'; } > $V/Cases.java
 echo "$c" > mod/laws/src/law/commit.txt
 moved "$T/after"
 if [ -f "$T/before" ]; then diff "$T/before" "$T/after" > "$T/diff" && echo "$c: nothing moved in $(wc -l < "$T/after") scenes" || { echo "$c: moved ('<' before, '>' after):"; cat "$T/diff"; }; else cat "$T/after"; fi

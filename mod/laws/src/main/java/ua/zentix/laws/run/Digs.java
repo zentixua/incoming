@@ -56,6 +56,10 @@ final class Digs {
         long at = h == null ? c.at() : At.of(At.x(c.at()) + h.x(), At.y(c.at()) + h.y(), At.z(c.at()) + h.z());
         double in = h == null ? 0 : c.kg() * h.kg() / kg;
         s.send(1, new Stays(c.deed(), at, c.substance(), c.kg() - Run.vents(by.facts, c.substance(), c.kg(), c.deep()), in));
+        // what the ground takes shakes what stands on it; the rock of a roof near by is thrown down by touch (Opening)
+        double shakes = (c.kg() - Run.vents(by.facts, c.substance(), c.kg(), c.deep()) - in) * kg / c.kg();
+        int deep = (int) c.deep();
+        if (shakes > 0) s.send(1, new Heave(c.deed(), At.of(At.x(c.at()) + w[0] * deep, At.y(c.at()) + w[1] * deep, At.z(c.at()) + w[2] * deep), shakes, c.deep(), r.struck != null && r.struck.cut() != Cut.EARTH ? GroundShock.Medium.ROCK : GroundShock.Medium.SOIL));
         if (in > 0) s.send(1, new Burst(c.deed(), at, c.substance(), in, true));
     }
 

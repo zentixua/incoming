@@ -17,7 +17,7 @@ class SpokenTest {
     private static Place at(double x, double y, double z) { return Place.of("world", null, x, y, z); }
 
     /** The world outside, as little of it as there can be. */
-    private static final class Out implements Outside {
+    static final class Out implements Outside {
         final Game g;
         final Map<Long, byte[]> kept = new LinkedHashMap<>();
         final Map<Long, Cause> by = new HashMap<>();
@@ -64,7 +64,7 @@ class SpokenTest {
         laws = g.voice = new Voice(out, g.engine, new PlainFacts(), List.of());
         return this;
     }
-    private static void tick(Game g) { g.tick(); do { while (g.engine.work()) { } } while (g.serve()); g.write(); }
+    static void tick(Game g) { g.tick(); do { while (g.engine.work()) { } } while (g.serve()); g.write(); }
     private static void over(Game g) { while (!g.over()) tick(g); }
     private void ticks(int n) { for (; n > 0; n--) tick(g); }
 
@@ -426,7 +426,8 @@ class SpokenTest {
         assertTrue(gone[1] > gone[0] + 5, gone[0] + " and " + gone[1]);
         assertThrows(IllegalArgumentException.class, () -> laws.hold(on.times("luck", 2)));
         assertThrows(IllegalArgumentException.class, () -> laws.hold(on.times("bears/phlogiston", 2)));
-        assertThrows(UnsupportedOperationException.class, () -> laws.hold(on.plus("wind", 1, 0, 0)));
+        assertThrows(UnsupportedOperationException.class, () -> laws.hold(on.plus("weight", 1, 0, 0)));
+        assertThrows(UnsupportedOperationException.class, () -> laws.hold(on.plus("wind", 0, 1, 0)));
     }
 
     /** A rule said over land that is away is judged when that comes; of two that outweigh each other the one that is left is judged when the other ends; one that spares blocks or falls does. */

@@ -28,6 +28,7 @@ final class Attack {
         if (kind.equals("violent")) return violent(k, dx, dz, false);
         if (kind.equals("twice")) return violent(k, dx, dz, true);
         if (kind.equals("two")) return two(k, dx, dz);
+        if (kind.equals("shaken")) return shaken(k, dx, dz);
         if (kind.equals("slam")) return slam(k, dx, dz);
         if (kind.equals("cap")) return cap(k, dx, dz);
         if (kind.equals("border")) return border(k, dx, dz);
@@ -201,6 +202,18 @@ final class Attack {
     }
 
     /** Bigger: more houses, long walls over chunk borders, many stores, bigger charges, several at one tick, high ones; twice: a second wave within and after 200 ticks. */
+    /** Charges of a quarter of a hundredweight and more on rock among houses of brick and stone: the ground shakes many of them, and those that share a charge's gas each by its own. */
+    static Scene shaken(long seed, int dx, int dz) {
+        Random r = new Random(seed * 91 + 7);
+        Scene s = new Scene("shaken " + seed); s.dx = dx; s.dz = dz;
+        s.land(-112, -112, 175, 175);
+        int[] of = {ua.zentix.laws.plain.PlainFacts.BRICK, ua.zentix.laws.plain.PlainFacts.STONE, ua.zentix.laws.plain.PlainFacts.BOARDS};
+        for (int x = 0; x < 64; x += 16) for (int z = 0; z < 64; z += 16) if (r.nextInt(3) > 0) s.house(x + r.nextInt(4), z + r.nextInt(4), 6 + r.nextInt(4), 6 + r.nextInt(4), 1 + r.nextInt(2), of[r.nextInt(3)], ua.zentix.laws.plain.PlainFacts.BOARDS);
+        for (int k = 0; k < 4; k++) s.burst(2 + r.nextInt(40), r.nextInt(2) * r.nextInt(30), 12 + 16 * r.nextInt(4), 0, 12 + 16 * r.nextInt(4), 15 + r.nextInt(35));
+        s.until = 120;
+        return s;
+    }
+
     static Scene violent(long seed, int dx, int dz, boolean twice) {
         Random r = new Random(seed * 77 + 5);
         Scene s = new Scene((twice ? "twice " : "violent ") + seed); s.dx = dx; s.dz = dz;

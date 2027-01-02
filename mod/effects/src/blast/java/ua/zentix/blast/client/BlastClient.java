@@ -171,7 +171,7 @@ public final class BlastClient {
      */
     static LandBlast.Place place(Shown.Seen s, Soil soil, boolean few) {
         Crater c = Crater.of(s.kg() * s.digs(), 0, (soil.loose() ? Cut.EARTH : Cut.ROCK).crater);
-        return new LandBlast.Place(soil, s.high(), c.radius(), c.volume(), Double.POSITIVE_INFINITY, few, Scene.grounds(), s.stays());
+        return new LandBlast.Place(soil, s.high(), c.radius(), c.volume(), Double.POSITIVE_INFINITY, few, Scene.grounds());
     }
 
     private record Glow(Burning of) implements Matter.Glow {
