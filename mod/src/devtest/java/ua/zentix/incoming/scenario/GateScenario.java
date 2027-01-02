@@ -179,16 +179,19 @@ final class GateScenario {
         if (alpha) {
             cmd(0, "gamerule doMobSpawning false", "gamerule doDaylightCycle false", "gamerule randomTickSpeed 0", "gamerule doImmediateRespawn true", "time set noon", "gamemode spectator @a", "tp @a 64 -30 64 180 20");
             if (!old) for (int i = 0; i < 64; i++) { int x = 16 * (i % 8) + 3, z = 16 * (i / 8) + 3; at(6 + .1 * i, () -> { fill(x, -60, z, x + 9, -49, z + 9, "bricks hollow"); }); }
-            cmd(26, "tp Alpha 64 -30 560 180 10", "gamemode creative Bravo", "tp Bravo 2100 -60 64", "spawnpoint Bravo 2100 -60 64");
+            // away and back: the far picture takes the houses as the chunks come
+            cmd(14, "tp @a 1400 -30 64 180 20");
+            cmd(20, "tp @a 64 -30 64 180 20");
+            cmd(33, "tp Alpha 64 -30 560 180 10", "gamemode creative Bravo", "tp Bravo 2100 -60 64", "spawnpoint Bravo 2100 -60 64");
             cmd(45, "incoming nuke now at 64 -60 -300 15 ground");
             cmd(50, "kill Bravo");
             cmd(125, "incoming nuke at 64 -60 420 15 ground");
             cmd(132, "kill Bravo");
             cmd(232, "gamemode spectator @a", "tp @a 64 -30 64 180 20");
         } else { at(58, this::leave); at(140, this::leave); }
-        at(20, () -> { town("before"); place0("before"); });
+        at(31, () -> { town("before"); place0("before"); });
         for (int t : new int[]{44, 52, 75, 95, 120, 160, 190, 215, 230}) at(t, () -> town("at " + t));
-        for (int t : new int[]{20, 44, 47, 52, 95, 160, 215}) shot(t);
+        for (int t : new int[]{31, 44, 47, 52, 95, 160, 215}) shot(t);
         at(245, () -> { town("both in the town"); place0("both in the town"); });
         shot(246);
         at(alpha ? 248 : 251, this::leave);
