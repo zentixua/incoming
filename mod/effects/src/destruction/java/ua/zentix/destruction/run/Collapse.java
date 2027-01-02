@@ -298,6 +298,7 @@ public final class Collapse {
 
     private void left(int block, int x, int y, int z) {
         moves++;
+        emptied.add(key(x, y, z));
         left.add(block);
         leftX.add(x);
         leftY.add(y);
@@ -391,6 +392,9 @@ public final class Collapse {
             // it burnt or was carried off: no building is less for that
             if (b >= 0 && after.at(x, y, z).form() == Stuff.Form.VOID && (frame == null || frame.at(x, y, z) < 0)) {
                 if (frame != null) carry(x, y, z, -stuff[b].hold().weight());
+                // what it bore may hang now
+                emptied.add(k);
+                moves++;
                 return EMPTY;
             }
             if (theirs.at(x, y, z)) {
@@ -443,6 +447,7 @@ public final class Collapse {
             px.add(keyX(k));
             py.add(keyY(k));
             pz.add(keyZ(k));
+            emptied.add(k);
             due = true;
         }
         before = after;
@@ -453,6 +458,7 @@ public final class Collapse {
 
     /** The whole building is looked at once more. */
     void anew() {
+        allStood = false;
         if (frame != null) tore = due = true;
     }
 
@@ -536,7 +542,30 @@ public final class Collapse {
         if (falls) drop(Frame.beside(this::at, first, this::kept, this::loose, at, why));
     }
 
+    /** Places emptied since it was last asked what hangs. */
+    private final LongArrayList emptied = new LongArrayList();
+    /** All stood when that was last asked. */
+    private boolean allStood;
+
+    /**
+     * Once all has stood, only what lost something since can hang: it is asked beside what has been emptied from then on. Beside all that a great fall ever took that is a hundred thousand places, asked anew
+     * for every piece of rubble that slipped.
+     */
     private LongOpenHashSet hangs() {
+        int[] at = new int[3 * emptied.size()];
+        for (int i = 0; i < emptied.size(); i++) {
+            long k = emptied.getLong(i);
+            at[3 * i] = keyX(k);
+            at[3 * i + 1] = keyY(k);
+            at[3 * i + 2] = keyZ(k);
+        }
+        emptied.clear();
+        LongOpenHashSet hangs = allStood ? Frame.beside(this::at, first, this::kept, this::loose, at, why) : all();
+        allStood = true;
+        return hangs;
+    }
+
+    private LongOpenHashSet all() {
         // what others built since stands or falls with what it is joined to
         return frame.hangs(this::at, first, this::kept, this::loose, dropped, why);
     }
@@ -1640,6 +1669,7 @@ public final class Collapse {
         }
         // first what still stands and will not, then what lay on it, then what is in the air: else rubble would lie on what goes from under it
         List<Fall> falls = new ArrayList<>();
+        allStood = false;
         while (frame != null) {
             Fall f = Fall.still(this::at, frame);
             falls.add(f);
