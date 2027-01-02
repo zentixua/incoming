@@ -21,6 +21,7 @@ public final class Step implements Sees {
     final List<Kept> dropped = new ArrayList<>(), put = new ArrayList<>();
     final List<Moved> moved = new ArrayList<>();
     final List<Loose> loosed = new ArrayList<>();
+    final List<Note> notes = new ArrayList<>();
 
     /** What was worked out before this step was thrown away for want of something: it hangs on what it was asked with alone, and the tick is the same. */
     Map<Object, Object> once = new HashMap<>();
@@ -95,6 +96,16 @@ public final class Step implements Sees {
         return near.at(x, y, z);
     }
     @Override public boolean loose(long at) { int c = at(at); return c != 0 && of.loose(at, c, tick); }
+    /** What stood there before anybody changed it in this tick. */
+    public int was(long at) {
+        long c = At.chunk(at);
+        View v = before.get(c);
+        if (v == null) { Page p = of.page(c, tick); if (p == null) throw Missing.land(Set.of(c)); before.put(c, v = p.before(Page.game(tick))); }
+        return v.at(At.x(at), At.y(at), At.z(at));
+    }
+    private final Map<Long, View> before = new HashMap<>();
+    /** The same of rubble: whether it lay there then. */
+    public boolean lay(long at) { int c = was(at); return c != 0 && of.loose(at, c, tick - 1); }
     private View near;
     private int nearX, nearZ;
 
@@ -112,20 +123,24 @@ public final class Step implements Sees {
     public void own(Collection<Long> chunks) { if (!own.containsAll(chunks) && !of.owns(own, chunks)) throw Missing.own(chunks); }
     public Set<Long> own() { return own; }
 
-    /** Whether the deed may break these blocks or lay something there. Land away from memory cannot be asked about: the answer is yes, and it is asked when it is written. */
+    /** Which of these blocks the deed may not break. Land away from memory cannot be asked about: the answer is yes, and it is asked when it is written. */
     public Set<Long> kept(Collection<Long> deeds, Collection<Long> places) {
         Map<Long, Collection<Long>> by = new TreeMap<>();
         for (long d : deeds) by.put(d, places);
         return kept(by);
     }
     /** The same for many deeds, each with its places: every question is a way to the world's thread and back, which takes a tick, so a step asks all it will need at once. */
-    public Set<Long> kept(Map<Long, ? extends Collection<Long>> places) {
+    public Set<Long> kept(Map<Long, ? extends Collection<Long>> places) { return kept(places, Map.of()); }
+    /** Whether the deed may lay something there. */
+    public boolean free(long deed, long at) { return kept(Map.of(), Map.of(deed, List.of(at))).isEmpty(); }
+    /** All at once: what each would break, and where it would lay something. */
+    public Set<Long> kept(Map<Long, ? extends Collection<Long>> breaks, Map<Long, ? extends Collection<Long>> lays) {
         List<Ask> ask = new ArrayList<>();
         Set<Long> keeps = new HashSet<>();
-        for (var e : places.entrySet()) for (long at : e.getValue()) if (of.present(At.chunk(at), tick)) {
-            long d = e.getKey();
-            Boolean k = of.answer(d, at);
-            if (k == null) ask.add(new Ask(d, at)); else if (k) keeps.add(at);
+        for (boolean l : new boolean[]{false, true}) for (var e : (l ? lays : breaks).entrySet()) for (long at : e.getValue()) if (of.present(At.chunk(at), tick)) {
+            Ask a = new Ask(e.getKey(), at, l);
+            Boolean k = of.answer(a);
+            if (k == null) ask.add(a); else if (k) keeps.add(at);
         }
         if (!ask.isEmpty()) throw Missing.answers(ask);
         return keeps;
@@ -137,6 +152,8 @@ public final class Step implements Sees {
     public List<Kept> kept(long chunk) { return of.kept(chunk); }
 
     public void send(long in, Mail m) { if (in < 1) throw new IllegalArgumentException("nothing comes before the next tick"); sent.add(new Sent(tick + in, m)); }
+    /** For whoever asks why: no law hears of it. */
+    public void note(Note n) { notes.add(n); }
     public void put(Kept k) { put.add(k); }
     public void drop(Kept k) { dropped.add(k); }
     public void move(long deed, Holder from, Holder to, int kind, long amount) { if (amount != 0) moved.add(new Moved(deed, from, to, kind, amount)); }

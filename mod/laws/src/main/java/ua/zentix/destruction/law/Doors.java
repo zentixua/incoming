@@ -24,6 +24,17 @@ public final class Doors {
     public static Solvers with(Facts facts) { return Plain.with(facts).front(new TheFront()).solid(new TheSolid()).struck(new TheStruck()); }
 
     /** One curve of ours for the law and back: TNT of so many kg. */
+    /** J/kg of TNT at the burst. */
+    public static final double TNT = 4.6e6;
+    /** A substance by its numbers, in the words of {@link Facts.Substance}. What bursts sends the front of as much TNT as has its energy. */
+    public static Facts.Substance substance(String name, java.util.Map<String, Double> has) {
+        java.util.Map<String, Double> all = java.util.Map.copyOf(has);
+        return new Facts.Substance() {
+            @Override public String name() { return name; }
+            @Override public double get(String what) { return all.getOrDefault(what, Double.NaN); }
+            @Override public Front.Curve curve(double kg) { return all.getOrDefault("bursts", 0.) > 0 ? tnt(kg * all.get("bursts") / TNT) : null; }
+        };
+    }
     public static Front.Curve tnt(double kg) { return new Tnt(OneFront.Wave.tnt(kg), kg); }
     private record Tnt(OneFront.Wave wave, double kg) implements Front.Curve {
         @Override public double peak(double r) { return wave.peak(r); }

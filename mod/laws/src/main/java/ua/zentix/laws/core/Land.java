@@ -10,7 +10,7 @@ interface Land {
     /** Null: not handed over, or something may still come to it before that tick. */
     Page page(long chunk, long tick);
     List<Kept> kept(long chunk);
-    Boolean answer(long deed, long at);
+    Boolean answer(Ask a);
     boolean present(long chunk, long tick);
     boolean lost(Write.Piece p, long tick);
     boolean loose(long at, int code, long tick);

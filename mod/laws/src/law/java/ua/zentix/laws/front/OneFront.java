@@ -424,7 +424,7 @@ public final class OneFront {
             }
             if (sky) for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
                 int i = index(x, y1, z);
-                if (done[i] != 0) continue;
+                if (done[i] != 0 || !clear(x, y1, z)) continue;
                 peak[i] = late[i] = open[i] = 1;
                 done[i] = 1;
             }
@@ -443,6 +443,16 @@ public final class OneFront {
                 System.arraycopy(o, 0, open, 0, o.length);
             }
             for (int m = from; m <= to; m++) shell(m, out, core, true);
+        }
+
+        /** Whether the line from the charge to that cell goes over all that stands: then the open wave is there. What lies under a roof is no such place, and is worked as any other. */
+        private boolean clear(int x, int y, int z) {
+            int n = Math.max(Math.abs(y), Math.max(Math.abs(x), Math.abs(z)));
+            for (int k = 0; k < n; k++) {
+                double f = (double) k * s / n;
+                if (of.land.top(of.ox + (int) Math.rint(x * f), of.oz + (int) Math.rint(z * f)) >= of.oy + Math.rint(y * f)) return false;
+            }
+            return true;
         }
 
         /** Whether at the rim the push outlasts the clearing of a face one block wide: below that nothing depends on what is behind. */

@@ -1,0 +1,12 @@
+  15 kt 3 psi, flats      42 houses: whole city   9548 | only 160 m known  13352,  39.8 % other | each alone   9548,   0.0 % other
+  15 kt 3 psi, low houses 103 houses: whole city  13795 | only 160 m known  13883,   0.9 % other | each alone  13906,   4.2 % other
+  15 kt 5 psi, flats      42 houses: whole city  27598 | only 160 m known  27924,   1.2 % other | each alone  27873,   1.4 % other
+  15 kt 5 psi, low houses 103 houses: whole city  18609 | only 160 m known  18635,   5.1 % other | each alone  18957,  16.5 % other
+  15 kt 8 psi, flats      42 houses: whole city  54774 | only 160 m known  54900,   0.4 % other | each alone  70719,  30.4 % other
+  15 kt 8 psi, low houses 103 houses: whole city  31970 | only 160 m known  33888,   7.8 % other | each alone  36799,  19.1 % other
+1000 kt 3 psi, flats      42 houses: whole city  27300 | only 160 m known  27300,   0.0 % other | each alone  27300,   0.0 % other
+1000 kt 3 psi, low houses 103 houses: whole city  15094 | only 160 m known  15097,   0.0 % other | each alone  14692,   6.0 % other
+1000 kt 5 psi, flats      42 houses: whole city  49436 | only 160 m known  49436,   0.0 % other | each alone  49436,   0.0 % other
+1000 kt 5 psi, low houses 103 houses: whole city  29609 | only 160 m known  29609,   0.0 % other | each alone  33388,  18.8 % other
+1000 kt 8 psi, flats      42 houses: whole city 102788 | only 160 m known 102788,   0.0 % other | each alone 102788,   0.0 % other
+1000 kt 8 psi, low houses 103 houses: whole city  50699 | only 160 m known  50529,   4.0 % other | each alone  53224,  10.0 % other
