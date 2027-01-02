@@ -207,9 +207,9 @@ final class Many {
             if (from == null) { from = q; to = e; } else for (int k = 0; k < 3; k++) { from[k] = Math.min(from[k], q[k]); to[k] = Math.max(to[k], e[k]); }
         }
         // from when the last of those that go off now has come to its houses
-        double comes = 0;
-        for (Charge c : g) { int[] a = span(c); comes = Math.max(comes, new Way(OneFront.Wave.tnt(c.kg)).to(Math.sqrt(sq(c.x, a[0], a[3]) + sq(c.z, a[2], a[5]) + sq(c.y, 0, a[4])))); }
-        hand = comes + Math.max(Blown.SOON, Blown.HAND * longest() / Air.SOUND);
+        double free = longest();
+        hand = 0;
+        for (Charge c : g) { int[] a = span(c); hand = Math.max(hand, Blown.hand(Math.sqrt(Blown.sq(c.x, a[0], a[3]) + Blown.sq(c.z, a[2], a[5]) + Blown.sq(c.y, 0, a[4])) > 0 ? passed.getOrDefault(c, now) - now : 0, free)); }
         if (air != null) air.fine();
         if (air == null || !Arrays.equals(b, box)) {
             Air was = air;
@@ -621,10 +621,10 @@ final class Many {
             double dx = x - c.x, dy = y - c.y, dz = z - c.z, r = Math.max(.5, Math.sqrt(dx * dx + dy * dy + dz * dz)), sh = front.share(x - c.x, y - c.y, z - c.z, false), la = front.share(x - c.x, y - c.y, z - c.z, true), p = wave.peak(r) * sh, im = wave.impulse(r) * la;
             if (part != null) part[6 * i + k] = whole(Math.min(1, im / wave.impulse(r)), 1e3);
             if (p < 100) continue;
-            double cos = Math.max(0, -(dx * D[k][0] + dy * D[k][1] + dz * D[k][2]) / r);
+            double cos = Blown.cos(dx, dy, dz, k);
             face[m] = 6 * i + k;
             v[0][m] = Math.rint(Bends.onFace(p, cos));
-            v[1][m] = Math.E * whole(im / p, 1e6);
+            v[1][m] = Math.E * whole(Blown.push(r, c.kg, la, im, cos) / v[0][m], 1e6);
             peaks[6 * i + k] += v[0][m]; blows[6 * i + k] += v[0][m] * v[1][m] / Math.E;
             v[2][m] = whole(way.to(r), 1e6);
             v[3][m] = sh; v[4][m] = la; v[5][m] = cos; v[6][m] = r;
@@ -691,7 +691,7 @@ final class Many {
                 if (u < 1 && on[o] > 1) top[o] = Math.max(top[o], Bends.onFace(Shock.peak(f.r[j], nowKg[o]) * f.share[j], f.cos[j]));
                 if (most2[o] >= 0) continue;
                 double p = Shock.peak(f.r[j], allKg[o]) * f.share[j];
-                fresh[o] = Math.max(fresh[o], Bends.onFace(p, f.cos[j]) * Shock.impulse(f.r[j], allKg[o]) * f.late[j] / p);
+                fresh[o] = Math.max(fresh[o], Blown.push(f.r[j], allKg[o], f.late[j], Shock.impulse(f.r[j], allKg[o]) * f.late[j], f.cos[j]));
             }
         }
         for (int l = 0; l < touched; l++) {

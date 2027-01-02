@@ -134,7 +134,7 @@ public final class Together {
                     for (One o : all) if (o.view != null) o.view.look(false);
                 }
                 if (now < BURNS) shared.burn(kg * Blown.AFTER * Math.min(h, BURNS - now) / BURNS);
-                shared.carries = now < BURNS; shared.tau = Blown.SWING * Blown.step(now, 1); shared.on(h);
+                shared.carries = now < BURNS; shared.tau = Blown.swing(now); shared.on(h);
             }
             now += h;
             over = true;

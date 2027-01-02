@@ -256,7 +256,7 @@ final class Rooms {
             widths(k, lo, hi, c, is, open, 0);
             for (c[0] = x0; c[0] < x1; c[0]++) for (c[1] = y0; c[1] < y1; c[1]++) for (c[2] = z0; c[2] < z1; c[2]++) {
                 int i = i(c[0], c[1], c[2]);
-                if (is[i] > 0 && 2 * area[i] < Math.max(c[k] > lo[k] && is[i - by[k]] > 0 ? area[i - by[k]] : 0, c[k] < hi[k] - 1 && is[i + by[k]] > 0 ? area[i + by[k]] : 0)) found[i] |= 1 << k;
+                if (is[i] > 0 && 2 * area[i] < Math.max(c[k] > lo[k] && is[i - by[k]] > 0 ? area[i - by[k]] : 0, c[k] < hi[k] - 1 && is[i + by[k]] > 0 ? area[i + by[k]] : 0)) found[i] |= (byte) (1 << k);
             }
         }
         // only now, or what is found one way would have a say in what is found the next
