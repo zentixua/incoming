@@ -4,6 +4,7 @@ import java.util.Arrays;
 
 import ua.zentix.base.api.Shock;
 import ua.zentix.destruction.law.Break;
+import ua.zentix.destruction.law.Cells;
 
 /**
  * The front between walls. One rule: <b>a front weakens by the air it has swept for the strength it carries</b>, and is as strong as in the open at the
@@ -14,7 +15,7 @@ import ua.zentix.destruction.law.Break;
  * push, {@code p : p + ρu²}; what has only one way takes it whole. A gap in the walls no wider than {@link #ALIKE} ways, a crossing, does not let the front go.
  * The push lasts as long as the way is, not as the ball that is as strong. Derivation, sources and what it was held against: docs/design/laws/front-between-walls.md.
  */
-final class Ways {
+public final class Ways {
     /** A way is narrow once the front has gone so many of its widths: where a ball and the filled way hold as much air (in a tunnel 0.69, in a street 0.75). */
     private static final double FILLS = .7;
     /** A way is longer than so many of its widths, and wholly one from one more on; a shorter place is a room: the front is through before the walls have made it even, and its echoes are the gases' matter. */
@@ -36,8 +37,73 @@ final class Ways {
     }
     private static final int[][] D = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
 
-    private final OneFront.Field in;
-    private final OneFront.Wave wave;
+    /** The open wave by metres: overpressure, Pa, and push, Pa s. */
+    public interface Open {
+        double peak(double r);
+
+        double impulse(double r);
+    }
+
+    /** Who is told of a block that breaks, and how far the front has come for it. */
+    public interface Gone { void gone(int x, int y, int z, float way); }
+
+    /** A box of blocks that a front has run through, whichever front it is. Places are counted from the charge, at {@code ox, oy, oz} of the land; along y they follow each other, then along z, then x. */
+    public static final class Box {
+        final Cells land;
+        final Open wave;
+        final int ox, oy, oz, x0, y0, z0, x1, y1, z1, sz, sx;
+        /** The highest block of each column; what goes on from a block, in the measure the front trades it in, and the part of it that is open. */
+        final int[] tops;
+        final float[] peak, late, open;
+        // by the square of the way in blocks: the way, and the open wave there; the same few are asked for over and over
+        private double[] aways, peaks, pushes, came;
+
+        public Box(Cells land, Open wave, int ox, int oy, int oz, int x0, int y0, int z0, int x1, int y1, int z1, int[] tops, float[] peak, float[] late, float[] open) {
+            this.land = land; this.wave = wave;
+            this.ox = ox; this.oy = oy; this.oz = oz;
+            this.x0 = x0; this.y0 = y0; this.z0 = z0; this.x1 = x1; this.y1 = y1; this.z1 = z1;
+            sz = y1 - y0 + 1;
+            sx = sz * (z1 - z0 + 1);
+            this.tops = tops; this.peak = peak; this.late = late; this.open = open;
+        }
+
+        int index(int x, int y, int z) { return (x - x0) * sx + (z - z0) * sz + y - y0; }
+
+        boolean in(int x, int y, int z) { return x >= x0 && x <= x1 && y >= y0 && y <= y1 && z >= z0 && z <= z1; }
+
+        private void remember() {
+            int n = Math.max(Math.max(x1, -x0), Math.max(Math.max(z1, -z0), Math.max(y1, -y0)));
+            n = 3 * n * n + 1;
+            aways = new double[n];
+            for (int q = 0; q < n; q++) aways[q] = Math.sqrt(q);
+            peaks = new double[n];
+            pushes = new double[n];
+        }
+
+        double away(int q) { return aways[q]; }
+
+        double peakAt(int q) { return peaks[q] != 0 ? peaks[q] : (peaks[q] = wave.peak(Math.max(.5, aways[q]))); }
+
+        double pushAt(int q) { return pushes[q] != 0 ? pushes[q] : (pushes[q] = wave.impulse(Math.max(.5, aways[q]))); }
+
+        /** When the open wave has come so many metres, s. */
+        double arrives(double r) {
+            if (came == null) {
+                // to the box's far corner, and no way begins beyond
+                double[] c = new double[(int) (10 * Math.sqrt(aways.length)) + 20];
+                for (int k = 1; k < c.length; k++) c[k] = c[k - 1] + .1 / Shock.front(wave.peak(.1 * k - .05));
+                came = c;
+            }
+            double q = Math.min(10 * r, came.length - 2);
+            int k = (int) q;
+            return came[k] + (q - k) * (came[k + 1] - came[k]);
+        }
+    }
+
+    /** What the front trades is the square of the share of the open wave. */
+    private static float root(float v) { return v <= 0 ? 0 : v == 1 ? v : (float) Math.sqrt(v); }
+
+    private final Box in;
     /*
      * All of it lies in one grid as the field's, up to the highest block, with one place more on every side, so nobody asks where it ends. Of each place there:
      */
@@ -69,7 +135,7 @@ final class Ways {
     private float[] counts;
 
     /** What the front does between walls in a box of blocks that it has run through; null where nothing is narrow. */
-    static Ways of(OneFront.Field in, OneFront.Out out) {
+    public static Ways of(Box in, Gone out) {
         Ways w = new Ways(in);
         if (w.roof < w.floor || w.x1 < w.x0 || !w.measure()) return null;
         w.reach();
@@ -85,9 +151,8 @@ final class Ways {
         return w;
     }
 
-    private Ways(OneFront.Field in) {
+    private Ways(Box in) {
         this.in = in;
-        wave = in.of.wave;
         int top = Integer.MIN_VALUE, low = Integer.MAX_VALUE, deep = in.z1 - in.z0 + 1;
         for (int t : in.tops) { top = Math.max(top, t); low = Math.min(low, t); }
         roof = Math.min(top, in.y1);
@@ -473,7 +538,7 @@ final class Ways {
             // a side that is shut keeps the front fuller
             double air = Math.pow(SHUT, Math.max(0, narrow - 1));
             r3 += 1.5 * (f + wide) * ds * air;
-            double ball = Math.max(.5, Math.cbrt(r3)), p = wave.peak(ball) * Math.sqrt(d), im = wave.impulse(ball) * Math.sqrt(d) * Math.max(1, mean / ball), speed = Shock.front(p);
+            double ball = Math.max(.5, Math.cbrt(r3)), p = in.wave.peak(ball) * Math.sqrt(d), im = in.wave.impulse(ball) * Math.sqrt(d) * Math.max(1, mean / ball), speed = Shock.front(p);
             t += ds / speed;
             double wind = 2 * Shock.dynamic(p), even = 1 / Math.sqrt(size), pool = 0, sum = 0;
             int opens = 0;
@@ -568,7 +633,7 @@ final class Ways {
         cube[w] += d * r3;
         width[w] += d * f;
         far[w] += d * face;
-        secs[w] += d * in.of.arrives(face);
+        secs[w] += d * in.arrives(face);
         to[u] += (float) (d * px / r);
         to[u + 1] += (float) (d * py / r);
         to[u + 2] += (float) (d * pz / r);
@@ -596,9 +661,9 @@ final class Ways {
     private void blend() {
         for (int k = 0; k < n; k++) {
             int i = field[k];
-            float p = in.peak[i] > 0 ? OneFront.root(in.peak[i] / in.open[i], false) : 0, c = counts[k];
+            float p = in.peak[i] > 0 ? root(in.peak[i] / in.open[i]) : 0, c = counts[k];
             if (peak[k] <= p || c <= 0) { peak[k] = late[k] = 0; continue; }
-            float l = in.late[i] > 0 ? OneFront.root(in.late[i] / in.open[i], true) : 0;
+            float l = in.late[i] > 0 ? root(in.late[i] / in.open[i]) : 0;
             peak[k] = p + c * (peak[k] - p);
             late[k] = l + c * Math.max(0, late[k] - l);
             if (peak[k] <= p) counts[k] = 0;
@@ -606,9 +671,8 @@ final class Ways {
     }
 
     /** What stands along a way is asked once more where the front is stronger there than in the open. */
-    private void strike(OneFront.Out out) {
+    private void strike(Gone out) {
         if (out == null) return;
-        OneFront of = in.of;
         for (int f = 0; f < found; f++) {
             int i = blocks[f], k = number[i] - 1;
             if (k < 0 || peak[k] <= 0 || counts[k] <= 0) continue;
@@ -624,8 +688,8 @@ final class Ways {
                     push = late[k] * in.pushAt(apart[k]);
                 }
                 int[] d = D[q];
-                int x = of.ox + px + d[0], y = of.oy + py + d[1], z = of.oz + pz + d[2];
-                if (!Break.breaks(Break.ask(of.land, x, y, z, p, push, d[0], d[1], d[2]))) continue;
+                int x = in.ox + px + d[0], y = in.oy + py + d[1], z = in.oz + pz + d[2];
+                if (!Break.breaks(Break.ask(in.land, x, y, z, p, push, d[0], d[1], d[2]))) continue;
                 what[o] = OUT;
                 out.gone(x, y, z, (float) way[k]);
             }
@@ -638,20 +702,20 @@ final class Ways {
     }
 
     /** Share of the open wave at a place from the charge; 0 where no narrow way leads. */
-    float share(int x, int y, int z, boolean impulse) {
+    public float share(int x, int y, int z, boolean impulse) {
         int k = number(x, y, z);
         return k < 0 ? 0 : impulse ? late[k] : peak[k];
     }
 
     /** How squarely the front meets a face that looks to a side: cosine of the angle between where it goes and where the face stands; for the places {@link #seconds} knows. */
-    double onto(int x, int y, int z, int ax, int ay, int az) {
+    public double onto(int x, int y, int z, int ax, int ay, int az) {
         int k = 3 * number(x, y, z);
         double u = heads[k], v = heads[k + 1], w = heads[k + 2], l = Math.sqrt(u * u + v * v + w * w);
         return l > 0 ? (u * ax + v * ay + w * az) / l : 0;
     }
 
     /** Seconds on its way; less than nothing where no narrow way leads. */
-    float seconds(int x, int y, int z) {
+    public float seconds(int x, int y, int z) {
         int k = number(x, y, z);
         return k < 0 || peak[k] <= 0 ? -1 : time[k];
     }

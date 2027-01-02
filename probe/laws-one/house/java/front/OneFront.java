@@ -54,7 +54,7 @@ public final class OneFront {
     }
 
     /** The wave in the open as its cause makes it, by metres: overpressure, Pa, and impulse, Pa·s, of a push that falls off evenly. */
-    public interface Wave {
+    public interface Wave extends Ways.Open {
         double peak(double r);
 
         double impulse(double r);
@@ -75,9 +75,7 @@ public final class OneFront {
         }
     }
 
-    public interface Out {
-        void gone(int x, int y, int z, float seconds);
-    }
+    public interface Out extends Ways.Gone {}
 
     final Land land;
     final int ox, oy, oz;
@@ -146,7 +144,7 @@ public final class OneFront {
             if (k > 0) f.inherit(levels[k - 1], N / 2);
             f.run(k == 0 ? 1 : N / 2 + 1, m, k == 0 ? out : null, null);
             levels[k] = f;
-            if (k == 0 && WALLS) ways = Ways.of(f, out);
+            if (k == 0 && WALLS) ways = Ways.of(new Ways.Box(land, wave, ox, oy, oz, f.x0, f.y0, f.z0, f.x1, f.y1, f.z1, f.tops, f.peak, f.late, f.open), out);
             if (k > 0 && levels[k - 1] != null) levels[k - 1].pack();
         }
         if (levels[levels.length - 1] != null) levels[levels.length - 1].pack();
@@ -247,20 +245,6 @@ public final class OneFront {
     /** The share of what came straight or round an edge, as in the open: with it came the open's gas. */
     public float open(int x, int y, int z, boolean impulse) {
         return at(x - ox, y - oy, z - oz, impulse);
-    }
-
-    private double[] came;
-
-    /** When the open wave has come so many metres, s. */
-    double arrives(double r) {
-        if (came == null) {
-            double[] c = new double[10 * reach + 20];
-            for (int k = 1; k < c.length; k++) c[k] = c[k - 1] + .1 / Shock.front(wave.peak(.1 * k - .05));
-            came = c;
-        }
-        double q = Math.min(10 * r, came.length - 2);
-        int k = (int) q;
-        return came[k] + (q - k) * (came[k + 1] - came[k]);
     }
 
     /** A box of cells of one size and the wave in it. Cells are counted from the charge, which is in the middle of one. */
@@ -671,31 +655,6 @@ public final class OneFront {
                 before = on;
             }
             for (int j = n - 1; j >= 0; j--) if (ringA[j] > 0) ringU[j] = diag[j] = up[j] > 0 ? diag[j] + up[j] * diag[j + 1] : diag[j];
-        }
-
-        // by the square of the way in blocks: the way, and the open wave there; a shell's blocks ask for the same few over and over
-        private double[] aways, peaks, pushes;
-
-        double away(int q) { return aways != null && q < aways.length ? aways[q] : Math.sqrt(q); }
-
-        double peakAt(int q) {
-            if (peaks == null || q >= peaks.length) return of.wave.peak(Math.max(.5, Math.sqrt(q)));
-            return peaks[q] != 0 ? peaks[q] : (peaks[q] = of.wave.peak(Math.max(.5, aways[q])));
-        }
-
-        double pushAt(int q) {
-            if (pushes == null || q >= pushes.length) return of.wave.impulse(Math.max(.5, Math.sqrt(q)));
-            return pushes[q] != 0 ? pushes[q] : (pushes[q] = of.wave.impulse(Math.max(.5, aways[q])));
-        }
-
-        /** For those who ask it of many blocks. */
-        void remember() {
-            int n = 3 * Math.max(Math.max(x1, -x0), Math.max(Math.max(z1, -z0), Math.max(y1, -y0)));
-            n = n * n / 3 + 1;
-            aways = new double[n];
-            for (int q = 0; q < n; q++) aways[q] = Math.sqrt(q);
-            peaks = new double[n];
-            pushes = new double[n];
         }
 
         private int stride(int axis) {
