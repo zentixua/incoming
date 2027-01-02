@@ -70,6 +70,26 @@ class HoldTest {
         }
     }
 
+    /** A thousand blocks dug out of and built into three houses, a bridge and a mound while something goes on all the time elsewhere: nothing falls, for nobody has shaken them. */
+    @Test
+    void whoWorksOnHisHouseIsLeftAlone() {
+        Scene s = scene();
+        s.house(0, 0, 9, 9, 2, BOARDS, BOARDS);
+        s.house(12, 0, 9, 9, 2, BRICK, CONCRETE);
+        s.house(0, 14, 9, 9, 1, STONE, BOARDS);
+        for (int x = 14; x <= 34; x += 10) s.box(x, 0, 20, x, 4, 22, STONE);
+        s.box(12, 5, 20, 36, 5, 22, STONE);
+        s.until = 320;
+        for (int t = 5; t < 300; t += 4) s.burst(t, 0, 55, 0, 55, .1);
+        Game g = game(s);
+        ticks(g, 4);
+        Random r = new Random(5);
+        for (int k = 0; k < 290; k++) { g.player(r); ticks(g, 1); }
+        over(g);
+        assertTrue(g.hands > 350, g.hands + " times a hand was in it");
+        assertTrue(g.history.keySet().stream().noneMatch(k -> k.endsWith("TAKE")), () -> g.history.toString());
+    }
+
     /** A fire takes one post after the other: a house that is awake remembers each, and all together are too many. */
     @Test
     void whatBurnsThroughOneByOneIsAddedUp() {
