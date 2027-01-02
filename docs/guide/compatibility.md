@@ -31,6 +31,7 @@ the effects behind them as any other block does.
 Under a shader pack far smoke stands in the pack's own haze: it takes its colour and pales with distance, less than the land
 does, so that a distant strike stays visible. The paling is read from
 far land, so it needs Distant Horizons or Voxy.
+Spray, snow powder and other white dust are as white as the pack's own clouds, and in the evening take their colour.
 
 ## Voxy on NeoForge 1.21.1
 

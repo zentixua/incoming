@@ -59,6 +59,22 @@ public final class Matter {
 
     /** Whether something of this age, s, needs the short steps; {@code fast}: whether its gas still crosses many cells in a step, {@code wave}: when its front has passed the eye. */
     static boolean early(double age, boolean fast, double wave) { return age > -2 * STEP && age < Math.max(fast ? GREAT : EARLY, wave); }
+    /** Cells so wide, m, that in a double step young gas crosses no more of them than near gas crosses of its own in a short one: what the eye asks for no finer needs no short steps (est. by the lab: a raid from 2.8 km and a burst from 6 km are the same clouds). 0: short ones at any distance. */
+    private static final double CALM = Double.parseDouble(System.getProperty("matter.calm", "8"));
+
+    /**
+     * Whether an event is so far off, by the cells it is given there and whatever glass it is seen through, that it needs no short steps, young as it is. {@code cells}: how wide the cells are, m, at a share of the way from the eye to it; {@code away}: that way, m; {@code wave}: its front, if one runs. A front comes to the eye itself, where its dust lies in fine cells:
+     * from the last quarter of its way on it has the short steps again.
+     */
+    static boolean calm(DoubleUnaryOperator cells, double away, @Nullable Front wave, double age) {
+        if (CALM <= 0 || cells.applyAsDouble(1) < CALM) return false;
+        return wave == null || wave.outer() < .75 * away || age < wave.arrivalAt(.75 * away) && cells.applyAsDouble(.25) >= CALM;
+    }
+    /** In a far building too, whose room may keep smaller cells ({@link Rooms}): its air goes up to twice as fast, but no soot is made (.1 %) and as much comes out as in short steps, within a tenth (lab, {@code walls eye=2800}, houses of 5 to 20 m). */
+    private boolean calm(Event s, double age, Vec3 eye) {
+        return calm(part -> { Vec3 at = eye.lerp(s.at, part); return engine.cell((float) (at.x - originX), (float) at.y, (float) (at.z - originZ)); }, Math.hypot(s.at.x - eye.x, s.at.z - eye.z), s.source.wave(), age);
+    }
+
     /**
      * Seconds of one step while a sudden event inside a building throws its matter. In a room of 9 m a whole step takes more out of a cell than it
      * holds, and the solver makes up the difference: 12 % too much soot for a small burst, 26 % for a large one; in halves all stay within 0.6 % (lab,
@@ -373,7 +389,7 @@ public final class Matter {
         // frames may not be drawn for long: what is over by now is not kept for them; what has a course of its own only its user can tell
         double now = around.now(0); drop(o -> o.burning == null && o.left == null && now - o.born > o.source.end() + PAST);
         if (!pass.ready() || EXACT) MatterWarm.stop(); else MatterWarm.end();
-        ClientGas.datum(e.level, ground); e.live = true; events.add(e);
+        ClientGas.datum(e.level, ground); e.live = true; events.add(e); meets(source);
         return e;
     }
 
@@ -485,7 +501,7 @@ public final class Matter {
      * The same of events whose beginning is known: {@code coming} ({@link #plan}) begin in {@code in} s. Their first half second has its bricks when they come, and what is there then is as coarse as the bricks
      * allow; whatever is in the air meanwhile, and however many are to come. Said again every tick. What nobody knew of does the same in its own steps.
      */
-    public void expect(List<Event> coming, double in) { expect(); for (Event s : coming) { s.in = in; comes.add(s); } }
+    public void expect(List<Event> coming, double in) { expect(); for (Event s : coming) { s.in = in; comes.add(s); meets(s.source); } }
 
     /** An event that is not there yet, for {@link #expect(List, double)}: as {@link #add} would make it, or, {@code kept}, {@link #keep}. */
     public Event plan(MatterSource source, Vec3 at, double ground, long seed, boolean kept) { Event e = new Event(source, at, ground, 0, seed); e.kept = kept; return e; }
@@ -506,6 +522,7 @@ public final class Matter {
         if (!MatterWarm.over() || !MatterWarm.anew()) return;
         MatterCalls.begin(); int program = GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM); GlKeep keep = new GlKeep(); keep.clear();
         try {
+            if (engine != null && idle && events.isEmpty() && room == 0) { room(); if (room != engine.grid.slots) { engine.close(); engine = null; anew(); } }
             if (engine != null && ample) { look(); return; }
             if (engine != null) { ample = engine.stock() && pass.sight(); return; }
             if (room == 0 || bricks != asked()) room();
@@ -639,10 +656,18 @@ public final class Matter {
 
     private int asked() { return Integer.getInteger("matter.bricks", around.settings().bricks()); }
 
+    /** A front that throws has been met in this session: each engine from then on leaves its grains their memory. A player who never sees one keeps those bricks. */
+    private boolean grains;
+    /** The size asked for last: what was made ahead for another one goes, but only once the card has been asked, which may tell of freed memory late. */
+    private int fitted;
+
+    /** An engine at work stays as large as it is: the next one, or this one when it rests, is fitted anew, and what was made ahead for the old size goes. */
+    private void meets(MatterSource source) { if (!grains && source.wave() != null && source.wave().throwing()) { grains = true; room = 0; } }
+
     /** What the matter holds itself is free for it. An engine made anew keeps the count: a driver may give back later what the last one freed, and would tell of too little. */
     private void room() {
         bricks = asked(); if (Minecraft.getInstance() == null) { room = bricks; return; } var window = Minecraft.getInstance().getMainRenderTarget(); long free = EXACT || Integer.getInteger("matter.bricks") != null ? -1 : MatterMemory.free(); if (free >= 0) free += MatterGl.held();
-        room = MatterMemory.fit(bricks, free, (long) window.width * window.height); LOG.info("[matter] {} bricks of {}; free on the card: {}", room, bricks, free < 0 ? "not known" : free / 1_000_000 + " MB");
+        room = MatterMemory.fit(bricks, free, (long) window.width * window.height, grains ? Grains.memory() : 0); if (fitted != room) MatterGl.unstock(); fitted = room; LOG.info("[matter] {} bricks of {}; free on the card: {}", room, bricks, free < 0 ? "not known" : free / 1_000_000 + " MB");
     }
 
     /** What the view's last frame shows of the matter; null: none. */
@@ -1173,7 +1198,7 @@ public final class Matter {
         // never while an event waits for its first matter (a fall, a delay): it would wait for ever
         rested = engine == null || idle;
         if (rested) {
-            if (engine != null && bricks != asked()) { room(); engine.close(); engine = null; anew(); }
+            if (engine != null && (room == 0 || bricks != asked())) { boolean set = bricks != asked(); room(); if (set || room != engine.grid.slots) { engine.close(); engine = null; anew(); } }
             boolean moved = !placed && (originX != origin(eye.x) || originZ != origin(eye.z)); if (moved) { originX = origin(eye.x); originZ = origin(eye.z); }
             if (moved && engine != null) { engine.clear(); near = List.of(); }
             if (engine == null && !EXACT && around.live() && !begun.afresh) {
@@ -1236,14 +1261,15 @@ public final class Matter {
             // a step goes no farther than the air crosses in its smallest cells: a few of those round the eye alone kept the steps short where the card can pay for few
             int finest = coarse ? 2 : pass.cost().rare() ? 1 : 0; engine.law.finest = slips ? Math.max(finest, wide) : finest; boolean violent = engine.violent(2 * STEP);
             // a client that cannot prepare so many steps takes longer ones: smoke in slow motion would be worse, and so would longer frames
-            boolean early = events.stream().anyMatch(s -> !s.steady && early(s.age(t, now), violent, s.wave == null || s.source.wave() == null ? 0 : s.source.wave().passes(Math.hypot(s.at.x - eye.x, s.at.z - eye.z)))) || engine.rushes(2 * STEP);
+            java.util.function.Predicate<Event> young = s -> !s.steady && early(s.age(t, now), violent, s.wave == null || s.source.wave() == null ? 0 : s.source.wave().passes(Math.hypot(s.at.x - eye.x, s.at.z - eye.z)));
+            boolean rushes = engine.rushes(2 * STEP), bursts = rushes || events.stream().anyMatch(young), early = rushes || bursts && events.stream().anyMatch(s -> young.test(s) && !calm(s, s.age(t, now), eye));
             step = coarse || !past && !EXACT && behind > LAG || !early ? 2 * STEP : STEP;
-            if (step == STEP) for (Event s : events) if (s.sudden && indoors(s.age(t, now)) < step && inside(s, s.age(t, now), t)) step = STEP / 2;
+            if (step == STEP) for (Event s : events) if (s.sudden && indoors(s.age(t, now)) < step && !calm(s, s.age(t, now), eye) && inside(s, s.age(t, now), t)) step = STEP / 2;
             if (step == STEP && !past && pass.cost().rare()) step = 2 * STEP;
             // two that a slow frame owes come as one: only the last is seen, and where the card makes the frames long two of them would make the next as long
             if (whole && step == STEP && Pairs.begins(now, t + STEP, 0)) step = 2 * STEP;
             // more than that as one too: a step costs the same however long it is, and smoke that is late hangs in the air for longer than it should. A burst's first moments only where they are late already
-            if (!EXACT && step == 2 * STEP && events.stream().noneMatch(s -> s.sudden && s.age(t, now) < EARLY) && !past && (single ? !eases && behind > LAG : !early || behind > LAG)) step = (float) longer(Math.min(now + (seen ? STEP : AWAY + STEP) - t, single ? SHARED : LONGEST_STEP), engine.carries());
+            if (!EXACT && step == 2 * STEP && events.stream().noneMatch(s -> s.sudden && s.age(t, now) < EARLY) && !past && (single ? !eases && behind > LAG : !bursts || behind > LAG)) step = (float) longer(Math.min(now + (seen ? STEP : AWAY + STEP) - t, single ? SHARED : LONGEST_STEP), engine.carries());
             if (held > 0) step = held;
             // ordinary steps that take longer than they bring never make up for what they owe, whatever takes the time: the card, or the thread that prepares them
             if (!past && !EXACT && !crosses && !unbegun && Pairs.begins(now, t, lead)) {

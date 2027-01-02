@@ -45,6 +45,10 @@ import java.util.List;
  * it to the server ({@link C2S.VoxyStale}, {@link #tick}), which sends the copy again.
  */
 public final class VoxyIngest {
+    static {
+        LeftWorld.session(VoxyIngest::reset);
+    }
+
     @Nullable
     private static MethodHandle worldOf, rawIngest, instanceOf, ingestService, taskCount;
     // Coordinate-only, best-effort recovery: history and a burst of callbacks must both stay bounded.

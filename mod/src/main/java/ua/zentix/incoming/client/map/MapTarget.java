@@ -5,6 +5,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.client.LeftWorld;
 import ua.zentix.incoming.strike.Waypoints;
 
 import java.util.ArrayList;
@@ -19,6 +20,10 @@ import java.util.Optional;
  * ({@link TerrainTiles#height}) accompanies the order only as an estimate.
  */
 public final class MapTarget {
+    static {
+        LeftWorld.session(MapTarget::reset);
+    }
+
     public record Place(double x, double z) {}
 
     /** Dimension of selected site and waypoints; absent in another dimension. */

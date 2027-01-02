@@ -30,6 +30,8 @@ uniform int LIGHTS;                                             // fires, flashe
 #ifdef NIGHT
 uniform float FIRE;                                             // their light at the eye, share of white
 #endif
+uniform vec3 WHITE;                                             // of the daylight on white matter, the share the picture round it shows (Surroundings.Sky): a shader pack's white is not ours
+const vec2 PALE = vec2(.55, .93);                               // presentation: matter that gives back so much of its light has none of that share, and all of it: soot and brown dust keep their light, drops and snow are as white as the picture's white
 uniform vec3 FOG;                                               // the world's fog where it is thick: start, end (0: none), 1 for an upright drum
 #ifdef FLAMES
 layout(rgba16f, binding = 3) uniform readonly image2D FLAMEAT;  // flames in the frame, two layers: distance, cover; the game knows no texture unit past the eleventh
@@ -694,7 +696,11 @@ void main() {
 #ifdef VAST
             sc *= shut * (1. - ROUND * slope); open *= mix(1., OPEN, vast_) * (1. - TURNED * slope); open *= 1. - SHADED * hard() * min(slope, 0.) * min(li.x, 1.); gl *= mix(1., WITHIN, vast_);
 #endif
-            sc = sc * 1.7 * SUNC + plain * open + ms * gl;     // SUNC: the beam by 1.6
+            float pale = smoothstep(PALE.x, PALE.y, al.g);
+#ifdef VAST
+            pale *= (1. - vast_) * (1. - min(max(laid, wave_), 1.));
+#endif
+            sc = (sc * 1.7 * SUNC + plain * open) * mix(vec3(1), WHITE, pale) + ms * gl;     // SUNC: the beam by 1.6
 #ifdef VAST
             // presentation: the wave's dust is seen in its own rust brown whatever sky lights it: by a violet evening it was mauve. The bright of it goes to orange, the dark to umber
             // Taken by the eye-dropper from the reference: its shade is grey brown, its middle brown, its light rust. By day a white sun lights it, and the light of it is the dust's own brown

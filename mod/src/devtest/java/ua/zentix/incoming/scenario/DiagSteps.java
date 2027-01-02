@@ -62,6 +62,8 @@ final class DiagSteps {
                     });
                 }
             }
+            // white matter by the white of the shader pack's picture (1) or by ours (0)
+            case "packwhite" -> ua.zentix.scene.light.PackAir.whites = v.equals("1");
             // far smoke in the colour of the shader pack's own air (1) or of the game's fog (0)
             case "packair" -> ua.zentix.scene.light.PackAir.on = v.equals("1");
             // every projectile as drawn, a line for each tick (1), until 0

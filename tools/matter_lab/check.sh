@@ -13,10 +13,10 @@ lab account chimney only=chimney minutes=1 finest=2 angle=.03 slots=90 rate=.02 
 lab account leap only=leap minutes=.2 after=16 finest=2 slots=160                 # the eye goes 8 km off over known ground and comes back (.001; .002 before faint smoke was rounded fairly: a guard, what a leap lost in a game is the scene risen)
 lab account risen only=risen minutes=.1 after=1 finest=2 slots=160                # land that was only guessed turns out higher than the smoke over it: that smoke is told of (all of it gone unsaid without)
 lab walls cave size=40 rock=4 end=1 limit=0 keeps=.97                                    # a blast in a shut cave: nothing of it, its wave's dust included, is over the rock (64 % without its law)
-lab walls house place=house size=5 rock=1 coarse=64 eye=50 end=1.5 limit=0 keeps=.97       # in a shut house in cells as of crowded air (all of it in the street without)
+LAB_OPTS=-Dmatter.calm=0 lab walls house place=house size=5 rock=1 coarse=64 eye=50 end=1.5 limit=0 keeps=.97       # in a shut house in cells as of crowded air (all of it in the street without)
 lab walls later place=house size=5 rock=1 end=10 wave=0 grow=.5:16 limit=0 keeps=.97          # cells that grow while a shut house holds smoke (16 % without)
-lab walls opened size=15 rock=2 end=3 tnt=1 coarse=64 opens=.5:1 limit=.01             # a hole of a block comes in the roof over the burst: the rest of the roof still holds
-lab walls full place=house size=5 rock=1 end=1 coarse=64 eye=50 crowd=200 slots=48 keeps=.97   # no brick is left: the smoke of a shut house waits inside
+LAB_OPTS=-Dmatter.calm=0 lab walls opened size=15 rock=2 end=3 tnt=1 coarse=64 opens=.5:1 limit=.01             # a hole of a block comes in the roof over the burst: the rest of the roof still holds
+LAB_OPTS=-Dmatter.calm=0 lab walls full place=house size=5 rock=1 end=1 coarse=64 eye=50 crowd=200 slots=48 keeps=.97   # no brick is left: the smoke of a shut house waits inside
 lab walls nook rock=24 size=1 tnt=5000 eye=60 opens=.25:40 end=.6 most=800 miss=.02     # 96 t in a nook of a block, the rock opens later: no smoke is lost, the air is a burst's (340 m/s, and .1 %; 15 700, and two thirds lost, when it did not wait)
 lab walls nook-wide rock=24 size=3 tnt=5000 eye=60 opens=.25:40 end=.6 most=800 miss=.02     # and of three (cells without a number when it did not wait)
 lab walls nook-shut rock=30 size=3 tnt=5000 eye=60 end=2 most=800 miss=.02     # the rock never opens: what fits comes after 1.5 s, the rest never
@@ -34,6 +34,7 @@ lab walls floor rock=30 size=3 tnt=500 eye=60 end=2.2 most=800 miss=.02 calm=1.7
 lab unheard unheard                     # walls fall, and the coarse bricks hear of it after the fine ones: the air is as fast as with all told at once (1.5 times at most; 9 times without its law)
 lab raid ground end=5.5 mixed=600 hearths=6 watts=3e5 every=0 side=60 near=60 wind=5 windz=4 angle=.08 late=1 chunky=1 cx=-120 cz=880 seed=3 relief=40 city=60    # fires in a hilly town, half of the bricks still guessed: no smoke is made (17 % without one openness for a face)
 lab raid unread end=6.5 mixed=100 hearths=5 watts=3e5 every=0 side=60 near=60 wind=6 windz=5 angle=.12 late=1 chunky=1 cx=-90 cz=930 seed=6 relief=60 city=90 slots=300 most=30    # the same, read within ten seconds: the air stays as fast as over known ground (25 m/s; 41 without, and 67 later)
+lab raid far-raid every=.2 end=2 hearths=0 seed=5 near=2800 steps=25     # what is far off is solved in long steps, young as it is (46 in short ones)
 lab hills hills                         # wind and fires over hills in coarse cells: air does not leak away
 lab draught draught                     # a burning quarter: draughts between houses do not gain speed for ever (4.6 m/s)
 lab sides sides                         # one push moves the air alike where finer cells begin and end (.01 apart)

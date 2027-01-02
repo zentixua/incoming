@@ -26,9 +26,11 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   120 m), a frame inside many strikes' smoke; `water` uses the pond like `blast` (Grad water salvo, scene `grad-day`:
   `raid 12 15 1 rocket water`, `--cam '30 14 0 6'`). The log line `SANDBOX shot` gives fps, layer GPU time
   (`FxLayer.describeTiming`), smoke fill (`FarRenderer.describeSmoke`).
-- `real <weapon> [deck|concrete <m> | paved | sealed | on <block>]`: a real warhead explosion (`Warheads.detonate`) on untouched
+- `real <weapon> [deck|concrete <m> | houses | roof | masonry | town [n] | field [n] | block | sealed | paved | street | substation | on <block> | pit <m> [n]]`: a real warhead explosion (`Warheads.detonate`) on untouched
   ground each time (320-block +X steps; other effects return to the original point). `deck`: bridge centre, a stone
-  deck this many metres above a water channel along X, slab breach; `concrete` the same in concrete; `paved` a metre of
+  deck this many metres above a water channel along X, slab breach; `concrete` the same in concrete; `houses` a plank house among
+  houses and oaks, `roof` the middle of its plank roof, `masonry` the concrete roof of a stone brick house on paving; `block` inside a
+  ground-floor flat of a four-storey brick block; `paved` a metre of
   black concrete on the ground; `street` the blocks of `town` with lamp posts; `substation` a working one 2 m
   away, whose oil then burns; `sealed` a closed 9×9×4 m room (2 m concrete walls, 8 m stone roof) built 20 ticks
   before the charge (camera inside: `--cam '3 1.6 0 0'`); `on` that
@@ -92,7 +94,7 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   clear|rain` (then `wait 40` for client rain/humidity); `overlay on` (model values over the frame: effect time,
   distance, last and distant explosions, ear sound with pressure/echo/hearing, fires, `describe` lines of the same
   classes as the log; with `near`, front relative to point/eye, pressure at the point, debris/dust streaks
-  `NukeDust.describe`); `clear` removes everything (each part its own: Incoming's `IncomingClient.resetSession`, like a world exit).
+  `NukeDust.describe`); `clear` removes everything (each part its own: Incoming's `LeftWorld.leave`, like a world exit).
 - `folk <ahead> <right> [turn] [main] [off] [slim,cape,iron,wings,sneak,boat]`: another player before the camera, of this client alone, facing the point (`folk off`); `act <second>
   attack|use|slot|screen|close|swing`: the player's own hands (`swing`: the others') at that second (`act off`); `view first|back|front`.
 - `air standard|light|<tick> [real]`: the game time `blast`, `raid`, `fire` and `sam` take their wind at (`Wind.at`;
@@ -102,7 +104,7 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   minecraft:the_nether run tp @a 0 100 0`); `size <W>x<H>`: the window; `target again|stencil`: the frame's depth made anew at the same size and name, with stencil as another mod's masks turn it on (`again` right before `stencil`, or the name may change); `pause on|off`: the single-player pause (commands
   and `wait` go on in it); `hide on|off`: as a hidden window, the client ticks and draws nothing; `snap <name>`: the frame as it stands now, whatever runs, into `fx/out/snap/<name>.png`; `snap <name> <distance> [height] [azimuth] [gaze]` the same moment by another camera into a target of its own, as screens, cameras and mirrors of other mods draw it;
   `feed on|off` (start with `--beside vista,moonlight`): a television before `cam 45 2 0 9` with the picture of a camera 35 m east.
-- `diag <key>=<value>`: one diagnostic, (`DiagSteps`: `log=N`, `rings=0|1`, `ground=`, `f3=0|1`, `packair=0|1`, `flown=1|0`, `line=<ticks>` (the server's packets come up to so many ticks late, unevenly; 0: off), `key=…`).
+- `diag <key>=<value>`: one diagnostic, (`DiagSteps`: `log=N`, `rings=0|1`, `ground=`, `f3=0|1`, `packair=0|1`, `packwhite=0|1`, `flown=1|0`, `line=<ticks>` (the server's packets come up to so many ticks late, unevenly; 0: off), `key=…`).
 
 ## Nuclear effects near the camera: `nuke <kt> [air|ground] near [m] [dry]`
 At a fresh location a stone-brick house with glass panes

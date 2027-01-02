@@ -55,7 +55,7 @@ import ua.zentix.sandbox.Command;
  *   <li>{@code collapse on|off} — the server's collapse setting: the same strike with and without what lost support falling;</li>
  *   <li>{@code rejoin seek|join <s>} — at that effect second of every following effect (until {@code rejoin off}) the client
  *       forgets its live state as a Flashback seek does ({@code seek}: {@code IncomingClient.rewound}, the server's cloud list
- *       built again at its ages) or as a player joining late ({@code join}: {@code IncomingClient.resetSession}, then the
+ *       built again at its ages) or as a player joining late ({@code join}: {@code LeftWorld.leave}, then the
  *       server sends the cloud list anew), to compare with a live take; only
  *       server strikes ({@code real}) are on the server's list;</li>
  *   <li>{@code diag <key>=<value>} — one pall-pass diagnostic, as the client scenario's {@code diag:} step ({@code DiagSteps}:
