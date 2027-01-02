@@ -33,16 +33,17 @@ final class Scene {
 
     void set(int x, int y, int z, int c) { long at = At.of(x + dx, y, z + dz); blocks.put(at, c == CHEST ? c | (long) ++chests << 16 : c); }
     void box(int x0, int y0, int z0, int x1, int y1, int z1, int c) { for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) set(x, y, z, c); }
-    void house(int x, int z, int w, int d, int storeys, int wall, int floor) {
+    void house(int x, int z, int w, int d, int storeys, int wall, int floor) { house(x, 0, z, w, d, storeys, wall, floor); }
+    void house(int x, int low, int z, int w, int d, int storeys, int wall, int floor) {
         for (int s = 0; s < storeys; s++) {
-            int y = 4 * s;
+            int y = low + 4 * s;
             box(x, y, z, x + w - 1, y + 2, z + d - 1, wall);
             box(x + 1, y, z + 1, x + w - 2, y + 2, z + d - 2, AIR);
             for (int a = x + 2; a < x + w - 2; a += 3) { set(a, y + 1, z, GLASS); set(a, y + 1, z + d - 1, GLASS); }
             box(x, y + 3, z, x + w - 1, y + 3, z + d - 1, floor);
             set(x + 1, y, z + 1, CHEST);
         }
-        box(x + w / 2, 0, z, x + w / 2, 1, z, AIR);
+        box(x + w / 2, low, z, x + w / 2, low + 1, z, AIR);
     }
     void burst(long tick, long in, int x, int y, int z, double kg) { gives.add(new Give(tick, in, ua.zentix.laws.run.Run.burst(1000 + gives.size(), At.of(x + dx, y, z + dz), "tnt", kg), kg)); }
     void light(long tick, int x, int y, int z) { gives.add(new Give(tick, 0, ua.zentix.laws.run.Run.light(1000 + gives.size(), At.of(x + dx, y, z + dz)), 0)); }

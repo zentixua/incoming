@@ -73,12 +73,12 @@ public enum GroundMaterial {
      * WATER represents the saturated bed, not a solid seismic wave propagating through water. Terracotta is fired
      * clay, not evidence of water saturation. These approximations do not change the separate crater material law.
      */
-    public ua.zentix.incoming.nuclear.model.GroundShock.Medium shockMedium() {
+    public ua.zentix.destruction.law.GroundShock.Medium shockMedium() {
         return switch (this) {
-            case STONE, DEEPSLATE, BRICK, TERRACOTTA -> ua.zentix.incoming.nuclear.model.GroundShock.Medium.ROCK;
-            case WATER -> ua.zentix.incoming.nuclear.model.GroundShock.Medium.SATURATED;
-            case SAND, GRAVEL, SNOW -> ua.zentix.incoming.nuclear.model.GroundShock.Medium.LOOSE;
-            case DIRT, WOOD -> ua.zentix.incoming.nuclear.model.GroundShock.Medium.SOIL;
+            case STONE, DEEPSLATE, BRICK, TERRACOTTA -> ua.zentix.destruction.law.GroundShock.Medium.ROCK;
+            case WATER -> ua.zentix.destruction.law.GroundShock.Medium.SATURATED;
+            case SAND, GRAVEL, SNOW -> ua.zentix.destruction.law.GroundShock.Medium.LOOSE;
+            case DIRT, WOOD -> ua.zentix.destruction.law.GroundShock.Medium.SOIL;
         };
     }
 
