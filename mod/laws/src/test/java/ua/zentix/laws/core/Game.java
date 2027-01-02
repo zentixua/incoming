@@ -206,7 +206,7 @@ final class Game implements Writer.Game {
             int x = At.x(l.piece().at()), y = At.y(l.piece().at()), z = At.z(l.piece().at());
             Chunk c = chunks.get(At.chunk(l.piece().at()));
             while (y > 0 && (c == null || code(c.of[in(At.of(x, y - 1, z))]) == 0)) y--;
-            if (y > 0 && y < At.y(l.piece().at())) { struck++; hear(new Line.Give(0, ua.zentix.laws.run.Run.knock(l.deed(), At.of(x, y - 1, z), 2, 1e9, l.mg() / 1e6 * 5))); }
+            if (y > 0 && y < At.y(l.piece().at())) { struck++; hear(new Line.Give(0, ua.zentix.laws.run.Run.knock(l.deed(), At.of(x, y - 1, z), 2, 1e9, l.mg() / 1e6 * 5, 5))); }
             long at = At.of(x, y, z);
             hear(new Line.Give(0, h % 5 == 0 ? ua.zentix.laws.run.Run.shattered(l, at) : h % 7 == 0 ? ua.zentix.laws.run.Run.dropped(l, at) : ua.zentix.laws.run.Run.landed(l, at)));
         }

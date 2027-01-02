@@ -42,8 +42,8 @@ public final class Run implements Laws {
     public static Mail dropped(Loose l, long place) { return new Landed(l, place, Mails.How.ITEM); }
     /** It broke to bits there. */
     public static Mail shattered(Loose l, long place) { return new Landed(l, place, Mails.How.BITS); }
-    /** Something of that deed that is flown outside strikes that face of a block: Pa and N·s; what it does there the laws say. */
-    public static Mail knock(long deed, long at, int face, double peak, double push) { return new Knock(deed, at, (byte) face, peak, push); }
+    /** Something of that deed that is flown outside strikes that face of a block: Pa and N·s, and its speed, m/s, which is the most that anything it breaks loose gets; what it does there the laws say. */
+    public static Mail knock(long deed, long at, int face, double peak, double push, double speed) { return new Knock(deed, at, (byte) face, peak, push, speed / 20); }
 
     @Override public void step(Step s) {
         // whoever does anything to a block has the whole building it is in for himself, or another step of this tick could answer for the same block
@@ -71,7 +71,7 @@ public final class Run implements Laws {
             case Fly f -> down.flies(f);
             case Lies l -> lies.add(l);
             case Landed l -> landed.add(l);
-            case Knock k -> { if (At.y(k.at()) >= bottom && s.at(k.at()) != 0) hits.add(k.at(), new Hits.Hit(k.deed(), k.face(), k.peak(), k.push())); }
+            case Knock k -> { if (At.y(k.at()) >= bottom && s.at(k.at()) != 0) hits.add(k.at(), new Hits.Hit(k.deed(), k.face(), k.peak(), k.push(), k.speed())); }
             case Rest r -> rests.add(r);
             case Light l -> fires.light(l);
             case Bell b -> fires.bell(b, hits);
@@ -133,7 +133,7 @@ public final class Run implements Laws {
         return switch (m) {
             case Burst b -> reach(b) + thrown(FASTEST);
             case Blow b -> thrown(FASTEST);
-            case Knock k -> thrown(FASTEST);
+            case Knock k -> thrown(k.speed());
             case Goes g -> thrown(FASTEST);
             // what it strikes may fly on with the speed it has by then, and no quicker (Hits.Hit)
             case Lies l -> l.f().hard() ? thrown(l.f().speed()) : 1;
@@ -142,8 +142,8 @@ public final class Run implements Laws {
             default -> 1;
         };
     }
-    /** How far a piece of that speed can come. */
-    private static double thrown(double v) { return 2 + v / G * Math.sqrt(v * v + 2 * G * HIGH); }
+    /** How far a piece of that speed can come. What is flown outside comes back as something said, like a player's doing: nobody waits for it. */
+    private double thrown(double v) { return outside ? 1 : 2 + v / G * Math.sqrt(v * v + 2 * G * HIGH); }
 
     @Override public int ahead(Mail m) { return m instanceof Burst b ? reach(b) : m instanceof Blow || m instanceof Goes ? 0 : -1; }
 

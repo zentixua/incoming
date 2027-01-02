@@ -63,10 +63,10 @@ final class Mails {
         public long[] chunks() { return in(place); }
         public void write(DataOutput o) throws IOException { o.writeByte(8); piece.write(o); o.writeLong(place); o.writeByte(how.ordinal()); }
     }
-    /** What is flown outside has struck that face, Pa and N·s. */
-    record Knock(long deed, long at, byte face, double peak, double push) implements Mail {
+    /** What is flown outside has struck that face, Pa and N·s, with that speed, blocks a tick. */
+    record Knock(long deed, long at, byte face, double peak, double push, double speed) implements Mail {
         public long[] chunks() { return in(at); }
-        public void write(DataOutput o) throws IOException { o.writeByte(9); o.writeLong(deed); o.writeLong(at); o.writeByte(face); o.writeDouble(peak); o.writeDouble(push); }
+        public void write(DataOutput o) throws IOException { o.writeByte(9); o.writeLong(deed); o.writeLong(at); o.writeByte(face); o.writeDouble(peak); o.writeDouble(push); o.writeDouble(speed); }
     }
     /** What lies there since the tick before: does it still lie on something? */
     record Rest(long deed, long at) implements Mail {
@@ -90,7 +90,7 @@ final class Mails {
             case 1 -> Blow.read(i);
             case 7 -> new Goes(i.readLong(), Bytes.longs(i));
             case 8 -> new Landed(Loose.read(i), i.readLong(), How.values()[i.readByte()]);
-            case 9 -> new Knock(i.readLong(), i.readLong(), i.readByte(), i.readDouble(), i.readDouble());
+            case 9 -> new Knock(i.readLong(), i.readLong(), i.readByte(), i.readDouble(), i.readDouble(), i.readDouble());
             case 2 -> new Fly(i.readLong(), Piece.read(i), i.readInt(), i.readLong(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readDouble(), i.readBoolean());
             case 3 -> new Lies((Fly) mail(i), i.readLong(), i.readLong(), i.readByte());
             case 4 -> new Rest(i.readLong(), i.readLong());
