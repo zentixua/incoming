@@ -351,7 +351,7 @@ public final class CraftGameTests {
     /** TNT in a hull in a hall: while its fuse burns both are asked, and go with the flash. */
     @GameTest(template = "pad", batch = "craft_hall_fuse", timeoutTicks = 2400)
     public static void craftAndItsHallAreAskedWhileTheFuseBurns(GameTestHelper test) {
-        hall(test, 14, 30, 80, 0, 100);
+        hall(test, 21, 30, 80, 0, 100);
     }
 
     @GameTest(template = "pad", batch = "craft_hall_said", timeoutTicks = 2400)
