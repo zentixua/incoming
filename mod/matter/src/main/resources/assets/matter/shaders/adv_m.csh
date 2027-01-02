@@ -36,6 +36,7 @@ shared float D[N * 16];                     // cells of air that cross its low f
 shared float FREE[N * 16];                  // share of that face no body takes: what falls comes to lie on a body
 #endif
 shared uvec4 F[272];                        // the same through the low face of a cell, positive upward: rounded, but one number for both its sides
+shared float G[272];                        // cells of air that crossed the low face with them
 shared uint far_, falls;                    // fastest crossing, thousandths of a cell; what falls: 1 coarse dust, 2 grains, 4 fine dust
 #ifdef SLOW
 shared uint lays;                           // over 0: in some cell of the group matter comes to lie on what is under it
@@ -273,7 +274,7 @@ void main() {
         if (MIX[L] > 0.) mixed(i, max(abs(d), max(abs(df.x), abs(df.y))), CELL[L][AX], f0, f1);
 #endif
     }
-    ivec3 line = br[bi].org.xyz * 16 + c + 40000; line[AX] = L; float by = rnd(uvec3(line) + uvec3(SEED, SEED * 7, AX + 6)); uvec4 f = pack(fair(f0, by), fair(f1, by)); F[id] = f; if (i == 0 || i == 16) edge[edgeAt(bi, i >> 4, c)] = f;
+    ivec3 line = br[bi].org.xyz * 16 + c + 40000; line[AX] = L; float by = rnd(uvec3(line) + uvec3(SEED, SEED * 7, AX + 6)); uvec4 f = pack(fair(f0, by), fair(f1, by)); F[id] = f; G[id] = (i < 16 ? M[(i + H) * 16 + row] < 0. : shut(c)) ? 0. : d; if (i == 0 || i == 16) edge[edgeAt(bi, i >> 4, c)] = f;
     barrier();
 #ifdef SLOW
     vec4 gone = vec4(0);
@@ -290,12 +291,16 @@ void main() {
 #endif
                 if (falls != 0u) { q1.z *= exp(-fall.x * lies); q2.y *= exp(-fall.y * lies); if (s > 1e-9) q2.zw *= max((q1.y + q1.z + q2.y) / s, 0.); }
             }
+            // Warmth belongs to the air: it is the heat an axis brought over the air it brought, so evenly warm air stays so in a cell of any shape and no cell gets warmer than what comes into it. The next axis counts the air by its speeds alone; but air that parts by more than
+            // a cell in a part is held back (ordered), a half closed cell, as over a slab, has twice the speed through its half open sides, and one that gives way (parted.csh) has more come in than go. Each kept the heat of other air: at the foot of a draught a cell had five
+            // times the heat of all round it, and in a shut cavity with rubble on its floor that stirred the air for ever, at 100 m/s and more, from the third second on after it had come to rest.
+            if (roofed(bi)) {
+                float was = abs(m), now_ = was + G[id] - G[id + 1]; bool last = DONE.x + DONE.y + DONE.z == 2; ivec3 t = base + c;
+                q1.w = (now_ > .05 ? q1.w / now_ : half0(own).w / was) * (last ? 1. : max(was - (texelFetch(U, t + E, 0)[AX] - texelFetch(U, t, 0)[AX]) * k[AX], .05));
+            }
             if (DONE.x + DONE.y + DONE.z == 2) {
                 q1.w -= DT * LAW.y * .5 * (texelFetch(U, base + c, 0).y + texelFetch(U, base + c + ivec3(0, 1, 0), 0).y);
                 q1.w *= exp(-DT * LAW.z * abs(q1.w));
-                // Warmth belongs to the air, so air evenly warm stays so in a cell of any shape. What the three axes brought is heat of as much air as their speeds brought (as M counts it); a cell half closed, as over a slab, has twice the speed through its half open sides,
-                // and one that gives way (parted.csh) has more come in than go: both kept the heat of air that is not there. In a shut cavity with rubble on its floor that stirred the air for ever, at 100 m/s and more, from the third second on after it had come to rest.
-                if (roofed(bi)) { ivec3 t = base + c; vec4 u0 = texelFetch(U, t, 0); vec3 u1 = vec3(texelFetch(U, t + ivec3(1, 0, 0), 0).x, texelFetch(U, t + ivec3(0, 1, 0), 0).y, texelFetch(U, t + ivec3(0, 0, 1), 0).z); q1.w /= clamp(1. + u0.w * DT - dot(u1 - u0.xyz, k), .5, 2.); }
 #ifdef SLOW
                 if (AX == 1 && br[bi].thin > 0) { float left = exp(-LONG / LAID.z * float(br[bi].thin) / STEPS); gone.zw = q1.xy * (1. - left); q1.xyz *= left; q2 *= left; }
 #endif
