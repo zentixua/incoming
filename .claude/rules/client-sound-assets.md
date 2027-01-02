@@ -27,7 +27,7 @@ The recordings and how `tools/build_sounds.py` builds them: Incoming's own, and 
 - Motor loops and starts: EBU R128 1.5 dB under their ceiling (`MOTOR_LUFS`, build events `MOTOR`; MLRS rail exit 2 dB lower,
   separation pop and catapult at reference: never louder than `REF` where a player can stand).
 - Only far files and `missile_whistle` carry air of their own; the game adds the path's (all of it for a launch: `ClientSounds.launch`), and both
-  made SAM launches dull near by (`SoundAssetsTest.launchesCarryNoAirOfTheirOwn`).
+  dulled near SAM launches (`SoundAssetsTest.launchesCarryNoAirOfTheirOwn`).
 - Loops are steady stationary-engine recordings, not flybys (Doppler jumps back every loop) nor stitched short
   segments (they wobble). `engine()` checks steadiness (momentary loudness std ≤ 1 dB); without a steady recording use noise
   with the recordings' mean spectrum (`noise_loop`), a near exhaust's with its tearing (`tear`).
