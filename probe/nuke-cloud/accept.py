@@ -5,7 +5,7 @@
   accept.py                            the state; exit 0 only when our stage is passed on this very version"""
 import sys, os, json, hashlib
 HERE = os.path.dirname(os.path.abspath(__file__)); DB = os.environ.get("ACCEPT_DB", os.path.join(HERE, "accept.json"))
-A = {"motion": "at true speed beside the Nevada film: nothing turns as one piece, jumps, shrinks or pours",
+A = {"motion": "at true speed beside several real films: nothing turns as one piece, jumps, shrinks or pours",
      "shape": "cap, stem, skirt and ground dust from 1 s to the end, three starts; the first seconds no worse than in the game now",
      "yields": "1, 15, 100 kt and 1 Mt, ground and air, all eight",
      "handbook": "sizes, heights and the end of the glow against Glasstone, real seconds",
